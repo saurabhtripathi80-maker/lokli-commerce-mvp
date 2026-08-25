@@ -7,6 +7,7 @@ import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
 import { CartProvider } from "./contexts/CartContext";
+import { PlatformRoleProvider } from "./contexts/PlatformRoleContext";
 import "./index.css";
 
 const queryClient = new QueryClient();
@@ -77,7 +78,9 @@ createRoot(document.getElementById("root")!).render(
   <trpc.Provider client={trpcClient} queryClient={queryClient}>
     <QueryClientProvider client={queryClient}>
       <CartProvider>
-        <App />
+        <PlatformRoleProvider>
+          <App />
+        </PlatformRoleProvider>
       </CartProvider>
     </QueryClientProvider>
   </trpc.Provider>

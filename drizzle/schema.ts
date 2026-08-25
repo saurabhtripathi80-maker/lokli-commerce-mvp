@@ -105,3 +105,211 @@ export const workspaceMemberships = mysqlTable("workspaceMemberships", {
   workspaceRole: mysqlEnum("workspaceRole", ["manufacturer_manager", "retailer_manager", "viewer"]).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
+
+export const platformProfiles = mysqlTable("platformProfiles", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  platformRole: mysqlEnum("platformRole", ["manufacturer", "retailer", "customer", "admin"]).notNull(),
+  companyId: int("companyId"),
+  storeId: int("storeId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const companies = mysqlTable("companies", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  companyType: mysqlEnum("companyType", ["manufacturer", "brand", "retailer", "distributor"]).notNull(),
+  gstin: varchar("gstin", { length: 32 }),
+  phone: varchar("phone", { length: 32 }),
+  city: varchar("city", { length: 128 }),
+  status: mysqlEnum("status", ["pending", "active", "suspended"]).notNull().default("pending"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const stores = mysqlTable("stores", {
+  id: int("id").autoincrement().primaryKey(),
+  companyId: int("companyId").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  address: text("address"),
+  city: varchar("city", { length: 128 }).notNull(),
+  area: varchar("area", { length: 128 }),
+  openingHours: varchar("openingHours", { length: 128 }),
+  deliveryRadiusKm: int("deliveryRadiusKm").default(0),
+  status: mysqlEnum("status", ["active", "closed", "suspended"]).notNull().default("active"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const productCategories = mysqlTable("productCategories", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 128 }).notNull(),
+  slug: varchar("slug", { length: 128 }).notNull().unique(),
+  parentCategoryId: int("parentCategoryId"),
+  imageUrl: text("imageUrl"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const productSkus = mysqlTable("productSkus", {
+  id: int("id").autoincrement().primaryKey(),
+  productHandle: varchar("productHandle", { length: 128 }).notNull(),
+  categoryId: int("categoryId"),
+  skuCode: varchar("skuCode", { length: 64 }).notNull().unique(),
+  packSize: varchar("packSize", { length: 64 }),
+  mrpMinor: int("mrpMinor").notNull().default(0),
+  purchasePriceMinor: int("purchasePriceMinor").notNull().default(0),
+  sellingPriceMinor: int("sellingPriceMinor").notNull().default(0),
+  wholesalePriceMinor: int("wholesalePriceMinor").notNull().default(0),
+  moq: int("moq").notNull().default(1),
+  gstRate: int("gstRate").notNull().default(0),
+  barcode: varchar("barcode", { length: 128 }),
+  lifecycle: mysqlEnum("lifecycle", ["draft", "active", "out_of_stock", "discontinued"]).notNull().default("draft"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const retailCustomers = mysqlTable("retailCustomers", {
+  id: int("id").autoincrement().primaryKey(),
+  storeId: int("storeId").notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  phone: varchar("phone", { length: 32 }).notNull(),
+  address: text("address"),
+  creditLimitMinor: int("creditLimitMinor").notNull().default(0),
+  outstandingMinor: int("outstandingMinor").notNull().default(0),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const purchaseOrders = mysqlTable("purchaseOrders", {
+  id: int("id").autoincrement().primaryKey(),
+  purchaseOrderNumber: varchar("purchaseOrderNumber", { length: 64 }).notNull().unique(),
+  retailerCompanyId: int("retailerCompanyId").notNull(),
+  supplierCompanyId: int("supplierCompanyId").notNull(),
+  status: mysqlEnum("status", ["draft", "submitted", "approved", "modified", "rejected", "preparing", "dispatched", "delivered", "invoiced", "paid"]).notNull().default("draft"),
+  subtotalMinor: int("subtotalMinor").notNull().default(0),
+  taxMinor: int("taxMinor").notNull().default(0),
+  totalMinor: int("totalMinor").notNull().default(0),
+  currencyCode: varchar("currencyCode", { length: 3 }).notNull().default("INR"),
+  expectedAt: timestamp("expectedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const purchaseOrderLines = mysqlTable("purchaseOrderLines", {
+  id: int("id").autoincrement().primaryKey(),
+  purchaseOrderId: int("purchaseOrderId").notNull(),
+  skuId: int("skuId"),
+  productHandle: varchar("productHandle", { length: 128 }).notNull(),
+  quantity: int("quantity").notNull(),
+  unitPriceMinor: int("unitPriceMinor").notNull(),
+  receivedQuantity: int("receivedQuantity").notNull().default(0),
+});
+
+export const retailOffers = mysqlTable("retailOffers", {
+  id: int("id").autoincrement().primaryKey(),
+  companyId: int("companyId").notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  offerType: mysqlEnum("offerType", ["percentage", "fixed", "bulk", "group_buying", "coupon", "loyalty"]).notNull(),
+  productHandle: varchar("productHandle", { length: 128 }),
+  discountValue: int("discountValue").notNull().default(0),
+  minQuantity: int("minQuantity").notNull().default(1),
+  startsAt: timestamp("startsAt"),
+  endsAt: timestamp("endsAt"),
+  status: mysqlEnum("status", ["draft", "active", "expired", "paused"]).notNull().default("draft"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const loyaltyAccounts = mysqlTable("loyaltyAccounts", {
+  id: int("id").autoincrement().primaryKey(),
+  customerId: int("customerId").notNull().unique(),
+  points: int("points").notNull().default(0),
+  tier: mysqlEnum("tier", ["member", "silver", "gold", "platinum"]).notNull().default("member"),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const ledgerEntries = mysqlTable("ledgerEntries", {
+  id: int("id").autoincrement().primaryKey(),
+  storeId: int("storeId").notNull(),
+  customerId: int("customerId"),
+  supplierCompanyId: int("supplierCompanyId"),
+  entryType: mysqlEnum("entryType", ["customer_credit", "customer_payment", "supplier_bill", "supplier_payment"]).notNull(),
+  amountMinor: int("amountMinor").notNull(),
+  dueAt: timestamp("dueAt"),
+  status: mysqlEnum("status", ["open", "overdue", "settled"]).notNull().default("open"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const platformNotifications = mysqlTable("platformNotifications", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  notificationType: varchar("notificationType", { length: 64 }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  body: text("body"),
+  isRead: int("isRead").notNull().default(0),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const posSessions = mysqlTable("posSessions", {
+  id: int("id").autoincrement().primaryKey(),
+  storeId: int("storeId").notNull(),
+  cashierUserId: int("cashierUserId").notNull(),
+  terminalName: varchar("terminalName", { length: 64 }),
+  openedAt: timestamp("openedAt").defaultNow().notNull(),
+  closedAt: timestamp("closedAt"),
+  openingFloatMinor: int("openingFloatMinor").notNull().default(0),
+  closingTotalMinor: int("closingTotalMinor").notNull().default(0),
+});
+
+export const posTransactions = mysqlTable("posTransactions", {
+  id: int("id").autoincrement().primaryKey(),
+  sessionId: int("sessionId").notNull(),
+  orderId: int("orderId"),
+  customerId: int("customerId"),
+  paymentMethod: mysqlEnum("paymentMethod", ["cash", "upi", "card", "credit", "split"]).notNull(),
+  subtotalMinor: int("subtotalMinor").notNull(),
+  discountMinor: int("discountMinor").notNull().default(0),
+  taxMinor: int("taxMinor").notNull().default(0),
+  totalMinor: int("totalMinor").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const analyticsSnapshots = mysqlTable("analyticsSnapshots", {
+  id: int("id").autoincrement().primaryKey(),
+  companyId: int("companyId"),
+  storeId: int("storeId"),
+  metricScope: mysqlEnum("metricScope", ["retailer", "manufacturer", "platform", "demand"]).notNull(),
+  metricName: varchar("metricName", { length: 128 }).notNull(),
+  metricValue: int("metricValue").notNull(),
+  periodStart: timestamp("periodStart").notNull(),
+  periodEnd: timestamp("periodEnd").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const walletAccounts = mysqlTable("walletAccounts", {
+  id: int("id").autoincrement().primaryKey(),
+  customerId: int("customerId").notNull().unique(),
+  balanceMinor: int("balanceMinor").notNull().default(0),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const walletTransactions = mysqlTable("walletTransactions", {
+  id: int("id").autoincrement().primaryKey(),
+  walletAccountId: int("walletAccountId").notNull(),
+  transactionType: mysqlEnum("transactionType", ["credit", "debit", "refund", "offer"]).notNull(),
+  amountMinor: int("amountMinor").notNull(),
+  reference: varchar("reference", { length: 128 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const supportTickets = mysqlTable("supportTickets", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  orderId: int("orderId"),
+  ticketType: mysqlEnum("ticketType", ["order", "payment", "delivery", "product", "account"]).notNull(),
+  status: mysqlEnum("status", ["open", "in_progress", "resolved", "closed"]).notNull().default("open"),
+  subject: varchar("subject", { length: 255 }).notNull(),
+  detail: text("detail"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});

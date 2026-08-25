@@ -22,6 +22,20 @@
       "when": 1787652715544,
       "tag": "0002_magenta_captain_universe",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1787654133181,
+      "tag": "0003_panoramic_joseph",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1787654630013,
+      "tag": "0004_natural_vector",
+      "breakpoints": true
     }
   ]
 }

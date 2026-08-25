@@ -15,3 +15,15 @@
 - [x] Wire manufacturer and retailer workspaces to persisted inventory, orders, payments, and deliveries rather than demand-only indicators.
 - [x] Replace the illustrative order-status screen with a real persisted-order lookup experience.
 - [x] Verify desktop and mobile layouts, then save a delivery checkpoint.
+- [x] Add four-way role selection and post-login routing for manufacturer, retailer, customer, and admin modules.
+- [x] Expand the shared platform model to cover companies, stores, catalog, SKUs, procurement, POS, offers, loyalty, finance, delivery, notifications, and analytics.
+- [x] Build a desktop-first retailer operating system with retail dashboard, POS, inventory, purchasing, group buying, customer ledger, delivery, and reports.
+- [x] Build a distinct enterprise manufacturer module for product/SKU, retailer network, B2B orders, production, warehouses, pricing, promotions, and demand intelligence.
+- [x] Upgrade the customer module with local store discovery, coupons, loyalty, order tracking, wallet, and support flows.
+- [x] Build an admin operations module for platform oversight, approvals, disputes, financial controls, and analytics.
+- [x] Validate all role-specific modules, navigation, sample workflows, and responsive behavior against the supplied specification.
+- [x] Add shared platform records for POS, analytics, customer wallet, support, and role-linked sign-in profiles.
+- [x] Build dedicated retailer delivery and report views, plus manufacturer product/SKU, warehouse, pricing, and promotion views.
+- [x] Surface customer loyalty, wallet, and support journeys without fabricating customer reviews or ratings.
+- [x] Expand admin operations with concrete dispute, settlement, control, and analytics queues.
+- [x] Validate the upgraded four-role LOKLI prototype on desktop and mobile, run tests, and save the delivery checkpoint.

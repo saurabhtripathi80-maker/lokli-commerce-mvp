@@ -4,20 +4,31 @@ import { Route, Switch } from "wouter";
 import { CartDrawer } from "./components/CartDrawer";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import AdminHub from "./pages/AdminHub";
+import AdminControls from "./pages/AdminControls";
+import CustomerBenefits from "./pages/CustomerBenefits";
+import CustomerHome from "./pages/CustomerHome";
 import Home from "./pages/Home";
+import ManufacturerHub from "./pages/ManufacturerHub";
 import NotFound from "./pages/NotFound";
 import OrderStatus from "./pages/OrderStatus";
 import ProductDetail from "./pages/ProductDetail";
+import RetailerHub from "./pages/RetailerHub";
+import RoleSelect from "./pages/RoleSelect";
 import Shop from "./pages/Shop";
-import Workspace from "./pages/Workspace";
 
 function Router() {
   return <Switch>
     <Route path="/" component={Home} />
+    <Route path="/access" component={RoleSelect} />
+    <Route path="/manufacturer" component={ManufacturerHub} />
+    <Route path="/retailer" component={RetailerHub} />
+    <Route path="/customer" component={CustomerHome} />
+    <Route path="/admin" component={AdminHub} />
+    <Route path="/admin/controls" component={AdminControls} />
     <Route path="/shop" component={Shop} />
+    <Route path="/customer/benefits" component={CustomerBenefits} />
     <Route path="/shop/:handle" component={ProductDetail} />
-    <Route path="/manufacturer"><Workspace role="manufacturer" /></Route>
-    <Route path="/retailer"><Workspace role="retailer" /></Route>
     <Route path="/order-status" component={OrderStatus} />
     <Route path="/404" component={NotFound} />
     <Route component={NotFound} />
