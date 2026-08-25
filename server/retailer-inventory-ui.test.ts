@@ -54,8 +54,22 @@ describe("retailer inventory controls", () => {
     const search = screen.getByPlaceholderText("Search product, SKU, barcode…");
     await user.type(search, "SKU-1043");
 
-    expect(screen.getByText("Surf Excel Matic")).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Surf Excel Matic/ })).toBeTruthy();
     expect(screen.queryByText("2-Minute Noodles")).toBeNull();
+  });
+
+  it("shows POS autocomplete matches and selects one with the keyboard", async () => {
+    const user = userEvent.setup();
+    render(createElement(PosSearchHarness));
+
+    const search = screen.getByPlaceholderText("Search product, SKU, barcode…");
+    await user.type(search, "SKU-1043");
+
+    expect(screen.getByRole("listbox", { name: "Matching items" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Surf Excel Matic/ })).toBeTruthy();
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    expect((search as HTMLInputElement).value).toBe("Surf Excel Matic");
   });
 
   it("updates a sample reorder point inline and refreshes the alert", async () => {

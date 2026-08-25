@@ -88,4 +88,9 @@
 - [x] Ensure the retailer Inventory module provides item search by product name or SKU.
 - [x] Ensure the retailer POS module provides item search by product name, SKU, or barcode.
 - [x] Test both search flows, verify desktop/mobile layouts, and publish the update.
-- [ ] Save a checkpoint covering the verified Inventory and POS item-search update.
+- [x] Save a checkpoint covering the verified Inventory and POS item-search update.
+
+- [x] Add a live POS autocomplete dropdown that shows matching sample items as the user types.
+- [x] Support keyboard navigation and selection while preserving quick-add behavior.
+- [x] Test autocomplete interactions, verify desktop/mobile layouts, and publish the update.
+- [ ] Save a checkpoint covering the verified POS autocomplete dropdown and keyboard-selection update.
