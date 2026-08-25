@@ -51,8 +51,12 @@
 - [x] Upgrade product discovery, product detail, and customer navigation for rapid-commerce behavior while preserving Shopify checkout.
 - [x] Test and verify the enhanced customer module on desktop and mobile, then save a delivery checkpoint.
 
-- [ ] Add Inventory, POS, Reorder, and Promotion Studio destinations to the retailer hamburger menu.
-- [ ] Build a retailer inventory view with low-stock alerts and quick-reorder actions.
-- [ ] Build a retailer POS view for in-store transactions that sync with the shared LOKLI ledger.
-- [ ] Build a Promotion Studio for retailers to create offers, discounts, store credit, and festival campaigns.
-- [ ] Verify the new retailer operations on desktop and mobile, then save a delivery checkpoint.
+- [x] Add Inventory, POS, Reorder, and Promotion Studio destinations to the retailer hamburger menu.
+- [x] Build a retailer inventory view with low-stock alerts and quick-reorder actions.
+- [x] Build a retailer POS view for in-store transactions that sync with the shared LOKLI ledger.
+- [x] Build a Promotion Studio for retailers to create offers, discounts, store credit, and festival campaigns.
+- [x] Verify the new retailer operations on desktop and mobile, then save a delivery checkpoint.
+
+- [x] Add a persisted retailer POS transaction flow that records completed bills to the shared LOKLI ledger/backend and cover it with tests.
+- [x] Persist Promotion Studio drafts for offers, discounts, retailer credit, and festival campaigns, and show a reviewable created-campaign list.
+- [x] Resolve the lingering getPaymentMetrics runtime export error, re-verify retailer routes on desktop/mobile, and save a new delivery checkpoint.

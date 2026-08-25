@@ -7,7 +7,7 @@ import { LokliMark } from "./LokliMark";
 const labels: Record<PlatformRole, string> = { manufacturer: "Brand console", retailer: "Store OS", customer: "Customer app", admin: "Admin operations" };
 export const platformMenus: Record<PlatformRole, { href: string; label: string }[]> = {
   manufacturer: [{ href: "/manufacturer", label: "Command center" }, { href: "/manufacturer/ai-forecasts", label: "AI forecasts" }, { href: "/customer", label: "Customer marketplace" }],
-  retailer: [{ href: "/retailer", label: "Retail workspace" }, { href: "/customer", label: "Customer marketplace" }],
+  retailer: [{ href: "/retailer", label: "Retail workspace" }, { href: "/retailer/inventory", label: "Inventory & low stock" }, { href: "/retailer/pos", label: "POS / Billing" }, { href: "/retailer/reorder", label: "Reorder desk" }, { href: "/retailer/promotions", label: "Promotion Studio" }, { href: "/customer", label: "Customer marketplace" }],
   customer: [{ href: "/customer", label: "Marketplace home" }, { href: "/shop", label: "Browse essentials" }, { href: "/customer/benefits", label: "Wallet & help" }, { href: "/order-status", label: "Track an order" }],
   admin: [{ href: "/admin", label: "Admin overview" }, { href: "/admin/controls", label: "Operations queues" }, { href: "/customer", label: "Customer marketplace" }],
 };

@@ -210,7 +210,7 @@ export const retailOffers = mysqlTable("retailOffers", {
   id: int("id").autoincrement().primaryKey(),
   companyId: int("companyId").notNull(),
   title: varchar("title", { length: 255 }).notNull(),
-  offerType: mysqlEnum("offerType", ["percentage", "fixed", "bulk", "group_buying", "coupon", "loyalty"]).notNull(),
+  offerType: mysqlEnum("offerType", ["percentage", "fixed", "bulk", "group_buying", "coupon", "loyalty", "store_credit", "festival"]).notNull(),
   productHandle: varchar("productHandle", { length: 128 }),
   discountValue: int("discountValue").notNull().default(0),
   minQuantity: int("minQuantity").notNull().default(1),

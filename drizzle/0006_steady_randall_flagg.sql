@@ -1,0 +1,1 @@
+ALTER TABLE `retailOffers` MODIFY COLUMN `offerType` enum('percentage','fixed','bulk','group_buying','coupon','loyalty','store_credit','festival') NOT NULL;

@@ -1,7 +1,8 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, deliveryEvents, demandEvents, InsertUser, inventorySignals, paymentEvents, users } from "../drizzle/schema";
+import { commerceOrders, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, posSessions, posTransactions, retailOffers, users } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { nanoid } from "nanoid";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -254,4 +255,95 @@ export async function getOrderByReference(orderReference: string) {
     .limit(1);
 
   return result[0];
+}
+
+export type RetailerPosSaleInput = {
+  storeId: number;
+  cashierUserId: number;
+  customerId?: number;
+  paymentMethod: "cash" | "upi" | "card" | "credit" | "split";
+  lines: { productHandle: string; quantity: number; unitPriceMinor: number }[];
+  discountMinor?: number;
+  taxMinor?: number;
+};
+
+export async function createRetailerPosSale(input: RetailerPosSaleInput) {
+  const db = await getDb();
+  if (!db) return { orderReference: `POS-${nanoid(8).toUpperCase()}`, transactionId: 0, persisted: false };
+  if (input.lines.length === 0) throw new Error("At least one POS line is required");
+
+  const subtotalMinor = input.lines.reduce((total, line) => total + line.quantity * line.unitPriceMinor, 0);
+  const discountMinor = input.discountMinor ?? 0;
+  const taxMinor = input.taxMinor ?? Math.round((subtotalMinor - discountMinor) * 0.05);
+  const totalMinor = Math.max(0, subtotalMinor - discountMinor + taxMinor);
+  const orderReference = `POS-${nanoid(8).toUpperCase()}`;
+  const quantity = input.lines.reduce((total, line) => total + line.quantity, 0);
+  const productHandle = input.lines[0]?.productHandle ?? "retailer-pos-basket";
+
+  return db.transaction(async tx => {
+    const [session] = await tx.insert(posSessions).values({
+      storeId: input.storeId,
+      cashierUserId: input.cashierUserId,
+      terminalName: "Counter 02",
+      openingFloatMinor: 0,
+      closingTotalMinor: 0,
+    }).$returningId();
+    const [order] = await tx.insert(commerceOrders).values({
+      orderReference,
+      productHandle,
+      quantity,
+      amountMinor: totalMinor,
+      currencyCode: "INR",
+      orderStatus: "delivered",
+      paymentStatus: "paid",
+      deliveryStatus: "delivered",
+    }).$returningId();
+    const [transaction] = await tx.insert(posTransactions).values({
+      sessionId: session.id,
+      orderId: order.id,
+      customerId: input.customerId,
+      paymentMethod: input.paymentMethod,
+      subtotalMinor,
+      discountMinor,
+      taxMinor,
+      totalMinor,
+    }).$returningId();
+    await tx.insert(paymentEvents).values({ orderId: order.id, status: "paid", amountMinor: totalMinor, currencyCode: "INR" });
+    await tx.insert(ledgerEntries).values({ storeId: input.storeId, customerId: input.customerId, entryType: "customer_payment", amountMinor: totalMinor, status: "settled" });
+    return { orderReference, transactionId: transaction.id, persisted: true };
+  });
+}
+
+export async function createRetailerOffer(input: {
+  companyId: number;
+  title: string;
+  offerType: "percentage" | "fixed" | "store_credit" | "festival";
+  discountValue: number;
+  productHandle?: string;
+}) {
+  const db = await getDb();
+  if (!db) return { id: 0, status: "draft" as const, persisted: false };
+  const [offer] = await db.insert(retailOffers).values({
+    companyId: input.companyId,
+    title: input.title,
+    offerType: input.offerType,
+    productHandle: input.productHandle,
+    discountValue: input.discountValue,
+    minQuantity: 1,
+    status: "draft",
+  }).$returningId();
+  return { id: offer.id, status: "draft" as const, persisted: true };
+}
+
+export async function listRetailerOffers(companyId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    id: retailOffers.id,
+    title: retailOffers.title,
+    offerType: retailOffers.offerType,
+    discountValue: retailOffers.discountValue,
+    status: retailOffers.status,
+    createdAt: retailOffers.createdAt,
+  }).from(retailOffers).where(eq(retailOffers.companyId, companyId)).orderBy(desc(retailOffers.createdAt)).limit(20);
 }
