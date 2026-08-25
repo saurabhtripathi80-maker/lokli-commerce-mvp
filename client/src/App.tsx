@@ -2,6 +2,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Route, Switch } from "wouter";
 import { CartDrawer } from "./components/CartDrawer";
+import { AiForecastsPage } from "./components/NetworkCommandView";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import AdminHub from "./pages/AdminHub";
@@ -21,6 +22,7 @@ function Router() {
   return <Switch>
     <Route path="/" component={Home} />
     <Route path="/access" component={RoleSelect} />
+    <Route path="/manufacturer/ai-forecasts" component={AiForecastsPage} />
     <Route path="/manufacturer" component={ManufacturerHub} />
     <Route path="/retailer" component={RetailerHub} />
     <Route path="/customer" component={CustomerHome} />

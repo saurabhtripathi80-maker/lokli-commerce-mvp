@@ -313,3 +313,48 @@ export const supportTickets = mysqlTable("supportTickets", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
+
+export const operationsNodes = mysqlTable("operationsNodes", {
+  id: int("id").autoincrement().primaryKey(),
+  companyId: int("companyId").notNull(),
+  nodeType: mysqlEnum("nodeType", ["manufacturing", "distribution", "retail", "crossdock"]).notNull(),
+  nodeName: varchar("nodeName", { length: 128 }).notNull(),
+  healthStatus: mysqlEnum("healthStatus", ["optimal", "peak", "critical", "offline"]).notNull().default("optimal"),
+  capacityPercent: int("capacityPercent").notNull().default(0),
+  lastSyncAt: timestamp("lastSyncAt").defaultNow().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const smartDispatches = mysqlTable("smartDispatches", {
+  id: int("id").autoincrement().primaryKey(),
+  originNodeId: int("originNodeId").notNull(),
+  destinationNodeId: int("destinationNodeId").notNull(),
+  orderId: int("orderId"),
+  dispatchStatus: mysqlEnum("dispatchStatus", ["planned", "loading", "transit", "arrived", "exception"]).notNull().default("planned"),
+  etaMinutes: int("etaMinutes"),
+  driverName: varchar("driverName", { length: 128 }),
+  vehicleRef: varchar("vehicleRef", { length: 64 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const qualityLabTests = mysqlTable("qualityLabTests", {
+  id: int("id").autoincrement().primaryKey(),
+  skuId: int("skuId").notNull(),
+  batchRef: varchar("batchRef", { length: 64 }).notNull(),
+  testType: varchar("testType", { length: 128 }).notNull(),
+  result: mysqlEnum("result", ["pending", "pass", "fail", "review"]).notNull().default("pending"),
+  inspectorId: int("inspectorId"),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const aiForecasts = mysqlTable("aiForecasts", {
+  id: int("id").autoincrement().primaryKey(),
+  skuId: int("skuId").notNull(),
+  nodeId: int("nodeId").notNull(),
+  forecastPeriod: varchar("forecastPeriod", { length: 64 }).notNull(),
+  predictedDemand: int("predictedDemand").notNull(),
+  confidenceScore: int("confidenceScore").notNull(),
+  factors: text("factors"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});

@@ -27,3 +27,11 @@
 - [x] Surface customer loyalty, wallet, and support journeys without fabricating customer reviews or ratings.
 - [x] Expand admin operations with concrete dispute, settlement, control, and analytics queues.
 - [x] Validate the upgraded four-role LOKLI prototype on desktop and mobile, run tests, and save the delivery checkpoint.
+
+- [x] Analyze the provided Medo project and document reusable UI, navigation, and workflow patterns.
+- [x] Map selected Medo features to LOKLI roles without duplicating or weakening existing commerce flows.
+- [x] Implement the selected Medo-informed LOKLI features and shared interactions.
+- [x] Add tests and verify desktop/mobile behavior for the integrated Medo-informed experience.
+- [x] Save and deliver a new checkpoint for the Medo-informed LOKLI upgrade.
+- [x] Add Medo-informed operations records for node health, smart dispatch, quality/lab status, and AI forecast snapshots.
+- [x] Expose a direct LOKLI AI Forecasts command-center route and navigation for supply-chain visibility.
