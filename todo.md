@@ -98,4 +98,13 @@
 - [x] Allow search-added items to be adjusted directly in the POS cart with plus/minus controls.
 - [x] Keep cart quantities and bill totals synchronized when quantities change, removing items at zero.
 - [x] Test search-to-cart quantity interactions, verify desktop/mobile layouts, and publish the update.
-- [ ] Save a checkpoint covering POS cart quantity controls and synchronized total/removal behavior.
+- [x] Save a checkpoint covering POS cart quantity controls and synchronized total/removal behavior.
+
+- [x] Add a Complete Sale action to process the current POS transaction.
+- [x] Deduct sold quantities from shared sample inventory and clear the completed cart.
+- [x] Test sale processing and inventory synchronization, verify desktop/mobile layouts, and publish the update.
+- [x] Apply cart clearing and inventory deduction only after Complete Sale succeeds, with error-safe behavior.
+- [x] Add an active interaction test verifying successful sale completion clears the cart and reduces inventory.
+- [x] Verify post-sale synchronization visually and save the Complete Sale checkpoint.
+- [x] Save a checkpoint covering the success-gated Complete Sale flow.
+- [x] Verify the post-sale visual state shows a cleared cart and reduced inventory values.

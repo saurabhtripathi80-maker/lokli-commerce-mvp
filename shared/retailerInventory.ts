@@ -24,6 +24,10 @@ export function searchRetailItems<T extends { name: string; brand: string; id: s
   return rows.filter((row, index) => [row.name, row.brand, row.id, ...getIdentifiers(row, index)].some(value => value.toLowerCase().includes(normalizedSearch)));
 }
 
+export function applyInventorySale<T extends { id: string; current: number }>(rows: T[], soldQuantities: Record<string, number>): T[] {
+  return rows.map(row => ({ ...row, current: Math.max(0, row.current - Math.max(0, soldQuantities[row.id] ?? 0)) }));
+}
+
 export function validateReorderPoint(value: string | number): string | null {
   const numericValue = Number(value);
   if (!Number.isInteger(numericValue) || numericValue < 0) {

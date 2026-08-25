@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterLowStockRows, getInventoryStatus, isBelowReorderPoint, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
+import { applyInventorySale, filterLowStockRows, getInventoryStatus, isBelowReorderPoint, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
 
 describe("retailer add inventory", () => {
   it("marks stock at or below the reorder point as low stock", () => {
@@ -30,6 +30,12 @@ describe("retailer add inventory", () => {
     const rows = [{ stock: "In stock" as const, name: "A" }, { stock: "Low stock" as const, name: "B" }];
     expect(filterLowStockRows(rows, true).map(row => row.name)).toEqual(["B"]);
     expect(filterLowStockRows(rows, false)).toHaveLength(2);
+  });
+
+  it("deducts sold quantities from sample inventory and clamps at zero", () => {
+    const rows = [{ id: "maggi-70g", current: 6, name: "2-Minute Noodles" }, { id: "tata-salt-1kg", current: 20, name: "Tata Salt" }];
+    expect(applyInventorySale(rows, { "maggi-70g": 2, "tata-salt-1kg": 4 })).toEqual([{ id: "maggi-70g", current: 4, name: "2-Minute Noodles" }, { id: "tata-salt-1kg", current: 16, name: "Tata Salt" }]);
+    expect(applyInventorySale(rows, { "maggi-70g": 99 })[0].current).toBe(0);
   });
 
   it("accepts whole-number reorder points and rejects invalid values", () => {

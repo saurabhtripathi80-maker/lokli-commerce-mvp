@@ -3,11 +3,30 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { createElement, useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { InventoryView, POSView } from "@/pages/RetailerHub";
+import RetailerHub, { InventoryView, POSView } from "@/pages/RetailerHub";
 import { demoProducts } from "@/data/demoCatalog";
 import { searchRetailItems } from "@shared/retailerInventory";
 
 const toastSuccess = vi.hoisted(() => vi.fn());
+const saleMutate = vi.hoisted(() => vi.fn());
+vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => null }));
+
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    retailer: {
+      completePosSale: {
+        useMutation: (options: { onSuccess?: (result: { persisted: boolean; orderReference?: string }) => void; onError?: (error: Error) => void }) => ({
+          mutate: (input: unknown, callbacks?: { onSuccess?: () => void }) => {
+            saleMutate(input);
+            options.onSuccess?.({ persisted: false });
+            callbacks?.onSuccess?.();
+          },
+        }),
+      },
+    },
+  },
+}));
+
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: toastSuccess }),
 }));
@@ -98,6 +117,32 @@ describe("retailer inventory controls", () => {
 
     await user.click(screen.getByRole("button", { name: "Decrease Surf Excel Matic quantity" }));
     expect(screen.getByText("₹366")).toBeTruthy();
+  });
+
+  it("fires Complete Sale for a populated POS cart", async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    render(createElement(POSView, { search: "", setSearch: () => undefined, filtered: demoProducts, cart: [{ product: demoProducts[0], quantity: 2 }], total: demoProducts[0].price * 2, changeQty: () => undefined, onComplete }));
+
+    await user.click(screen.getByRole("button", { name: "Complete Sale" }));
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("completes a sale, clears the cart, and deducts sample inventory", async () => {
+    const user = userEvent.setup();
+    saleMutate.mockClear();
+    render(createElement(RetailerHub, { initialView: "POS / Billing", params: {} }));
+
+    await user.click(screen.getByRole("button", { name: "Complete Sale" }));
+    expect(saleMutate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Decrease 2-Minute Noodles quantity" })).toBeNull();
+
+    const inventoryButton = screen.getAllByRole("button", { name: "Inventory" })[0];
+    await user.click(inventoryButton);
+    const noodlesRow = screen.getByText("2-Minute Noodles").closest("tr");
+    const saltRow = screen.getByText("Tata Salt").closest("tr");
+    expect(noodlesRow?.textContent).toContain("26");
+    expect(saltRow?.textContent).toContain("33");
   });
 
   it("updates a sample reorder point inline and refreshes the alert", async () => {
