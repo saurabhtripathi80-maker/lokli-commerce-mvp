@@ -83,4 +83,9 @@
 - [x] Add a search bar above the inventory list that filters by product name or SKU.
 - [x] Confirm successful inline reorder-point updates with a toast notification.
 - [x] Test search and toast behavior, verify desktop/mobile layouts, and publish the update.
-- [ ] Save a checkpoint covering the inventory search bar and successful reorder-update toast enhancement.
+- [x] Save a checkpoint covering the inventory search bar and successful reorder-update toast enhancement.
+
+- [x] Ensure the retailer Inventory module provides item search by product name or SKU.
+- [x] Ensure the retailer POS module provides item search by product name, SKU, or barcode.
+- [x] Test both search flows, verify desktop/mobile layouts, and publish the update.
+- [ ] Save a checkpoint covering the verified Inventory and POS item-search update.

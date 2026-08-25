@@ -1,9 +1,11 @@
 /** @vitest-environment jsdom */
 import { cleanup, render, screen } from "@testing-library/react";
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { InventoryView } from "@/pages/RetailerHub";
+import { InventoryView, POSView } from "@/pages/RetailerHub";
+import { demoProducts } from "@/data/demoCatalog";
+import { searchRetailItems } from "@shared/retailerInventory";
 
 const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({
@@ -11,6 +13,12 @@ vi.mock("sonner", () => ({
 }));
 
 afterEach(() => cleanup());
+
+function PosSearchHarness() {
+  const [search, setSearch] = useState("");
+  const filtered = searchRetailItems(demoProducts, search, (_, index) => [`SKU-${String(1040 + index)}`, `890100000${String(index + 1).padStart(3, "0")}`]);
+  return createElement(POSView, { search, setSearch, filtered, cart: [], total: 0, changeQty: () => undefined, onComplete: () => undefined });
+}
 
 describe("retailer inventory controls", () => {
   it("filters the sample inventory to low-stock rows", async () => {
@@ -35,6 +43,17 @@ describe("retailer inventory controls", () => {
     await user.type(search, "SKU-1043");
 
     expect(screen.getByText("Showing 1 of 8 inventory items")).toBeTruthy();
+    expect(screen.getByText("Surf Excel Matic")).toBeTruthy();
+    expect(screen.queryByText("2-Minute Noodles")).toBeNull();
+  });
+
+  it("searches POS items by sample SKU and product name", async () => {
+    const user = userEvent.setup();
+    render(createElement(PosSearchHarness));
+
+    const search = screen.getByPlaceholderText("Search product, SKU, barcode…");
+    await user.type(search, "SKU-1043");
+
     expect(screen.getByText("Surf Excel Matic")).toBeTruthy();
     expect(screen.queryByText("2-Minute Noodles")).toBeNull();
   });

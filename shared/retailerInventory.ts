@@ -18,6 +18,12 @@ export function searchInventoryRows<T extends { name: string; sku: string }>(row
   return rows.filter(row => row.name.toLowerCase().includes(normalizedSearch) || row.sku.toLowerCase().includes(normalizedSearch));
 }
 
+export function searchRetailItems<T extends { name: string; brand: string; id: string }>(rows: T[], search: string, getIdentifiers: (row: T, index: number) => string[] = () => []): T[] {
+  const normalizedSearch = search.trim().toLowerCase();
+  if (!normalizedSearch) return rows;
+  return rows.filter((row, index) => [row.name, row.brand, row.id, ...getIdentifiers(row, index)].some(value => value.toLowerCase().includes(normalizedSearch)));
+}
+
 export function validateReorderPoint(value: string | number): string | null {
   const numericValue = Number(value);
   if (!Number.isInteger(numericValue) || numericValue < 0) {
