@@ -121,17 +121,17 @@
 - [x] Add tests, verify desktop/mobile history layouts, and publish the update.
 - [x] Save and publish a checkpoint covering transaction history, direct refund actions, and responsive verification.
 
-- [ ] Add date-range filtering to persisted transaction history and keep the summary scoped to the selected range.
-- [ ] Add CSV export for the currently filtered transaction history.
-- [ ] Add a daily sales summary with revenue, transaction count, and top-selling items.
-- [ ] Add original receipt view, print, and email actions to completed transaction rows.
-- [ ] Test analysis and receipt workflows, verify desktop/mobile layouts, and publish the update.
+- [x] Add date-range filtering to persisted transaction history and keep the summary scoped to the selected range.
+- [x] Add CSV export for the currently filtered transaction history.
+- [x] Add a daily sales summary with revenue, transaction count, and top-selling items.
+- [x] Add original receipt view, print, and email actions to completed transaction rows.
+- [x] Test analysis and receipt workflows, verify desktop/mobile layouts, and publish the update.
 
-- [ ] Add date-range filtering to transaction history and scope its metrics to the selected range.
-- [ ] Add CSV export for the currently filtered transaction list.
-- [ ] Add a daily sales summary with revenue, transaction count, and top-selling items.
-- [ ] Add original receipt view, print, and email actions for completed sales.
-- [ ] Test the new analysis and receipt flows, verify desktop/mobile layouts, and publish the update.
+- [x] Add date-range filtering to transaction history and scope its metrics to the selected range.
+- [x] Add CSV export for the currently filtered transaction list.
+- [x] Add a daily sales summary with revenue, transaction count, and top-selling items.
+- [x] Add original receipt view, print, and email actions for completed sales.
+- [x] Test the new analysis and receipt flows, verify desktop/mobile layouts, and publish the update.
 
 - [x] Make the Manufacturer Dashboard interactive with operational cards, alerts, and quick actions.
 - [x] Add product/SKU search, retailer onboarding, production-linked purchase orders, plant inventory, and stage-wise production notifications.
