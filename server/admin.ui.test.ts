@@ -92,6 +92,11 @@ describe("Analytics and Customer map controls", () => {
     expect(screen.getByText("Revenue and user growth.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "90d" }));
     expect(screen.getByRole("img", { name: "User growth chart" })).toBeTruthy();
+    expect((screen.getByLabelText("Analytics start date") as HTMLInputElement).value).toBe("2026-05-28");
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:test", revokeObjectURL: vi.fn() });
+    toastSuccess.mockClear();
+    await user.click(screen.getByRole("button", { name: "Download chart data" }));
+    expect(toastSuccess).toHaveBeenCalledWith("Chart data downloaded.");
   });
 
   it("exposes the Customer map pin control", async () => {
@@ -99,5 +104,11 @@ describe("Analytics and Customer map controls", () => {
     render(createElement(CustomerSettings));
     await user.click(screen.getByRole("button", { name: "Delivery location map" }));
     expect(screen.getByText(/map pin saved/)).toBeTruthy();
+    await user.type(screen.getByLabelText("Search delivery location"), "Golghar");
+    await user.click(screen.getByRole("button", { name: "Search location" }));
+    expect(toastSuccess).toHaveBeenCalledWith("Location found and pin updated.");
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (success: (position: { coords: { longitude: number; latitude: number } }) => void) => success({ coords: { longitude: 83.37, latitude: 26.76 } }) } });
+    await user.click(screen.getByRole("button", { name: "Use Current Location" }));
+    expect(toastSuccess).toHaveBeenCalledWith("Current location pinned.");
   });
 });

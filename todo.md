@@ -219,3 +219,9 @@
 - [x] Add map-based exact-location pinning to Customer saved addresses and persist the selected coordinates.
 - [x] Add interactive revenue and user-growth charts to Admin platform analytics.
 - [x] Add focused tests and verify Manufacturer, Admin, and Customer desktop/mobile journeys before publishing.
+
+- [x] Make the hamburger affordance visible and clear at the intended responsive breakpoints, including a desktop-accessible fallback where requested.
+- [x] Add Admin Analytics custom start/end date controls and downloadable chart data.
+- [x] Add notification badges to Manufacturer hamburger items for pending tasks and unread alerts.
+- [x] Add Customer address map autocomplete search and a Use Current Location action.
+- [x] Add focused tests and verify hamburger, analytics, and address interactions on desktop and mobile before publishing.
