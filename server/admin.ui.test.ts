@@ -38,14 +38,19 @@ describe("Admin control center", () => {
 });
 
 describe("Admin governance and delivery controls", () => {
-  it("filters audit logs by date, user, and action type", async () => {
+  it("filters audit logs, opens a change drawer, and exports visible events", async () => {
     const user = userEvent.setup();
     render(createElement(AdminHub));
     await user.click(screen.getByRole("button", { name: "Policies & audit" }));
-    expect(screen.getByText("Showing 4 of 4 audit events · timestamps in IST")).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText("Audit user filter"), "Retailer");
-    expect(screen.getByText("Showing 1 of 4 audit events · timestamps in IST")).toBeTruthy();
-    expect(screen.getAllByText("Role permission changed").length).toBeGreaterThan(0);
+    expect(screen.getByText("Trace every sensitive change.")).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText("Audit action type"), "Permission");
+    await user.click(screen.getByRole("button", { name: /Role permission changed/ }));
+    expect(screen.getByText("Operations admin → Finance admin")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Close detail" }));
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:test", revokeObjectURL: vi.fn() });
+    toastSuccess.mockClear();
+    await user.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(toastSuccess).toHaveBeenCalledWith("Audit logs exported as CSV.");
   });
 
   it("refreshes delivery status and escalates a delayed SLA", async () => {
@@ -75,5 +80,24 @@ describe("Admin section coverage", () => {
     render(createElement(CustomerSettings));
     await user.click(screen.getByRole("button", { name: "Save preferences" }));
     expect(screen.getByRole("button", { name: "Preferences saved" })).toBeTruthy();
+  });
+});
+
+
+describe("Analytics and Customer map controls", () => {
+  it("switches interactive platform analytics periods and exposes the growth chart", async () => {
+    const user = userEvent.setup();
+    render(createElement(AdminHub));
+    await user.click(screen.getByRole("button", { name: "Platform analytics" }));
+    expect(screen.getByText("Revenue and user growth.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "90d" }));
+    expect(screen.getByRole("img", { name: "User growth chart" })).toBeTruthy();
+  });
+
+  it("exposes the Customer map pin control", async () => {
+    const user = userEvent.setup();
+    render(createElement(CustomerSettings));
+    await user.click(screen.getByRole("button", { name: "Delivery location map" }));
+    expect(screen.getByText(/map pin saved/)).toBeTruthy();
   });
 });

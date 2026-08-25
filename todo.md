@@ -213,3 +213,9 @@
 - [x] Add Admin sections for settlements, disputes, partner approvals, and platform analytics.
 - [x] Make Admin hamburger menu visibility permission-aware by Admin role.
 - [x] Add browser-level coverage for hamburger opening and cross-module navigation, then verify desktop/mobile flows before publishing.
+
+- [x] Add a responsive Manufacturer hamburger menu exposing all Manufacturer workspace features.
+- [x] Add an interactive Admin audit-log detail drawer with highlighted changes and CSV/PDF export actions.
+- [x] Add map-based exact-location pinning to Customer saved addresses and persist the selected coordinates.
+- [x] Add interactive revenue and user-growth charts to Admin platform analytics.
+- [x] Add focused tests and verify Manufacturer, Admin, and Customer desktop/mobile journeys before publishing.
