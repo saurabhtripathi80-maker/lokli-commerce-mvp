@@ -20,6 +20,16 @@ function PosSearchHarness() {
   return createElement(POSView, { search, setSearch, filtered, cart: [], total: 0, changeQty: () => undefined, onComplete: () => undefined });
 }
 
+function PosCartHarness() {
+  const [search, setSearch] = useState("");
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const filtered = searchRetailItems(demoProducts, search, (_, index) => [`SKU-${String(1040 + index)}`, `890100000${String(index + 1).padStart(3, "0")}`]);
+  const cart = demoProducts.filter(product => (quantities[product.id] ?? 0) > 0).map(product => ({ product, quantity: quantities[product.id] }));
+  const total = cart.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
+  const changeQty = (id: string, delta: number) => setQuantities(current => ({ ...current, [id]: Math.max(0, (current[id] ?? 0) + delta) }));
+  return createElement(POSView, { search, setSearch, filtered, cart, total, changeQty, onComplete: () => undefined });
+}
+
 describe("retailer inventory controls", () => {
   it("filters the sample inventory to low-stock rows", async () => {
     const user = userEvent.setup();
@@ -70,6 +80,24 @@ describe("retailer inventory controls", () => {
     await user.keyboard("{ArrowDown}{Enter}");
 
     expect((search as HTMLInputElement).value).toBe("Surf Excel Matic");
+  });
+
+  it("adjusts quantities in the cart after an autocomplete item is added", async () => {
+    const user = userEvent.setup();
+    render(createElement(PosCartHarness));
+
+    const search = screen.getByPlaceholderText("Search product, SKU, barcode…");
+    await user.type(search, "SKU-1043");
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByRole("button", { name: "Increase Surf Excel Matic quantity" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Increase Surf Excel Matic quantity" }));
+
+    expect(screen.getByText("₹733")).toBeTruthy();
+    expect(screen.getByText("2", { selector: "span" })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Decrease Surf Excel Matic quantity" }));
+    expect(screen.getByText("₹366")).toBeTruthy();
   });
 
   it("updates a sample reorder point inline and refreshes the alert", async () => {

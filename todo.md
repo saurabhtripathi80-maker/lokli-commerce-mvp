@@ -93,4 +93,9 @@
 - [x] Add a live POS autocomplete dropdown that shows matching sample items as the user types.
 - [x] Support keyboard navigation and selection while preserving quick-add behavior.
 - [x] Test autocomplete interactions, verify desktop/mobile layouts, and publish the update.
-- [ ] Save a checkpoint covering the verified POS autocomplete dropdown and keyboard-selection update.
+- [x] Save a checkpoint covering the verified POS autocomplete dropdown and keyboard-selection update.
+
+- [x] Allow search-added items to be adjusted directly in the POS cart with plus/minus controls.
+- [x] Keep cart quantities and bill totals synchronized when quantities change, removing items at zero.
+- [x] Test search-to-cart quantity interactions, verify desktop/mobile layouts, and publish the update.
+- [ ] Save a checkpoint covering POS cart quantity controls and synchronized total/removal behavior.
