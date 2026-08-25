@@ -60,3 +60,12 @@
 - [x] Add a persisted retailer POS transaction flow that records completed bills to the shared LOKLI ledger/backend and cover it with tests.
 - [x] Persist Promotion Studio drafts for offers, discounts, retailer credit, and festival campaigns, and show a reviewable created-campaign list.
 - [x] Resolve the lingering getPaymentMetrics runtime export error, re-verify retailer routes on desktop/mobile, and save a new delivery checkpoint.
+
+- [x] Add a visible + Add inventory action to the retailer Inventory section.
+- [x] Implement a responsive inventory item-entry form with validation and local list update.
+- [x] Test and verify the Add inventory flow on desktop and mobile, then checkpoint the update.
+
+- [x] Preserve and render submitted supplier, current stock, reorder point, and purchase values for added inventory rows.
+- [x] Move Add inventory logic into active test coverage and rerun the executed Vitest suite.
+- [x] Capture desktop and mobile verification for the completed Add inventory flow, then save a new checkpoint.
+- [ ] Save a new checkpoint covering the completed Add inventory flow after the verified desktop/mobile review.
