@@ -1,0 +1,48 @@
+/** @vitest-environment jsdom */
+import { cleanup, render, screen } from "@testing-library/react";
+import { createElement } from "react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import ManufacturerHub from "@/pages/ManufacturerHub";
+
+vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => null }));
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
+
+afterEach(() => cleanup());
+
+describe("manufacturer command center", () => {
+  it("navigates through interactive dashboard actions and analytics", async () => {
+    const user = userEvent.setup();
+    render(createElement(ManufacturerHub));
+    expect(screen.getByText("Control the next batch before the shelf is empty.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Open analytics" }));
+    expect(screen.getByText("Demand intelligence that turns into a batch plan.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "AI forecast" }));
+    expect(screen.getByText("Forecast accuracy")).toBeTruthy();
+  });
+
+  it("searches products and supports retailer onboarding", async () => {
+    const user = userEvent.setup();
+    render(createElement(ManufacturerHub));
+    await user.click(screen.getByRole("button", { name: "Products / SKUs" }));
+    const search = screen.getByRole("textbox", { name: "Search products or SKUs" });
+    await user.type(search, "Maggi");
+    expect(screen.getByText("2-Minute Noodles")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Retailers" }));
+    await user.click(screen.getByRole("button", { name: /Add new retailer/i }));
+    await user.type(screen.getByLabelText("Retailer business name"), "Verma Supermart");
+    await user.click(screen.getByRole("button", { name: "Add retailer" }));
+    expect(screen.getByText("Verma Supermart")).toBeTruthy();
+  });
+
+  it("generates a production requirement PO and shows stage notifications", async () => {
+    const user = userEvent.setup();
+    render(createElement(ManufacturerHub));
+    await user.click(screen.getByRole("button", { name: "Purchase Orders" }));
+    expect(screen.getByText("Generate the next production PO.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Create PO draft" }));
+    await user.click(screen.getByRole("button", { name: "Production" }));
+    expect(screen.getByText("Stage-wise notifications")).toBeTruthy();
+    expect(screen.getByText("Notification queued")).toBeTruthy();
+  });
+});

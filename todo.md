@@ -119,4 +119,25 @@
 - [x] Add a persisted retailer transaction history query and page for past POS sales.
 - [x] Show sale details and initiate refunds directly from transaction history rows.
 - [x] Add tests, verify desktop/mobile history layouts, and publish the update.
-- [ ] Save and publish a checkpoint covering transaction history, direct refund actions, and responsive verification.
+- [x] Save and publish a checkpoint covering transaction history, direct refund actions, and responsive verification.
+
+- [ ] Add date-range filtering to persisted transaction history and keep the summary scoped to the selected range.
+- [ ] Add CSV export for the currently filtered transaction history.
+- [ ] Add a daily sales summary with revenue, transaction count, and top-selling items.
+- [ ] Add original receipt view, print, and email actions to completed transaction rows.
+- [ ] Test analysis and receipt workflows, verify desktop/mobile layouts, and publish the update.
+
+- [ ] Add date-range filtering to transaction history and scope its metrics to the selected range.
+- [ ] Add CSV export for the currently filtered transaction list.
+- [ ] Add a daily sales summary with revenue, transaction count, and top-selling items.
+- [ ] Add original receipt view, print, and email actions for completed sales.
+- [ ] Test the new analysis and receipt flows, verify desktop/mobile layouts, and publish the update.
+
+- [x] Make the Manufacturer Dashboard interactive with operational cards, alerts, and quick actions.
+- [x] Add product/SKU search, retailer onboarding, production-linked purchase orders, plant inventory, and stage-wise production notifications.
+- [x] Add C&F/owned warehouse management, distribution activity with live-map-style tracking, and Smart Dispatch inside Distribution.
+- [x] Add SKU price/offer search and editing plus SKU-wise scheme creation; remove Promotions and Global Supply Chain navigation.
+- [x] Add invoice generation/reporting, payment/credit tracking and reminders, and sales reporting with daily/monthly/yearly views and downloads.
+- [x] Merge AI Forecasts and Demand Intelligence into Analytics and refine the analytics experience.
+- [x] Add production quality and lab activity management.
+- [x] Add active tests, verify desktop/mobile Manufacturer flows, and publish the redesign.

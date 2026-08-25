@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement, useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -161,6 +161,29 @@ describe("retailer inventory controls", () => {
     expect(screen.getByRole("button", { name: "Print receipt" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Share receipt" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refund sale" })).toBeTruthy();
+  });
+
+  it("filters sales, exports CSV, and opens original receipt actions", async () => {
+    const user = userEvent.setup();
+    const createObjectURL = vi.fn(() => "blob:lokli-csv");
+    const revokeObjectURL = vi.fn();
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    render(createElement(TransactionsView));
+    expect(screen.getByText("Daily sales revenue")).toBeTruthy();
+    expect(screen.getByText("₹148.05")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2026-08-25" } });
+    expect(screen.getByText("1 of 2 records shown")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(screen.getAllByText("₹53.55").length).toBeGreaterThan(0);
+    await user.click(screen.getAllByRole("button", { name: "View receipt" })[0]);
+    expect(screen.getByText("Original receipt")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Print" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Email" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Print" }));
+    expect(print).toHaveBeenCalled();
+    print.mockRestore();
   });
 
   it("lists past sales and initiates a demo refund from a history row", async () => {
