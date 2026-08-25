@@ -187,3 +187,6 @@
 - [x] Expand retailer Reports with service-wise and feature-wise downloadable report choices and outputs.
 - [x] Expand retailer Analytics with revenue-generation opportunities, marketing recommendations, store analytics, and forecasting views.
 - [x] Add focused tests and verify Delivery, Reports, Analytics, and navigation changes on desktop and mobile before publishing.
+
+- [x] Add a responsive Admin hamburger menu that exposes all Admin sections on mobile while preserving desktop navigation.
+- [x] Add Admin menu interaction tests and verify menu open/close and section navigation on desktop and mobile before publishing.

@@ -16,5 +16,6 @@ describe("LOKLI mobile module navigation", () => {
     expect(platformMenus.manufacturer.some(item => item.href === "/manufacturer/ai-forecasts")).toBe(true);
     expect(platformMenus.customer.some(item => item.href === "/shop")).toBe(true);
     expect(platformMenus.admin.some(item => item.href === "/admin/controls")).toBe(true);
+    expect(platformMenus.admin.map(item => item.href)).toEqual(expect.arrayContaining(["/manufacturer", "/retailer", "/customer"]));
   });
 });
