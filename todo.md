@@ -73,4 +73,9 @@
 - [x] Validate Add Inventory purchase price is a positive number and reject duplicate SKUs.
 - [x] Show a visible low-stock alert on inventory rows when current stock is below the reorder point.
 - [x] Add active tests, verify desktop/mobile behavior, and publish the validated inventory update.
-- [ ] Save a checkpoint covering purchase-price validation, unique-SKU validation, and the low-stock alert update after responsive review.
+- [x] Save a checkpoint covering purchase-price validation, unique-SKU validation, and the low-stock alert update after responsive review.
+
+- [x] Add a sample-data-backed toggle to filter the inventory list to low-stock items only.
+- [x] Add inline reorder-point editing with validation and immediate row/alert updates.
+- [x] Test the filter and inline editing interactions, verify desktop/mobile layouts, and publish the update.
+- [ ] Save a checkpoint covering the tested low-stock filter and inline reorder-point editing update.

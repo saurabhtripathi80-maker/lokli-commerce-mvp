@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getInventoryStatus, isBelowReorderPoint, validateInventoryInput } from "@shared/retailerInventory";
+import { filterLowStockRows, getInventoryStatus, isBelowReorderPoint, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
 
 describe("retailer add inventory", () => {
   it("marks stock at or below the reorder point as low stock", () => {
@@ -24,5 +24,18 @@ describe("retailer add inventory", () => {
   it("rejects duplicate SKUs without regard to case", () => {
     expect(validateInventoryInput({ purchasePrice: "205", sku: "sku-1040", existingSkus: ["SKU-1040"] })).toBe("That SKU already exists in this inventory list.");
     expect(validateInventoryInput({ purchasePrice: "205", sku: "SKU-9001", existingSkus: ["SKU-1040"] })).toBeNull();
+  });
+
+  it("filters sample inventory rows to low-stock rows only", () => {
+    const rows = [{ stock: "In stock" as const, name: "A" }, { stock: "Low stock" as const, name: "B" }];
+    expect(filterLowStockRows(rows, true).map(row => row.name)).toEqual(["B"]);
+    expect(filterLowStockRows(rows, false)).toHaveLength(2);
+  });
+
+  it("accepts whole-number reorder points and rejects invalid values", () => {
+    expect(validateReorderPoint("18")).toBeNull();
+    expect(validateReorderPoint("0")).toBeNull();
+    expect(validateReorderPoint("2.5")).toBe("Reorder point must be a whole number of 0 or more.");
+    expect(validateReorderPoint("-1")).toBe("Reorder point must be a whole number of 0 or more.");
   });
 });

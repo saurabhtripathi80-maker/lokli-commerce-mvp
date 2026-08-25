@@ -8,6 +8,18 @@ export function isBelowReorderPoint(current: number, reorderPoint: number): bool
   return current < reorderPoint;
 }
 
+export function filterLowStockRows<T extends { stock: InventoryStatus }>(rows: T[], lowStockOnly: boolean): T[] {
+  return lowStockOnly ? rows.filter(row => row.stock === "Low stock") : rows;
+}
+
+export function validateReorderPoint(value: string | number): string | null {
+  const numericValue = Number(value);
+  if (!Number.isInteger(numericValue) || numericValue < 0) {
+    return "Reorder point must be a whole number of 0 or more.";
+  }
+  return null;
+}
+
 export function validateInventoryInput({
   purchasePrice,
   sku,
