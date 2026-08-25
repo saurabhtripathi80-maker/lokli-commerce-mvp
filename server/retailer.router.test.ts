@@ -4,13 +4,17 @@ import type { TrpcContext } from "./_core/context";
 const mocks = vi.hoisted(() => ({
   createRetailerOffer: vi.fn(),
   createRetailerPosSale: vi.fn(),
+  listRetailerInventoryBalances: vi.fn(),
   listRetailerOffers: vi.fn(),
+  refundRetailerPosSale: vi.fn(),
 }));
 
 vi.mock("./db", () => ({
   createRetailerOffer: mocks.createRetailerOffer,
   createRetailerPosSale: mocks.createRetailerPosSale,
+  listRetailerInventoryBalances: mocks.listRetailerInventoryBalances,
   listRetailerOffers: mocks.listRetailerOffers,
+  refundRetailerPosSale: mocks.refundRetailerPosSale,
 }));
 
 import { retailerRouter } from "./routers/retailer";
@@ -43,7 +47,7 @@ describe("retailer router", () => {
 
     const result = await retailerRouter.createCaller(ctx).completePosSale({
       paymentMethod: "upi",
-      lines: [{ productHandle: "maggi-70g", quantity: 2, unitPriceMinor: 1200 }],
+      lines: [{ productHandle: "maggi-70g", quantity: 2, unitPriceMinor: 1200, availableQuantityBeforeSale: 6 }],
     });
 
     expect(result).toMatchObject({ orderReference: "POS-ABCD1234", persisted: true });
@@ -51,9 +55,16 @@ describe("retailer router", () => {
       storeId: 1,
       cashierUserId: 1,
       paymentMethod: "upi",
-      lines: [{ productHandle: "maggi-70g", quantity: 2, unitPriceMinor: 1200 }],
+      lines: [{ productHandle: "maggi-70g", quantity: 2, unitPriceMinor: 1200, availableQuantityBeforeSale: 6 }],
       discountMinor: 0,
     });
+  });
+
+  it("maps a persisted refund request for returned POS items", async () => {
+    mocks.refundRetailerPosSale.mockResolvedValue({ transactionId: 8, refundedMinor: 2400, persisted: true });
+    const result = await retailerRouter.createCaller(ctx).refundPosSale({ transactionId: 8, reason: "Customer return", lines: [{ productHandle: "maggi-70g", quantity: 2 }] });
+    expect(result).toEqual({ transactionId: 8, refundedMinor: 2400, persisted: true });
+    expect(mocks.refundRetailerPosSale).toHaveBeenCalledWith({ transactionId: 8, reason: "Customer return", lines: [{ productHandle: "maggi-70g", quantity: 2 }] });
   });
 
   it("returns saved retailer drafts for the review queue", async () => {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createRetailerOffer, createRetailerPosSale, listRetailerOffers } from "../db";
+import { createRetailerOffer, createRetailerPosSale, listRetailerInventoryBalances, listRetailerOffers, refundRetailerPosSale } from "../db";
 import { publicProcedure, router } from "../_core/trpc";
 
 const promotionInput = z.object({
@@ -11,6 +11,7 @@ const promotionInput = z.object({
 });
 
 export const retailerRouter = router({
+  inventoryBalances: publicProcedure.input(z.object({ storeId: z.number().int().positive().default(1) }).optional()).query(({ input }) => listRetailerInventoryBalances(input?.storeId ?? 1)),
   offers: publicProcedure.input(z.object({ companyId: z.number().int().positive().default(1) }).optional()).query(({ input }) => listRetailerOffers(input?.companyId ?? 1)),
   createPromotion: publicProcedure.input(promotionInput).mutation(({ input }) => createRetailerOffer({
     companyId: input.companyId,
@@ -24,8 +25,9 @@ export const retailerRouter = router({
     cashierUserId: z.number().int().positive().default(1),
     customerId: z.number().int().positive().optional(),
     paymentMethod: z.enum(["cash", "upi", "card", "credit", "split"]),
-    lines: z.array(z.object({ productHandle: z.string().min(1).max(128), quantity: z.number().int().positive(), unitPriceMinor: z.number().int().nonnegative() })).min(1),
+    lines: z.array(z.object({ productHandle: z.string().min(1).max(128), quantity: z.number().int().positive(), unitPriceMinor: z.number().int().nonnegative(), availableQuantityBeforeSale: z.number().int().nonnegative().optional() })).min(1),
     discountMinor: z.number().int().nonnegative().default(0),
     taxMinor: z.number().int().nonnegative().optional(),
   })).mutation(({ input }) => createRetailerPosSale(input)),
+  refundPosSale: publicProcedure.input(z.object({ transactionId: z.number().int().positive(), reason: z.string().trim().min(3).max(255), lines: z.array(z.object({ productHandle: z.string().min(1).max(128), quantity: z.number().int().positive() })).min(1) })).mutation(({ input }) => refundRetailerPosSale(input)),
 });

@@ -1,6 +1,6 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, posSessions, posTransactions, retailOffers, users } from "../drizzle/schema";
+import { commerceOrders, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, posRefunds, posSessions, posTransactionLines, posTransactions, retailerInventoryBalances, retailOffers, users } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -262,14 +262,27 @@ export type RetailerPosSaleInput = {
   cashierUserId: number;
   customerId?: number;
   paymentMethod: "cash" | "upi" | "card" | "credit" | "split";
-  lines: { productHandle: string; quantity: number; unitPriceMinor: number }[];
+  lines: { productHandle: string; quantity: number; unitPriceMinor: number; availableQuantityBeforeSale?: number }[];
   discountMinor?: number;
   taxMinor?: number;
 };
 
+export async function listRetailerInventoryBalances(storeId = 1) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({ productHandle: retailerInventoryBalances.productHandle, availableQuantity: retailerInventoryBalances.availableQuantity, reorderPoint: retailerInventoryBalances.reorderPoint, updatedAt: retailerInventoryBalances.updatedAt }).from(retailerInventoryBalances).where(eq(retailerInventoryBalances.storeId, storeId));
+}
+
 export async function createRetailerPosSale(input: RetailerPosSaleInput) {
   const db = await getDb();
-  if (!db) return { orderReference: `POS-${nanoid(8).toUpperCase()}`, transactionId: 0, persisted: false };
+  if (!db) {
+    const subtotalMinor = input.lines.reduce((total, line) => total + line.quantity * line.unitPriceMinor, 0);
+    const discountMinor = input.discountMinor ?? 0;
+    const taxMinor = input.taxMinor ?? Math.round((subtotalMinor - discountMinor) * 0.05);
+    const totalMinor = Math.max(0, subtotalMinor - discountMinor + taxMinor);
+    const orderReference = `POS-${nanoid(8).toUpperCase()}`;
+    return { orderReference, transactionId: 0, persisted: false, receipt: { orderReference, transactionId: 0, paymentMethod: input.paymentMethod, subtotalMinor, taxMinor, totalMinor, lines: input.lines.map(line => ({ productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor })) } };
+  }
   if (input.lines.length === 0) throw new Error("At least one POS line is required");
 
   const subtotalMinor = input.lines.reduce((total, line) => total + line.quantity * line.unitPriceMinor, 0);
@@ -308,9 +321,42 @@ export async function createRetailerPosSale(input: RetailerPosSaleInput) {
       taxMinor,
       totalMinor,
     }).$returningId();
+    for (const line of input.lines) {
+      await tx.insert(posTransactionLines).values({ transactionId: transaction.id, productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor });
+      const initialAvailable = Math.max(0, (line.availableQuantityBeforeSale ?? 0) - line.quantity);
+      await tx.insert(retailerInventoryBalances).values({ storeId: input.storeId, productHandle: line.productHandle, availableQuantity: initialAvailable }).onDuplicateKeyUpdate({
+        set: { availableQuantity: sql`GREATEST(0, ${retailerInventoryBalances.availableQuantity} - ${line.quantity})` },
+      });
+    }
     await tx.insert(paymentEvents).values({ orderId: order.id, status: "paid", amountMinor: totalMinor, currencyCode: "INR" });
     await tx.insert(ledgerEntries).values({ storeId: input.storeId, customerId: input.customerId, entryType: "customer_payment", amountMinor: totalMinor, status: "settled" });
-    return { orderReference, transactionId: transaction.id, persisted: true };
+    return { orderReference, transactionId: transaction.id, persisted: true, receipt: { orderReference, transactionId: transaction.id, paymentMethod: input.paymentMethod, subtotalMinor, taxMinor, totalMinor, lines: input.lines.map(line => ({ productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor })) } };
+  });
+}
+
+export async function refundRetailerPosSale(input: { transactionId: number; reason: string; lines: { productHandle: string; quantity: number }[] }) {
+  const db = await getDb();
+  if (!db) return { persisted: false, transactionId: input.transactionId, refundedMinor: 0 };
+  if (input.lines.length === 0) throw new Error("At least one refund line is required");
+  return db.transaction(async tx => {
+    const [transaction] = await tx.select({ orderId: posTransactions.orderId, storeId: posSessions.storeId }).from(posTransactions).innerJoin(posSessions, eq(posTransactions.sessionId, posSessions.id)).where(eq(posTransactions.id, input.transactionId)).limit(1);
+    if (!transaction) throw new Error("POS transaction not found");
+    let refundedMinor = 0;
+    for (const line of input.lines) {
+      const [storedLine] = await tx.select({ id: posTransactionLines.id, quantity: posTransactionLines.quantity, refundedQuantity: posTransactionLines.refundedQuantity, unitPriceMinor: posTransactionLines.unitPriceMinor }).from(posTransactionLines).where(and(eq(posTransactionLines.transactionId, input.transactionId), eq(posTransactionLines.productHandle, line.productHandle))).limit(1);
+      if (!storedLine) throw new Error(`Refund line not found for ${line.productHandle}`);
+      const refundable = Math.max(0, storedLine.quantity - storedLine.refundedQuantity);
+      if (line.quantity <= 0 || line.quantity > refundable) throw new Error(`Refund quantity exceeds the remaining quantity for ${line.productHandle}`);
+      await tx.update(posTransactionLines).set({ refundedQuantity: storedLine.refundedQuantity + line.quantity }).where(eq(posTransactionLines.id, storedLine.id));
+      await tx.update(retailerInventoryBalances).set({ availableQuantity: sql`${retailerInventoryBalances.availableQuantity} + ${line.quantity}` }).where(and(eq(retailerInventoryBalances.storeId, transaction.storeId), eq(retailerInventoryBalances.productHandle, line.productHandle)));
+      refundedMinor += line.quantity * storedLine.unitPriceMinor;
+    }
+    await tx.insert(posRefunds).values({ transactionId: input.transactionId, orderId: transaction.orderId, status: "completed", reason: input.reason, amountMinor: refundedMinor });
+    if (transaction.orderId) {
+      await tx.update(commerceOrders).set({ paymentStatus: "refunded", orderStatus: "cancelled" }).where(eq(commerceOrders.id, transaction.orderId));
+      await tx.insert(paymentEvents).values({ orderId: transaction.orderId, status: "refunded", amountMinor: refundedMinor, currencyCode: "INR" });
+    }
+    return { persisted: true, transactionId: input.transactionId, refundedMinor };
   });
 }
 

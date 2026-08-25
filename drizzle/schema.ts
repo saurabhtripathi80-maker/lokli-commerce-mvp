@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -271,6 +271,34 @@ export const posTransactions = mysqlTable("posTransactions", {
   discountMinor: int("discountMinor").notNull().default(0),
   taxMinor: int("taxMinor").notNull().default(0),
   totalMinor: int("totalMinor").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const posTransactionLines = mysqlTable("posTransactionLines", {
+  id: int("id").autoincrement().primaryKey(),
+  transactionId: int("transactionId").notNull(),
+  productHandle: varchar("productHandle", { length: 128 }).notNull(),
+  quantity: int("quantity").notNull(),
+  refundedQuantity: int("refundedQuantity").notNull().default(0),
+  unitPriceMinor: int("unitPriceMinor").notNull(),
+});
+
+export const retailerInventoryBalances = mysqlTable("retailerInventoryBalances", {
+  id: int("id").autoincrement().primaryKey(),
+  storeId: int("storeId").notNull(),
+  productHandle: varchar("productHandle", { length: 128 }).notNull(),
+  availableQuantity: int("availableQuantity").notNull().default(0),
+  reorderPoint: int("reorderPoint").notNull().default(12),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => ({ storeProductIdx: uniqueIndex("retailer_inventory_store_product_idx").on(table.storeId, table.productHandle) }));
+
+export const posRefunds = mysqlTable("posRefunds", {
+  id: int("id").autoincrement().primaryKey(),
+  transactionId: int("transactionId").notNull(),
+  orderId: int("orderId"),
+  status: mysqlEnum("status", ["requested", "completed", "rejected"]).notNull().default("requested"),
+  reason: varchar("reason", { length: 255 }).notNull(),
+  amountMinor: int("amountMinor").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 

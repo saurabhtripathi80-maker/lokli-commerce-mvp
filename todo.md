@@ -108,3 +108,10 @@
 - [x] Verify post-sale synchronization visually and save the Complete Sale checkpoint.
 - [x] Save a checkpoint covering the success-gated Complete Sale flow.
 - [x] Verify the post-sale visual state shows a cleared cart and reduced inventory values.
+
+- [x] Persist POS sale inventory deductions in the database with transaction-safe stock updates.
+- [x] Add explicit payment-method confirmation before completing a sale.
+- [x] Add printable/shareable receipt output for completed sales.
+- [x] Add sale rollback/refund handling that restores inventory safely.
+- [x] Add schema/procedure/UI tests, verify desktop/mobile flows, and publish the update.
+- [ ] Save and publish a checkpoint covering database-backed POS inventory deduction, payment confirmation, receipts, and refunds.

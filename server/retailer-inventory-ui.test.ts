@@ -14,14 +14,18 @@ vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => null }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
     retailer: {
+      inventoryBalances: { useQuery: () => ({ data: [] }) },
       completePosSale: {
-        useMutation: (options: { onSuccess?: (result: { persisted: boolean; orderReference?: string }) => void; onError?: (error: Error) => void }) => ({
+        useMutation: (options: { onSuccess?: (result: { persisted: boolean; orderReference?: string; receipt?: unknown }) => void; onError?: (error: Error) => void }) => ({
           mutate: (input: unknown, callbacks?: { onSuccess?: () => void }) => {
             saleMutate(input);
             options.onSuccess?.({ persisted: false });
             callbacks?.onSuccess?.();
           },
         }),
+      },
+      refundPosSale: {
+        useMutation: (options: { onSuccess?: (result: { persisted: boolean }) => void; onError?: (error: Error) => void }) => ({ mutate: () => options.onSuccess?.({ persisted: false }) }),
       },
     },
   },
@@ -122,8 +126,9 @@ describe("retailer inventory controls", () => {
   it("fires Complete Sale for a populated POS cart", async () => {
     const user = userEvent.setup();
     const onComplete = vi.fn();
-    render(createElement(POSView, { search: "", setSearch: () => undefined, filtered: demoProducts, cart: [{ product: demoProducts[0], quantity: 2 }], total: demoProducts[0].price * 2, changeQty: () => undefined, onComplete }));
+    render(createElement(POSView, { search: "", setSearch: () => undefined, filtered: demoProducts, cart: [{ product: demoProducts[0], quantity: 2 }], total: demoProducts[0].price * 2, changeQty: () => undefined, selectedPayment: "cash", onComplete }));
 
+    await user.click(screen.getByRole("button", { name: /Cash/ }));
     await user.click(screen.getByRole("button", { name: "Complete Sale" }));
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
@@ -133,6 +138,7 @@ describe("retailer inventory controls", () => {
     saleMutate.mockClear();
     render(createElement(RetailerHub, { initialView: "POS / Billing", params: {} }));
 
+    await user.click(screen.getByRole("button", { name: /Cash/ }));
     await user.click(screen.getByRole("button", { name: "Complete Sale" }));
     expect(saleMutate).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Decrease 2-Minute Noodles quantity" })).toBeNull();
@@ -143,6 +149,17 @@ describe("retailer inventory controls", () => {
     const saltRow = screen.getByText("Tata Salt").closest("tr");
     expect(noodlesRow?.textContent).toContain("26");
     expect(saltRow?.textContent).toContain("33");
+  });
+
+  it("shows payment-confirmed receipt actions after a completed sale", () => {
+    const setReceipt = vi.fn();
+    const onRefund = vi.fn();
+    render(createElement(POSView, { search: "", setSearch: () => undefined, filtered: demoProducts, cart: [], total: 0, changeQty: () => undefined, receipt: { orderReference: "POS-RECEIPT1", transactionId: 9, paymentMethod: "upi", subtotalMinor: 2400, taxMinor: 120, totalMinor: 2520, lines: [{ productHandle: "maggi-70g", quantity: 2, unitPriceMinor: 1200 }] }, setReceipt, onRefund, onComplete: () => undefined }));
+    expect(screen.getByText("Sale receipt")).toBeTruthy();
+    expect(screen.getByText(/Payment confirmed via UPI/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Print receipt" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Share receipt" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Refund sale" })).toBeTruthy();
   });
 
   it("updates a sample reorder point inline and refreshes the alert", async () => {
