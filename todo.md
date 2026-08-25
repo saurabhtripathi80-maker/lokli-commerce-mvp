@@ -206,3 +206,10 @@
 
 - [x] Implement the detailed Admin audit-log view with working date, user, and action-type filters rather than summary-only audit cards.
 - [x] Implement real-time-style delivery partner status refresh and explicit automated escalation state for delayed SLAs.
+
+- [x] Add Customer saved-address management with create, edit, delete, default selection, and persistence.
+- [x] Add Customer account-security controls and persisted notification preferences.
+- [x] Add a dedicated Admin delayed-SLA and escalation dashboard with visual alerts and escalation actions.
+- [x] Add Admin sections for settlements, disputes, partner approvals, and platform analytics.
+- [x] Make Admin hamburger menu visibility permission-aware by Admin role.
+- [x] Add browser-level coverage for hamburger opening and cross-module navigation, then verify desktop/mobile flows before publishing.

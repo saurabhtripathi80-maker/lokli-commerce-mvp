@@ -1,0 +1,30 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PlatformTopbar } from "@/components/PlatformTopbar";
+
+vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: { href: string; children: unknown; [key: string]: unknown }) => createElement("a", { href, ...props }, children), useLocation: () => ["/", vi.fn()] }));
+vi.mock("@/components/LokliMark", () => ({ LokliMark: () => createElement("span", null, "LOKLI") }));
+vi.mock("@/contexts/PlatformRoleContext", () => ({ usePlatformRole: () => ({ clearRole: vi.fn() }) }));
+
+afterEach(() => cleanup());
+
+describe("PlatformTopbar hamburger navigation", () => {
+  it("opens Customer navigation and exposes settings destination", () => {
+    render(createElement(PlatformTopbar, { role: "customer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
+    expect(screen.getByRole("dialog", { name: "Customer app navigation" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Customer settings" }).getAttribute("href")).toBe("/customer/settings");
+    fireEvent.click(screen.getByRole("button", { name: "Close navigation menu" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows only permitted Admin destinations for a support administrator", () => {
+    render(createElement(PlatformTopbar, { role: "admin", adminRole: "Support admin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
+    expect(screen.getByRole("link", { name: "Admin overview" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Settlements" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Platform analytics" })).toBeNull();
+  });
+});

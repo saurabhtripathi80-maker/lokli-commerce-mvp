@@ -73,7 +73,7 @@ describe("Admin section coverage", () => {
     expect(screen.getByRole("button", { name: "Permissions saved" })).toBeTruthy();
     cleanup();
     render(createElement(CustomerSettings));
-    await user.click(screen.getByRole("button", { name: "Save settings" }));
-    expect(screen.getByRole("button", { name: "Settings saved" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save preferences" }));
+    expect(screen.getByRole("button", { name: "Preferences saved" })).toBeTruthy();
   });
 });
