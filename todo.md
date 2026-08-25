@@ -196,3 +196,13 @@
 - [x] Add Admin backup, policy, audit, audit-report, SLA, flags, and third-party delivery management controls.
 - [x] Add India-market controls for KYC/GST, UPI/COD, consent/privacy, regional SLA, and escalation visibility.
 - [x] Add Admin interaction tests and verify the full control center on desktop and mobile before publishing.
+
+- [x] Add hamburger navigation destinations for Admin and Customer modules and verify mobile menu access.
+- [x] Add detailed Admin audit-log view with date, user, and action-type filters.
+- [x] Add real-time-style third-party delivery status updates and automated delayed-SLA escalation controls.
+- [x] Add dedicated Admin settings and Customer settings workflows.
+- [x] Add role-based Admin permissions with approval thresholds and visible role controls.
+- [x] Add focused tests and verify Admin and Customer desktop/mobile journeys before publishing.
+
+- [x] Implement the detailed Admin audit-log view with working date, user, and action-type filters rather than summary-only audit cards.
+- [x] Implement real-time-style delivery partner status refresh and explicit automated escalation state for delayed SLAs.

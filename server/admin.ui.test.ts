@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AdminHub from "@/pages/AdminHub";
+import { CustomerSettings } from "@/pages/CustomerHome";
 
 const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => createElement("div", { "data-testid": "admin-topbar" }) }));
@@ -36,11 +37,43 @@ describe("Admin control center", () => {
   });
 });
 
-describe("Admin section coverage", () => {
-  it("provides the governance, SLA, delivery, audit, and support sections", () => {
+describe("Admin governance and delivery controls", () => {
+  it("filters audit logs by date, user, and action type", async () => {
+    const user = userEvent.setup();
     render(createElement(AdminHub));
-    for (const section of ["Approvals", "Operations & SLA", "Delivery partners", "Policies & audit", "Support & backup"]) {
+    await user.click(screen.getByRole("button", { name: "Policies & audit" }));
+    expect(screen.getByText("Showing 4 of 4 audit events · timestamps in IST")).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText("Audit user filter"), "Retailer");
+    expect(screen.getByText("Showing 1 of 4 audit events · timestamps in IST")).toBeTruthy();
+    expect(screen.getAllByText("Role permission changed").length).toBeGreaterThan(0);
+  });
+
+  it("refreshes delivery status and escalates a delayed SLA", async () => {
+    const user = userEvent.setup();
+    render(createElement(AdminHub));
+    await user.click(screen.getByRole("button", { name: "Delivery partners" }));
+    expect(screen.getByText("Delayed")).toBeTruthy();
+    const escalationButtons = screen.getAllByRole("button", { name: "Escalate" });
+    await user.click(escalationButtons[escalationButtons.length - 1]);
+    expect(screen.getByRole("button", { name: "Escalated" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Refresh status" }));
+    expect(toastSuccess).toHaveBeenCalledWith("Delivery partner statuses refreshed.");
+  });
+});
+
+describe("Admin section coverage", () => {
+  it("provides the governance, SLA, delivery, audit, and support sections", async () => {
+    render(createElement(AdminHub));
+    for (const section of ["Approvals", "Operations & SLA", "Delivery partners", "Policies & audit", "Support & backup", "Admin settings"]) {
       expect(screen.getByRole("button", { name: section })).toBeTruthy();
     }
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Admin settings" }));
+    await user.click(screen.getByRole("button", { name: "Save permissions" }));
+    expect(screen.getByRole("button", { name: "Permissions saved" })).toBeTruthy();
+    cleanup();
+    render(createElement(CustomerSettings));
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(screen.getByRole("button", { name: "Settings saved" })).toBeTruthy();
   });
 });
