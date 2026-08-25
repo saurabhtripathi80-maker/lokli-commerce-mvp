@@ -278,6 +278,8 @@ export const posTransactionLines = mysqlTable("posTransactionLines", {
   id: int("id").autoincrement().primaryKey(),
   transactionId: int("transactionId").notNull(),
   productHandle: varchar("productHandle", { length: 128 }).notNull(),
+  displayName: varchar("displayName", { length: 255 }),
+  description: varchar("description", { length: 255 }),
   quantity: int("quantity").notNull(),
   refundedQuantity: int("refundedQuantity").notNull().default(0),
   unitPriceMinor: int("unitPriceMinor").notNull(),

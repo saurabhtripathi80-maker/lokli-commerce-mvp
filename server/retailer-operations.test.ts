@@ -15,7 +15,7 @@ describe("LOKLI retailer operations", () => {
     expect(lowStock.every(row => row.suggested > row.current)).toBe(true);
   });
 
-  it("supports offers, discounts, retailer credit, and festival campaigns", () => {
-    expect(promotionTypes.map(item => item.value)).toEqual(["offer", "discount", "credit", "festival"]);
+  it("supports offers, discounts, retailer credit, festival, and coupon campaigns", () => {
+    expect(promotionTypes.map(item => item.value)).toEqual(["offer", "discount", "credit", "festival", "coupon"]);
   });
 });

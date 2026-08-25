@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement, useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import RetailerHub, { InventoryView, POSView, TransactionsView } from "@/pages/RetailerHub";
+import RetailerHub, { AnalyticsOperationsView, DeliveryOperationsView, EmployeesOperationsView, GroupBuyingView, InventoryOperationsView, InventoryView, LedgerView, OrdersView, POSView, ProductsView, ReportsOperationsView, SettingsOperationsView, TransactionsView } from "@/pages/RetailerHub";
 import { demoProducts } from "@/data/demoCatalog";
 import { searchRetailItems } from "@shared/retailerInventory";
 
@@ -155,9 +155,10 @@ describe("retailer inventory controls", () => {
   it("shows payment-confirmed receipt actions after a completed sale", () => {
     const setReceipt = vi.fn();
     const onRefund = vi.fn();
-    render(createElement(POSView, { search: "", setSearch: () => undefined, filtered: demoProducts, cart: [], total: 0, changeQty: () => undefined, receipt: { orderReference: "POS-RECEIPT1", transactionId: 9, paymentMethod: "upi", subtotalMinor: 2400, taxMinor: 120, totalMinor: 2520, lines: [{ productHandle: "maggi-70g", quantity: 2, unitPriceMinor: 1200 }] }, setReceipt, onRefund, onComplete: () => undefined }));
+    render(createElement(POSView, { search: "", setSearch: () => undefined, filtered: demoProducts, cart: [], total: 0, changeQty: () => undefined, receipt: { orderReference: "POS-RECEIPT1", transactionId: 9, paymentMethod: "upi", subtotalMinor: 2400, taxMinor: 120, totalMinor: 2520, lines: [{ productHandle: "loose-demo-1", name: "Loose coriander", description: "Weighted line · Manual weigh", quantity: 2, unitPriceMinor: 1200 }] }, setReceipt, onRefund, onComplete: () => undefined }));
     expect(screen.getByText("Sale receipt")).toBeTruthy();
     expect(screen.getByText(/Payment confirmed via UPI/)).toBeTruthy();
+    expect(screen.getByText("Weighted line · Manual weigh")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Print receipt" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Share receipt" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refund sale" })).toBeTruthy();
@@ -195,6 +196,108 @@ describe("retailer inventory controls", () => {
     await user.click(screen.getAllByRole("button", { name: "Initiate refund" })[0]);
     expect(screen.getAllByText("Refunded")[0]).toBeTruthy();
     expect(toastSuccess).toHaveBeenCalledWith("POS-DEMO-1042 marked refunded in demo mode.");
+  });
+
+  it("adds a weighted loose-product line to the billing flow", async () => {
+    const user = userEvent.setup();
+    const addLooseProduct = vi.fn();
+    render(createElement(POSView, { search: "", setSearch: () => undefined, filtered: demoProducts, cart: [], total: 0, changeQty: () => undefined, onAddLooseProduct: addLooseProduct, onComplete: () => undefined }));
+    await user.type(screen.getByRole("textbox", { name: "Loose weight" }), "1.5");
+    await user.type(screen.getByRole("textbox", { name: "Loose rate" }), "80");
+    await user.click(screen.getByRole("button", { name: "Apply loose price" }));
+    expect(addLooseProduct).toHaveBeenCalledWith(120);
+  });
+
+  it("supports loose-product weight pricing validation in POS", async () => {
+    const user = userEvent.setup();
+    toastSuccess.mockClear();
+    render(createElement(POSView, { search: "", setSearch: () => undefined, filtered: demoProducts, cart: [], total: 0, changeQty: () => undefined, onComplete: () => undefined }));
+    await user.type(screen.getByRole("textbox", { name: "Loose weight" }), "1.5");
+    await user.type(screen.getByRole("textbox", { name: "Loose rate" }), "80");
+    await user.click(screen.getByRole("button", { name: "Apply loose price" }));
+    expect(toastSuccess).toHaveBeenCalledWith("Loose product line priced at ₹120.00.");
+  });
+
+  it("reviews scanned bill lines and saves a purchase-order draft", async () => {
+    const user = userEvent.setup();
+    toastSuccess.mockClear();
+    render(createElement(InventoryOperationsView));
+    await user.click(screen.getAllByRole("button", { name: "Scan supplier bill" })[0]);
+    expect(screen.getByText("Supplier bill scanner")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add all scanned lines" }));
+    expect(screen.getByText("Imported")).toBeTruthy();
+    expect(screen.getAllByText(/2-Minute Noodles/).length).toBeGreaterThan(1);
+    await user.click(screen.getAllByRole("button", { name: "Create purchase order" })[0]);
+    await user.click(screen.getByRole("button", { name: "Save PO draft" }));
+    expect(toastSuccess).toHaveBeenCalledWith("Purchase-order draft saved with 2 editable lines.");
+  });
+
+  it("accepts orders and removes an out-of-stock line", async () => {
+    const user = userEvent.setup();
+    render(createElement(OrdersView));
+    await user.click(screen.getByRole("button", { name: "Accept order" }));
+    expect(screen.getAllByText(/Accepted/).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "Remove Fresh Bread from LK-20842" }));
+    expect(screen.queryByText("Fresh Bread", { selector: "span" })).toBeNull();
+  });
+
+  it("adds a manually entered product after catalog discovery", async () => {
+    const user = userEvent.setup();
+    render(createElement(ProductsView));
+    await user.type(screen.getByRole("textbox", { name: "Product name" }), "Local Poha");
+    await user.type(screen.getByRole("textbox", { name: "Brand name" }), "Kumar Foods");
+    await user.click(screen.getByRole("button", { name: "Add product" }));
+    expect(screen.getByText("Local Poha")).toBeTruthy();
+    expect(toastSuccess).toHaveBeenCalledWith("Product added to the retailer catalog.");
+  });
+
+  it("switches Udhaar / Ledger between customer and supplier sections", async () => {
+    const user = userEvent.setup();
+    render(createElement(LedgerView));
+    expect(screen.getByText("Customer udhaar")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Supplier ledger" }));
+    expect(screen.getByText("Northline Brands")).toBeTruthy();
+    expect(screen.queryByText("Ramesh Verma")).toBeNull();
+  });
+
+  it("opens a concrete delivery tracking panel", async () => {
+    const user = userEvent.setup();
+    render(createElement(DeliveryOperationsView));
+    await user.click(screen.getAllByRole("button", { name: "Open map" })[0]);
+    expect(screen.getByText("Live route panel")).toBeTruthy();
+    expect(screen.getByText("Store → Local hub → Customer")).toBeTruthy();
+  });
+
+  it("generates analytics, attendance, settings, and report actions", async () => {
+    const user = userEvent.setup();
+    toastSuccess.mockClear();
+    render(createElement(AnalyticsOperationsView));
+    await user.click(screen.getByRole("button", { name: "Generate offer idea" }));
+    expect(screen.getByRole("button", { name: "Promotion idea generated" })).toBeTruthy();
+    expect(screen.getByText(/Generated from .* tracked sales/)).toBeTruthy();
+    cleanup();
+    render(createElement(EmployeesOperationsView));
+    await user.click(screen.getAllByRole("button", { name: "Toggle attendance" })[0]);
+    expect(screen.getByText("Absent")).toBeTruthy();
+    cleanup();
+    render(createElement(SettingsOperationsView));
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+    expect(screen.getByRole("button", { name: "Profile saved" })).toBeTruthy();
+    cleanup();
+    const createObjectURL = vi.fn(() => "blob:report");
+    Object.assign(URL, { createObjectURL });
+    render(createElement(ReportsOperationsView));
+    await user.click(screen.getAllByRole("button", { name: "Excel" })[0]);
+    await user.click(screen.getAllByRole("button", { name: "PDF" })[0]);
+    expect(createObjectURL).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows group buying actions", async () => {
+    const user = userEvent.setup();
+    toastSuccess.mockClear();
+    render(createElement(GroupBuyingView));
+    await user.click(screen.getAllByRole("button", { name: "Join buying group" })[0]);
+    expect(toastSuccess).not.toHaveBeenCalledWith("Group buying draft saved.");
   });
 
   it("updates a sample reorder point inline and refreshes the alert", async () => {

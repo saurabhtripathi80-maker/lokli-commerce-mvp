@@ -27,7 +27,18 @@ function Router() {
     <Route path="/retailer/inventory" component={() => <RetailerHub params={{}} initialView="Inventory" />} />
     <Route path="/retailer/transactions" component={() => <RetailerHub params={{}} initialView="Transactions" />} />
     <Route path="/retailer/pos" component={() => <RetailerHub params={{}} initialView="POS / Billing" />} />
-    <Route path="/retailer/reorder" component={() => <RetailerHub params={{}} initialView="Reorder" />} />
+    <Route path="/retailer/orders" component={() => <RetailerHub params={{}} initialView="Orders" />} />
+    <Route path="/retailer/products" component={() => <RetailerHub params={{}} initialView="Products" />} />
+    <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Group Buying" />} />
+    <Route path="/retailer/suppliers" component={() => <RetailerHub params={{}} initialView="Suppliers" />} />
+    <Route path="/retailer/ledger" component={() => <RetailerHub params={{}} initialView="Udhaar / Ledger" />} />
+    <Route path="/retailer/customers" component={() => <RetailerHub params={{}} initialView="Customers" />} />
+    <Route path="/retailer/reports" component={() => <RetailerHub params={{}} initialView="Reports" />} />
+    <Route path="/retailer/payments" component={() => <RetailerHub params={{}} initialView="Payments" />} />
+    <Route path="/retailer/delivery" component={() => <RetailerHub params={{}} initialView="Delivery" />} />
+    <Route path="/retailer/employees" component={() => <RetailerHub params={{}} initialView="Employees" />} />
+    <Route path="/retailer/analytics" component={() => <RetailerHub params={{}} initialView="Analytics" />} />
+    <Route path="/retailer/settings" component={() => <RetailerHub params={{}} initialView="Settings" />} />
     <Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Promotion Studio" />} />
     <Route path="/retailer" component={RetailerHub} />
     <Route path="/customer" component={CustomerHome} />

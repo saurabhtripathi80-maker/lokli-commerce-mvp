@@ -39,7 +39,25 @@ describe("retailer router", () => {
       offerType: "festival",
       discountValue: 15,
       productHandle: undefined,
+      startsAt: undefined,
+      endsAt: undefined,
     });
+  });
+
+  it("passes promotion start and end dates to the persisted offer service", async () => {
+    mocks.createRetailerOffer.mockResolvedValue({ id: 43, status: "draft", persisted: true });
+    const startsAt = new Date("2026-08-25T00:00:00.000Z");
+    const endsAt = new Date("2026-08-31T23:59:59.000Z");
+    await retailerRouter.createCaller(ctx).createPromotion({ companyId: 1, title: "Weekend coupon", promotionType: "discount", discountValue: 10, startsAt, endsAt });
+    expect(mocks.createRetailerOffer).toHaveBeenCalledWith({ companyId: 1, title: "Weekend coupon", offerType: "percentage", discountValue: 10, productHandle: undefined, startsAt, endsAt });
+  });
+
+  it("maps coupon campaigns with lifecycle dates to persisted coupon offers", async () => {
+    mocks.createRetailerOffer.mockResolvedValue({ id: 44, status: "draft", persisted: true });
+    const startsAt = new Date("2026-09-01T00:00:00.000Z");
+    const endsAt = new Date("2026-09-07T23:59:59.000Z");
+    await retailerRouter.createCaller(ctx).createPromotion({ companyId: 1, title: "Weekly coupon", promotionType: "coupon", discountValue: 20, startsAt, endsAt });
+    expect(mocks.createRetailerOffer).toHaveBeenCalledWith({ companyId: 1, title: "Weekly coupon", offerType: "coupon", discountValue: 20, productHandle: undefined, startsAt, endsAt });
   });
 
   it("hands a completed POS basket to the persisted sale service", async () => {

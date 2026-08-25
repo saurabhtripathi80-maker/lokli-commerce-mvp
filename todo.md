@@ -141,3 +141,43 @@
 - [x] Merge AI Forecasts and Demand Intelligence into Analytics and refine the analytics experience.
 - [x] Add production quality and lab activity management.
 - [x] Add active tests, verify desktop/mobile Manufacturer flows, and publish the redesign.
+
+- [x] Add richer retailer dashboard quick views for urgent orders, low stock, cash due, and delivery exceptions.
+- [x] Replace the retailer Orders placeholder with date-filtered order search, accept/reject actions, and out-of-stock line removal.
+- [x] Add loose-product weight and custom-price billing controls to POS / Billing.
+- [x] Add product name/brand entry with Google-search-style discovery and manual product creation.
+- [x] Upgrade Inventory with scan-bill intake, expiry dates, low-stock actions, and direct purchase-order creation; remove Reorder navigation.
+- [x] Rename Purchasing to Group Buying and add retailer group-buying workflows.
+- [x] Add supplier directory details including address and GST information.
+- [x] Add customer profiles with buying behavior and spend insights.
+- [x] Split Udhaar / Ledger into customer credit and supplier ledger sections with customer reminders.
+- [x] Expand Payments for customer/supplier payments and COD activity.
+- [x] Merge Offers & Coupons into Promotion Studio with offer and coupon start/end dates.
+- [x] Upgrade Delivery with order activity, live-map-style tracking, status, returns, and COD views.
+- [x] Add Employee management for attendance, leaves, time, incoming, week-offs, and incentives.
+- [x] Add store report downloads in Excel and PDF formats.
+- [x] Add AI-assisted Analytics with suggestions and generated offer/promotion ideas.
+- [x] Add Settings profile and user-management workflows.
+- [x] Add active tests and verify all updated retailer routes on desktop and mobile before publishing.
+
+- [x] Implement loose-product billing so custom weight/rate creates a cart line, updates totals, and flows through sale completion and receipt.
+- [x] Replace inventory scan-bill and purchase-order toast placeholders with real multi-line intake and PO draft workflows.
+- [x] Add a coupon campaign type to Promotion Studio and cover coupon lifecycle behavior in tests.
+- [x] Implement a concrete delivery tracking/map panel instead of a toast-only map action.
+- [x] Expand Employees and Settings into verifiable management workflows with tests.
+- [x] Generate real downloadable Excel/CSV and printable PDF report outputs with test coverage.
+- [x] Add AI-assisted retailer analytics suggestions and generated promotion ideas with active tests.
+- [x] Verify all updated retailer routes on desktop and mobile after resolving the gaps.
+
+- [x] Store loose-product metadata in receipt lines so weighted items render with a proper name and description through sale completion, receipt view, and refund flow.
+- [x] Make scanned bill intake update actual inventory draft/state and convert purchase-order drafting from hardcoded demo rows into editable workflow data.
+- [x] Generate report exports from current retailer/store metrics instead of fixed sample values, and add explicit PDF export test coverage.
+- [x] Implement real AI-assisted retailer analytics/promotion generation logic or a documented blocked fallback, and test the generated outputs.
+
+- [x] Render and persist loose-product name and description across POS receipt UI, transaction-history receipts, and refund-related flows.
+- [x] Update scanned bill intake to mutate actual inventory draft/state, and remove remaining hardcoded PO seed rows in favor of fully editable PO data.
+- [x] Drive report exports from derived current store data/state instead of static stats constants, and keep explicit PDF export assertions.
+- [x] Implement signal-based analytics/promotion generation logic or document a genuine external blocker, then test the produced outputs.
+
+- [x] Drive Reports exports from actual current retailer state such as transactions, inventory balances, low-stock counts, and operational metrics instead of demo-catalog-derived placeholders.
+- [x] Implement genuinely signal-driven retailer analytics/promotion generation from current store metrics or document a concrete external blocker, with tests for generated outputs.

@@ -5,9 +5,11 @@ import { publicProcedure, router } from "../_core/trpc";
 const promotionInput = z.object({
   companyId: z.number().int().positive().default(1),
   title: z.string().trim().min(2).max(255),
-  promotionType: z.enum(["offer", "discount", "credit", "festival"]),
+  promotionType: z.enum(["offer", "discount", "credit", "festival", "coupon"]),
   discountValue: z.number().int().positive().max(100000),
   productHandle: z.string().trim().max(128).optional(),
+  startsAt: z.coerce.date().optional(),
+  endsAt: z.coerce.date().optional(),
 });
 
 export const retailerRouter = router({
@@ -17,16 +19,18 @@ export const retailerRouter = router({
   createPromotion: publicProcedure.input(promotionInput).mutation(({ input }) => createRetailerOffer({
     companyId: input.companyId,
     title: input.title,
-    offerType: input.promotionType === "offer" ? "fixed" : input.promotionType === "discount" ? "percentage" : input.promotionType === "credit" ? "store_credit" : "festival",
+    offerType: input.promotionType === "offer" ? "fixed" : input.promotionType === "discount" ? "percentage" : input.promotionType === "credit" ? "store_credit" : input.promotionType === "coupon" ? "coupon" : "festival",
     discountValue: input.discountValue,
     productHandle: input.productHandle,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
   })),
   completePosSale: publicProcedure.input(z.object({
     storeId: z.number().int().positive().default(1),
     cashierUserId: z.number().int().positive().default(1),
     customerId: z.number().int().positive().optional(),
     paymentMethod: z.enum(["cash", "upi", "card", "credit", "split"]),
-    lines: z.array(z.object({ productHandle: z.string().min(1).max(128), quantity: z.number().int().positive(), unitPriceMinor: z.number().int().nonnegative(), availableQuantityBeforeSale: z.number().int().nonnegative().optional() })).min(1),
+    lines: z.array(z.object({ productHandle: z.string().min(1).max(128), displayName: z.string().trim().max(255).optional(), description: z.string().trim().max(255).optional(), quantity: z.number().int().positive(), unitPriceMinor: z.number().int().nonnegative(), availableQuantityBeforeSale: z.number().int().nonnegative().optional() })).min(1),
     discountMinor: z.number().int().nonnegative().default(0),
     taxMinor: z.number().int().nonnegative().optional(),
   })).mutation(({ input }) => createRetailerPosSale(input)),

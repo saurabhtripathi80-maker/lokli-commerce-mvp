@@ -57,6 +57,13 @@
       "when": 1787670342826,
       "tag": "0007_outgoing_shaman",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1787680172459,
+      "tag": "0008_skinny_elektra",
+      "breakpoints": true
     }
   ]
 }

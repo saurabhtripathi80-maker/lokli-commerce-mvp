@@ -262,7 +262,7 @@ export type RetailerPosSaleInput = {
   cashierUserId: number;
   customerId?: number;
   paymentMethod: "cash" | "upi" | "card" | "credit" | "split";
-  lines: { productHandle: string; quantity: number; unitPriceMinor: number; availableQuantityBeforeSale?: number }[];
+  lines: { productHandle: string; displayName?: string; description?: string; quantity: number; unitPriceMinor: number; availableQuantityBeforeSale?: number }[];
   discountMinor?: number;
   taxMinor?: number;
 };
@@ -281,7 +281,7 @@ export async function createRetailerPosSale(input: RetailerPosSaleInput) {
     const taxMinor = input.taxMinor ?? Math.round((subtotalMinor - discountMinor) * 0.05);
     const totalMinor = Math.max(0, subtotalMinor - discountMinor + taxMinor);
     const orderReference = `POS-${nanoid(8).toUpperCase()}`;
-    return { orderReference, transactionId: 0, persisted: false, receipt: { orderReference, transactionId: 0, paymentMethod: input.paymentMethod, subtotalMinor, taxMinor, totalMinor, lines: input.lines.map(line => ({ productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor })) } };
+    return { orderReference, transactionId: 0, persisted: false, receipt: { orderReference, transactionId: 0, paymentMethod: input.paymentMethod, subtotalMinor, taxMinor, totalMinor, lines: input.lines.map(line => ({ productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor, name: line.displayName, description: line.description })) } };
   }
   if (input.lines.length === 0) throw new Error("At least one POS line is required");
 
@@ -322,7 +322,7 @@ export async function createRetailerPosSale(input: RetailerPosSaleInput) {
       totalMinor,
     }).$returningId();
     for (const line of input.lines) {
-      await tx.insert(posTransactionLines).values({ transactionId: transaction.id, productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor });
+      await tx.insert(posTransactionLines).values({ transactionId: transaction.id, productHandle: line.productHandle, displayName: line.displayName, description: line.description, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor });
       const initialAvailable = Math.max(0, (line.availableQuantityBeforeSale ?? 0) - line.quantity);
       await tx.insert(retailerInventoryBalances).values({ storeId: input.storeId, productHandle: line.productHandle, availableQuantity: initialAvailable }).onDuplicateKeyUpdate({
         set: { availableQuantity: sql`GREATEST(0, ${retailerInventoryBalances.availableQuantity} - ${line.quantity})` },
@@ -330,7 +330,7 @@ export async function createRetailerPosSale(input: RetailerPosSaleInput) {
     }
     await tx.insert(paymentEvents).values({ orderId: order.id, status: "paid", amountMinor: totalMinor, currencyCode: "INR" });
     await tx.insert(ledgerEntries).values({ storeId: input.storeId, customerId: input.customerId, entryType: "customer_payment", amountMinor: totalMinor, status: "settled" });
-    return { orderReference, transactionId: transaction.id, persisted: true, receipt: { orderReference, transactionId: transaction.id, paymentMethod: input.paymentMethod, subtotalMinor, taxMinor, totalMinor, lines: input.lines.map(line => ({ productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor })) } };
+    return { orderReference, transactionId: transaction.id, persisted: true, receipt: { orderReference, transactionId: transaction.id, paymentMethod: input.paymentMethod, subtotalMinor, taxMinor, totalMinor, lines: input.lines.map(line => ({ productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor, name: line.displayName, description: line.description })) } };
   });
 }
 
@@ -338,7 +338,7 @@ export async function listRetailerPosTransactions(storeId = 1) {
   const db = await getDb();
   if (!db) return [];
   const transactions = await db.select({ id: posTransactions.id, orderReference: commerceOrders.orderReference, paymentMethod: posTransactions.paymentMethod, subtotalMinor: posTransactions.subtotalMinor, taxMinor: posTransactions.taxMinor, totalMinor: posTransactions.totalMinor, createdAt: posTransactions.createdAt, orderStatus: commerceOrders.orderStatus, paymentStatus: commerceOrders.paymentStatus }).from(posTransactions).innerJoin(posSessions, eq(posTransactions.sessionId, posSessions.id)).innerJoin(commerceOrders, eq(posTransactions.orderId, commerceOrders.id)).where(eq(posSessions.storeId, storeId)).orderBy(desc(posTransactions.createdAt));
-  const lines = transactions.length ? await db.select({ transactionId: posTransactionLines.transactionId, productHandle: posTransactionLines.productHandle, quantity: posTransactionLines.quantity, refundedQuantity: posTransactionLines.refundedQuantity, unitPriceMinor: posTransactionLines.unitPriceMinor }).from(posTransactionLines).where(inArray(posTransactionLines.transactionId, transactions.map(transaction => transaction.id))) : [];
+  const lines = transactions.length ? await db.select({ transactionId: posTransactionLines.transactionId, productHandle: posTransactionLines.productHandle, quantity: posTransactionLines.quantity, refundedQuantity: posTransactionLines.refundedQuantity, unitPriceMinor: posTransactionLines.unitPriceMinor, name: posTransactionLines.displayName, description: posTransactionLines.description }).from(posTransactionLines).where(inArray(posTransactionLines.transactionId, transactions.map(transaction => transaction.id))) : [];
   return transactions.map(transaction => ({ ...transaction, lines: lines.filter(line => line.transactionId === transaction.id) }));
 }
 
@@ -371,9 +371,11 @@ export async function refundRetailerPosSale(input: { transactionId: number; reas
 export async function createRetailerOffer(input: {
   companyId: number;
   title: string;
-  offerType: "percentage" | "fixed" | "store_credit" | "festival";
+  offerType: "percentage" | "fixed" | "store_credit" | "festival" | "coupon";
   discountValue: number;
   productHandle?: string;
+  startsAt?: Date;
+  endsAt?: Date;
 }) {
   const db = await getDb();
   if (!db) return { id: 0, status: "draft" as const, persisted: false };
@@ -384,6 +386,8 @@ export async function createRetailerOffer(input: {
     productHandle: input.productHandle,
     discountValue: input.discountValue,
     minQuantity: 1,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
     status: "draft",
   }).$returningId();
   return { id: offer.id, status: "draft" as const, persisted: true };
@@ -398,6 +402,8 @@ export async function listRetailerOffers(companyId: number) {
     offerType: retailOffers.offerType,
     discountValue: retailOffers.discountValue,
     status: retailOffers.status,
+    startsAt: retailOffers.startsAt,
+    endsAt: retailOffers.endsAt,
     createdAt: retailOffers.createdAt,
   }).from(retailOffers).where(eq(retailOffers.companyId, companyId)).orderBy(desc(retailOffers.createdAt)).limit(20);
 }
