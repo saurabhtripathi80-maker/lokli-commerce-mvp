@@ -35,3 +35,6 @@
 - [x] Save and deliver a new checkpoint for the Medo-informed LOKLI upgrade.
 - [x] Add Medo-informed operations records for node health, smart dispatch, quality/lab status, and AI forecast snapshots.
 - [x] Expose a direct LOKLI AI Forecasts command-center route and navigation for supply-chain visibility.
+
+- [x] Add a shared accessible hamburger menu for manufacturer, retailer, customer, and admin mobile module navigation.
+- [x] Verify menu open, close, route selection, and desktop preservation across all modules.

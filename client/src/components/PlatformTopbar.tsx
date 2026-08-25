@@ -1,14 +1,39 @@
 import { usePlatformRole, PlatformRole } from "@/contexts/PlatformRoleContext";
-import { ChevronDown, Grid2X2, LogOut } from "lucide-react";
+import { ChevronDown, Grid2X2, LogOut, Menu, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { LokliMark } from "./LokliMark";
 
 const labels: Record<PlatformRole, string> = { manufacturer: "Brand console", retailer: "Store OS", customer: "Customer app", admin: "Admin operations" };
+export const platformMenus: Record<PlatformRole, { href: string; label: string }[]> = {
+  manufacturer: [{ href: "/manufacturer", label: "Command center" }, { href: "/manufacturer/ai-forecasts", label: "AI forecasts" }, { href: "/customer", label: "Customer marketplace" }],
+  retailer: [{ href: "/retailer", label: "Retail workspace" }, { href: "/customer", label: "Customer marketplace" }],
+  customer: [{ href: "/customer", label: "Marketplace home" }, { href: "/shop", label: "Browse essentials" }, { href: "/customer/benefits", label: "Wallet & help" }, { href: "/order-status", label: "Track an order" }],
+  admin: [{ href: "/admin", label: "Admin overview" }, { href: "/admin/controls", label: "Operations queues" }, { href: "/customer", label: "Customer marketplace" }],
+};
 
 export function PlatformTopbar({ role, mode = "light" }: { role: PlatformRole; mode?: "light" | "dark" }) {
   const [, setLocation] = useLocation();
   const { clearRole } = usePlatformRole();
+  const [menuOpen, setMenuOpen] = useState(false);
   const dark = mode === "dark";
   const contextualLink = role === "customer" ? { href: "/customer/benefits", label: "Wallet & help" } : role === "admin" ? { href: "/admin/controls", label: "Operations queues" } : { href: "/customer", label: "Customer marketplace" };
-  return <header className={`flex h-[68px] items-center justify-between border-b px-4 sm:px-7 ${dark ? "border-white/10 bg-[#162c23] text-[#fbfaf3]" : "border-[#ded7c8] bg-[#fffdf7] text-[#223c2f]"}`}><LokliMark inverse={dark} /><div className="hidden items-center gap-2 sm:flex"><span className={`mono-face text-[10px] uppercase tracking-[.14em] ${dark ? "text-[#a9c5af]" : "text-[#748479]"}`}>{labels[role]}</span><span className={`mx-2 h-4 border-l ${dark ? "border-white/20" : "border-[#d8d2c3]"}`} /><Link href={contextualLink.href} className={`text-xs font-semibold ${dark ? "text-[#d7e6d7]" : "text-[#42604b]"}`}>{contextualLink.label}</Link></div><div className="flex items-center gap-2"><button onClick={() => { clearRole(); setLocation("/access"); }} className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition hover:opacity-80 ${dark ? "border-white/20 bg-white/5" : "border-[#d8d2c3] bg-[#fbfaf3]"}`}><Grid2X2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">Switch role</span><ChevronDown className="h-3.5 w-3.5" /></button><button onClick={() => { clearRole(); setLocation("/access"); }} className={`grid h-9 w-9 place-items-center rounded-full sm:hidden ${dark ? "bg-white/10" : "bg-[#eff3eb]"}`} aria-label="Exit module"><LogOut className="h-3.5 w-3.5" /></button></div></header>;
+  const exit = () => { setMenuOpen(false); clearRole(); setLocation("/access"); };
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
+  return <>
+    <header className={`relative z-50 flex h-[68px] items-center justify-between border-b px-4 sm:px-7 ${dark ? "border-white/10 bg-[#162c23] text-[#fbfaf3]" : "border-[#ded7c8] bg-[#fffdf7] text-[#223c2f]"}`}>
+      <LokliMark inverse={dark} />
+      <div className="hidden items-center gap-2 sm:flex"><span className={`mono-face text-[10px] uppercase tracking-[.14em] ${dark ? "text-[#a9c5af]" : "text-[#748479]"}`}>{labels[role]}</span><span className={`mx-2 h-4 border-l ${dark ? "border-white/20" : "border-[#d8d2c3]"}`} /><Link href={contextualLink.href} className={`text-xs font-semibold ${dark ? "text-[#d7e6d7]" : "text-[#42604b]"}`}>{contextualLink.label}</Link></div>
+      <div className="flex items-center gap-2">
+        <button onClick={() => { clearRole(); setLocation("/access"); }} className={`hidden items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition hover:opacity-80 sm:inline-flex ${dark ? "border-white/20 bg-white/5" : "border-[#d8d2c3] bg-[#fbfaf3]"}`}><Grid2X2 className="h-3.5 w-3.5" />Switch role<ChevronDown className="h-3.5 w-3.5" /></button>
+        <button onClick={() => setMenuOpen(value => !value)} aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={menuOpen} aria-controls="lokli-mobile-menu" className={`grid h-9 w-9 place-items-center rounded-full sm:hidden ${dark ? "bg-white/10" : "bg-[#eff3eb]"}`}>{menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}</button>
+      </div>
+      {menuOpen ? <div className={`absolute inset-x-3 top-[60px] overflow-hidden rounded-2xl border p-2 shadow-[0_18px_45px_rgba(25,51,38,.18)] sm:hidden ${dark ? "border-white/10 bg-[#203d31] text-[#f8fbf4]" : "border-[#ded7c8] bg-[#fffdf7] text-[#223c2f]"}`} id="lokli-mobile-menu" role="dialog" aria-label={`${labels[role]} navigation`}><p className={`px-3 pb-2 pt-2 text-[10px] uppercase tracking-[.16em] ${dark ? "text-[#a9c5af]" : "text-[#748479]"}`}>{labels[role]}</p>{platformMenus[role].map(item => <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`flex items-center justify-between rounded-xl px-3 py-3 text-sm font-semibold ${dark ? "hover:bg-white/10" : "hover:bg-[#eff3eb]"}`}>{item.label}<ChevronDown className="h-4 w-4 -rotate-90 opacity-50" /></Link>)}<button onClick={exit} className={`mt-1 flex w-full items-center gap-2 rounded-xl border-t px-3 py-3 text-left text-sm font-semibold ${dark ? "border-white/10 text-[#c7dac9]" : "border-[#e8e2d6] text-[#607165]"}`}><LogOut className="h-4 w-4" />Switch role</button></div> : null}
+    </header>
+  </>;
 }
