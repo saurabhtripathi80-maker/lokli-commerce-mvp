@@ -190,3 +190,9 @@
 
 - [x] Add a responsive Admin hamburger menu that exposes all Admin sections on mobile while preserving desktop navigation.
 - [x] Add Admin menu interaction tests and verify menu open/close and section navigation on desktop and mobile before publishing.
+
+- [x] Add Admin hamburger sections for separate Manufacturer, Retailer, and Customer control workspaces.
+- [x] Add Admin profile management, approval management, customer/business exceptions, disputes, returns, support, and operational queues.
+- [x] Add Admin backup, policy, audit, audit-report, SLA, flags, and third-party delivery management controls.
+- [x] Add India-market controls for KYC/GST, UPI/COD, consent/privacy, regional SLA, and escalation visibility.
+- [x] Add Admin interaction tests and verify the full control center on desktop and mobile before publishing.
