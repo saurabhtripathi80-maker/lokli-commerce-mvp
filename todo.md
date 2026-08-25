@@ -68,4 +68,9 @@
 - [x] Preserve and render submitted supplier, current stock, reorder point, and purchase values for added inventory rows.
 - [x] Move Add inventory logic into active test coverage and rerun the executed Vitest suite.
 - [x] Capture desktop and mobile verification for the completed Add inventory flow, then save a new checkpoint.
-- [ ] Save a new checkpoint covering the completed Add inventory flow after the verified desktop/mobile review.
+- [x] Save a new checkpoint covering the completed Add inventory flow after the verified desktop/mobile review.
+
+- [x] Validate Add Inventory purchase price is a positive number and reject duplicate SKUs.
+- [x] Show a visible low-stock alert on inventory rows when current stock is below the reorder point.
+- [x] Add active tests, verify desktop/mobile behavior, and publish the validated inventory update.
+- [ ] Save a checkpoint covering purchase-price validation, unique-SKU validation, and the low-stock alert update after responsive review.
