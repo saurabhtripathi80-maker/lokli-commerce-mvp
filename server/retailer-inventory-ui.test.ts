@@ -266,6 +266,7 @@ describe("retailer inventory controls", () => {
     await user.click(screen.getAllByRole("button", { name: "Open map" })[0]);
     expect(screen.getByText("Live route panel")).toBeTruthy();
     expect(screen.getByText("Store → Local hub → Customer")).toBeTruthy();
+    expect(screen.getByText("Driver connected")).toBeTruthy();
   });
 
   it("generates analytics, attendance, settings, and report actions", async () => {
@@ -274,6 +275,8 @@ describe("retailer inventory controls", () => {
     render(createElement(AnalyticsOperationsView));
     await user.click(screen.getByRole("button", { name: "Generate offer idea" }));
     expect(screen.getByRole("button", { name: "Promotion idea generated" })).toBeTruthy();
+    expect(screen.getByText("Revenue generation")).toBeTruthy();
+    expect(screen.getByText("Forecasting")).toBeTruthy();
     expect(screen.getByText(/Generated from .* tracked sales/)).toBeTruthy();
     cleanup();
     render(createElement(EmployeesOperationsView));
@@ -287,6 +290,8 @@ describe("retailer inventory controls", () => {
     const createObjectURL = vi.fn(() => "blob:report");
     Object.assign(URL, { createObjectURL });
     render(createElement(ReportsOperationsView));
+    await user.click(screen.getByRole("button", { name: "Feature-wise reports" }));
+    expect(screen.getByText("POS / Billing")).toBeTruthy();
     await user.click(screen.getAllByRole("button", { name: "Excel" })[0]);
     await user.click(screen.getAllByRole("button", { name: "PDF" })[0]);
     expect(createObjectURL).toHaveBeenCalledTimes(2);

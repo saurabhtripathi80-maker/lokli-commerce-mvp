@@ -181,3 +181,9 @@
 
 - [x] Drive Reports exports from actual current retailer state such as transactions, inventory balances, low-stock counts, and operational metrics instead of demo-catalog-derived placeholders.
 - [x] Implement genuinely signal-driven retailer analytics/promotion generation from current store metrics or document a concrete external blocker, with tests for generated outputs.
+
+- [x] Add a richer sample live-map tracking panel for retailer orders with route, driver, ETA, and status markers.
+- [x] Remove Employees from retailer navigation, route dispatch, and direct app routes while preserving existing employee history in TODO records.
+- [x] Expand retailer Reports with service-wise and feature-wise downloadable report choices and outputs.
+- [x] Expand retailer Analytics with revenue-generation opportunities, marketing recommendations, store analytics, and forecasting views.
+- [x] Add focused tests and verify Delivery, Reports, Analytics, and navigation changes on desktop and mobile before publishing.

@@ -36,7 +36,6 @@ function Router() {
     <Route path="/retailer/reports" component={() => <RetailerHub params={{}} initialView="Reports" />} />
     <Route path="/retailer/payments" component={() => <RetailerHub params={{}} initialView="Payments" />} />
     <Route path="/retailer/delivery" component={() => <RetailerHub params={{}} initialView="Delivery" />} />
-    <Route path="/retailer/employees" component={() => <RetailerHub params={{}} initialView="Employees" />} />
     <Route path="/retailer/analytics" component={() => <RetailerHub params={{}} initialView="Analytics" />} />
     <Route path="/retailer/settings" component={() => <RetailerHub params={{}} initialView="Settings" />} />
     <Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Promotion Studio" />} />
