@@ -50,3 +50,9 @@
 - [x] Add a fast basket experience with progress-to-delivery, checkout readiness, and convenience actions.
 - [x] Upgrade product discovery, product detail, and customer navigation for rapid-commerce behavior while preserving Shopify checkout.
 - [x] Test and verify the enhanced customer module on desktop and mobile, then save a delivery checkpoint.
+
+- [ ] Add Inventory, POS, Reorder, and Promotion Studio destinations to the retailer hamburger menu.
+- [ ] Build a retailer inventory view with low-stock alerts and quick-reorder actions.
+- [ ] Build a retailer POS view for in-store transactions that sync with the shared LOKLI ledger.
+- [ ] Build a Promotion Studio for retailers to create offers, discounts, store credit, and festival campaigns.
+- [ ] Verify the new retailer operations on desktop and mobile, then save a delivery checkpoint.
