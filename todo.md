@@ -78,4 +78,9 @@
 - [x] Add a sample-data-backed toggle to filter the inventory list to low-stock items only.
 - [x] Add inline reorder-point editing with validation and immediate row/alert updates.
 - [x] Test the filter and inline editing interactions, verify desktop/mobile layouts, and publish the update.
-- [ ] Save a checkpoint covering the tested low-stock filter and inline reorder-point editing update.
+- [x] Save a checkpoint covering the tested low-stock filter and inline reorder-point editing update.
+
+- [x] Add a search bar above the inventory list that filters by product name or SKU.
+- [x] Confirm successful inline reorder-point updates with a toast notification.
+- [x] Test search and toast behavior, verify desktop/mobile layouts, and publish the update.
+- [ ] Save a checkpoint covering the inventory search bar and successful reorder-update toast enhancement.

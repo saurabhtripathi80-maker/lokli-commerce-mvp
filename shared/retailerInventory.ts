@@ -12,6 +12,12 @@ export function filterLowStockRows<T extends { stock: InventoryStatus }>(rows: T
   return lowStockOnly ? rows.filter(row => row.stock === "Low stock") : rows;
 }
 
+export function searchInventoryRows<T extends { name: string; sku: string }>(rows: T[], search: string): T[] {
+  const normalizedSearch = search.trim().toLowerCase();
+  if (!normalizedSearch) return rows;
+  return rows.filter(row => row.name.toLowerCase().includes(normalizedSearch) || row.sku.toLowerCase().includes(normalizedSearch));
+}
+
 export function validateReorderPoint(value: string | number): string | null {
   const numericValue = Number(value);
   if (!Number.isInteger(numericValue) || numericValue < 0) {

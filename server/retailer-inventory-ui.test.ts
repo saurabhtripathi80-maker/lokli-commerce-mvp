@@ -1,17 +1,21 @@
 /** @vitest-environment jsdom */
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { InventoryView } from "@/pages/RetailerHub";
 
+const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({
-  toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
+  toast: Object.assign(vi.fn(), { error: vi.fn(), success: toastSuccess }),
 }));
+
+afterEach(() => cleanup());
 
 describe("retailer inventory controls", () => {
   it("filters the sample inventory to low-stock rows", async () => {
     const user = userEvent.setup();
+    toastSuccess.mockClear();
     render(createElement(InventoryView));
 
     expect(screen.getByText("Showing 8 of 8 inventory items")).toBeTruthy();
@@ -23,8 +27,21 @@ describe("retailer inventory controls", () => {
     expect(screen.getByRole("button", { name: "Showing low stock only" }).getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("searches sample inventory by product name or SKU", async () => {
+    const user = userEvent.setup();
+    render(createElement(InventoryView));
+
+    const search = screen.getByPlaceholderText("Search product name or SKU…");
+    await user.type(search, "SKU-1043");
+
+    expect(screen.getByText("Showing 1 of 8 inventory items")).toBeTruthy();
+    expect(screen.getByText("Surf Excel Matic")).toBeTruthy();
+    expect(screen.queryByText("2-Minute Noodles")).toBeNull();
+  });
+
   it("updates a sample reorder point inline and refreshes the alert", async () => {
     const user = userEvent.setup();
+    toastSuccess.mockClear();
     render(createElement(InventoryView));
 
     await user.click(screen.getByRole("button", { name: "Edit reorder point for 2-Minute Noodles" }));
@@ -36,5 +53,6 @@ describe("retailer inventory controls", () => {
     const stockAlert = screen.getAllByRole("alert").find(alert => alert.textContent?.includes("SKUs below reorder point"));
     expect(stockAlert?.textContent).toContain("2 SKUs below reorder point");
     expect(screen.getByRole("button", { name: "Edit reorder point for 2-Minute Noodles" }).textContent).toContain("40");
+    expect(toastSuccess).toHaveBeenCalledWith("2-Minute Noodles reorder point updated to 40.");
   });
 });
