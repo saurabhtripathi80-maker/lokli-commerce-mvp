@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createRetailerOffer, createRetailerPosSale, listRetailerInventoryBalances, listRetailerOffers, refundRetailerPosSale } from "../db";
+import { createRetailerOffer, createRetailerPosSale, listRetailerInventoryBalances, listRetailerOffers, listRetailerPosTransactions, refundRetailerPosSale } from "../db";
 import { publicProcedure, router } from "../_core/trpc";
 
 const promotionInput = z.object({
@@ -12,6 +12,7 @@ const promotionInput = z.object({
 
 export const retailerRouter = router({
   inventoryBalances: publicProcedure.input(z.object({ storeId: z.number().int().positive().default(1) }).optional()).query(({ input }) => listRetailerInventoryBalances(input?.storeId ?? 1)),
+  posTransactions: publicProcedure.input(z.object({ storeId: z.number().int().positive().default(1) }).optional()).query(({ input }) => listRetailerPosTransactions(input?.storeId ?? 1)),
   offers: publicProcedure.input(z.object({ companyId: z.number().int().positive().default(1) }).optional()).query(({ input }) => listRetailerOffers(input?.companyId ?? 1)),
   createPromotion: publicProcedure.input(promotionInput).mutation(({ input }) => createRetailerOffer({
     companyId: input.companyId,

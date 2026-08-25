@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { createElement, useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import RetailerHub, { InventoryView, POSView } from "@/pages/RetailerHub";
+import RetailerHub, { InventoryView, POSView, TransactionsView } from "@/pages/RetailerHub";
 import { demoProducts } from "@/data/demoCatalog";
 import { searchRetailItems } from "@shared/retailerInventory";
 
@@ -15,6 +15,7 @@ vi.mock("@/lib/trpc", () => ({
   trpc: {
     retailer: {
       inventoryBalances: { useQuery: () => ({ data: [] }) },
+      posTransactions: { useQuery: () => ({ data: [], isLoading: false, refetch: vi.fn() }) },
       completePosSale: {
         useMutation: (options: { onSuccess?: (result: { persisted: boolean; orderReference?: string; receipt?: unknown }) => void; onError?: (error: Error) => void }) => ({
           mutate: (input: unknown, callbacks?: { onSuccess?: () => void }) => {
@@ -160,6 +161,17 @@ describe("retailer inventory controls", () => {
     expect(screen.getByRole("button", { name: "Print receipt" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Share receipt" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refund sale" })).toBeTruthy();
+  });
+
+  it("lists past sales and initiates a demo refund from a history row", async () => {
+    const user = userEvent.setup();
+    toastSuccess.mockClear();
+    render(createElement(TransactionsView));
+    expect(screen.getByText("POS-DEMO-1042")).toBeTruthy();
+    expect(screen.getByText("upi")).toBeTruthy();
+    await user.click(screen.getAllByRole("button", { name: "Initiate refund" })[0]);
+    expect(screen.getAllByText("Refunded")[0]).toBeTruthy();
+    expect(toastSuccess).toHaveBeenCalledWith("POS-DEMO-1042 marked refunded in demo mode.");
   });
 
   it("updates a sample reorder point inline and refreshes the alert", async () => {

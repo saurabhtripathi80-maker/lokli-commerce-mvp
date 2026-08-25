@@ -114,4 +114,9 @@
 - [x] Add printable/shareable receipt output for completed sales.
 - [x] Add sale rollback/refund handling that restores inventory safely.
 - [x] Add schema/procedure/UI tests, verify desktop/mobile flows, and publish the update.
-- [ ] Save and publish a checkpoint covering database-backed POS inventory deduction, payment confirmation, receipts, and refunds.
+- [x] Save and publish a checkpoint covering database-backed POS inventory deduction, payment confirmation, receipts, and refunds.
+
+- [x] Add a persisted retailer transaction history query and page for past POS sales.
+- [x] Show sale details and initiate refunds directly from transaction history rows.
+- [x] Add tests, verify desktop/mobile history layouts, and publish the update.
+- [ ] Save and publish a checkpoint covering transaction history, direct refund actions, and responsive verification.

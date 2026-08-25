@@ -25,6 +25,7 @@ function Router() {
     <Route path="/manufacturer/ai-forecasts" component={AiForecastsPage} />
     <Route path="/manufacturer" component={ManufacturerHub} />
     <Route path="/retailer/inventory" component={() => <RetailerHub params={{}} initialView="Inventory" />} />
+    <Route path="/retailer/transactions" component={() => <RetailerHub params={{}} initialView="Transactions" />} />
     <Route path="/retailer/pos" component={() => <RetailerHub params={{}} initialView="POS / Billing" />} />
     <Route path="/retailer/reorder" component={() => <RetailerHub params={{}} initialView="Reorder" />} />
     <Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Promotion Studio" />} />

@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { commerceOrders, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, posRefunds, posSessions, posTransactionLines, posTransactions, retailerInventoryBalances, retailOffers, users } from "../drizzle/schema";
 import { ENV } from './_core/env';
@@ -332,6 +332,14 @@ export async function createRetailerPosSale(input: RetailerPosSaleInput) {
     await tx.insert(ledgerEntries).values({ storeId: input.storeId, customerId: input.customerId, entryType: "customer_payment", amountMinor: totalMinor, status: "settled" });
     return { orderReference, transactionId: transaction.id, persisted: true, receipt: { orderReference, transactionId: transaction.id, paymentMethod: input.paymentMethod, subtotalMinor, taxMinor, totalMinor, lines: input.lines.map(line => ({ productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor })) } };
   });
+}
+
+export async function listRetailerPosTransactions(storeId = 1) {
+  const db = await getDb();
+  if (!db) return [];
+  const transactions = await db.select({ id: posTransactions.id, orderReference: commerceOrders.orderReference, paymentMethod: posTransactions.paymentMethod, subtotalMinor: posTransactions.subtotalMinor, taxMinor: posTransactions.taxMinor, totalMinor: posTransactions.totalMinor, createdAt: posTransactions.createdAt, orderStatus: commerceOrders.orderStatus, paymentStatus: commerceOrders.paymentStatus }).from(posTransactions).innerJoin(posSessions, eq(posTransactions.sessionId, posSessions.id)).innerJoin(commerceOrders, eq(posTransactions.orderId, commerceOrders.id)).where(eq(posSessions.storeId, storeId)).orderBy(desc(posTransactions.createdAt));
+  const lines = transactions.length ? await db.select({ transactionId: posTransactionLines.transactionId, productHandle: posTransactionLines.productHandle, quantity: posTransactionLines.quantity, refundedQuantity: posTransactionLines.refundedQuantity, unitPriceMinor: posTransactionLines.unitPriceMinor }).from(posTransactionLines).where(inArray(posTransactionLines.transactionId, transactions.map(transaction => transaction.id))) : [];
+  return transactions.map(transaction => ({ ...transaction, lines: lines.filter(line => line.transactionId === transaction.id) }));
 }
 
 export async function refundRetailerPosSale(input: { transactionId: number; reason: string; lines: { productHandle: string; quantity: number }[] }) {
