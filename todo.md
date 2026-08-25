@@ -38,3 +38,15 @@
 
 - [x] Add a shared accessible hamburger menu for manufacturer, retailer, customer, and admin mobile module navigation.
 - [x] Verify menu open, close, route selection, and desktop preservation across all modules.
+
+- [x] Analyze Blinkit customer-experience patterns and map compatible rapid-commerce features to LOKLI.
+- [x] Build rapid local discovery with delivery context, categories, search suggestions, and offer-led browsing.
+- [x] Add a fast basket experience with progress-to-delivery, checkout readiness, and convenience actions.
+- [x] Upgrade product discovery, product detail, and customer navigation for rapid-commerce behavior while preserving Shopify checkout.
+- [x] Test and verify the enhanced customer module on desktop and mobile, then save a delivery checkpoint.
+
+- [x] Analyze Blinkit customer-experience patterns and map compatible rapid-commerce features to LOKLI.
+- [x] Build rapid local discovery with delivery context, categories, search suggestions, and offer-led browsing.
+- [x] Add a fast basket experience with progress-to-delivery, checkout readiness, and convenience actions.
+- [x] Upgrade product discovery, product detail, and customer navigation for rapid-commerce behavior while preserving Shopify checkout.
+- [x] Test and verify the enhanced customer module on desktop and mobile, then save a delivery checkpoint.
