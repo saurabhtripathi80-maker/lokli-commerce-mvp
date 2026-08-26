@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import fs from "node:fs";
 import { platformMenus } from "./PlatformTopbar";
 
 const roles = ["manufacturer", "retailer", "customer", "admin"] as const;
@@ -10,6 +11,15 @@ describe("LOKLI mobile module navigation", () => {
       expect(platformMenus[role].every(item => item.href.startsWith("/"))).toBe(true);
       expect(platformMenus[role].every(item => item.label.length > 2)).toBe(true);
     });
+  });
+
+  it("keeps compact sidebar mode and responsive dropdown anchoring available", () => {
+    const source = fs.readFileSync(new URL("./PlatformTopbar.tsx", import.meta.url), "utf8");
+    expect(source).toContain("compact = false");
+    expect(source).toContain("top-full mt-2");
+    expect(source).toContain("!compact");
+    expect(source).toContain("aria-label=\"Switch role\"");
+    expect(source).toContain("shrink-0");
   });
 
   it("keeps core destinations available in the relevant menus", () => {

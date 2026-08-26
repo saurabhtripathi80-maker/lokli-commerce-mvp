@@ -306,3 +306,5 @@
 - [x] Add migration, API, UI, and responsive regression coverage before publishing.
 - [x] Use distinct semantic icons for Retailer Reports and Analytics navigation entries.
 - [x] Test and visually verify the updated Retailer navigation before publishing.
+- [x] Fix overlapping LOKLI, Store OS, Customer marketplace, Back, and Switch role controls in shared navigation.
+- [x] Verify shared navigation spacing and alignment on desktop and mobile before publishing.
