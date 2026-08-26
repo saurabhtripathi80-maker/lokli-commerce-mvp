@@ -265,3 +265,8 @@
 - [x] Add realtime event streaming for Retailer inventory and delivery changes.
 - [x] Add date-range filters and store-comparison controls to live Retailer metric cards.
 - [x] Add tests and responsive verification for back behavior, memberships, realtime feeds, and dashboard filters.
+
+- [x] Refine the Manufacturer dashboard with action-first live operational context.
+- [x] Add Manufacturer quick actions for production, plant inventory, retailer orders, distribution, pricing, and quality.
+- [x] Improve Manufacturer feature visibility for supply, finance, network, and forecast priorities.
+- [x] Add Manufacturer dashboard tests and responsive verification before publishing.
