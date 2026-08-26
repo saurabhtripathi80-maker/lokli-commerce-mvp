@@ -259,6 +259,8 @@ export const platformNotifications = mysqlTable("platformNotifications", {
   notificationType: varchar("notificationType", { length: 64 }).notNull(),
   title: varchar("title", { length: 255 }).notNull(),
   body: text("body"),
+  targetHref: varchar("targetHref", { length: 255 }),
+  targetLabel: varchar("targetLabel", { length: 128 }),
   isRead: int("isRead").notNull().default(0),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });

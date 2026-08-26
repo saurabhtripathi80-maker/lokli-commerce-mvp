@@ -320,3 +320,7 @@
 - [x] Add interactive hover/focus tooltips to production stage chips with detailed batch information.
 - [x] Add Production page filtering and sorting by line status and ETA.
 - [x] Add tests and responsive verification for the notification and production workflow updates before publishing.
+- [x] Make notification center alerts clickable with direct links to relevant orders or production lines.
+- [x] Add territory and production-capacity criteria to Manufacturer Production filtering.
+- [x] Persist notification read/unread states and add a Mark all as read action.
+- [x] Add schema, API, UI, and responsive regression coverage before publishing.

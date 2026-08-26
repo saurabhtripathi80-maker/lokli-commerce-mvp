@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches } from "../drizzle/schema";
+import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -17,6 +17,26 @@ export async function getDb() {
     }
   }
   return _db;
+}
+
+export async function listPlatformNotifications(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(platformNotifications).where(eq(platformNotifications.userId, userId)).orderBy(desc(platformNotifications.createdAt)).limit(30);
+}
+
+export async function markPlatformNotificationRead(userId: number, notificationId: number) {
+  const db = await getDb();
+  if (!db) return { updated: false };
+  const result = await db.update(platformNotifications).set({ isRead: 1 }).where(and(eq(platformNotifications.id, notificationId), eq(platformNotifications.userId, userId)));
+  return { updated: Number((result as { affectedRows?: number }).affectedRows ?? 0) > 0 };
+}
+
+export async function markAllPlatformNotificationsRead(userId: number) {
+  const db = await getDb();
+  if (!db) return { updated: 0 };
+  const result = await db.update(platformNotifications).set({ isRead: 1 }).where(and(eq(platformNotifications.userId, userId), eq(platformNotifications.isRead, 0)));
+  return { updated: Number((result as { affectedRows?: number }).affectedRows ?? 0) };
 }
 
 export async function upsertUser(user: InsertUser): Promise<void> {
