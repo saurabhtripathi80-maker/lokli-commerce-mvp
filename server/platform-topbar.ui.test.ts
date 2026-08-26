@@ -16,7 +16,10 @@ describe("PlatformTopbar hamburger navigation", () => {
     render(createElement(PlatformTopbar, { role: "customer" }));
     fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
     expect(screen.getByRole("dialog", { name: "Customer app navigation" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Go back" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Customer settings" }).getAttribute("href")).toBe("/customer/settings");
+    expect(screen.getByRole("button", { name: "Switch role" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close navigation menu" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });

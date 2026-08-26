@@ -308,3 +308,6 @@
 - [x] Test and visually verify the updated Retailer navigation before publishing.
 - [x] Fix overlapping LOKLI, Store OS, Customer marketplace, Back, and Switch role controls in shared navigation.
 - [x] Verify shared navigation spacing and alignment on desktop and mobile before publishing.
+- [x] Place the Back button beside the bell action in all full workspace headers.
+- [x] Keep Switch role accessible inside the hamburger menu and remove the standalone header control.
+- [x] Test navigation behavior and verify the shared header on desktop and mobile before publishing.
