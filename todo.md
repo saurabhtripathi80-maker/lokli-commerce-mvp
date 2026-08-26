@@ -230,3 +230,10 @@
 - [x] Persist Manufacturer notification counts and Admin analytics exports server-side through protected tRPC procedures.
 - [x] Add realtime refresh behavior and subtle reduced-motion-safe animations for Manufacturer pending-task badges.
 - [x] Add schema migration, router/UI tests, and responsive verification for the new persistence and realtime workflows.
+
+- [x] Add Manufacturer-to-Retailer loyalty points with configurable earning rules and credit-facility eligibility thresholds.
+- [x] Add Retailer-to-Customer loyalty points with customer balance, earning history, and credit eligibility status.
+- [x] Add Customer product search autosuggest with keyboard-friendly product suggestions.
+- [x] Add a persistent Customer Favorites section for frequently bought products.
+- [x] Add hover animations and accessible tooltips to Manufacturer pending-task badges.
+- [x] Add tests and responsive verification for loyalty, search, favorites, and badge interactions.

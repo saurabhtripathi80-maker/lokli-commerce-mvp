@@ -78,6 +78,13 @@
       "when": 1787732704635,
       "tag": "0010_sour_wind_dancer",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1787735501101,
+      "tag": "0011_burly_secret_warriors",
+      "breakpoints": true
     }
   ]
 }

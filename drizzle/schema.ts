@@ -409,3 +409,36 @@ export const platformAlertCounts = mysqlTable("platformAlertCounts", {
   count: int("count").notNull().default(0),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => ({ userAlertIdx: uniqueIndex("platform_alert_user_key_idx").on(table.userId, table.alertKey) }));
+
+
+export const loyaltyPrograms = mysqlTable("loyaltyPrograms", {
+  id: int("id").autoincrement().primaryKey(),
+  issuerType: mysqlEnum("issuerType", ["manufacturer", "retailer"]).notNull(),
+  issuerId: int("issuerId").notNull(),
+  programName: varchar("programName", { length: 128 }).notNull(),
+  pointsPerUnit: int("pointsPerUnit").notNull().default(1),
+  creditThreshold: int("creditThreshold").notNull().default(1000),
+  creditLimitMinor: int("creditLimitMinor").notNull().default(0),
+  active: int("active").notNull().default(1),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const loyaltyBalances = mysqlTable("loyaltyBalances", {
+  id: int("id").autoincrement().primaryKey(),
+  programId: int("programId").notNull(),
+  beneficiaryType: mysqlEnum("beneficiaryType", ["retailer", "customer"]).notNull(),
+  beneficiaryId: int("beneficiaryId").notNull(),
+  points: int("points").notNull().default(0),
+  creditEligible: int("creditEligible").notNull().default(0),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => ({ loyaltyBeneficiaryIdx: uniqueIndex("loyalty_program_beneficiary_idx").on(table.programId, table.beneficiaryType, table.beneficiaryId) }));
+
+export const loyaltyTransactions = mysqlTable("loyaltyTransactions", {
+  id: int("id").autoincrement().primaryKey(),
+  programId: int("programId").notNull(),
+  beneficiaryType: mysqlEnum("beneficiaryType", ["retailer", "customer"]).notNull(),
+  beneficiaryId: int("beneficiaryId").notNull(),
+  pointsDelta: int("pointsDelta").notNull(),
+  source: varchar("source", { length: 128 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});

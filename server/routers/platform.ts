@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { analyticsExports, platformAlertCounts } from "../../drizzle/schema";
+import { analyticsExports, loyaltyBalances, loyaltyPrograms, loyaltyTransactions, platformAlertCounts } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { makeRequest, type GeocodingResult } from "../_core/map";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
@@ -31,6 +31,33 @@ export const platformRouter = router({
     if (!db) return { persisted: false, id: 0 } as const;
     const [row] = await db.insert(analyticsExports).values({ userId: ctx.user.id, ...input }).$returningId();
     return { persisted: true, id: row.id } as const;
+  }),
+  loyaltySummary: protectedProcedure.input(z.object({ beneficiaryType: z.enum(["retailer", "customer"]), beneficiaryId: z.number().int().positive() })).query(async ({ input }) => {
+    const db = await getDb();
+    if (!db) return { points: 0, creditEligible: false, creditThreshold: 1000, creditLimitMinor: 0, history: [] };
+    const program = await db.select().from(loyaltyPrograms).where(and(eq(loyaltyPrograms.issuerType, input.beneficiaryType === "retailer" ? "manufacturer" : "retailer"), eq(loyaltyPrograms.active, 1))).limit(1);
+    const currentProgram = program[0];
+    if (!currentProgram) return { points: 0, creditEligible: false, creditThreshold: 1000, creditLimitMinor: 0, history: [] };
+    const [balance, history] = await Promise.all([
+      db.select().from(loyaltyBalances).where(and(eq(loyaltyBalances.programId, currentProgram.id), eq(loyaltyBalances.beneficiaryType, input.beneficiaryType), eq(loyaltyBalances.beneficiaryId, input.beneficiaryId))).limit(1),
+      db.select().from(loyaltyTransactions).where(and(eq(loyaltyTransactions.programId, currentProgram.id), eq(loyaltyTransactions.beneficiaryType, input.beneficiaryType), eq(loyaltyTransactions.beneficiaryId, input.beneficiaryId))).orderBy(desc(loyaltyTransactions.createdAt)).limit(20),
+    ]);
+    return { points: balance[0]?.points ?? 0, creditEligible: Boolean(balance[0]?.creditEligible), creditThreshold: currentProgram.creditThreshold, creditLimitMinor: currentProgram.creditLimitMinor, history };
+  }),
+  awardLoyaltyPoints: protectedProcedure.input(z.object({ issuerType: z.enum(["manufacturer", "retailer"]), beneficiaryType: z.enum(["retailer", "customer"]), beneficiaryId: z.number().int().positive(), points: z.number().int().min(1).max(100000), source: z.string().min(2).max(128) })).mutation(async ({ ctx, input }) => {
+    const db = await getDb();
+    if (!db) return { persisted: false, creditEligible: false } as const;
+    const programs = await db.select().from(loyaltyPrograms).where(and(eq(loyaltyPrograms.issuerType, input.issuerType), eq(loyaltyPrograms.issuerId, ctx.user.id), eq(loyaltyPrograms.active, 1))).limit(1);
+    let program = programs[0];
+    if (!program) { const [created] = await db.insert(loyaltyPrograms).values({ issuerType: input.issuerType, issuerId: ctx.user.id, programName: input.issuerType === "manufacturer" ? "Manufacturer partner rewards" : "Retailer customer rewards", pointsPerUnit: 1, creditThreshold: 1000, creditLimitMinor: 250000, active: 1 }).$returningId(); const createdRows = await db.select().from(loyaltyPrograms).where(eq(loyaltyPrograms.id, created.id)).limit(1); program = createdRows[0]; }
+    if (!program) throw new Error("Unable to initialize the loyalty program.");
+    const rows = await db.select().from(loyaltyBalances).where(and(eq(loyaltyBalances.programId, program.id), eq(loyaltyBalances.beneficiaryType, input.beneficiaryType), eq(loyaltyBalances.beneficiaryId, input.beneficiaryId))).limit(1);
+    const nextPoints = (rows[0]?.points ?? 0) + input.points;
+    const eligible = nextPoints >= program.creditThreshold;
+    if (rows[0]) await db.update(loyaltyBalances).set({ points: nextPoints, creditEligible: eligible ? 1 : 0 }).where(eq(loyaltyBalances.id, rows[0].id));
+    else await db.insert(loyaltyBalances).values({ programId: program.id, beneficiaryType: input.beneficiaryType, beneficiaryId: input.beneficiaryId, points: nextPoints, creditEligible: eligible ? 1 : 0 });
+    await db.insert(loyaltyTransactions).values({ programId: program.id, beneficiaryType: input.beneficiaryType, beneficiaryId: input.beneficiaryId, pointsDelta: input.points, source: input.source });
+    return { persisted: true, points: nextPoints, creditEligible: eligible, creditLimitMinor: program.creditLimitMinor } as const;
   }),
   recentAnalyticsExports: adminProcedure.query(async ({ ctx }) => {
     const db = await getDb();

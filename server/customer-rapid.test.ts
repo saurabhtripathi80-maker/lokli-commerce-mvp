@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { rapidSearchTerms } from "../client/src/pages/CustomerHome";
+import { customerSearchSuggestions, rapidSearchTerms } from "../client/src/pages/CustomerHome";
 import { demoProducts } from "../client/src/data/demoCatalog";
 
 describe("LOKLI rapid-commerce customer discovery", () => {
   it("provides concise quick-search prompts for common essentials", () => {
     expect(rapidSearchTerms).toEqual(["Milk", "Bread", "Eggs", "Noodles", "Tea", "Biscuits"]);
+  });
+
+  it("returns product autosuggestions only after a meaningful query", () => {
+    expect(customerSearchSuggestions("m").length).toBe(0);
+    expect(customerSearchSuggestions("milk").some(product => product.id === "amul-taaza")).toBe(true);
+    expect(customerSearchSuggestions("salt")[0]?.name).toContain("Salt");
   });
 
   it("keeps the local quick-add catalogue immediately searchable", () => {
