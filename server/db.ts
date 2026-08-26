@@ -294,6 +294,26 @@ export async function getRetailerDashboardSnapshot(input: { storeId?: number; st
   return { salesMinor, orderCount, averageBasketMinor: orderCount ? Math.round(salesMinor / orderCount) : 0, lowStockCount: Number(inventory[0]?.lowStockCount ?? 0), inTransitCount: Number(deliveries[0]?.inTransitCount ?? 0), delayedCount: Number(deliveries[0]?.delayedCount ?? 0), unpaidMinor: Number(payments[0]?.unpaidMinor ?? 0), comparison, updatedAt: new Date() };
 }
 
+export async function listManufacturerProductionBatches(input: { territory?: string } = {}) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(productionBatches).where(input.territory && input.territory !== "National" ? eq(productionBatches.territory, input.territory) : undefined).orderBy(desc(productionBatches.updatedAt));
+}
+
+export async function createManufacturerProductionBatch(input: { companyId: number; batchNumber: string; productHandle: string; territory: string; plannedQuantity: number }) {
+  const db = await getDb();
+  if (!db) return { id: 0, ...input, producedQuantity: 0, stage: "planned" as const };
+  const result = await db.insert(productionBatches).values(input);
+  return { id: Number(result[0].insertId), ...input, producedQuantity: 0, stage: "planned" as const };
+}
+
+export async function updateManufacturerProductionStage(input: { id: number; stage: "planned" | "raw_material" | "mixing" | "filling" | "packaging" | "completed" | "delayed"; producedQuantity?: number }) {
+  const db = await getDb();
+  if (!db) return { ...input, updated: true };
+  await db.update(productionBatches).set({ stage: input.stage, ...(input.producedQuantity === undefined ? {} : { producedQuantity: input.producedQuantity }), ...(input.stage === "completed" ? { completedAt: new Date() } : {}) }).where(eq(productionBatches.id, input.id));
+  return { ...input, updated: true };
+}
+
 export async function getManufacturerProductionSummary(input: { startDate?: Date; endDate?: Date; territory?: string } = {}) {
   const db = await getDb();
   if (!db) return { plannedQuantity: 18000, producedQuantity: 12600, completedBatches: 24, delayedBatches: 2, activeBatches: 7, territory: input.territory ?? "National", updatedAt: new Date() };

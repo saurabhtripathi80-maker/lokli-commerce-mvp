@@ -7,12 +7,15 @@ import {
   getOrderMetrics,
   getPaymentMetrics,
   getManufacturerProductionSummary,
+  listManufacturerProductionBatches,
+  createManufacturerProductionBatch,
+  updateManufacturerProductionStage,
   listRecentDemandEvents,
   listRecentOrderActivity,
   recordDemandEvent,
 } from "../db";
 import { listProducts } from "../_core/shopify";
-import { publicProcedure, router } from "../_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 
 const demandEventInput = z.object({
   productHandle: z.string().min(1).max(128),
@@ -71,7 +74,10 @@ export const networkRouter = router({
       insights,
     };
   }),
-  productionSummary: publicProcedure.input(overviewInput).query(({ input }) => getManufacturerProductionSummary({ startDate: input?.startDate, endDate: input?.endDate, territory: input?.territory })),
+  productionSummary: protectedProcedure.input(overviewInput).query(({ input }) => getManufacturerProductionSummary({ startDate: input?.startDate, endDate: input?.endDate, territory: input?.territory })),
+  productionBatches: protectedProcedure.input(z.object({ territory: z.string().optional() }).optional()).query(({ input }) => listManufacturerProductionBatches({ territory: input?.territory })),
+  createProductionBatch: protectedProcedure.input(z.object({ companyId: z.number().int().positive(), batchNumber: z.string().min(2).max(64), productHandle: z.string().min(2).max(128), territory: z.string().min(2).max(128), plannedQuantity: z.number().int().positive() })).mutation(({ input }) => createManufacturerProductionBatch(input)),
+  updateProductionStage: protectedProcedure.input(z.object({ id: z.number().int().positive(), stage: z.enum(["planned", "raw_material", "mixing", "filling", "packaging", "completed", "delayed"]), producedQuantity: z.number().int().min(0).optional() })).mutation(({ input }) => updateManufacturerProductionStage(input)),
   orderStatus: publicProcedure.input(z.object({ orderReference: z.string().min(2).max(64) })).query(async ({ input }) => {
     return getOrderByReference(input.orderReference);
   }),

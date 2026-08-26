@@ -11,6 +11,9 @@ vi.mock("@/lib/trpc", () => ({
     network: {
       overview: { useQuery: () => ({ data: { summary: { catalogCount: 8, demandActions: 18, stockAtRisk: 4, orderActivity: 126, paymentEvents: 28, paidEvents: 19, inTransitCount: 12 } } }) },
       productionSummary: { useQuery: () => ({ data: { plannedQuantity: 18000, producedQuantity: 12600, completedBatches: 24, delayedBatches: 2, activeBatches: 7, territory: "National" } }) },
+      productionBatches: { useQuery: () => ({ data: [{ id: 1, batchNumber: "B-2408", productHandle: "2-minute-noodles", territory: "National", plannedQuantity: 1200, producedQuantity: 600, stage: "packaging" }] }) },
+      createProductionBatch: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
+      updateProductionStage: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
     },
   },
 }));

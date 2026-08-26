@@ -276,3 +276,9 @@
 - [x] Connect Manufacturer quick actions to live approval queues and warehouse inventory views.
 - [x] Add responsive panels for quality, retailer network, production risk, and dispatch visibility.
 - [x] Add tests and responsive verification for the expanded Manufacturer dashboard.
+
+- [x] Add a Manufacturer workspace to discover and invite new retailers on the LOKLI platform.
+- [x] Add persisted batch creation and stage-update workflows from the Manufacturer dashboard.
+- [x] Add territory-level warehouse stock comparisons for Manufacturer inventory management.
+- [x] Connect approval queues to real pending B2B orders and credit-facility requests.
+- [x] Add tests and responsive verification for discovery, production, warehouses, and approvals.
