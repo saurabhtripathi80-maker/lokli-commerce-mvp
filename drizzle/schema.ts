@@ -482,3 +482,19 @@ export const loyaltyRedemptions = mysqlTable("loyaltyRedemptions", {
 });
 
 /* sourceReference is used by award procedures to make order and repayment rewards idempotent. */
+
+
+export const creditFacilityRequests = mysqlTable("creditFacilityRequests", {
+  id: int("id").autoincrement().primaryKey(),
+  issuerType: mysqlEnum("issuerType", ["manufacturer", "retailer"]).notNull(),
+  issuerId: int("issuerId").notNull(),
+  beneficiaryType: mysqlEnum("beneficiaryType", ["retailer", "customer"]).notNull(),
+  beneficiaryId: int("beneficiaryId").notNull(),
+  pointsAtRequest: int("pointsAtRequest").notNull(),
+  requestedLimitMinor: int("requestedLimitMinor").notNull().default(0),
+  status: mysqlEnum("status", ["pending", "approved", "rejected"]).notNull().default("pending"),
+  reviewedBy: int("reviewedBy"),
+  reviewNote: varchar("reviewNote", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  reviewedAt: timestamp("reviewedAt"),
+});

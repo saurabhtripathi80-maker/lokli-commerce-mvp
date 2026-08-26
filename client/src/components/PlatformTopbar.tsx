@@ -1,5 +1,5 @@
 import { usePlatformRole, PlatformRole } from "@/contexts/PlatformRoleContext";
-import { ChevronDown, Grid2X2, LogOut, Menu, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Grid2X2, LogOut, Menu, X } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { LokliMark } from "./LokliMark";
@@ -19,7 +19,7 @@ export function PlatformTopbar({ role, mode = "light", adminRole = "Super admin"
   const [menuOpen, setMenuOpen] = useState(false);
   const dark = mode === "dark";
   const contextualLink = role === "customer" ? { href: "/customer/benefits", label: "Wallet & help" } : role === "admin" ? { href: "/admin/controls", label: "Operations queues" } : { href: "/customer", label: "Customer marketplace" }; const countsQuery = trpc.platform.notificationCounts.useQuery(undefined, { enabled: role === "manufacturer", refetchInterval: 30000, retry: false }); const serverCounts = countsQuery.data ?? { orders: 6, "purchase-orders": 3, production: 2, distribution: 4 }; const menuItems = platformMenus[role].map(item => { const key = item.href.split("#")[1]; const count = key && key in serverCounts ? Number(serverCounts[key as keyof typeof serverCounts]) : item.badge; return { ...item, badge: count }; });
-  const exit = () => { setMenuOpen(false); clearRole(); setLocation("/access"); };
+  const exit = () => { setMenuOpen(false); clearRole(); setLocation("/access"); }; const goBack = () => { if (window.history.length > 1) window.history.back(); else setLocation(role === "admin" ? "/admin" : role === "manufacturer" ? "/manufacturer" : role === "retailer" ? "/retailer" : "/customer"); };
   useEffect(() => {
     if (!menuOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
@@ -31,6 +31,7 @@ export function PlatformTopbar({ role, mode = "light", adminRole = "Super admin"
       <LokliMark inverse={dark} />
       <div className="hidden items-center gap-2 sm:flex"><span className={`mono-face text-[10px] uppercase tracking-[.14em] ${dark ? "text-[#a9c5af]" : "text-[#748479]"}`}>{labels[role]}</span><span className={`mx-2 h-4 border-l ${dark ? "border-white/20" : "border-[#d8d2c3]"}`} /><Link href={contextualLink.href} className={`text-xs font-semibold ${dark ? "text-[#d7e6d7]" : "text-[#42604b]"}`}>{contextualLink.label}</Link></div>
       <div className="flex items-center gap-2">
+        <button type="button" onClick={goBack} aria-label="Go back" title="Go back" className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-2 text-xs font-semibold transition hover:opacity-80 sm:gap-2 sm:px-3 ${dark ? "border-white/20 bg-white/5" : "border-[#d8d2c3] bg-[#fbfaf3]"}`}><ArrowLeft className="h-3.5 w-3.5" /><span className="hidden sm:inline">Back</span></button>
         <button onClick={() => { clearRole(); setLocation("/access"); }} className={`hidden items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition hover:opacity-80 sm:inline-flex ${dark ? "border-white/20 bg-white/5" : "border-[#d8d2c3] bg-[#fbfaf3]"}`}><Grid2X2 className="h-3.5 w-3.5" />Switch role<ChevronDown className="h-3.5 w-3.5" /></button>
         <button onClick={() => setMenuOpen(value => !value)} aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={menuOpen} aria-controls="lokli-mobile-menu" className={`grid h-9 w-9 place-items-center rounded-full ${dark ? "bg-white/10" : "bg-[#eff3eb]"}`}>{menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}</button>
       </div>

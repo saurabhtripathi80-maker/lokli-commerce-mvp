@@ -243,3 +243,9 @@
 - [x] Add a customer-facing loyalty redemption catalog with protected redemption actions and balance checks.
 - [x] Add configurable earning rules and custom credit limits for each manufacturer-retailer and retailer-customer partner.
 - [x] Add tests and responsive verification for automatic awards, configuration, history, and redemption flows.
+
+- [x] Add Admin credit-facility approval queue with approve/reject decisions and audit context.
+- [x] Connect successful repayment events directly to existing customer/supplier ledger settlement actions.
+- [x] Add customer reward status notifications and redemption fulfillment tracking with lifecycle states.
+- [x] Add a consistent accessible back button to every application page without breaking top-level navigation.
+- [x] Add tests and responsive verification for approvals, settlements, notifications, fulfillment, and back navigation.

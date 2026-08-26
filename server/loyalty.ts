@@ -39,12 +39,13 @@ export async function getCustomerLoyalty(customerId: number) {
   if (!db) return { points: 0, creditEligible: false, creditThreshold: 1000, creditLimitMinor: 0, history: [], catalog: [] };
   const programs = await db.select().from(loyaltyPrograms).where(and(eq(loyaltyPrograms.issuerType, "retailer"), eq(loyaltyPrograms.active, 1))).limit(1);
   const program = programs[0] ?? await getOrCreateProgram(db, "retailer", 1);
-  const [balances, history, catalog] = await Promise.all([
+  const [balances, history, catalog, redemptions] = await Promise.all([
     db.select().from(loyaltyBalances).where(and(eq(loyaltyBalances.programId, program.id), eq(loyaltyBalances.beneficiaryType, "customer"), eq(loyaltyBalances.beneficiaryId, customerId))).limit(1),
     db.select().from(loyaltyTransactions).where(and(eq(loyaltyTransactions.programId, program.id), eq(loyaltyTransactions.beneficiaryType, "customer"), eq(loyaltyTransactions.beneficiaryId, customerId))).orderBy(desc(loyaltyTransactions.createdAt)).limit(50),
     db.select().from(loyaltyRedemptionItems).where(eq(loyaltyRedemptionItems.active, 1)).orderBy(loyaltyRedemptionItems.pointsCost),
+    db.select().from(loyaltyRedemptions).where(and(eq(loyaltyRedemptions.programId, program.id), eq(loyaltyRedemptions.beneficiaryType, "customer"), eq(loyaltyRedemptions.beneficiaryId, customerId))).orderBy(desc(loyaltyRedemptions.createdAt)).limit(20),
   ]);
-  return { points: balances[0]?.points ?? 0, creditEligible: Boolean(balances[0]?.creditEligible), creditThreshold: program.creditThreshold, creditLimitMinor: program.creditLimitMinor, history, catalog };
+  return { points: balances[0]?.points ?? 0, creditEligible: Boolean(balances[0]?.creditEligible), creditThreshold: program.creditThreshold, creditLimitMinor: program.creditLimitMinor, history, catalog, redemptions };
 }
 
 export async function redeemCustomerPoints(customerId: number, itemId: number) {
