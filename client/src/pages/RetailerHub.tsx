@@ -1,7 +1,7 @@
 import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { brandDirectory, currency, demoProducts } from "@/data/demoCatalog";
 import RetailerPromotions from "@/pages/RetailerPromotions";
-import { AlertTriangle, Award, BarChart3, Barcode, Bell, Boxes, CalendarDays, Check, ChevronRight, ClipboardList, CreditCard, Download, Eye, LayoutDashboard, Mail, PackagePlus, Pencil, Percent, Printer, ReceiptText, Search, ShoppingCart, Store, Truck, UsersRound, WalletCards, X } from "lucide-react";
+import { AlertTriangle, Award, Barcode, Bell, Boxes, CalendarDays, Check, ChevronRight, ClipboardList, CreditCard, Download, Eye, FileText, LayoutDashboard, LineChart, Mail, PackagePlus, Pencil, Percent, Printer, ReceiptText, Search, ShoppingCart, Store, Truck, UsersRound, WalletCards, X } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -9,7 +9,7 @@ import type { RouteComponentProps } from "wouter";
 import { applyInventorySale, filterLowStockRows, getInventoryStatus, isBelowReorderPoint, searchInventoryRows, searchRetailItems, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
 
 const navigation = [
-  ["Dashboard", LayoutDashboard], ["Loyalty & customer credit", Award], ["Orders", ClipboardList], ["Transactions", ReceiptText], ["POS / Billing", ReceiptText], ["Products", Boxes], ["Brand Discovery", Store], ["Inventory", PackagePlus], ["Group Buying", ShoppingCart], ["Suppliers", Store], ["Customers", UsersRound], ["Udhaar / Ledger", WalletCards], ["Payments", CreditCard], ["Promotion Studio", Percent], ["Delivery", Truck], ["Reports", BarChart3], ["Analytics", BarChart3], ["Settings", Bell],
+  ["Dashboard", LayoutDashboard], ["Loyalty & customer credit", Award], ["Orders", ClipboardList], ["Transactions", ReceiptText], ["POS / Billing", ReceiptText], ["Products", Boxes], ["Brand Discovery", Store], ["Inventory", PackagePlus], ["Group Buying", ShoppingCart], ["Suppliers", Store], ["Customers", UsersRound], ["Udhaar / Ledger", WalletCards], ["Payments", CreditCard], ["Promotion Studio", Percent], ["Delivery", Truck], ["Reports", FileText], ["Analytics", LineChart], ["Settings", Bell],
 ] as const;
 
 type InventoryRow = typeof demoProducts[number] & { current: number; reorder: number; purchase: number; supplier: string; sku: string; expiry?: string };

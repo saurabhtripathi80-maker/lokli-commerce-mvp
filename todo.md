@@ -304,3 +304,5 @@
 - [x] Add selected-only filtering and clear-selection controls to Brand Discovery.
 - [x] Source SKU merchandising badges from manufacturer-provided metadata instead of hardcoded badge mappings.
 - [x] Add migration, API, UI, and responsive regression coverage before publishing.
+- [x] Use distinct semantic icons for Retailer Reports and Analytics navigation entries.
+- [x] Test and visually verify the updated Retailer navigation before publishing.
