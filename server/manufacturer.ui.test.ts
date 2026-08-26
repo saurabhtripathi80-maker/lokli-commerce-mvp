@@ -55,5 +55,13 @@ describe("manufacturer command center", () => {
     await user.click(screen.getByRole("button", { name: "Production" }));
     expect(screen.getByText("Stage-wise notifications")).toBeTruthy();
     expect(screen.getByText("Notification queued")).toBeTruthy();
+    expect(screen.getByText("Line 01 · Noodles")).toBeTruthy();
+    expect(screen.getByLabelText(/Raw material stage for Maggi 70g/)).toBeTruthy();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter production lines by status" }), "Quality check");
+    expect(screen.getByText("Dairy Whitener 200g")).toBeTruthy();
+    expect(screen.queryByText("Maggi 70g")).toBeNull();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter production lines by status" }), "All stages");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sort production lines" }), "eta");
+    expect(screen.getByText("4 lines shown")).toBeTruthy();
   });
 });

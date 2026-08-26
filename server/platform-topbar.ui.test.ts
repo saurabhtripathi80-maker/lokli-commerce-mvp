@@ -29,6 +29,14 @@ describe("PlatformTopbar hamburger navigation", () => {
     expect(screen.queryByRole("dialog", { name: "Customer app navigation" })).toBeNull();
   });
 
+  it("opens the recent notification center from the bell", () => {
+    render(createElement(PlatformTopbar, { role: "manufacturer" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Notifications/ }));
+    expect(screen.getByRole("dialog", { name: "Recent notifications" })).toBeTruthy();
+    expect(screen.getByText("Recent alerts and messages")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close notifications" })).toBeTruthy();
+  });
+
   it("shows only permitted Admin destinations for a support administrator", () => {
     render(createElement(PlatformTopbar, { role: "admin", adminRole: "Support admin" }));
     fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));

@@ -316,3 +316,7 @@
 - [x] Confirm role switching in a modal before navigating to role selection.
 - [x] Show multiple Manufacturer production lines with clear stage-by-stage status.
 - [x] Add tests and responsive verification for the navigation and production updates before publishing.
+- [x] Add a dropdown notification center opened from the header bell with recent alerts and messages.
+- [x] Add interactive hover/focus tooltips to production stage chips with detailed batch information.
+- [x] Add Production page filtering and sorting by line status and ETA.
+- [x] Add tests and responsive verification for the notification and production workflow updates before publishing.
