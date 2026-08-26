@@ -292,3 +292,7 @@
 - [x] Connect Retailer brand profiles to persisted manufacturer catalog listings through a protected query.
 - [x] Show actual published brand products in Retailer Brand Discovery with an explicit empty-state fallback.
 - [x] Add tests and responsive verification for persisted brand catalog loading.
+- [x] Add category and pack-size filtering plus SKU sorting to Retailer Brand Discovery.
+- [x] Add multi-select SKU controls and a bulk add-to-assortment action for each brand.
+- [x] Add accessible hover/focus product detail previews with high-resolution catalog imagery when available.
+- [x] Test the new Brand Discovery interactions and verify responsive behavior before publishing.

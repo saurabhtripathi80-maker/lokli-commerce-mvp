@@ -14,6 +14,8 @@ vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => null }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
     retailer: {
+      myRole: { useQuery: () => ({ data: "retailer_owner" }) },
+      dashboardSnapshot: { useQuery: () => ({ data: { salesMinor: 0, orderCount: 0, averageBasketMinor: 0, lowStockCount: 0, inTransitCount: 0, delayedDeliveryCount: 0, unpaidMinor: 0 } }) },
       inventoryBalances: { useQuery: () => ({ data: [] }) },
       posTransactions: { useQuery: () => ({ data: [], isLoading: false, refetch: vi.fn() }) },
       completePosSale: {
@@ -28,6 +30,9 @@ vi.mock("@/lib/trpc", () => ({
       refundPosSale: {
         useMutation: (options: { onSuccess?: (result: { persisted: boolean }) => void; onError?: (error: Error) => void }) => ({ mutate: () => options.onSuccess?.({ persisted: false }) }),
       },
+    },
+    platform: {
+      recordSuccessfulRepayment: { useMutation: (options: { onSuccess?: (_result: unknown, input: { repaymentReference: string }) => void }) => ({ mutate: (input: { repaymentReference: string }) => options.onSuccess?.({}, input), isPending: false }) },
     },
   },
 }));
