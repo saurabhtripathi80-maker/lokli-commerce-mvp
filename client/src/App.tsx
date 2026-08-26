@@ -9,6 +9,7 @@ import AdminHub from "./pages/AdminHub";
 import AdminControls from "./pages/AdminControls";
 import CustomerBenefits from "./pages/CustomerBenefits";
 import CustomerHome, { CustomerSettings } from "./pages/CustomerHome";
+import CustomerLoyalty from "./pages/CustomerLoyalty";
 import Home from "./pages/Home";
 import ManufacturerHub from "./pages/ManufacturerHub";
 import NotFound from "./pages/NotFound";
@@ -41,6 +42,7 @@ function Router() {
     <Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Promotion Studio" />} />
     <Route path="/retailer" component={RetailerHub} />
     <Route path="/customer/settings" component={CustomerSettings} />
+    <Route path="/customer/loyalty" component={CustomerLoyalty} />
     <Route path="/customer" component={CustomerHome} />
     <Route path="/admin" component={AdminHub} />
     <Route path="/admin/controls" component={AdminControls} />

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createRetailerOffer, createRetailerPosSale, listRetailerInventoryBalances, listRetailerOffers, listRetailerPosTransactions, refundRetailerPosSale } from "../db";
+import { awardLoyaltyEvent } from "../loyalty";
 import { publicProcedure, router } from "../_core/trpc";
 
 const promotionInput = z.object({
@@ -33,6 +34,6 @@ export const retailerRouter = router({
     lines: z.array(z.object({ productHandle: z.string().min(1).max(128), displayName: z.string().trim().max(255).optional(), description: z.string().trim().max(255).optional(), quantity: z.number().int().positive(), unitPriceMinor: z.number().int().nonnegative(), availableQuantityBeforeSale: z.number().int().nonnegative().optional() })).min(1),
     discountMinor: z.number().int().nonnegative().default(0),
     taxMinor: z.number().int().nonnegative().optional(),
-  })).mutation(({ input }) => createRetailerPosSale(input)),
+  })).mutation(async ({ input }) => { const result = await createRetailerPosSale(input); if (result.persisted && input.customerId) await awardLoyaltyEvent({ issuerType: "retailer", issuerId: input.storeId, beneficiaryType: "customer", beneficiaryId: input.customerId, eventType: "order_completed", sourceReference: `pos-order-${result.transactionId}`, orderValueMinor: result.receipt?.totalMinor }); return result; }),
   refundPosSale: publicProcedure.input(z.object({ transactionId: z.number().int().positive(), reason: z.string().trim().min(3).max(255), lines: z.array(z.object({ productHandle: z.string().min(1).max(128), quantity: z.number().int().positive() })).min(1) })).mutation(({ input }) => refundRetailerPosSale(input)),
 });

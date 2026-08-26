@@ -440,5 +440,45 @@ export const loyaltyTransactions = mysqlTable("loyaltyTransactions", {
   beneficiaryId: int("beneficiaryId").notNull(),
   pointsDelta: int("pointsDelta").notNull(),
   source: varchar("source", { length: 128 }).notNull(),
+  sourceReference: varchar("sourceReference", { length: 160 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
+
+
+export const loyaltyPartnerRules = mysqlTable("loyaltyPartnerRules", {
+  id: int("id").autoincrement().primaryKey(),
+  issuerType: mysqlEnum("issuerType", ["manufacturer", "retailer"]).notNull(),
+  issuerId: int("issuerId").notNull(),
+  beneficiaryType: mysqlEnum("beneficiaryType", ["retailer", "customer"]).notNull(),
+  beneficiaryId: int("beneficiaryId").notNull(),
+  pointsPerOrder: int("pointsPerOrder").notNull().default(10),
+  pointsPerRepayment: int("pointsPerRepayment").notNull().default(25),
+  creditThreshold: int("creditThreshold").notNull().default(1000),
+  creditLimitMinor: int("creditLimitMinor").notNull().default(250000),
+  active: int("active").notNull().default(1),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => ({ loyaltyPartnerIdx: uniqueIndex("loyalty_partner_rule_key_idx").on(table.issuerType, table.issuerId, table.beneficiaryType, table.beneficiaryId) }));
+
+export const loyaltyRedemptionItems = mysqlTable("loyaltyRedemptionItems", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 128 }).notNull(),
+  description: varchar("description", { length: 255 }).notNull(),
+  pointsCost: int("pointsCost").notNull(),
+  rewardType: mysqlEnum("rewardType", ["discount", "delivery", "cashback"]).notNull(),
+  rewardValueMinor: int("rewardValueMinor").notNull().default(0),
+  active: int("active").notNull().default(1),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const loyaltyRedemptions = mysqlTable("loyaltyRedemptions", {
+  id: int("id").autoincrement().primaryKey(),
+  programId: int("programId").notNull(),
+  beneficiaryType: mysqlEnum("beneficiaryType", ["retailer", "customer"]).notNull(),
+  beneficiaryId: int("beneficiaryId").notNull(),
+  itemId: int("itemId").notNull(),
+  pointsSpent: int("pointsSpent").notNull(),
+  status: mysqlEnum("status", ["requested", "fulfilled", "cancelled"]).notNull().default("requested"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+/* sourceReference is used by award procedures to make order and repayment rewards idempotent. */

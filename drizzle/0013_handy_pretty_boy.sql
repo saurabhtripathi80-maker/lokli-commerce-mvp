@@ -1,0 +1,1 @@
+ALTER TABLE `loyaltyTransactions` ADD `sourceReference` varchar(160);

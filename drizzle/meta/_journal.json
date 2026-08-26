@@ -85,6 +85,20 @@
       "when": 1787735501101,
       "tag": "0011_burly_secret_warriors",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1787736936580,
+      "tag": "0012_dashing_nico_minoru",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1787736988216,
+      "tag": "0013_handy_pretty_boy",
+      "breakpoints": true
     }
   ]
 }

@@ -237,3 +237,9 @@
 - [x] Add a persistent Customer Favorites section for frequently bought products.
 - [x] Add hover animations and accessible tooltips to Manufacturer pending-task badges.
 - [x] Add tests and responsive verification for loyalty, search, favorites, and badge interactions.
+
+- [x] Automatically award Manufacturer-to-Retailer points after completed orders and Retailer-to-Customer points after successful repayments.
+- [x] Add a customer-facing loyalty points history page with balances and auditable earning entries.
+- [x] Add a customer-facing loyalty redemption catalog with protected redemption actions and balance checks.
+- [x] Add configurable earning rules and custom credit limits for each manufacturer-retailer and retailer-customer partner.
+- [x] Add tests and responsive verification for automatic awards, configuration, history, and redemption flows.

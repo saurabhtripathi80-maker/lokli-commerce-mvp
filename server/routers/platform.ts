@@ -2,6 +2,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { analyticsExports, loyaltyBalances, loyaltyPrograms, loyaltyTransactions, platformAlertCounts } from "../../drizzle/schema";
 import { getDb } from "../db";
+import { awardLoyaltyEvent, getCustomerLoyalty, redeemCustomerPoints } from "../loyalty";
 import { makeRequest, type GeocodingResult } from "../_core/map";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 
@@ -59,6 +60,11 @@ export const platformRouter = router({
     await db.insert(loyaltyTransactions).values({ programId: program.id, beneficiaryType: input.beneficiaryType, beneficiaryId: input.beneficiaryId, pointsDelta: input.points, source: input.source });
     return { persisted: true, points: nextPoints, creditEligible: eligible, creditLimitMinor: program.creditLimitMinor } as const;
   }),
+  configurePartnerRule: protectedProcedure.input(z.object({ issuerType: z.enum(["manufacturer", "retailer"]), beneficiaryType: z.enum(["retailer", "customer"]), beneficiaryId: z.number().int().positive(), pointsPerOrder: z.number().int().min(0).max(100000), pointsPerRepayment: z.number().int().min(0).max(100000), creditThreshold: z.number().int().min(1).max(1000000), creditLimitMinor: z.number().int().min(0).max(100000000) })).mutation(async ({ ctx, input }) => { const db = await getDb(); if (!db) return { persisted: false } as const; const { loyaltyPartnerRules } = await import("../../drizzle/schema"); await db.insert(loyaltyPartnerRules).values({ issuerType: input.issuerType, issuerId: ctx.user.id, beneficiaryType: input.beneficiaryType, beneficiaryId: input.beneficiaryId, pointsPerOrder: input.pointsPerOrder, pointsPerRepayment: input.pointsPerRepayment, creditThreshold: input.creditThreshold, creditLimitMinor: input.creditLimitMinor, active: 1 }).onDuplicateKeyUpdate({ set: { pointsPerOrder: input.pointsPerOrder, pointsPerRepayment: input.pointsPerRepayment, creditThreshold: input.creditThreshold, creditLimitMinor: input.creditLimitMinor, active: 1 } }); return { persisted: true } as const; }),
+  awardLoyaltyEvent: protectedProcedure.input(z.object({ issuerType: z.enum(["manufacturer", "retailer"]), beneficiaryType: z.enum(["retailer", "customer"]), beneficiaryId: z.number().int().positive(), eventType: z.enum(["order_completed", "repayment_success"]), sourceReference: z.string().trim().min(3).max(160), orderValueMinor: z.number().int().nonnegative().optional() })).mutation(async ({ ctx, input }) => awardLoyaltyEvent({ ...input, issuerId: ctx.user.id })),
+  recordSuccessfulRepayment: protectedProcedure.input(z.object({ retailerId: z.number().int().positive(), customerId: z.number().int().positive(), amountMinor: z.number().int().positive(), repaymentReference: z.string().trim().min(3).max(160) })).mutation(({ input }) => awardLoyaltyEvent({ issuerType: "retailer", issuerId: input.retailerId, beneficiaryType: "customer", beneficiaryId: input.customerId, eventType: "repayment_success", sourceReference: `repayment-${input.repaymentReference}`, orderValueMinor: input.amountMinor })),
+  customerLoyalty: protectedProcedure.input(z.object({ customerId: z.number().int().positive() })).query(({ input }) => getCustomerLoyalty(input.customerId)),
+  redeemLoyalty: protectedProcedure.input(z.object({ customerId: z.number().int().positive(), itemId: z.number().int().positive() })).mutation(({ input }) => redeemCustomerPoints(input.customerId, input.itemId)),
   recentAnalyticsExports: adminProcedure.query(async ({ ctx }) => {
     const db = await getDb();
     if (!db) return [];
