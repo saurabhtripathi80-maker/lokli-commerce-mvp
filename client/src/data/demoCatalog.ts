@@ -42,33 +42,3 @@ export const demoProducts: DemoProduct[] = [
 ];
 
 export const currency = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
-
-
-export const customerCategories = [
-  { name: "Dairy, Bread & Eggs", glyph: "◒", tone: "bg-[#dbe8ec]", match: ["Dairy", "Bakery"] },
-  { name: "Fruits & Vegetables", glyph: "✿", tone: "bg-[#d9ead2]", match: ["Fruits & Vegetables"] },
-  { name: "Cold Drinks & Juices", glyph: "◉", tone: "bg-[#e4ecce]", match: ["Beverages"] },
-  { name: "Snacks & Munchies", glyph: "◇", tone: "bg-[#f2ddcf]", match: ["Snacks"] },
-  { name: "Breakfast & Instant Food", glyph: "≋", tone: "bg-[#f5e4c5]", match: ["Breakfast & Instant Food", "Grocery"] },
-  { name: "Sweet Tooth", glyph: "◆", tone: "bg-[#ead9e8]", match: ["Sweet Tooth", "Snacks"] },
-  { name: "Bakery & Biscuits", glyph: "◓", tone: "bg-[#f1d8bd]", match: ["Bakery", "Snacks"] },
-  { name: "Tea, Coffee & Health Drink", glyph: "◒", tone: "bg-[#e5d7c5]", match: ["Grocery", "Beverages"] },
-  { name: "Atta, Rice & Dal", glyph: "▤", tone: "bg-[#eee5d1]", match: ["Staples"] },
-  { name: "Masala, Oil & More", glyph: "▦", tone: "bg-[#f1d25b]", match: ["Grocery", "Staples"] },
-  { name: "Sauces & Spreads", glyph: "●", tone: "bg-[#e8c9b7]", match: ["Grocery"] },
-  { name: "Chicken, Meat & Fish", glyph: "✦", tone: "bg-[#f0d0c8]", match: ["Chicken, Meat & Fish"] },
-  { name: "Organic & Healthy Living", glyph: "♧", tone: "bg-[#d6e7d2]", match: ["Organic & Healthy Living"] },
-  { name: "Baby Care", glyph: "♡", tone: "bg-[#dce9f2]", match: ["Baby Care"] },
-  { name: "Pharma & Wellness", glyph: "+", tone: "bg-[#d8e9df]", match: ["Pharma & Wellness"] },
-  { name: "Cleaning Essentials", glyph: "✧", tone: "bg-[#dce5df]", match: ["Household"] },
-  { name: "Home & Office", glyph: "⌂", tone: "bg-[#e3e0d5]", match: ["Home & Office", "Household"] },
-  { name: "Personal Care", glyph: "◌", tone: "bg-[#ead9e8]", match: ["Personal Care"] },
-  { name: "Pet Care", glyph: "🐾", tone: "bg-[#eadfc8]", match: ["Pet Care"] },
-] as const;
-
-export const customerPromos = [
-  { title: "Daily essentials, delivered fresh", subtitle: "Farm-fresh goodness, fruits, vegetables, eggs and more", cta: "Shop now", image: "/manus-storage/grocery-essentials_ccdcacbc.jpg", tone: "bg-[#2d7b3c]", match: "Dairy, Bread & Eggs" },
-  { title: "Baby care essentials", subtitle: "Everything for a calmer diaper run", cta: "Order now", image: "/manus-storage/baby-care_f40561f4.avif", tone: "bg-[#daeaf5]", match: "Baby Care" },
-  { title: "Wellness delivered locally", subtitle: "Everyday pharmacy and self-care essentials", cta: "Explore wellness", image: "/manus-storage/pharmacy_675d1dc6.avif", tone: "bg-[#e4f2e8]", match: "Pharma & Wellness" },
-  { title: "Care for every companion", subtitle: "Pet food and daily care, delivered fast", cta: "Shop pet care", image: "/manus-storage/pet-care_d4797e14.avif", tone: "bg-[#f1e4ce]", match: "Pet Care" },
-] as const;

@@ -230,8 +230,3 @@
 - [x] Persist Manufacturer notification counts and Admin analytics exports server-side through protected tRPC procedures.
 - [x] Add realtime refresh behavior and subtle reduced-motion-safe animations for Manufacturer pending-task badges.
 - [x] Add schema migration, router/UI tests, and responsive verification for the new persistence and realtime workflows.
-
-- [x] Add the requested grocery, wellness, home, personal-care, and pet-care categories to the Customer module.
-- [x] Integrate the supplied grocery, baby-care, pharmacy, and pet-care promotional creatives using the web asset workflow.
-- [x] Refine Customer browsing into a Blinkit-like rapid-commerce experience with category navigation, promotional banners, and quick shopping actions.
-- [x] Add Customer category/banner interaction tests and verify the storefront on desktop and mobile before publishing.
