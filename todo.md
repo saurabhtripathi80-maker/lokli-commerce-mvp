@@ -259,3 +259,9 @@
 - [x] Derive Retailer dashboard sales, order, and payment metrics from persisted transactions.
 - [x] Enforce role-based permissions for Retailer dashboard quick actions and provide clear denied states.
 - [x] Add tests and responsive verification for live feeds, metrics, and staff permissions.
+
+- [x] Make Retailer back navigation return to the immediately previous page consistently.
+- [x] Connect the staff-role selector to persisted workspace memberships and role permissions.
+- [x] Add realtime event streaming for Retailer inventory and delivery changes.
+- [x] Add date-range filters and store-comparison controls to live Retailer metric cards.
+- [x] Add tests and responsive verification for back behavior, memberships, realtime feeds, and dashboard filters.

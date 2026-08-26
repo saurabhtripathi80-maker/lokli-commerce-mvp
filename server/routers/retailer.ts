@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { createRetailerOffer, createRetailerPosSale, getRetailerDashboardSnapshot, listRetailerInventoryBalances, listRetailerOffers, listRetailerPosTransactions, refundRetailerPosSale } from "../db";
+import { createRetailerOffer, createRetailerPosSale, getRetailerDashboardSnapshot, getRetailerMembershipRole, listRetailerInventoryBalances, listRetailerOffers, listRetailerPosTransactions, refundRetailerPosSale } from "../db";
 import { awardLoyaltyEvent } from "../loyalty";
-import { publicProcedure, router } from "../_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 
 const promotionInput = z.object({
   companyId: z.number().int().positive().default(1),
@@ -14,7 +14,8 @@ const promotionInput = z.object({
 });
 
 export const retailerRouter = router({
-  dashboardSnapshot: publicProcedure.input(z.object({ storeId: z.number().int().positive().default(1) }).optional()).query(({ input }) => getRetailerDashboardSnapshot(input?.storeId ?? 1)),
+  myRole: protectedProcedure.input(z.object({ organizationId: z.number().int().positive().default(1) }).optional()).query(({ ctx, input }) => getRetailerMembershipRole(ctx.user.id, input?.organizationId ?? 1)),
+  dashboardSnapshot: publicProcedure.input(z.object({ storeId: z.number().int().positive().default(1), startDate: z.coerce.date().optional(), endDate: z.coerce.date().optional(), compareStoreId: z.number().int().positive().optional() }).optional()).query(({ input }) => getRetailerDashboardSnapshot(input ?? {})),
   inventoryBalances: publicProcedure.input(z.object({ storeId: z.number().int().positive().default(1) }).optional()).query(({ input }) => listRetailerInventoryBalances(input?.storeId ?? 1)),
   posTransactions: publicProcedure.input(z.object({ storeId: z.number().int().positive().default(1) }).optional()).query(({ input }) => listRetailerPosTransactions(input?.storeId ?? 1)),
   offers: publicProcedure.input(z.object({ companyId: z.number().int().positive().default(1) }).optional()).query(({ input }) => listRetailerOffers(input?.companyId ?? 1)),

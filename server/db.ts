@@ -1,6 +1,6 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, posRefunds, posSessions, posTransactionLines, posTransactions, retailerInventoryBalances, retailOffers, users } from "../drizzle/schema";
+import { commerceOrders, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, posRefunds, posSessions, posTransactionLines, posTransactions, retailerInventoryBalances, retailOffers, users, workspaceMemberships } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -273,18 +273,32 @@ export async function listRetailerInventoryBalances(storeId = 1) {
   return db.select({ productHandle: retailerInventoryBalances.productHandle, availableQuantity: retailerInventoryBalances.availableQuantity, reorderPoint: retailerInventoryBalances.reorderPoint, updatedAt: retailerInventoryBalances.updatedAt }).from(retailerInventoryBalances).where(eq(retailerInventoryBalances.storeId, storeId));
 }
 
-export async function getRetailerDashboardSnapshot(storeId = 1) {
+export async function getRetailerDashboardSnapshot(input: { storeId?: number; startDate?: Date; endDate?: Date; compareStoreId?: number } = {}) {
+  const storeId = input.storeId ?? 1;
+  const dateFilter = input.startDate && input.endDate ? and(gte(posTransactions.createdAt, input.startDate), lte(posTransactions.createdAt, input.endDate)) : undefined;
   const db = await getDb();
-  if (!db) return { salesMinor: 0, orderCount: 0, averageBasketMinor: 0, lowStockCount: 0, inTransitCount: 0, delayedCount: 0, unpaidMinor: 0, updatedAt: new Date() };
+  if (!db) return { salesMinor: 0, orderCount: 0, averageBasketMinor: 0, lowStockCount: 0, inTransitCount: 0, delayedCount: 0, unpaidMinor: 0, comparison: null, updatedAt: new Date() };
   const [sales, inventory, deliveries, payments] = await Promise.all([
-    db.select({ salesMinor: sql<number>`coalesce(sum(${posTransactions.totalMinor}), 0)`, orderCount: sql<number>`count(*)` }).from(posTransactions).innerJoin(posSessions, eq(posTransactions.sessionId, posSessions.id)).where(eq(posSessions.storeId, storeId)),
+    db.select({ salesMinor: sql<number>`coalesce(sum(${posTransactions.totalMinor}), 0)`, orderCount: sql<number>`count(*)` }).from(posTransactions).innerJoin(posSessions, eq(posTransactions.sessionId, posSessions.id)).where(and(eq(posSessions.storeId, storeId), dateFilter)),
     db.select({ lowStockCount: sql<number>`coalesce(sum(case when ${retailerInventoryBalances.availableQuantity} <= ${retailerInventoryBalances.reorderPoint} then 1 else 0 end), 0)` }).from(retailerInventoryBalances).where(eq(retailerInventoryBalances.storeId, storeId)),
     db.select({ inTransitCount: sql<number>`coalesce(sum(case when ${deliveryEvents.status} = 'in_transit' then 1 else 0 end), 0)`, delayedCount: sql<number>`coalesce(sum(case when ${deliveryEvents.status} = 'delayed' then 1 else 0 end), 0)` }).from(deliveryEvents),
     db.select({ unpaidMinor: sql<number>`coalesce(sum(case when ${paymentEvents.status} <> 'paid' then ${paymentEvents.amountMinor} else 0 end), 0)` }).from(paymentEvents),
   ]);
   const salesMinor = Number(sales[0]?.salesMinor ?? 0);
   const orderCount = Number(sales[0]?.orderCount ?? 0);
-  return { salesMinor, orderCount, averageBasketMinor: orderCount ? Math.round(salesMinor / orderCount) : 0, lowStockCount: Number(inventory[0]?.lowStockCount ?? 0), inTransitCount: Number(deliveries[0]?.inTransitCount ?? 0), delayedCount: Number(deliveries[0]?.delayedCount ?? 0), unpaidMinor: Number(payments[0]?.unpaidMinor ?? 0), updatedAt: new Date() };
+  let comparison: { storeId: number; salesMinor: number; orderCount: number } | null = null;
+  if (input.compareStoreId && input.compareStoreId !== storeId) {
+    const [other] = await db.select({ salesMinor: sql<number>`coalesce(sum(${posTransactions.totalMinor}), 0)`, orderCount: sql<number>`count(*)` }).from(posTransactions).innerJoin(posSessions, eq(posTransactions.sessionId, posSessions.id)).where(and(eq(posSessions.storeId, input.compareStoreId), dateFilter));
+    comparison = { storeId: input.compareStoreId, salesMinor: Number(other?.salesMinor ?? 0), orderCount: Number(other?.orderCount ?? 0) };
+  }
+  return { salesMinor, orderCount, averageBasketMinor: orderCount ? Math.round(salesMinor / orderCount) : 0, lowStockCount: Number(inventory[0]?.lowStockCount ?? 0), inTransitCount: Number(deliveries[0]?.inTransitCount ?? 0), delayedCount: Number(deliveries[0]?.delayedCount ?? 0), unpaidMinor: Number(payments[0]?.unpaidMinor ?? 0), comparison, updatedAt: new Date() };
+}
+
+export async function getRetailerMembershipRole(userId: number, organizationId = 1) {
+  const db = await getDb();
+  if (!db) return "retailer_owner" as const;
+  const rows = await db.select({ workspaceRole: workspaceMemberships.workspaceRole }).from(workspaceMemberships).where(and(eq(workspaceMemberships.userId, userId), eq(workspaceMemberships.organizationId, organizationId))).limit(1);
+  return rows[0]?.workspaceRole ?? "viewer" as const;
 }
 
 export async function createRetailerPosSale(input: RetailerPosSaleInput) {

@@ -91,7 +91,7 @@ describe("retailer router", () => {
     mocks.getRetailerDashboardSnapshot.mockResolvedValue({ salesMinor: 1846000, orderCount: 42, averageBasketMinor: 43952, lowStockCount: 6, inTransitCount: 12, delayedCount: 2, unpaidMinor: 824000, updatedAt: new Date("2026-08-26T00:00:00.000Z") });
     const result = await retailerRouter.createCaller(ctx).dashboardSnapshot({ storeId: 1 });
     expect(result).toMatchObject({ salesMinor: 1846000, orderCount: 42, lowStockCount: 6, delayedCount: 2 });
-    expect(mocks.getRetailerDashboardSnapshot).toHaveBeenCalledWith(1);
+    expect(mocks.getRetailerDashboardSnapshot).toHaveBeenCalledWith({ storeId: 1 });
   });
 
   it("returns saved retailer drafts for the review queue", async () => {

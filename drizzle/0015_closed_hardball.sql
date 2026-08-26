@@ -1,0 +1,1 @@
+ALTER TABLE `workspaceMemberships` MODIFY COLUMN `workspaceRole` enum('manufacturer_manager','retailer_owner','retailer_manager','retailer_cashier','retailer_stock','viewer') NOT NULL;

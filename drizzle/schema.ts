@@ -102,7 +102,7 @@ export const workspaceMemberships = mysqlTable("workspaceMemberships", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),
   organizationId: int("organizationId").notNull(),
-  workspaceRole: mysqlEnum("workspaceRole", ["manufacturer_manager", "retailer_manager", "viewer"]).notNull(),
+  workspaceRole: mysqlEnum("workspaceRole", ["manufacturer_manager", "retailer_owner", "retailer_manager", "retailer_cashier", "retailer_stock", "viewer"]).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
