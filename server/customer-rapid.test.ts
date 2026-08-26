@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { customerSearchSuggestions, rapidSearchTerms } from "../client/src/pages/CustomerHome";
-import { demoProducts } from "../client/src/data/demoCatalog";
+import { brandDirectory, demoProducts } from "../client/src/data/demoCatalog";
 
 describe("LOKLI rapid-commerce customer discovery", () => {
   it("provides concise quick-search prompts for common essentials", () => {
@@ -11,6 +11,15 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(customerSearchSuggestions("m").length).toBe(0);
     expect(customerSearchSuggestions("milk").some(product => product.id === "amul-taaza")).toBe(true);
     expect(customerSearchSuggestions("salt")[0]?.name).toContain("Salt");
+  });
+
+  it("exposes brand profiles with quality context and purchase-ready products", () => {
+    expect(brandDirectory).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "MSME", qualityStandard: expect.stringContaining("FSSAI") }),
+      expect.objectContaining({ type: "Emerging" }),
+      expect.objectContaining({ type: "Neutral" }),
+    ]));
+    expect(brandDirectory.every(brand => brand.productIds.length > 0)).toBe(true);
   });
 
   it("keeps the local quick-add catalogue immediately searchable", () => {

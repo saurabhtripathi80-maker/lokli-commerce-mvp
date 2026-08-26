@@ -282,3 +282,9 @@
 - [x] Add territory-level warehouse stock comparisons for Manufacturer inventory management.
 - [x] Connect approval queues to real pending B2B orders and credit-facility requests.
 - [x] Add tests and responsive verification for discovery, production, warehouses, and approvals.
+
+- [x] Add Retailer brand discovery for MSME, emerging, neutral, and established brands with search and filters.
+- [x] Add brand story and quality-standard metadata to the shared brand discovery experience.
+- [x] Add a Customer brand marketplace section with product browsing and purchase actions.
+- [x] Preserve existing catalog, basket, checkout, and role navigation behavior.
+- [x] Add tests and responsive verification for Retailer and Customer brand flows.

@@ -18,6 +18,16 @@ export const demoCategories = [
   { name: "Staples", glyph: "▤", tone: "bg-[#eee5d1]" }, { name: "Bakery", glyph: "◓", tone: "bg-[#f1d8bd]" },
 ];
 
+export type BrandType = "Established" | "MSME" | "Emerging" | "Neutral";
+export type BrandProfile = { id: string; name: string; type: BrandType; story: string; qualityStandard: string; city: string; productIds: string[]; tone: string };
+
+export const brandDirectory: BrandProfile[] = [
+  { id: "northline", name: "Northline Foods", type: "MSME", story: "A Gorakhpur family business making dependable everyday staples for local stores.", qualityStandard: "FSSAI registered · batch traceability", city: "Gorakhpur", productIds: ["mdh", "fortune-oil"], tone: "bg-[#e4efe1]" },
+  { id: "earthbasket", name: "EarthBasket Naturals", type: "Emerging", story: "Small-batch grains and pantry essentials sourced from farmer collectives.", qualityStandard: "FSSAI registered · ingredient-led sourcing", city: "Lucknow", productIds: ["aashirvaad-atta", "tata-salt-1kg"], tone: "bg-[#f3e4c8]" },
+  { id: "dailyharvest", name: "Daily Harvest Co.", type: "Neutral", story: "A value-first private label built for transparent pricing and reliable availability.", qualityStandard: "FSSAI registered · packaged-date controls", city: "Patna", productIds: ["bread", "amul-butter"], tone: "bg-[#dfe9ed]" },
+  { id: "heritage", name: "Heritage Everyday", type: "Established", story: "Familiar household products with consistent packs across the LOKLI network.", qualityStandard: "FSSAI registered · standard QC checks", city: "New Delhi", productIds: ["parleg-800g", "good-day"], tone: "bg-[#eadbea]" },
+];
+
 export const demoProducts: DemoProduct[] = [
   { id: "maggi-70g", name: "2-Minute Noodles", brand: "Maggi", pack: "70g", category: "Grocery", mrp: 14, price: 12, tone: "bg-[#f7db4f]", glyph: "≋", stock: "In stock" },
   { id: "parleg-800g", name: "Parle-G Biscuits", brand: "Parle-G", pack: "800g", category: "Snacks", mrp: 100, price: 90, tone: "bg-[#e9bc59]", glyph: "▦", stock: "In stock" },
