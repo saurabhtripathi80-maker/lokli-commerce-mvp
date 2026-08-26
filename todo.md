@@ -311,3 +311,8 @@
 - [x] Place the Back button beside the bell action in all full workspace headers.
 - [x] Keep Switch role accessible inside the hamburger menu and remove the standalone header control.
 - [x] Test navigation behavior and verify the shared header on desktop and mobile before publishing.
+- [x] Add a visible active-state indicator when the hamburger menu is open.
+- [x] Add unread notification counts to the header bell icon.
+- [x] Confirm role switching in a modal before navigating to role selection.
+- [x] Show multiple Manufacturer production lines with clear stage-by-stage status.
+- [x] Add tests and responsive verification for the navigation and production updates before publishing.

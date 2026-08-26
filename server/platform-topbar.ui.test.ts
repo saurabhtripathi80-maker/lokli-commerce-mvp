@@ -16,12 +16,17 @@ describe("PlatformTopbar hamburger navigation", () => {
     render(createElement(PlatformTopbar, { role: "customer" }));
     fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
     expect(screen.getByRole("dialog", { name: "Customer app navigation" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Notifications/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Go back" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Customer settings" }).getAttribute("href")).toBe("/customer/settings");
-    expect(screen.getByRole("button", { name: "Switch role" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Close navigation menu" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    const switchRole = screen.getByRole("button", { name: "Switch role" });
+    expect(switchRole).toBeTruthy();
+    fireEvent.click(switchRole);
+    expect(screen.getByRole("dialog", { name: "Switch workspace?" })).toBeTruthy();
+    const cancelSwitch = screen.getByRole("button", { name: "Cancel" });
+    expect(cancelSwitch).toBeTruthy();
+    fireEvent.click(cancelSwitch);
+    expect(screen.queryByRole("dialog", { name: "Customer app navigation" })).toBeNull();
   });
 
   it("shows only permitted Admin destinations for a support administrator", () => {
