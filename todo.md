@@ -249,3 +249,8 @@
 - [x] Add customer reward status notifications and redemption fulfillment tracking with lifecycle states.
 - [x] Add a consistent accessible back button to every application page without breaking top-level navigation.
 - [x] Add tests and responsive verification for approvals, settlements, notifications, fulfillment, and back navigation.
+
+- [x] Refine the Retailer dashboard into a clearer action-first store operations view.
+- [x] Improve Retailer navigation and surface POS, inventory, ledger, loyalty, delivery, and reports priorities.
+- [x] Improve core Retailer workflow clarity without regressing existing persisted actions.
+- [x] Add Retailer refinement tests and responsive verification before publishing.
