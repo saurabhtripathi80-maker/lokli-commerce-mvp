@@ -296,3 +296,7 @@
 - [x] Add multi-select SKU controls and a bulk add-to-assortment action for each brand.
 - [x] Add accessible hover/focus product detail previews with high-resolution catalog imagery when available.
 - [x] Test the new Brand Discovery interactions and verify responsive behavior before publishing.
+- [x] Add a dedicated SKU keyword search bar to each brand profile.
+- [x] Show success confirmation feedback after bulk SKU assortment additions.
+- [x] Add bestseller and newly added badges to selected Brand Discovery SKUs.
+- [x] Test the new Brand Discovery refinement and verify responsive behavior before publishing.

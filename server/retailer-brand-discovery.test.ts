@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
-import { demoProducts } from "../client/src/data/demoCatalog";
+import { demoProducts, getBrandSkuBadges } from "../client/src/data/demoCatalog";
 import { filterBrandDiscoveryProducts, sortBrandDiscoveryProducts } from "../client/src/pages/RetailerHub";
 
 describe("Retailer Brand Discovery", () => {
@@ -19,8 +19,14 @@ describe("Retailer Brand Discovery", () => {
     expect(source.map(item => item.id)).toEqual(demoProducts.slice(0, 3).map(item => item.id));
   });
 
+  it("labels curated bestseller and newly added SKUs", () => {
+    expect(getBrandSkuBadges("mdh")).toContain("Bestseller");
+    expect(getBrandSkuBadges("amul-butter")).toContain("Newly added");
+  });
+
   it("renders bulk selection and accessible in-page preview affordances", () => {
     const source = fs.readFileSync(new URL("../client/src/pages/RetailerHub.tsx", import.meta.url), "utf8");
+    expect(source).toContain("Search this brand’s SKUs");
     expect(source).toContain("Bulk add");
     expect(source).toContain("Select ${product.name}");
     expect(source).toContain("group-focus-within:block");

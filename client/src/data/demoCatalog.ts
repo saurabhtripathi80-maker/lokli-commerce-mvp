@@ -28,6 +28,15 @@ export const brandDirectory: BrandProfile[] = [
   { id: "heritage", name: "Heritage Everyday", type: "Established", story: "Familiar household products with consistent packs across the LOKLI network.", qualityStandard: "FSSAI registered · standard QC checks", city: "New Delhi", productIds: ["parleg-800g", "good-day"], tone: "bg-[#eadbea]" },
 ];
 
+export const brandSkuBadges: Record<string, ("Bestseller" | "Newly added")[]> = {
+  "mdh": ["Bestseller"],
+  "tata-salt-1kg": ["Bestseller"],
+  "amul-butter": ["Newly added"],
+  "bread": ["Newly added"],
+};
+
+export const getBrandSkuBadges = (productId: string) => brandSkuBadges[productId] ?? [];
+
 export const demoProducts: DemoProduct[] = [
   { id: "maggi-70g", name: "2-Minute Noodles", brand: "Maggi", pack: "70g", category: "Grocery", mrp: 14, price: 12, tone: "bg-[#f7db4f]", glyph: "≋", stock: "In stock" },
   { id: "parleg-800g", name: "Parle-G Biscuits", brand: "Parle-G", pack: "800g", category: "Snacks", mrp: 100, price: 90, tone: "bg-[#e9bc59]", glyph: "▦", stock: "In stock" },
