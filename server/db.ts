@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, posRefunds, posSessions, posTransactionLines, posTransactions, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches } from "../drizzle/schema";
+import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -320,6 +320,38 @@ export async function getManufacturerProductionSummary(input: { startDate?: Date
   const filters = [input.startDate ? gte(productionBatches.createdAt, input.startDate) : undefined, input.endDate ? lte(productionBatches.createdAt, input.endDate) : undefined, input.territory && input.territory !== "National" ? eq(productionBatches.territory, input.territory) : undefined];
   const [summary] = await db.select({ plannedQuantity: sql<number>`coalesce(sum(${productionBatches.plannedQuantity}), 0)`, producedQuantity: sql<number>`coalesce(sum(${productionBatches.producedQuantity}), 0)`, completedBatches: sql<number>`coalesce(sum(case when ${productionBatches.stage} = 'completed' then 1 else 0 end), 0)`, delayedBatches: sql<number>`coalesce(sum(case when ${productionBatches.stage} = 'delayed' then 1 else 0 end), 0)`, activeBatches: sql<number>`coalesce(sum(case when ${productionBatches.stage} not in ('completed', 'delayed') then 1 else 0 end), 0)` }).from(productionBatches).where(and(...filters));
   return { plannedQuantity: Number(summary?.plannedQuantity ?? 0), producedQuantity: Number(summary?.producedQuantity ?? 0), completedBatches: Number(summary?.completedBatches ?? 0), delayedBatches: Number(summary?.delayedBatches ?? 0), activeBatches: Number(summary?.activeBatches ?? 0), territory: input.territory ?? "National", updatedAt: new Date() };
+}
+
+export async function listPublishedManufacturerCatalog() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({ handle: commerceProducts.handle, title: commerceProducts.title, vendor: commerceProducts.vendor, productType: commerceProducts.productType, skuCode: productSkus.skuCode, packSize: productSkus.packSize, category: productCategories.name, merchandisingBadge: productSkus.merchandisingBadge, lifecycle: productSkus.lifecycle }).from(productSkus).innerJoin(commerceProducts, eq(productSkus.productHandle, commerceProducts.handle)).leftJoin(productCategories, eq(productSkus.categoryId, productCategories.id)).where(inArray(productSkus.lifecycle, ["active", "out_of_stock"])).orderBy(commerceProducts.title, productSkus.packSize);
+}
+
+export async function listRetailerAssortment(retailerCompanyId = 1) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(retailerAssortments).where(and(eq(retailerAssortments.retailerCompanyId, retailerCompanyId), eq(retailerAssortments.status, "selected"))).orderBy(desc(retailerAssortments.updatedAt));
+}
+
+export async function saveRetailerAssortment(input: { retailerCompanyId: number; skuIds: number[]; productHandles: string[] }) {
+  const db = await getDb();
+  if (!db) return { saved: 0, productHandles: input.productHandles };
+  if (!input.productHandles.length) return { saved: 0, productHandles: [] };
+  await db.transaction(async tx => {
+    for (let index = 0; index < input.productHandles.length; index += 1) {
+      const productHandle = input.productHandles[index];
+      await tx.insert(retailerAssortments).values({ retailerCompanyId: input.retailerCompanyId, skuId: input.skuIds[index] ?? null, productHandle, status: "selected" }).onDuplicateKeyUpdate({ set: { status: "selected", updatedAt: new Date() } });
+    }
+  });
+  return { saved: input.productHandles.length, productHandles: input.productHandles };
+}
+
+export async function clearRetailerAssortment(retailerCompanyId = 1) {
+  const db = await getDb();
+  if (!db) return { cleared: 0 };
+  const result = await db.update(retailerAssortments).set({ status: "removed", updatedAt: new Date() }).where(and(eq(retailerAssortments.retailerCompanyId, retailerCompanyId), eq(retailerAssortments.status, "selected")));
+  return { cleared: Number((result as { affectedRows?: number }).affectedRows ?? 0) };
 }
 
 export async function getRetailerMembershipRole(userId: number, organizationId = 1) {

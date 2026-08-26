@@ -16,6 +16,10 @@ vi.mock("@/lib/trpc", () => ({
     retailer: {
       myRole: { useQuery: () => ({ data: "retailer_owner" }) },
       dashboardSnapshot: { useQuery: () => ({ data: { salesMinor: 0, orderCount: 0, averageBasketMinor: 0, lowStockCount: 0, inTransitCount: 0, delayedDeliveryCount: 0, unpaidMinor: 0 } }) },
+      manufacturerCatalog: { useQuery: () => ({ data: [] }) },
+      assortment: { useQuery: () => ({ data: [], refetch: vi.fn() }) },
+      saveAssortment: { useMutation: (options: { onSuccess?: (_result: unknown, input: { productHandles: string[] }) => void; onError?: (error: Error) => void }) => ({ mutate: (input: { productHandles: string[] }) => options.onSuccess?.({}, input), isPending: false }) },
+      clearAssortment: { useMutation: (options: { onSuccess?: () => void; onError?: (error: Error) => void }) => ({ mutate: () => options.onSuccess?.(), isPending: false }) },
       inventoryBalances: { useQuery: () => ({ data: [] }) },
       posTransactions: { useQuery: () => ({ data: [], isLoading: false, refetch: vi.fn() }) },
       completePosSale: {

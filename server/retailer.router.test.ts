@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
   listRetailerInventoryBalances: vi.fn(),
   listRetailerOffers: vi.fn(),
   refundRetailerPosSale: vi.fn(),
+  listPublishedManufacturerCatalog: vi.fn(),
+  listRetailerAssortment: vi.fn(),
+  saveRetailerAssortment: vi.fn(),
+  clearRetailerAssortment: vi.fn(),
 }));
 
 vi.mock("./db", () => ({
@@ -17,11 +21,16 @@ vi.mock("./db", () => ({
   listRetailerInventoryBalances: mocks.listRetailerInventoryBalances,
   listRetailerOffers: mocks.listRetailerOffers,
   refundRetailerPosSale: mocks.refundRetailerPosSale,
+  listPublishedManufacturerCatalog: mocks.listPublishedManufacturerCatalog,
+  listRetailerAssortment: mocks.listRetailerAssortment,
+  saveRetailerAssortment: mocks.saveRetailerAssortment,
+  clearRetailerAssortment: mocks.clearRetailerAssortment,
 }));
 
 import { retailerRouter } from "./routers/retailer";
 
 const ctx = { user: null } as TrpcContext;
+const authCtx = { user: { id: 1, openId: "retailer-test", role: "user", name: "Retailer Test", email: "retailer@test.local" } } as TrpcContext;
 
 describe("retailer router", () => {
   it("maps festival promotion creation to a persisted draft", async () => {
@@ -92,6 +101,22 @@ describe("retailer router", () => {
     const result = await retailerRouter.createCaller(ctx).dashboardSnapshot({ storeId: 1 });
     expect(result).toMatchObject({ salesMinor: 1846000, orderCount: 42, lowStockCount: 6, delayedCount: 2 });
     expect(mocks.getRetailerDashboardSnapshot).toHaveBeenCalledWith({ storeId: 1 });
+  });
+
+  it("exposes manufacturer merchandising metadata through the catalog procedure", async () => {
+    mocks.listPublishedManufacturerCatalog.mockResolvedValue([{ handle: "mdh", title: "Chana Masala", skuCode: "MDH-100", packSize: "100g", merchandisingBadge: "Bestseller" }]);
+    const result = await retailerRouter.createCaller(ctx).manufacturerCatalog();
+    expect(result[0]).toMatchObject({ handle: "mdh", merchandisingBadge: "Bestseller" });
+  });
+
+  it("persists, lists, and clears retailer assortment selections", async () => {
+    mocks.saveRetailerAssortment.mockResolvedValue({ saved: 2, productHandles: ["mdh", "fortune-oil"] });
+    mocks.listRetailerAssortment.mockResolvedValue([{ productHandle: "mdh", status: "selected" }]);
+    mocks.clearRetailerAssortment.mockResolvedValue({ cleared: 1 });
+    const caller = retailerRouter.createCaller(authCtx);
+    await expect(caller.saveAssortment({ retailerCompanyId: 1, skuIds: [], productHandles: ["mdh", "fortune-oil"] })).resolves.toMatchObject({ saved: 2 });
+    await expect(caller.assortment({ retailerCompanyId: 1 })).resolves.toHaveLength(1);
+    await expect(caller.clearAssortment({ retailerCompanyId: 1 })).resolves.toEqual({ cleared: 1 });
   });
 
   it("returns saved retailer drafts for the review queue", async () => {

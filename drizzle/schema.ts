@@ -165,9 +165,22 @@ export const productSkus = mysqlTable("productSkus", {
   gstRate: int("gstRate").notNull().default(0),
   barcode: varchar("barcode", { length: 128 }),
   lifecycle: mysqlEnum("lifecycle", ["draft", "active", "out_of_stock", "discontinued"]).notNull().default("draft"),
+  merchandisingBadge: varchar("merchandisingBadge", { length: 32 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
+
+export const retailerAssortments = mysqlTable("retailerAssortments", {
+  id: int("id").autoincrement().primaryKey(),
+  retailerCompanyId: int("retailerCompanyId").notNull(),
+  skuId: int("skuId"),
+  productHandle: varchar("productHandle", { length: 128 }).notNull(),
+  status: mysqlEnum("status", ["selected", "active", "removed"]).notNull().default("selected"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => ({
+  retailerProductUnique: uniqueIndex("retailer_assortments_retailer_product_idx").on(table.retailerCompanyId, table.productHandle),
+}));
 
 export const retailCustomers = mysqlTable("retailCustomers", {
   id: int("id").autoincrement().primaryKey(),

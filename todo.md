@@ -300,3 +300,7 @@
 - [x] Show success confirmation feedback after bulk SKU assortment additions.
 - [x] Add bestseller and newly added badges to selected Brand Discovery SKUs.
 - [x] Test the new Brand Discovery refinement and verify responsive behavior before publishing.
+- [x] Add a persisted retailer assortment table and protected procedures for saving selected SKUs across sessions.
+- [x] Add selected-only filtering and clear-selection controls to Brand Discovery.
+- [x] Source SKU merchandising badges from manufacturer-provided metadata instead of hardcoded badge mappings.
+- [x] Add migration, API, UI, and responsive regression coverage before publishing.
