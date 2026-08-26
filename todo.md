@@ -254,3 +254,8 @@
 - [x] Improve Retailer navigation and surface POS, inventory, ledger, loyalty, delivery, and reports priorities.
 - [x] Improve core Retailer workflow clarity without regressing existing persisted actions.
 - [x] Add Retailer refinement tests and responsive verification before publishing.
+
+- [x] Connect Retailer dashboard status chips to live inventory and delivery procedures with refresh/error states.
+- [x] Derive Retailer dashboard sales, order, and payment metrics from persisted transactions.
+- [x] Enforce role-based permissions for Retailer dashboard quick actions and provide clear denied states.
+- [x] Add tests and responsive verification for live feeds, metrics, and staff permissions.

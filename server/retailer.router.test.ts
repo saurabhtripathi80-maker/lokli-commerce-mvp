@@ -3,6 +3,7 @@ import type { TrpcContext } from "./_core/context";
 
 const mocks = vi.hoisted(() => ({
   createRetailerOffer: vi.fn(),
+  getRetailerDashboardSnapshot: vi.fn(),
   createRetailerPosSale: vi.fn(),
   listRetailerInventoryBalances: vi.fn(),
   listRetailerOffers: vi.fn(),
@@ -11,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./db", () => ({
   createRetailerOffer: mocks.createRetailerOffer,
+  getRetailerDashboardSnapshot: mocks.getRetailerDashboardSnapshot,
   createRetailerPosSale: mocks.createRetailerPosSale,
   listRetailerInventoryBalances: mocks.listRetailerInventoryBalances,
   listRetailerOffers: mocks.listRetailerOffers,
@@ -83,6 +85,13 @@ describe("retailer router", () => {
     const result = await retailerRouter.createCaller(ctx).refundPosSale({ transactionId: 8, reason: "Customer return", lines: [{ productHandle: "maggi-70g", quantity: 2 }] });
     expect(result).toEqual({ transactionId: 8, refundedMinor: 2400, persisted: true });
     expect(mocks.refundRetailerPosSale).toHaveBeenCalledWith({ transactionId: 8, reason: "Customer return", lines: [{ productHandle: "maggi-70g", quantity: 2 }] });
+  });
+
+  it("exposes persisted dashboard metrics for the retailer home", async () => {
+    mocks.getRetailerDashboardSnapshot.mockResolvedValue({ salesMinor: 1846000, orderCount: 42, averageBasketMinor: 43952, lowStockCount: 6, inTransitCount: 12, delayedCount: 2, unpaidMinor: 824000, updatedAt: new Date("2026-08-26T00:00:00.000Z") });
+    const result = await retailerRouter.createCaller(ctx).dashboardSnapshot({ storeId: 1 });
+    expect(result).toMatchObject({ salesMinor: 1846000, orderCount: 42, lowStockCount: 6, delayedCount: 2 });
+    expect(mocks.getRetailerDashboardSnapshot).toHaveBeenCalledWith(1);
   });
 
   it("returns saved retailer drafts for the review queue", async () => {

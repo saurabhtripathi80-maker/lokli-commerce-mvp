@@ -273,6 +273,20 @@ export async function listRetailerInventoryBalances(storeId = 1) {
   return db.select({ productHandle: retailerInventoryBalances.productHandle, availableQuantity: retailerInventoryBalances.availableQuantity, reorderPoint: retailerInventoryBalances.reorderPoint, updatedAt: retailerInventoryBalances.updatedAt }).from(retailerInventoryBalances).where(eq(retailerInventoryBalances.storeId, storeId));
 }
 
+export async function getRetailerDashboardSnapshot(storeId = 1) {
+  const db = await getDb();
+  if (!db) return { salesMinor: 0, orderCount: 0, averageBasketMinor: 0, lowStockCount: 0, inTransitCount: 0, delayedCount: 0, unpaidMinor: 0, updatedAt: new Date() };
+  const [sales, inventory, deliveries, payments] = await Promise.all([
+    db.select({ salesMinor: sql<number>`coalesce(sum(${posTransactions.totalMinor}), 0)`, orderCount: sql<number>`count(*)` }).from(posTransactions).innerJoin(posSessions, eq(posTransactions.sessionId, posSessions.id)).where(eq(posSessions.storeId, storeId)),
+    db.select({ lowStockCount: sql<number>`coalesce(sum(case when ${retailerInventoryBalances.availableQuantity} <= ${retailerInventoryBalances.reorderPoint} then 1 else 0 end), 0)` }).from(retailerInventoryBalances).where(eq(retailerInventoryBalances.storeId, storeId)),
+    db.select({ inTransitCount: sql<number>`coalesce(sum(case when ${deliveryEvents.status} = 'in_transit' then 1 else 0 end), 0)`, delayedCount: sql<number>`coalesce(sum(case when ${deliveryEvents.status} = 'delayed' then 1 else 0 end), 0)` }).from(deliveryEvents),
+    db.select({ unpaidMinor: sql<number>`coalesce(sum(case when ${paymentEvents.status} <> 'paid' then ${paymentEvents.amountMinor} else 0 end), 0)` }).from(paymentEvents),
+  ]);
+  const salesMinor = Number(sales[0]?.salesMinor ?? 0);
+  const orderCount = Number(sales[0]?.orderCount ?? 0);
+  return { salesMinor, orderCount, averageBasketMinor: orderCount ? Math.round(salesMinor / orderCount) : 0, lowStockCount: Number(inventory[0]?.lowStockCount ?? 0), inTransitCount: Number(deliveries[0]?.inTransitCount ?? 0), delayedCount: Number(deliveries[0]?.delayedCount ?? 0), unpaidMinor: Number(payments[0]?.unpaidMinor ?? 0), updatedAt: new Date() };
+}
+
 export async function createRetailerPosSale(input: RetailerPosSaleInput) {
   const db = await getDb();
   if (!db) {
