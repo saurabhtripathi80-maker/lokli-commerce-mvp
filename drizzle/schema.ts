@@ -388,3 +388,24 @@ export const aiForecasts = mysqlTable("aiForecasts", {
   factors: text("factors"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
+
+
+export const analyticsExports = mysqlTable("analyticsExports", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  periodStart: timestamp("periodStart").notNull(),
+  periodEnd: timestamp("periodEnd").notNull(),
+  format: mysqlEnum("format", ["csv", "json"]).notNull(),
+  rowCount: int("rowCount").notNull().default(0),
+  payload: text("payload").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+
+export const platformAlertCounts = mysqlTable("platformAlertCounts", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  alertKey: varchar("alertKey", { length: 64 }).notNull(),
+  count: int("count").notNull().default(0),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => ({ userAlertIdx: uniqueIndex("platform_alert_user_key_idx").on(table.userId, table.alertKey) }));

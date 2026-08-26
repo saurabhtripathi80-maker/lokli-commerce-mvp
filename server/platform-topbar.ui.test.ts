@@ -7,6 +7,7 @@ import { PlatformTopbar } from "@/components/PlatformTopbar";
 vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: { href: string; children: unknown; [key: string]: unknown }) => createElement("a", { href, ...props }, children), useLocation: () => ["/", vi.fn()] }));
 vi.mock("@/components/LokliMark", () => ({ LokliMark: () => createElement("span", null, "LOKLI") }));
 vi.mock("@/contexts/PlatformRoleContext", () => ({ usePlatformRole: () => ({ clearRole: vi.fn() }) }));
+vi.mock("@/lib/trpc", () => ({ trpc: { platform: { notificationCounts: { useQuery: () => ({ data: { orders: 6, "purchase-orders": 3, production: 2, distribution: 4 } }) } } } }));
 
 afterEach(() => cleanup());
 

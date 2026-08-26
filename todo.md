@@ -225,3 +225,8 @@
 - [x] Add notification badges to Manufacturer hamburger items for pending tasks and unread alerts.
 - [x] Add Customer address map autocomplete search and a Use Current Location action.
 - [x] Add focused tests and verify hamburger, analytics, and address interactions on desktop and mobile before publishing.
+
+- [x] Connect Customer address autocomplete to the built-in production geocoding service and support accurate selection with fallback states.
+- [x] Persist Manufacturer notification counts and Admin analytics exports server-side through protected tRPC procedures.
+- [x] Add realtime refresh behavior and subtle reduced-motion-safe animations for Manufacturer pending-task badges.
+- [x] Add schema migration, router/UI tests, and responsive verification for the new persistence and realtime workflows.

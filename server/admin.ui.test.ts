@@ -9,6 +9,7 @@ import { CustomerSettings } from "@/pages/CustomerHome";
 const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => createElement("div", { "data-testid": "admin-topbar" }) }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: toastSuccess }) }));
+vi.mock("@/lib/trpc", () => ({ trpc: { platform: { addressSearch: { useQuery: () => ({ data: [] }) }, saveAnalyticsExport: { useMutation: () => ({ mutate: vi.fn() }) } } } }));
 
 afterEach(() => cleanup());
 
