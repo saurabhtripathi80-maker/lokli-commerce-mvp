@@ -288,3 +288,7 @@
 - [x] Add a Customer brand marketplace section with product browsing and purchase actions.
 - [x] Preserve existing catalog, basket, checkout, and role navigation behavior.
 - [x] Add tests and responsive verification for Retailer and Customer brand flows.
+
+- [x] Connect Retailer brand profiles to persisted manufacturer catalog listings through a protected query.
+- [x] Show actual published brand products in Retailer Brand Discovery with an explicit empty-state fallback.
+- [x] Add tests and responsive verification for persisted brand catalog loading.
