@@ -6,7 +6,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import ManufacturerHub from "@/pages/ManufacturerHub";
 
 vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => null }));
-vi.mock("@/lib/trpc", () => ({ trpc: { network: { overview: { useQuery: () => ({ data: { summary: { catalogCount: 8, demandActions: 18, stockAtRisk: 4, orderActivity: 126, paymentEvents: 28, paidEvents: 19, inTransitCount: 12 } } }) } } } }));
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    network: {
+      overview: { useQuery: () => ({ data: { summary: { catalogCount: 8, demandActions: 18, stockAtRisk: 4, orderActivity: 126, paymentEvents: 28, paidEvents: 19, inTransitCount: 12 } } }) },
+      productionSummary: { useQuery: () => ({ data: { plannedQuantity: 18000, producedQuantity: 12600, completedBatches: 24, delayedBatches: 2, activeBatches: 7, territory: "National" } }) },
+    },
+  },
+}));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
 
 afterEach(() => cleanup());

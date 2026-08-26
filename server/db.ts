@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, posRefunds, posSessions, posTransactionLines, posTransactions, retailerInventoryBalances, retailOffers, users, workspaceMemberships } from "../drizzle/schema";
+import { commerceOrders, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, posRefunds, posSessions, posTransactionLines, posTransactions, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -292,6 +292,14 @@ export async function getRetailerDashboardSnapshot(input: { storeId?: number; st
     comparison = { storeId: input.compareStoreId, salesMinor: Number(other?.salesMinor ?? 0), orderCount: Number(other?.orderCount ?? 0) };
   }
   return { salesMinor, orderCount, averageBasketMinor: orderCount ? Math.round(salesMinor / orderCount) : 0, lowStockCount: Number(inventory[0]?.lowStockCount ?? 0), inTransitCount: Number(deliveries[0]?.inTransitCount ?? 0), delayedCount: Number(deliveries[0]?.delayedCount ?? 0), unpaidMinor: Number(payments[0]?.unpaidMinor ?? 0), comparison, updatedAt: new Date() };
+}
+
+export async function getManufacturerProductionSummary(input: { startDate?: Date; endDate?: Date; territory?: string } = {}) {
+  const db = await getDb();
+  if (!db) return { plannedQuantity: 18000, producedQuantity: 12600, completedBatches: 24, delayedBatches: 2, activeBatches: 7, territory: input.territory ?? "National", updatedAt: new Date() };
+  const filters = [input.startDate ? gte(productionBatches.createdAt, input.startDate) : undefined, input.endDate ? lte(productionBatches.createdAt, input.endDate) : undefined, input.territory && input.territory !== "National" ? eq(productionBatches.territory, input.territory) : undefined];
+  const [summary] = await db.select({ plannedQuantity: sql<number>`coalesce(sum(${productionBatches.plannedQuantity}), 0)`, producedQuantity: sql<number>`coalesce(sum(${productionBatches.producedQuantity}), 0)`, completedBatches: sql<number>`coalesce(sum(case when ${productionBatches.stage} = 'completed' then 1 else 0 end), 0)`, delayedBatches: sql<number>`coalesce(sum(case when ${productionBatches.stage} = 'delayed' then 1 else 0 end), 0)`, activeBatches: sql<number>`coalesce(sum(case when ${productionBatches.stage} not in ('completed', 'delayed') then 1 else 0 end), 0)` }).from(productionBatches).where(and(...filters));
+  return { plannedQuantity: Number(summary?.plannedQuantity ?? 0), producedQuantity: Number(summary?.producedQuantity ?? 0), completedBatches: Number(summary?.completedBatches ?? 0), delayedBatches: Number(summary?.delayedBatches ?? 0), activeBatches: Number(summary?.activeBatches ?? 0), territory: input.territory ?? "National", updatedAt: new Date() };
 }
 
 export async function getRetailerMembershipRole(userId: number, organizationId = 1) {

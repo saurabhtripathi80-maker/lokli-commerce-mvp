@@ -6,6 +6,7 @@ import {
   getOrderByReference,
   getOrderMetrics,
   getPaymentMetrics,
+  getManufacturerProductionSummary,
   listRecentDemandEvents,
   listRecentOrderActivity,
   recordDemandEvent,
@@ -19,7 +20,7 @@ const demandEventInput = z.object({
   quantity: z.number().int().min(1).max(20).optional(),
 });
 
-const overviewInput = z.object({ role: z.enum(["manufacturer", "retailer"]).optional() }).optional();
+const overviewInput = z.object({ role: z.enum(["manufacturer", "retailer"]).optional(), startDate: z.coerce.date().optional(), endDate: z.coerce.date().optional(), territory: z.string().trim().max(128).optional() }).optional();
 
 export const networkRouter = router({
   overview: publicProcedure.input(overviewInput).query(async ({ input }) => {
@@ -70,6 +71,7 @@ export const networkRouter = router({
       insights,
     };
   }),
+  productionSummary: publicProcedure.input(overviewInput).query(({ input }) => getManufacturerProductionSummary({ startDate: input?.startDate, endDate: input?.endDate, territory: input?.territory })),
   orderStatus: publicProcedure.input(z.object({ orderReference: z.string().min(2).max(64) })).query(async ({ input }) => {
     return getOrderByReference(input.orderReference);
   }),

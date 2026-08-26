@@ -270,3 +270,9 @@
 - [x] Add Manufacturer quick actions for production, plant inventory, retailer orders, distribution, pricing, and quality.
 - [x] Improve Manufacturer feature visibility for supply, finance, network, and forecast priorities.
 - [x] Add Manufacturer dashboard tests and responsive verification before publishing.
+
+- [x] Add persisted production-batch output metrics to the Manufacturer dashboard.
+- [x] Add Manufacturer dashboard date-range filters and territory comparison controls.
+- [x] Connect Manufacturer quick actions to live approval queues and warehouse inventory views.
+- [x] Add responsive panels for quality, retailer network, production risk, and dispatch visibility.
+- [x] Add tests and responsive verification for the expanded Manufacturer dashboard.

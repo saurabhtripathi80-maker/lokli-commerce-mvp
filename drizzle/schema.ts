@@ -498,3 +498,18 @@ export const creditFacilityRequests = mysqlTable("creditFacilityRequests", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   reviewedAt: timestamp("reviewedAt"),
 });
+
+export const productionBatches = mysqlTable("productionBatches", {
+  id: int("id").autoincrement().primaryKey(),
+  companyId: int("companyId").notNull(),
+  batchNumber: varchar("batchNumber", { length: 64 }).notNull().unique(),
+  productHandle: varchar("productHandle", { length: 128 }).notNull(),
+  territory: varchar("territory", { length: 128 }).notNull().default("National"),
+  plannedQuantity: int("plannedQuantity").notNull().default(0),
+  producedQuantity: int("producedQuantity").notNull().default(0),
+  stage: mysqlEnum("stage", ["planned", "raw_material", "mixing", "filling", "packaging", "completed", "delayed"]).notNull().default("planned"),
+  startedAt: timestamp("startedAt"),
+  completedAt: timestamp("completedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
