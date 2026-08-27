@@ -336,3 +336,6 @@
 - [x] Build local store discovery, product comparison, cart, checkout readiness, payment handoff, tracking, and reorder journeys with real underlying logic.
 - [x] Add truthful personalization, recently viewed products, local MSME stories, offers, and progressive group-buying discovery.
 - [x] Add architecture documentation, database/API/UI tests, accessibility checks, and responsive verification before publishing the Customer App milestone.
+- [x] Remove the Customer-facing Group Buying section shown in the supplied screenshot.
+- [x] Remove unused Group Buying data and action logic while preserving the rest of Customer discovery.
+- [x] Test and visually verify the Customer marketplace after the removal before publishing.
