@@ -324,3 +324,8 @@
 - [x] Add territory and production-capacity criteria to Manufacturer Production filtering.
 - [x] Persist notification read/unread states and add a Mark all as read action.
 - [x] Add schema, API, UI, and responsive regression coverage before publishing.
+- [x] Strengthen Customer delivery context with local-area identity and nearby-store availability count.
+- [x] Enrich local store discovery cards with truthful business, service, minimum-order, and delivery details.
+- [x] Add authentic local brand/MSME storytelling with region filters and maker context.
+- [x] Show product availability across nearby stores with comparable price, delivery, and Best value context.
+- [x] Add tests and responsive verification for the local-first Customer marketplace update before publishing.
