@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerSearchSuggestions, getNearbyStoreOffers, rapidSearchTerms, storeRegions } from "../client/src/pages/CustomerHome";
+import { customerSearchMatch, customerSearchSuggestions, getNearbyStoreOffers, rapidSearchTerms, storeRegions } from "../client/src/pages/CustomerHome";
 import { brandDirectory, demoProducts } from "../client/src/data/demoCatalog";
 
 describe("LOKLI rapid-commerce customer discovery", () => {
@@ -22,6 +22,14 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(brandDirectory.every(brand => brand.productIds.length > 0)).toBe(true);
   });
 
+  it("matches pack sizes, Hinglish aliases, and common spelling variations", () => {
+    const atta = demoProducts.find(product => product.id === "aashirvaad-atta")!;
+    const milk = demoProducts.find(product => product.id === "amul-taaza")!;
+    expect(customerSearchMatch(atta, "5 kg atta")).toBe(true);
+    expect(customerSearchMatch(atta, "ashirwad aata")).toBe(true);
+    expect(customerSearchMatch(milk, "doodh")).toBe(true);
+  });
+
   it("exposes local-first region filters for store and maker discovery", () => {
     expect(storeRegions).toEqual(["All local", "Gorakhpur", "Lucknow", "Varanasi", "UP", "Bihar"]);
   });
@@ -29,7 +37,8 @@ describe("LOKLI rapid-commerce customer discovery", () => {
   it("compares nearby store offers and identifies the best value", () => {
     const offers = getNearbyStoreOffers("surf-matic-2kg", 349);
     expect(offers).toHaveLength(3);
-    expect(offers.find(offer => offer.price === Math.min(...offers.map(item => item.price)))?.storeName).toBe("Sharma General Store");
+    expect(offers.find(offer => offer.price === Math.min(...offers.filter(item => item.stock !== "Unavailable").map(item => item.price)))?.storeName).toBe("Sharma General Store");
+    expect(offers.find(offer => offer.stock === "Unavailable")?.storeName).toBe("Fresh Basket Local");
   });
 
   it("keeps the local quick-add catalogue immediately searchable", () => {

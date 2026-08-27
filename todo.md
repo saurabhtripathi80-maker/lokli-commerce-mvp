@@ -329,3 +329,10 @@
 - [x] Add authentic local brand/MSME storytelling with region filters and maker context.
 - [x] Show product availability across nearby stores with comparable price, delivery, and Best value context.
 - [x] Add tests and responsive verification for the local-first Customer marketplace update before publishing.
+- [x] Audit the current Customer App architecture, routes, persisted commerce data, and role boundaries.
+- [x] Define a scalable Customer shopping domain and progressive-disclosure information architecture.
+- [x] Redesign the Customer Home around location, search, local stores, categories, recommendations, reorders, offers, local brands, and group buying without overload.
+- [x] Build intent-led product search with name, brand, category, pack size, Hinglish, common spelling variation, misspelling, stock, and nearby-store handling.
+- [x] Build local store discovery, product comparison, cart, checkout readiness, payment handoff, tracking, and reorder journeys with real underlying logic.
+- [x] Add truthful personalization, recently viewed products, local MSME stories, offers, and progressive group-buying discovery.
+- [x] Add architecture documentation, database/API/UI tests, accessibility checks, and responsive verification before publishing the Customer App milestone.
