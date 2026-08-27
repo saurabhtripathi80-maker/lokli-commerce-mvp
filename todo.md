@@ -342,3 +342,10 @@
 - [x] Replace the removed Customer Group Buying area with a personalized Quick Reorder carousel for frequently purchased daily essentials.
 - [x] Derive reorder items from persisted customer favorites and recent activity with a useful new-customer empty state.
 - [x] Add tests and responsive verification for Quick Reorder before publishing.
+- [x] Audit existing Retailer routes, data models, actions, permissions, and responsive patterns.
+- [x] Define Retailer OS operational states, actionable dashboard metrics, and next-action contracts.
+- [x] Redesign the Retailer dashboard around sales, pending orders, stock, collections, deliveries, profit, and purchase decisions.
+- [x] Strengthen POS, Orders, and Inventory for fast low-typing kirana workflows with real state changes.
+- [x] Implement purchase recommendations using velocity, inventory, lead time, MOQ, seasonality, and open purchase orders.
+- [x] Connect Suppliers, Customers, Khata/Credit, Payments, Delivery, Offers, Reports, and Business Insights into one role-aware OS.
+- [x] Add architecture documentation, tests, accessibility/touch-target checks, and responsive verification before publishing.
