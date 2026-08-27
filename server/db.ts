@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches } from "../drizzle/schema";
+import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -290,7 +290,21 @@ export type RetailerPosSaleInput = {
 export async function listRetailerInventoryBalances(storeId = 1) {
   const db = await getDb();
   if (!db) return [];
-  return db.select({ productHandle: retailerInventoryBalances.productHandle, availableQuantity: retailerInventoryBalances.availableQuantity, reorderPoint: retailerInventoryBalances.reorderPoint, updatedAt: retailerInventoryBalances.updatedAt }).from(retailerInventoryBalances).where(eq(retailerInventoryBalances.storeId, storeId));
+  return db.select({ productHandle: retailerInventoryBalances.productHandle, availableQuantity: retailerInventoryBalances.availableQuantity, reorderPoint: retailerInventoryBalances.reorderPoint, supplierCompanyId: inventorySignals.supplierCompanyId, supplierMoq: inventorySignals.supplierMoq, supplierLeadTimeDays: inventorySignals.supplierLeadTimeDays, supplierName: inventorySignals.supplierName, updatedAt: retailerInventoryBalances.updatedAt }).from(retailerInventoryBalances).leftJoin(inventorySignals, and(eq(inventorySignals.productHandle, retailerInventoryBalances.productHandle), eq(inventorySignals.ownerRole, "retailer"))).where(eq(retailerInventoryBalances.storeId, storeId));
+}
+
+export type RetailerPurchaseOrderLineInput = { productHandle: string; quantity: number; unitPriceMinor: number; supplierCompanyId?: number; };
+
+export async function createRetailerPurchaseOrder(input: { retailerCompanyId: number; supplierCompanyId: number; expectedAt: Date; lines: RetailerPurchaseOrderLineInput[] }) {
+  const db = await getDb();
+  const purchaseOrderNumber = `LOKLI-PO-${Date.now()}`;
+  const subtotalMinor = input.lines.reduce((sum, line) => sum + line.quantity * line.unitPriceMinor, 0);
+  if (!db) return { id: 0, purchaseOrderNumber, status: "draft" as const, subtotalMinor, totalMinor: subtotalMinor, lineCount: input.lines.length, expectedAt: input.expectedAt };
+  return db.transaction(async tx => {
+    const [created] = await tx.insert(purchaseOrders).values({ purchaseOrderNumber, retailerCompanyId: input.retailerCompanyId, supplierCompanyId: input.supplierCompanyId, status: "draft", subtotalMinor, totalMinor: subtotalMinor, expectedAt: input.expectedAt }).$returningId();
+    await tx.insert(purchaseOrderLines).values(input.lines.map(line => ({ purchaseOrderId: created.id, productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor })));
+    return { id: created.id, purchaseOrderNumber, status: "draft" as const, subtotalMinor, totalMinor: subtotalMinor, lineCount: input.lines.length, expectedAt: input.expectedAt };
+  });
 }
 
 export async function getRetailerDashboardSnapshot(input: { storeId?: number; startDate?: Date; endDate?: Date; compareStoreId?: number } = {}) {

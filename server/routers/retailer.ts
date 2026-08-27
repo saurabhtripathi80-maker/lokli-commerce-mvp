@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { clearRetailerAssortment, createRetailerOffer, createRetailerPosSale, getRetailerDashboardSnapshot, getRetailerMembershipRole, listPublishedManufacturerCatalog, listRetailerAssortment, listRetailerInventoryBalances, listRetailerOffers, listRetailerPosTransactions, refundRetailerPosSale, saveRetailerAssortment } from "../db";
+import { clearRetailerAssortment, createRetailerOffer, createRetailerPosSale, createRetailerPurchaseOrder, getRetailerDashboardSnapshot, getRetailerMembershipRole, listPublishedManufacturerCatalog, listRetailerAssortment, listRetailerInventoryBalances, listRetailerOffers, listRetailerPosTransactions, refundRetailerPosSale, saveRetailerAssortment } from "../db";
 import { awardLoyaltyEvent } from "../loyalty";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 
@@ -21,6 +21,7 @@ export const retailerRouter = router({
   clearAssortment: protectedProcedure.input(z.object({ retailerCompanyId: z.number().int().positive().default(1) }).optional()).mutation(({ input }) => clearRetailerAssortment(input?.retailerCompanyId ?? 1)),
   dashboardSnapshot: publicProcedure.input(z.object({ storeId: z.number().int().positive().default(1), startDate: z.coerce.date().optional(), endDate: z.coerce.date().optional(), compareStoreId: z.number().int().positive().optional() }).optional()).query(({ input }) => getRetailerDashboardSnapshot(input ?? {})),
   inventoryBalances: publicProcedure.input(z.object({ storeId: z.number().int().positive().default(1) }).optional()).query(({ input }) => listRetailerInventoryBalances(input?.storeId ?? 1)),
+  generatePurchaseOrder: protectedProcedure.input(z.object({ retailerCompanyId: z.number().int().positive().default(1), supplierCompanyId: z.number().int().positive().default(1), expectedAt: z.coerce.date(), lines: z.array(z.object({ productHandle: z.string().trim().min(1).max(128), quantity: z.number().int().positive(), unitPriceMinor: z.number().int().nonnegative() })).min(1) })).mutation(({ input }) => createRetailerPurchaseOrder(input)),
   posTransactions: publicProcedure.input(z.object({ storeId: z.number().int().positive().default(1) }).optional()).query(({ input }) => listRetailerPosTransactions(input?.storeId ?? 1)),
   offers: publicProcedure.input(z.object({ companyId: z.number().int().positive().default(1) }).optional()).query(({ input }) => listRetailerOffers(input?.companyId ?? 1)),
   createPromotion: publicProcedure.input(promotionInput).mutation(({ input }) => createRetailerOffer({

@@ -43,6 +43,10 @@ export const inventorySignals = mysqlTable("inventorySignals", {
   availableQuantity: int("availableQuantity").notNull().default(0),
   incomingQuantity: int("incomingQuantity").notNull().default(0),
   reorderPoint: int("reorderPoint").notNull().default(0),
+  supplierCompanyId: int("supplierCompanyId").notNull().default(1),
+  supplierMoq: int("supplierMoq").notNull().default(1),
+  supplierLeadTimeDays: int("supplierLeadTimeDays").notNull().default(2),
+  supplierName: varchar("supplierName", { length: 255 }),
   status: mysqlEnum("status", ["healthy", "watch", "reorder", "critical"]).notNull().default("healthy"),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

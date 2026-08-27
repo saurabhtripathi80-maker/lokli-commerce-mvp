@@ -1,0 +1,1 @@
+ALTER TABLE `inventorySignals` ADD `supplierCompanyId` int DEFAULT 1 NOT NULL;

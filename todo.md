@@ -349,3 +349,7 @@
 - [x] Implement purchase recommendations using velocity, inventory, lead time, MOQ, seasonality, and open purchase orders.
 - [x] Connect Suppliers, Customers, Khata/Credit, Payments, Delivery, Offers, Reports, and Business Insights into one role-aware OS.
 - [x] Add architecture documentation, tests, accessibility/touch-target checks, and responsive verification before publishing.
+- [x] Add supplier MOQ and lead-time inputs to purchase recommendation calculations.
+- [x] Show a visual low-stock warning in POS when adding or scanning at-risk items.
+- [x] Add one-click Generate Purchase Order for recommended replenishment items.
+- [x] Add tests and responsive verification for replenishment and POS warning workflows before publishing.

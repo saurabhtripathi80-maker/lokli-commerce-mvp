@@ -15,6 +15,13 @@ describe("Retailer decision dashboard", () => {
     expect(recommendations[0].estimatedCostMinor).toBeGreaterThan(0);
   });
 
+  it("uses supplier lead time and rounds replenishment up to MOQ", () => {
+    const [recommendation] = buildPurchaseRecommendations([{ productHandle: demoProducts[0].id, availableQuantity: 6, reorderPoint: 10, supplierCompanyId: 17, supplierName: "Gorakhpur Wholesale Hub", supplierMoq: 24, supplierLeadTimeDays: 4 }], 42);
+    expect(recommendation).toMatchObject({ supplier: "Gorakhpur Wholesale Hub", supplierCompanyId: 17, supplierMoq: 24, supplierLeadTimeDays: 4 });
+    expect(recommendation.recommendedPurchase % 24).toBe(0);
+    expect(recommendation.reason).toContain("4-day supplier lead time");
+  });
+
   it("returns no purchase action when all inventory is above reorder points", () => {
     expect(buildPurchaseRecommendations([{ productHandle: demoProducts[0].id, availableQuantity: 24, reorderPoint: 8 }], 20)).toEqual([]);
   });
