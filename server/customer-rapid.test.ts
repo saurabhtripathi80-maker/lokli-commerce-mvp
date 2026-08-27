@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerSearchMatch, customerSearchSuggestions, getNearbyStoreOffers, rapidSearchTerms, storeRegions } from "../client/src/pages/CustomerHome";
+import { customerSearchMatch, customerSearchSuggestions, getCustomerQuickReorderProducts, getNearbyStoreOffers, rapidSearchTerms, storeRegions } from "../client/src/pages/CustomerHome";
 import { brandDirectory, demoProducts } from "../client/src/data/demoCatalog";
 
 describe("LOKLI rapid-commerce customer discovery", () => {
@@ -28,6 +28,12 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(customerSearchMatch(atta, "5 kg atta")).toBe(true);
     expect(customerSearchMatch(atta, "ashirwad aata")).toBe(true);
     expect(customerSearchMatch(milk, "doodh")).toBe(true);
+  });
+
+  it("builds a private Quick Reorder list from favorites and recent views", () => {
+    const products = getCustomerQuickReorderProducts(["maggi-70g", "amul-taaza"], ["maggi-70g", "aashirvaad-atta", "missing-product"]);
+    expect(products.map(product => product.id)).toEqual(["maggi-70g", "amul-taaza", "aashirvaad-atta"]);
+    expect(getCustomerQuickReorderProducts([], [])).toEqual([]);
   });
 
   it("exposes local-first region filters for store and maker discovery", () => {

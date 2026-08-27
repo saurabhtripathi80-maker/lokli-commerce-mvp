@@ -339,3 +339,6 @@
 - [x] Remove the Customer-facing Group Buying section shown in the supplied screenshot.
 - [x] Remove unused Group Buying data and action logic while preserving the rest of Customer discovery.
 - [x] Test and visually verify the Customer marketplace after the removal before publishing.
+- [x] Replace the removed Customer Group Buying area with a personalized Quick Reorder carousel for frequently purchased daily essentials.
+- [x] Derive reorder items from persisted customer favorites and recent activity with a useful new-customer empty state.
+- [x] Add tests and responsive verification for Quick Reorder before publishing.
