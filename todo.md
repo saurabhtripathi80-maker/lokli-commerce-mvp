@@ -364,3 +364,13 @@
 - [x] Connect supplier-aware purchasing recommendations to historical sales, velocity, seasonality, lead time, MOQ, open POs, and expected demand.
 - [x] Connect Suppliers, Customers, Khata/Credit, Payments, Delivery, Offers, Reports, and Business Insights with real next actions and persisted state where applicable.
 - [x] Add comprehensive Retailer unit and interaction tests and verify all Retailer paths responsively before publishing.
+- [x] Diagnose why the latest Retailer Store OS changes are not visible to the user on the live or preview URL.
+- [x] Verify the published checkpoint, domain, route mapping, and browser cache behavior, then fix any stale-view issue.
+- [x] Re-test and document the exact Retailer URL where the updated dashboard and Purchasing/POS changes are visible.
+
+# Retailer workflow refinement — current request
+
+- [x] Add a quick, validated Add Product modal inside POS for new checkout items.
+- [x] Add visual low-stock warnings on the Retailer Dashboard with direct Purchasing links.
+- [x] Add daily sales PDF and CSV exports in Reports.
+- [x] Add tests and responsive verification for the POS, dashboard, and Reports updates.
