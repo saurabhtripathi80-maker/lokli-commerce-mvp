@@ -353,3 +353,14 @@
 - [x] Show a visual low-stock warning in POS when adding or scanning at-risk items.
 - [x] Add one-click Generate Purchase Order for recommended replenishment items.
 - [x] Add tests and responsive verification for replenishment and POS warning workflows before publishing.
+
+# Retailer Store OS expansion — current milestone
+
+- [x] Audit current Retailer routes, data contracts, permissions, and tests against the complete kirana Store OS scope.
+- [x] Strengthen dashboard decision cards with persisted answers for sales, pending orders, stock risk, collections, purchase actions, fast movers, profit, and delayed deliveries.
+- [x] Complete fast POS workflows for barcode/product search, quick add, quantities, discounts, customer selection, cash/UPI/credit, billing, receipts, history, returns, exchanges, and stock deduction.
+- [x] Complete dedicated order management with New, Accepted, Preparing, Ready, Out for delivery, Delivered, Cancelled, and Failed states plus next actions.
+- [x] Expand inventory intelligence for stock health, reorder quantities, fast/slow/dead stock, value, expiry, damage, movement, and action-led alerts.
+- [x] Connect supplier-aware purchasing recommendations to historical sales, velocity, seasonality, lead time, MOQ, open POs, and expected demand.
+- [x] Connect Suppliers, Customers, Khata/Credit, Payments, Delivery, Offers, Reports, and Business Insights with real next actions and persisted state where applicable.
+- [x] Add comprehensive Retailer unit and interaction tests and verify all Retailer paths responsively before publishing.

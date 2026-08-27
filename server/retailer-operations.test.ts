@@ -6,7 +6,7 @@ import { reorderRows } from "../client/src/pages/RetailerReorder";
 describe("LOKLI retailer operations", () => {
   it("exposes inventory, POS, reorder, and promotion destinations in the retailer menu", () => {
     const labels = platformMenus.retailer.map(item => item.label);
-    expect(labels).toEqual(expect.arrayContaining(["Inventory & low stock", "POS / Billing", "Reorder desk", "Promotion Studio"]));
+    expect(labels).toEqual(expect.arrayContaining(["Inventory & low stock", "POS / Billing", "Purchasing", "Promotion Studio"]));
   });
 
   it("prioritizes low-stock rows and provides suggested reorder quantities", () => {

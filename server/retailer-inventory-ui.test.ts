@@ -306,12 +306,13 @@ describe("retailer inventory controls", () => {
     expect(createObjectURL).toHaveBeenCalledTimes(2);
   });
 
-  it("shows group buying actions", async () => {
+  it("shows purchasing actions and advances a draft purchase order", async () => {
     const user = userEvent.setup();
     toastSuccess.mockClear();
     render(createElement(GroupBuyingView));
-    await user.click(screen.getAllByRole("button", { name: "Join buying group" })[0]);
-    expect(toastSuccess).not.toHaveBeenCalledWith("Group buying draft saved.");
+    expect(screen.getByText("Buy the right stock at the right time.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Submit to supplier" }));
+    expect(toastSuccess).toHaveBeenCalledWith("PO-1048 moved to Submitted.");
   });
 
   it("updates a sample reorder point inline and refreshes the alert", async () => {
