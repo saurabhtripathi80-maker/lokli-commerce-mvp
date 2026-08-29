@@ -380,3 +380,10 @@
 - [x] Redesign the Retailer Dashboard around nine actionable decisions: today sales, pending orders, stock risk, collections, order actions, purchasing, fast movers, estimated profit, and delayed deliveries.
 - [x] Remove or de-emphasize vanity metrics and ensure every dashboard card has a clear operational destination.
 - [x] Add dashboard regression tests and verify the redesigned command center on desktop and mobile before publishing.
+
+# Retailer Order Management — current request
+
+- [x] Add a dedicated Order Management destination to the Retailer hamburger menu and deep-link routing.
+- [x] Separate retailer orders into New, Accepted, Preparing, Ready, Out for delivery, Delivered, Cancelled, and Failed views.
+- [x] Give every active order a clear next action, including Accept, Prepare, Handover, Track, Deliver, Cancel, and Resolve failure where appropriate.
+- [x] Add lifecycle tests and verify the compact Order Management workspace on desktop and mobile before publishing.
