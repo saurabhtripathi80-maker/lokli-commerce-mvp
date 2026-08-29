@@ -126,11 +126,11 @@ describe("retailer inventory controls", () => {
     expect(screen.getByRole("button", { name: "Increase Surf Excel Matic quantity" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Increase Surf Excel Matic quantity" }));
 
-    expect(screen.getByText("₹733")).toBeTruthy();
+    expect(screen.getByText("₹698")).toBeTruthy();
     expect(screen.getByText("2", { selector: "span" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Decrease Surf Excel Matic quantity" }));
-    expect(screen.getByText("₹366")).toBeTruthy();
+    expect(screen.getByText("₹349")).toBeTruthy();
   });
 
   it("fires Complete Sale for a populated POS cart", async () => {

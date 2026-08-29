@@ -387,3 +387,11 @@
 - [x] Separate retailer orders into New, Accepted, Preparing, Ready, Out for delivery, Delivered, Cancelled, and Failed views.
 - [x] Give every active order a clear next action, including Accept, Prepare, Handover, Track, Deliver, Cancel, and Resolve failure where appropriate.
 - [x] Add lifecycle tests and verify the compact Order Management workspace on desktop and mobile before publishing.
+
+# Retailer POS redesign — current request
+
+- [x] Audit the existing POS UI, cart, product-entry, payment, receipt, history, return, exchange, and stock-deduction contracts.
+- [x] Redesign POS around barcode/search-first entry, quick product addition, large touch targets, and minimal typing.
+- [x] Ensure quantity adjustment, discounts, customer selection, Cash, UPI, Credit/Khata, bill generation, and automatic stock deduction use the real checkout path.
+- [x] Keep receipt printing, order history, returns, exchanges, and recovery actions accessible without unnecessary navigation.
+- [x] Add POS regression tests and verify the redesigned checkout responsively on desktop and mobile before publishing.
