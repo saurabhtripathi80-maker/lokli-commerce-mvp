@@ -395,3 +395,9 @@
 - [x] Ensure quantity adjustment, discounts, customer selection, Cash, UPI, Credit/Khata, bill generation, and automatic stock deduction use the real checkout path.
 - [x] Keep receipt printing, order history, returns, exchanges, and recovery actions accessible without unnecessary navigation.
 - [x] Add POS regression tests and verify the redesigned checkout responsively on desktop and mobile before publishing.
+
+# Retailer navigation positioning — current request
+
+- [x] Reorder Retailer desktop and hamburger navigation into the requested daily workflow: Dashboard, POS, Orders, Inventory, Purchasing, Suppliers, Customers, Khata/Credit, Payments, Delivery, Offers, Reports, Business insights.
+- [x] Preserve existing route targets, active states, icons, and deep-link compatibility while repositioning the menu.
+- [x] Add navigation regression coverage and verify the reordered Retailer menu on desktop and mobile before publishing.

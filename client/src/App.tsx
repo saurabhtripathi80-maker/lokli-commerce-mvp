@@ -34,14 +34,14 @@ function Router() {
     <Route path="/retailer/purchasing" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
     <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
     <Route path="/retailer/suppliers" component={() => <RetailerHub params={{}} initialView="Suppliers" />} />
-    <Route path="/retailer/ledger" component={() => <RetailerHub params={{}} initialView="Udhaar / Ledger" />} />
+    <Route path="/retailer/ledger" component={() => <RetailerHub params={{}} initialView="Khata / Credit" />} />
     <Route path="/retailer/customers" component={() => <RetailerHub params={{}} initialView="Customers" />} />
     <Route path="/retailer/reports" component={() => <RetailerHub params={{}} initialView="Reports" />} />
     <Route path="/retailer/payments" component={() => <RetailerHub params={{}} initialView="Payments" />} />
     <Route path="/retailer/delivery" component={() => <RetailerHub params={{}} initialView="Delivery" />} />
-    <Route path="/retailer/analytics" component={() => <RetailerHub params={{}} initialView="Analytics" />} />
+    <Route path="/retailer/analytics" component={() => <RetailerHub params={{}} initialView="Business insights" />} />
     <Route path="/retailer/settings" component={() => <RetailerHub params={{}} initialView="Settings" />} />
-    <Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Promotion Studio" />} />
+    <Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Offers" />} />
     <Route path="/retailer" component={RetailerHub} />
     <Route path="/customer/settings" component={CustomerSettings} />
     <Route path="/customer/loyalty" component={CustomerLoyalty} />
