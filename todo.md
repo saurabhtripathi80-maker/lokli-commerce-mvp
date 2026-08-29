@@ -408,3 +408,10 @@
 - [x] Make low-stock alerts provide a direct Reorder action and keep Purchasing reachable from the inventory workspace.
 - [x] Extend Purchase Recommendations with historical-sales input, sales velocity, seasonal factor, supplier lead time, supplier MOQ, open purchase-order cover, expected demand cover, supplier, and estimated cost outputs.
 - [x] Add inventory/replenishment regression coverage and verify Inventory and Purchasing responsively on desktop and mobile.
+
+# Retailer intelligent Purchasing — current request
+- [x] Redesign Purchasing around recommendation-first replenishment decisions rather than only purchase-order status.
+- [x] Surface historical sales, current inventory, sales velocity, seasonality, supplier lead time, supplier MOQ, existing POs, and expected demand for each recommendation.
+- [x] Show Product, Current stock, Expected days left, Recommended purchase, Supplier, and Estimated cost in the Purchasing module.
+- [x] Connect each recommendation to real supplier-aware PO generation and review actions.
+- [x] Add recommendation/Purchasing tests and verify the module responsively before publishing.
