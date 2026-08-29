@@ -401,3 +401,10 @@
 - [x] Reorder Retailer desktop and hamburger navigation into the requested daily workflow: Dashboard, POS, Orders, Inventory, Purchasing, Suppliers, Customers, Khata/Credit, Payments, Delivery, Offers, Reports, Business insights.
 - [x] Preserve existing route targets, active states, icons, and deep-link compatibility while repositioning the menu.
 - [x] Add navigation regression coverage and verify the reordered Retailer menu on desktop and mobile before publishing.
+
+# Retailer inventory intelligence — current request
+- [x] Redesign Inventory around current stock, low stock, out of stock, reorder points, and recommended reorder quantities.
+- [x] Add fast-moving, slow-moving, dead-stock, stock-value, expiry, damaged-stock, and stock-movement signals with action-led table controls.
+- [x] Make low-stock alerts provide a direct Reorder action and keep Purchasing reachable from the inventory workspace.
+- [x] Extend Purchase Recommendations with historical-sales input, sales velocity, seasonal factor, supplier lead time, supplier MOQ, open purchase-order cover, expected demand cover, supplier, and estimated cost outputs.
+- [x] Add inventory/replenishment regression coverage and verify Inventory and Purchasing responsively on desktop and mobile.

@@ -5,7 +5,7 @@ import { trpc } from "@/lib/trpc";
 import { currency, demoProducts } from "@/data/demoCatalog";
 
 type Snapshot = { salesMinor: number; orderCount: number; averageBasketMinor: number; lowStockCount: number; inTransitCount: number; delayedCount: number; unpaidMinor: number; comparison?: { storeId: number; salesMinor: number; orderCount: number } | null; updatedAt: Date | string };
-type InventorySignal = { productHandle: string; availableQuantity: number; reorderPoint: number; supplierCompanyId?: number | null; supplierMoq?: number | null; supplierLeadTimeDays?: number | null; supplierName?: string | null };
+type InventorySignal = { productHandle: string; availableQuantity: number; reorderPoint: number; supplierCompanyId?: number | null; supplierMoq?: number | null; supplierLeadTimeDays?: number | null; supplierName?: string | null; historicalSales7d?: number | null; seasonalFactor?: number | null; openPurchaseOrderQty?: number | null; };
 export type PurchaseRecommendation = { productId: string; productName: string; currentStock: number; expectedDaysLeft: number; recommendedPurchase: number; supplier: string; supplierCompanyId: number; supplierMoq: number; supplierLeadTimeDays: number; estimatedCostMinor: number; reason: string };
 
 const suppliersByCategory: Record<string, string> = { "Staples": "UP Daily Supply Co.", "Dairy": "Gorakhpur Fresh Hub", "Snacks": "East UP FMCG Depot", "Household": "Kiran Wholesale Mart" };
@@ -14,15 +14,10 @@ export function buildPurchaseRecommendations(inventory: InventorySignal[], order
   return inventory.map((signal, index) => {
     const product = demoProducts.find(item => item.id === signal.productHandle);
     if (!product || signal.availableQuantity > signal.reorderPoint) return null;
-    const dailyVelocity = Math.max(1, Math.round((orderCount || 12) * (1.1 - index * 0.08) / 7));
-    const expectedDaysLeft = Math.max(1, Math.ceil(signal.availableQuantity / dailyVelocity));
-    const leadTimeDays = Math.max(1, signal.supplierLeadTimeDays ?? 2);
-    const supplierMoq = Math.max(1, signal.supplierMoq ?? 1);
-    const targetStock = Math.max(signal.reorderPoint * 2, dailyVelocity * (7 + leadTimeDays));
-    const basePurchase = Math.max(0, targetStock - signal.availableQuantity);
+    const historicalSales7d = Math.max(0, signal.historicalSales7d ?? (orderCount || 12) * (1.1 - index * 0.08)); const seasonalFactor = Math.min(1.5, Math.max(0.75, signal.seasonalFactor ?? 1)); const dailyVelocity = Math.max(1, Math.round((historicalSales7d / 7) * seasonalFactor)); const expectedDaysLeft = Math.max(1, Math.ceil(signal.availableQuantity / dailyVelocity)); const leadTimeDays = Math.max(1, signal.supplierLeadTimeDays ?? 2); const supplierMoq = Math.max(1, signal.supplierMoq ?? 1); const openPurchaseOrderQty = Math.max(0, signal.openPurchaseOrderQty ?? 0); const targetStock = Math.max(signal.reorderPoint * 2, dailyVelocity * (7 + leadTimeDays)); const basePurchase = Math.max(0, targetStock - signal.availableQuantity - openPurchaseOrderQty);
     const recommendedPurchase = basePurchase ? Math.ceil(basePurchase / supplierMoq) * supplierMoq : supplierMoq;
     const supplier = signal.supplierName?.trim() || suppliersByCategory[product.category] || "Local wholesale partner";
-    return { productId: product.id, productName: product.name, currentStock: signal.availableQuantity, expectedDaysLeft, recommendedPurchase, supplier, supplierCompanyId: signal.supplierCompanyId ?? 1, supplierMoq, supplierLeadTimeDays: leadTimeDays, estimatedCostMinor: recommendedPurchase * product.price * 100, reason: `Based on ${dailyVelocity} units/day velocity, ${7 + leadTimeDays}-day cover including ${leadTimeDays}-day supplier lead time, and MOQ ${supplierMoq}.` };
+    return { productId: product.id, productName: product.name, currentStock: signal.availableQuantity, expectedDaysLeft, recommendedPurchase, supplier, supplierCompanyId: signal.supplierCompanyId ?? 1, supplierMoq, supplierLeadTimeDays: leadTimeDays, estimatedCostMinor: recommendedPurchase * product.price * 100, reason: `Based on ${Math.round(historicalSales7d)} units sold in 7 days, ${seasonalFactor.toFixed(2)}x seasonal demand, ${7 + leadTimeDays}-day cover including ${leadTimeDays}-day supplier lead time, and ${openPurchaseOrderQty} units already on open POs; rounded to MOQ ${supplierMoq}.` };
   }).filter((item): item is PurchaseRecommendation => Boolean(item)).sort((a, b) => a.expectedDaysLeft - b.expectedDaysLeft).slice(0, 5);
 }
 
