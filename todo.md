@@ -374,3 +374,9 @@
 - [x] Add visual low-stock warnings on the Retailer Dashboard with direct Purchasing links.
 - [x] Add daily sales PDF and CSV exports in Reports.
 - [x] Add tests and responsive verification for the POS, dashboard, and Reports updates.
+
+# Retailer Dashboard decision-first redesign — current request
+
+- [x] Redesign the Retailer Dashboard around nine actionable decisions: today sales, pending orders, stock risk, collections, order actions, purchasing, fast movers, estimated profit, and delayed deliveries.
+- [x] Remove or de-emphasize vanity metrics and ensure every dashboard card has a clear operational destination.
+- [x] Add dashboard regression tests and verify the redesigned command center on desktop and mobile before publishing.
