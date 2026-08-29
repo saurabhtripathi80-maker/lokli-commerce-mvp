@@ -415,3 +415,9 @@
 - [x] Show Product, Current stock, Expected days left, Recommended purchase, Supplier, and Estimated cost in the Purchasing module.
 - [x] Connect each recommendation to real supplier-aware PO generation and review actions.
 - [x] Add recommendation/Purchasing tests and verify the module responsively before publishing.
+
+# Retailer procurement operations — current request
+- [x] Add Receive Stock workflow to reconcile purchase orders against delivered quantities, shortages, damages, and accepted stock.
+- [x] Replace seeded purchase recommendations with persisted sales-line aggregation and real supplier catalog data.
+- [x] Add printable/shareable purchase orders with supplier confirmation and PO status notifications.
+- [x] Add backend and UI regression coverage for procurement workflows and verify responsive behavior.

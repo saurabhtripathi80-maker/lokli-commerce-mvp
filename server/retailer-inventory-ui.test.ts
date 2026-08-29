@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement, useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import RetailerHub, { AnalyticsOperationsView, DeliveryOperationsView, EmployeesOperationsView, GroupBuyingView, InventoryOperationsView, InventoryView, LedgerView, OrdersView, POSView, ProductsView, ReportsOperationsView, SettingsOperationsView, TransactionsView } from "@/pages/RetailerHub";
+import RetailerHub, { AnalyticsOperationsView, DeliveryOperationsView, EmployeesOperationsView, GroupBuyingView, InventoryOperationsView, InventoryView, LedgerView, OrdersView, POSView, ProductsView, PurchasingView, ReportsOperationsView, SettingsOperationsView, TransactionsView } from "@/pages/RetailerHub";
 import { demoProducts } from "@/data/demoCatalog";
 import { searchRetailItems } from "@shared/retailerInventory";
 
@@ -21,6 +21,12 @@ vi.mock("@/lib/trpc", () => ({
       saveAssortment: { useMutation: (options: { onSuccess?: (_result: unknown, input: { productHandles: string[] }) => void; onError?: (error: Error) => void }) => ({ mutate: (input: { productHandles: string[] }) => options.onSuccess?.({}, input), isPending: false }) },
       clearAssortment: { useMutation: (options: { onSuccess?: () => void; onError?: (error: Error) => void }) => ({ mutate: () => options.onSuccess?.(), isPending: false }) },
       inventoryBalances: { useQuery: () => ({ data: [] }) },
+      purchaseRecommendations: { useQuery: () => ({ data: [{ productHandle: "surf-matic-2kg", currentStock: 4, recommendedPurchase: 24, expectedDaysLeft: 2, supplierName: "Kiran Wholesale Mart", supplierMoq: 12, supplierLeadTimeDays: 3, supplierCompanyId: 1, unitPriceMinor: 35000, estimatedCostMinor: 840000 }] }) },
+      purchaseOrders: { useQuery: () => ({ data: [{ id: 7, purchaseOrderNumber: "LOKLI-PO-7", supplierCompanyId: 1, supplierName: "Kiran Wholesale Mart", status: "approved", confirmationStatus: "confirmed", totalMinor: 840000, expectedAt: new Date("2026-09-02T00:00:00.000Z"), receivingNote: null, lines: [{ id: 71, purchaseOrderId: 7, productHandle: "surf-matic-2kg", quantity: 24, unitPriceMinor: 35000, receivedQuantity: 0, shortageQuantity: 0, damagedQuantity: 0 }] }] }) },
+      generatePurchaseOrder: { useMutation: (options: { onSuccess?: (result: { purchaseOrderNumber: string }) => void; onError?: (error: Error) => void }) => ({ mutate: () => options.onSuccess?.({ purchaseOrderNumber: "LOKLI-PO-8" }), isPending: false }) },
+      confirmPurchaseOrder: { useMutation: (options: { onSuccess?: (result: { status: string }) => void; onError?: (error: Error) => void }) => ({ mutate: () => options.onSuccess?.({ status: "confirmed" }), isPending: false }) },
+      updatePurchaseOrderStatus: { useMutation: (options: { onSuccess?: (result: { status: string }) => void; onError?: (error: Error) => void }) => ({ mutate: () => options.onSuccess?.({ status: "dispatched" }), isPending: false }) },
+      receiveStock: { useMutation: (options: { onSuccess?: (result: { acceptedUnits: number }) => void; onError?: (error: Error) => void }) => ({ mutate: () => options.onSuccess?.({ acceptedUnits: 20 }), isPending: false }) },
       posTransactions: { useQuery: () => ({ data: [], isLoading: false, refetch: vi.fn() }) },
       completePosSale: {
         useMutation: (options: { onSuccess?: (result: { persisted: boolean; orderReference?: string; receipt?: unknown }) => void; onError?: (error: Error) => void }) => ({
@@ -35,6 +41,7 @@ vi.mock("@/lib/trpc", () => ({
         useMutation: (options: { onSuccess?: (result: { persisted: boolean }) => void; onError?: (error: Error) => void }) => ({ mutate: () => options.onSuccess?.({ persisted: false }) }),
       },
     },
+    useUtils: () => ({ retailer: { purchaseOrders: { invalidate: vi.fn() }, inventoryBalances: { invalidate: vi.fn() }, purchaseRecommendations: { invalidate: vi.fn() } } }),
     platform: {
       recordSuccessfulRepayment: { useMutation: (options: { onSuccess?: (_result: unknown, input: { repaymentReference: string }) => void }) => ({ mutate: (input: { repaymentReference: string }) => options.onSuccess?.({}, input), isPending: false }) },
     },
@@ -64,6 +71,20 @@ function PosCartHarness() {
 }
 
 describe("retailer inventory controls", () => {
+  it("shows persisted recommendations and lets a retailer open receiving", async () => {
+    const user = userEvent.setup();
+    render(createElement(PurchasingView));
+    expect(screen.getByText("Persisted inventory + supplier catalog")).toBeTruthy();
+    expect(screen.getAllByText("Surf Excel Matic").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Supplier confirmed")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Receive stock" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByText("Reconcile LOKLI-PO-7")).toBeTruthy();
+    expect(screen.getByLabelText("Accepted")).toBeTruthy();
+    expect(screen.getByLabelText("Shortage")).toBeTruthy();
+    expect(screen.getByLabelText("Damaged")).toBeTruthy();
+  });
+
   it("filters the sample inventory to low-stock rows", async () => {
     const user = userEvent.setup();
     toastSuccess.mockClear();

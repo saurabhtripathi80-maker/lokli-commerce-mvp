@@ -12,6 +12,11 @@ const mocks = vi.hoisted(() => ({
   listRetailerAssortment: vi.fn(),
   saveRetailerAssortment: vi.fn(),
   clearRetailerAssortment: vi.fn(),
+  getRetailerPurchaseRecommendations: vi.fn(),
+  listRetailerPurchaseOrders: vi.fn(),
+  updateRetailerPurchaseOrderConfirmation: vi.fn(),
+  updateRetailerPurchaseOrderStatus: vi.fn(),
+  receiveRetailerPurchaseOrder: vi.fn(),
 }));
 
 vi.mock("./db", () => ({
@@ -25,6 +30,11 @@ vi.mock("./db", () => ({
   listRetailerAssortment: mocks.listRetailerAssortment,
   saveRetailerAssortment: mocks.saveRetailerAssortment,
   clearRetailerAssortment: mocks.clearRetailerAssortment,
+  getRetailerPurchaseRecommendations: mocks.getRetailerPurchaseRecommendations,
+  listRetailerPurchaseOrders: mocks.listRetailerPurchaseOrders,
+  updateRetailerPurchaseOrderConfirmation: mocks.updateRetailerPurchaseOrderConfirmation,
+  updateRetailerPurchaseOrderStatus: mocks.updateRetailerPurchaseOrderStatus,
+  receiveRetailerPurchaseOrder: mocks.receiveRetailerPurchaseOrder,
 }));
 
 import { retailerRouter } from "./routers/retailer";
@@ -117,6 +127,22 @@ describe("retailer router", () => {
     await expect(caller.saveAssortment({ retailerCompanyId: 1, skuIds: [], productHandles: ["mdh", "fortune-oil"] })).resolves.toMatchObject({ saved: 2 });
     await expect(caller.assortment({ retailerCompanyId: 1 })).resolves.toHaveLength(1);
     await expect(caller.clearAssortment({ retailerCompanyId: 1 })).resolves.toEqual({ cleared: 1 });
+  });
+
+  it("routes persisted purchasing and receiving workflows through protected procedures", async () => {
+    mocks.getRetailerPurchaseRecommendations.mockResolvedValue([{ productHandle: "maggi-70g", currentStock: 4, recommendedPurchase: 24 }]);
+    mocks.listRetailerPurchaseOrders.mockResolvedValue([{ id: 9, purchaseOrderNumber: "LOKLI-PO-9", lines: [] }]);
+    mocks.updateRetailerPurchaseOrderConfirmation.mockResolvedValue({ updated: true, status: "confirmed" });
+    mocks.updateRetailerPurchaseOrderStatus.mockResolvedValue({ updated: true, status: "dispatched" });
+    mocks.receiveRetailerPurchaseOrder.mockResolvedValue({ updated: true, acceptedUnits: 20, shortageUnits: 2, damagedUnits: 2, status: "delivered" });
+    const caller = retailerRouter.createCaller(authCtx);
+    await expect(caller.purchaseRecommendations({ storeId: 1, retailerCompanyId: 1, days: 7 })).resolves.toHaveLength(1);
+    await expect(caller.purchaseOrders({ retailerCompanyId: 1 })).resolves.toHaveLength(1);
+    await expect(caller.confirmPurchaseOrder({ purchaseOrderId: 9, status: "confirmed", note: "Confirmed by supplier" })).resolves.toEqual({ updated: true, status: "confirmed" });
+    await expect(caller.updatePurchaseOrderStatus({ purchaseOrderId: 9, status: "dispatched" })).resolves.toEqual({ updated: true, status: "dispatched" });
+    await expect(caller.receiveStock({ purchaseOrderId: 9, storeId: 1, lines: [{ lineId: 11, receivedQuantity: 20, shortageQuantity: 2, damagedQuantity: 2 }] })).resolves.toMatchObject({ acceptedUnits: 20, status: "delivered" });
+    expect(mocks.updateRetailerPurchaseOrderConfirmation).toHaveBeenCalledWith({ purchaseOrderId: 9, status: "confirmed", note: "Confirmed by supplier", userId: 1 });
+    expect(mocks.receiveRetailerPurchaseOrder).toHaveBeenCalledWith({ purchaseOrderId: 9, storeId: 1, lines: [{ lineId: 11, receivedQuantity: 20, shortageQuantity: 2, damagedQuantity: 2 }], userId: 1 });
   });
 
   it("returns saved retailer drafts for the review queue", async () => {

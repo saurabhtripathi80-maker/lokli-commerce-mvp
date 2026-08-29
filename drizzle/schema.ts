@@ -198,12 +198,29 @@ export const retailCustomers = mysqlTable("retailCustomers", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 
+export const supplierCatalog = mysqlTable("supplierCatalog", {
+  id: int("id").autoincrement().primaryKey(),
+  supplierCompanyId: int("supplierCompanyId").notNull(),
+  productHandle: varchar("productHandle", { length: 128 }).notNull(),
+  skuId: int("skuId"),
+  unitPriceMinor: int("unitPriceMinor").notNull().default(0),
+  moq: int("moq").notNull().default(1),
+  leadTimeDays: int("leadTimeDays").notNull().default(2),
+  active: int("active").notNull().default(1),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => ({ supplierProductIdx: uniqueIndex("supplier_catalog_supplier_product_idx").on(table.supplierCompanyId, table.productHandle) }));
+
 export const purchaseOrders = mysqlTable("purchaseOrders", {
   id: int("id").autoincrement().primaryKey(),
   purchaseOrderNumber: varchar("purchaseOrderNumber", { length: 64 }).notNull().unique(),
   retailerCompanyId: int("retailerCompanyId").notNull(),
   supplierCompanyId: int("supplierCompanyId").notNull(),
   status: mysqlEnum("status", ["draft", "submitted", "approved", "modified", "rejected", "preparing", "dispatched", "delivered", "invoiced", "paid"]).notNull().default("draft"),
+  confirmationStatus: mysqlEnum("confirmationStatus", ["pending", "confirmed", "rejected"]).notNull().default("pending"),
+  confirmationNote: varchar("confirmationNote", { length: 255 }),
+  confirmedAt: timestamp("confirmedAt"),
+  receivedAt: timestamp("receivedAt"),
+  receivingNote: varchar("receivingNote", { length: 255 }),
   subtotalMinor: int("subtotalMinor").notNull().default(0),
   taxMinor: int("taxMinor").notNull().default(0),
   totalMinor: int("totalMinor").notNull().default(0),
@@ -221,6 +238,8 @@ export const purchaseOrderLines = mysqlTable("purchaseOrderLines", {
   quantity: int("quantity").notNull(),
   unitPriceMinor: int("unitPriceMinor").notNull(),
   receivedQuantity: int("receivedQuantity").notNull().default(0),
+  shortageQuantity: int("shortageQuantity").notNull().default(0),
+  damagedQuantity: int("damagedQuantity").notNull().default(0),
 });
 
 export const retailOffers = mysqlTable("retailOffers", {

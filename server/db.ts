@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches } from "../drizzle/schema";
+import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches, supplierCatalog, companies } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -304,6 +304,81 @@ export async function createRetailerPurchaseOrder(input: { retailerCompanyId: nu
     const [created] = await tx.insert(purchaseOrders).values({ purchaseOrderNumber, retailerCompanyId: input.retailerCompanyId, supplierCompanyId: input.supplierCompanyId, status: "draft", subtotalMinor, totalMinor: subtotalMinor, expectedAt: input.expectedAt }).$returningId();
     await tx.insert(purchaseOrderLines).values(input.lines.map(line => ({ purchaseOrderId: created.id, productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor })));
     return { id: created.id, purchaseOrderNumber, status: "draft" as const, subtotalMinor, totalMinor: subtotalMinor, lineCount: input.lines.length, expectedAt: input.expectedAt };
+  });
+}
+
+export async function listRetailerPurchaseOrders(retailerCompanyId = 1) {
+  const db = await getDb();
+  if (!db) return [];
+  const orders = await db.select({ id: purchaseOrders.id, purchaseOrderNumber: purchaseOrders.purchaseOrderNumber, retailerCompanyId: purchaseOrders.retailerCompanyId, supplierCompanyId: purchaseOrders.supplierCompanyId, supplierName: companies.name, status: purchaseOrders.status, confirmationStatus: purchaseOrders.confirmationStatus, confirmationNote: purchaseOrders.confirmationNote, expectedAt: purchaseOrders.expectedAt, receivedAt: purchaseOrders.receivedAt, receivingNote: purchaseOrders.receivingNote, subtotalMinor: purchaseOrders.subtotalMinor, totalMinor: purchaseOrders.totalMinor, createdAt: purchaseOrders.createdAt, updatedAt: purchaseOrders.updatedAt }).from(purchaseOrders).leftJoin(companies, eq(companies.id, purchaseOrders.supplierCompanyId)).where(eq(purchaseOrders.retailerCompanyId, retailerCompanyId)).orderBy(desc(purchaseOrders.createdAt)).limit(50);
+  const lines = await db.select().from(purchaseOrderLines).where(inArray(purchaseOrderLines.purchaseOrderId, orders.map(order => order.id)));
+  return orders.map(order => ({ ...order, lines: lines.filter(line => line.purchaseOrderId === order.id) }));
+}
+
+export async function getRetailerPurchaseRecommendations(input: { storeId?: number; retailerCompanyId?: number; days?: number } = {}) {
+  const db = await getDb();
+  if (!db) return [];
+  const storeId = input.storeId ?? 1;
+  const days = input.days ?? 7;
+  const [inventoryRows, salesRows, openPoRows, catalogRows] = await Promise.all([
+    db.select({ productHandle: retailerInventoryBalances.productHandle, currentStock: retailerInventoryBalances.availableQuantity, reorderPoint: retailerInventoryBalances.reorderPoint, supplierCompanyId: inventorySignals.supplierCompanyId }).from(retailerInventoryBalances).leftJoin(inventorySignals, and(eq(inventorySignals.productHandle, retailerInventoryBalances.productHandle), eq(inventorySignals.ownerRole, "retailer"))).where(eq(retailerInventoryBalances.storeId, storeId)),
+    db.select({ productHandle: posTransactionLines.productHandle, units: sql<number>`coalesce(sum(greatest(${posTransactionLines.quantity} - ${posTransactionLines.refundedQuantity}, 0)), 0)` }).from(posTransactionLines).innerJoin(posTransactions, eq(posTransactionLines.transactionId, posTransactions.id)).innerJoin(posSessions, eq(posTransactions.sessionId, posSessions.id)).where(and(eq(posSessions.storeId, storeId), gte(posTransactions.createdAt, new Date(Date.now() - days * 86400000)))).groupBy(posTransactionLines.productHandle),
+    db.select({ productHandle: purchaseOrderLines.productHandle, openQuantity: sql<number>`coalesce(sum(${purchaseOrderLines.quantity} - ${purchaseOrderLines.receivedQuantity} - ${purchaseOrderLines.shortageQuantity} - ${purchaseOrderLines.damagedQuantity}), 0)` }).from(purchaseOrderLines).innerJoin(purchaseOrders, eq(purchaseOrderLines.purchaseOrderId, purchaseOrders.id)).where(and(eq(purchaseOrders.retailerCompanyId, input.retailerCompanyId ?? 1), inArray(purchaseOrders.status, ["draft", "submitted", "approved", "modified", "preparing", "dispatched"]))).groupBy(purchaseOrderLines.productHandle),
+    db.select({ productHandle: supplierCatalog.productHandle, supplierCompanyId: supplierCatalog.supplierCompanyId, supplierName: companies.name, unitPriceMinor: supplierCatalog.unitPriceMinor, moq: supplierCatalog.moq, leadTimeDays: supplierCatalog.leadTimeDays }).from(supplierCatalog).leftJoin(companies, eq(companies.id, supplierCatalog.supplierCompanyId)).where(eq(supplierCatalog.active, 1)),
+  ]);
+  const salesMap = new Map(salesRows.map(row => [row.productHandle, Number(row.units ?? 0)]));
+  const openPoMap = new Map(openPoRows.map(row => [row.productHandle, Number(row.openQuantity ?? 0)]));
+  const catalogMap = new Map(catalogRows.map(row => [row.productHandle, row]));
+  return inventoryRows.map(row => { const catalog = catalogMap.get(row.productHandle); if (!catalog || row.currentStock > row.reorderPoint) return null; const historicalSales7d = salesMap.get(row.productHandle) ?? 0; const openPurchaseOrderQty = Math.max(0, openPoMap.get(row.productHandle) ?? 0); const dailyVelocity = Math.max(1, historicalSales7d / Math.max(1, days)); const expectedDaysLeft = Math.max(1, Math.ceil(row.currentStock / dailyVelocity)); const leadTimeDays = Math.max(1, catalog.leadTimeDays); const targetStock = Math.max(row.reorderPoint * 2, Math.ceil(dailyVelocity * (7 + leadTimeDays))); const recommendedPurchase = Math.max(catalog.moq, Math.ceil(Math.max(0, targetStock - row.currentStock - openPurchaseOrderQty) / catalog.moq) * catalog.moq); return { productHandle: row.productHandle, currentStock: row.currentStock, reorderPoint: row.reorderPoint, historicalSales7d, openPurchaseOrderQty, expectedDaysLeft, recommendedPurchase, supplierCompanyId: catalog.supplierCompanyId, supplierName: catalog.supplierName ?? "Supplier catalog", supplierMoq: catalog.moq, supplierLeadTimeDays: catalog.leadTimeDays, unitPriceMinor: catalog.unitPriceMinor, estimatedCostMinor: recommendedPurchase * catalog.unitPriceMinor }; }).filter((row): row is NonNullable<typeof row> => Boolean(row)).sort((a, b) => a.expectedDaysLeft - b.expectedDaysLeft).slice(0, 20);
+}
+
+export async function updateRetailerPurchaseOrderConfirmation(input: { purchaseOrderId: number; status: "confirmed" | "rejected"; note?: string; userId: number }) {
+  const db = await getDb();
+  if (!db) return { updated: false, status: input.status } as const;
+  const rows = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, input.purchaseOrderId)).limit(1);
+  const order = rows[0];
+  if (!order) throw new Error("Purchase order not found.");
+  await db.update(purchaseOrders).set({ confirmationStatus: input.status, confirmationNote: input.note, confirmedAt: new Date(), status: input.status === "confirmed" ? "approved" : "rejected" }).where(eq(purchaseOrders.id, input.purchaseOrderId));
+  await db.insert(platformNotifications).values({ userId: input.userId, notificationType: "purchase-order-confirmation", title: `${order.purchaseOrderNumber} ${input.status}`, body: input.note ?? `Supplier confirmation recorded for ${order.purchaseOrderNumber}.`, targetHref: "/retailer/purchasing", targetLabel: "Open Purchasing" });
+  return { updated: true, status: input.status } as const;
+}
+
+export async function updateRetailerPurchaseOrderStatus(input: { purchaseOrderId: number; status: "submitted" | "preparing" | "dispatched" | "delivered"; note?: string; userId: number }) {
+  const db = await getDb();
+  if (!db) return { updated: false, status: input.status } as const;
+  const rows = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, input.purchaseOrderId)).limit(1);
+  if (!rows[0]) throw new Error("Purchase order not found.");
+  await db.update(purchaseOrders).set({ status: input.status, ...(input.status === "delivered" ? { receivedAt: new Date(), receivingNote: input.note } : {}) }).where(eq(purchaseOrders.id, input.purchaseOrderId));
+  await db.insert(platformNotifications).values({ userId: input.userId, notificationType: "purchase-order-status", title: `${rows[0].purchaseOrderNumber} marked ${input.status}`, body: input.note ?? `Purchase order status updated to ${input.status}.`, targetHref: "/retailer/purchasing", targetLabel: "Open Purchasing" });
+  return { updated: true, status: input.status } as const;
+}
+
+export async function receiveRetailerPurchaseOrder(input: { purchaseOrderId: number; storeId: number; userId: number; note?: string; lines: { lineId: number; receivedQuantity: number; shortageQuantity: number; damagedQuantity: number }[] }) {
+  const db = await getDb();
+  if (!db) return { updated: false, acceptedUnits: 0, shortageUnits: 0, damagedUnits: 0 } as const;
+  if (!input.lines.length) throw new Error("At least one receiving line is required.");
+  return db.transaction(async tx => {
+    const orders = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, input.purchaseOrderId)).limit(1);
+    const order = orders[0];
+    if (!order) throw new Error("Purchase order not found.");
+    const dbLines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.purchaseOrderId, input.purchaseOrderId));
+    let acceptedUnits = 0; let shortageUnits = 0; let damagedUnits = 0;
+    for (const received of input.lines) {
+      const line = dbLines.find(item => item.id === received.lineId);
+      if (!line) throw new Error("Receiving line does not belong to this purchase order.");
+      const accepted = Math.max(0, received.receivedQuantity); const shortage = Math.max(0, received.shortageQuantity); const damaged = Math.max(0, received.damagedQuantity);
+      if (accepted + shortage + damaged > line.quantity) throw new Error(`Receiving quantities exceed ordered quantity for ${line.productHandle}.`);
+      if (accepted < line.receivedQuantity) throw new Error(`Accepted stock for ${line.productHandle} cannot be reduced after posting.`);
+      await tx.update(purchaseOrderLines).set({ receivedQuantity: accepted, shortageQuantity: shortage, damagedQuantity: damaged }).where(eq(purchaseOrderLines.id, line.id));
+      const acceptedDelta = accepted - line.receivedQuantity;
+      if (acceptedDelta > 0) await tx.insert(retailerInventoryBalances).values({ storeId: input.storeId, productHandle: line.productHandle, availableQuantity: acceptedDelta, reorderPoint: 12 }).onDuplicateKeyUpdate({ set: { availableQuantity: sql`${retailerInventoryBalances.availableQuantity} + ${acceptedDelta}`, updatedAt: new Date() } });
+      acceptedUnits += acceptedDelta; shortageUnits += shortage; damagedUnits += damaged;
+    }
+    const totals = dbLines.map(line => { const update = input.lines.find(item => item.lineId === line.id); return { ordered: line.quantity, received: update?.receivedQuantity ?? line.receivedQuantity, shortage: update?.shortageQuantity ?? line.shortageQuantity, damaged: update?.damagedQuantity ?? line.damagedQuantity }; });
+    const complete = totals.every(total => total.received + total.shortage + total.damaged >= total.ordered);
+    await tx.update(purchaseOrders).set({ status: complete ? "delivered" : "dispatched", receivedAt: complete ? new Date() : null, receivingNote: input.note }).where(eq(purchaseOrders.id, input.purchaseOrderId));
+    await tx.insert(platformNotifications).values({ userId: input.userId, notificationType: "purchase-order-receiving", title: `${order.purchaseOrderNumber} receiving recorded`, body: `${acceptedUnits} accepted · ${shortageUnits} short · ${damagedUnits} damaged.`, targetHref: "/retailer/purchasing", targetLabel: "Review receiving" });
+    return { updated: true, acceptedUnits, shortageUnits, damagedUnits, status: complete ? "delivered" as const : "dispatched" as const };
   });
 }
 
