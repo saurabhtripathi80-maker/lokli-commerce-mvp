@@ -376,8 +376,13 @@ export const supportTickets = mysqlTable("supportTickets", {
   orderId: int("orderId"),
   ticketType: mysqlEnum("ticketType", ["order", "payment", "delivery", "product", "account"]).notNull(),
   status: mysqlEnum("status", ["open", "in_progress", "resolved", "closed"]).notNull().default("open"),
+  priority: mysqlEnum("priority", ["low", "normal", "high", "urgent"]).notNull().default("normal"),
   subject: varchar("subject", { length: 255 }).notNull(),
   detail: text("detail"),
+  assignedAgentId: int("assignedAgentId"),
+  slaDueAt: timestamp("slaDueAt"),
+  timeline: text("timeline"),
+  resolution: text("resolution"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
