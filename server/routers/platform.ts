@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { analyticsExports, creditFacilityRequests, loyaltyBalances, loyaltyPrograms, loyaltyRedemptions, loyaltyTransactions, platformAlertCounts, platformNotifications } from "../../drizzle/schema";
-import { getDb, listPlatformNotifications, markAllPlatformNotificationsRead, markPlatformNotificationRead } from "../db";
+import { getAdminControlTowerSnapshot, getDb, listAdminCatalog, listAdminLocalBrands, listPlatformNotifications, markAllPlatformNotificationsRead, markPlatformNotificationRead } from "../db";
 import { awardLoyaltyEvent, getCustomerLoyalty, redeemCustomerPoints } from "../loyalty";
 import { makeRequest, type GeocodingResult } from "../_core/map";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
@@ -9,6 +9,9 @@ import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 const alertKeys = ["orders", "purchase-orders", "production", "distribution"] as const;
 
 export const platformRouter = router({
+  adminControlTower: adminProcedure.input(z.object({ periodStart: z.coerce.date().optional(), periodEnd: z.coerce.date().optional(), city: z.string().trim().max(128).optional(), storeId: z.number().int().positive().optional(), categoryId: z.number().int().positive().optional() }).optional()).query(({ input }) => getAdminControlTowerSnapshot(input ?? {})),
+  adminCatalog: adminProcedure.input(z.object({ search: z.string().trim().max(128).optional(), categoryId: z.number().int().positive().optional(), lifecycle: z.enum(["draft", "active", "out_of_stock", "discontinued"]).optional() }).optional()).query(({ input }) => listAdminCatalog(input ?? {})),
+  adminLocalBrands: adminProcedure.input(z.object({ search: z.string().trim().max(128).optional() }).optional()).query(({ input }) => listAdminLocalBrands(input ?? {})),
   addressSearch: protectedProcedure.input(z.object({ query: z.string().trim().min(3).max(160) })).query(async ({ input }) => {
     const response = await makeRequest<GeocodingResult>("/geocode/json", { address: input.query, region: "in", language: "en" });
     return response.results.slice(0, 5).map(result => ({ placeId: result.place_id, label: result.formatted_address, lat: result.geometry.location.lat, lng: result.geometry.location.lng }));

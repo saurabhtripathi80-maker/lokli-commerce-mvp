@@ -9,9 +9,26 @@ import { CustomerSettings } from "@/pages/CustomerHome";
 const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => createElement("div", { "data-testid": "admin-topbar" }) }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: toastSuccess }) }));
-vi.mock("@/lib/trpc", () => ({ trpc: { platform: { addressSearch: { useQuery: () => ({ data: [] }) }, saveAnalyticsExport: { useMutation: () => ({ mutate: vi.fn() }) } } } }));
+vi.mock("@/lib/trpc", () => ({ trpc: { platform: { addressSearch: { useQuery: () => ({ data: [] }) }, saveAnalyticsExport: { useMutation: () => ({ mutate: vi.fn() }) }, adminControlTower: { useQuery: () => ({ data: { gmvMinor: 1250000, orderCount: 42, activeCustomers: 186, activeRetailers: 12, activeManufacturers: 4, activeDeliveryPartners: 6, cancellationRate: 0.04, averageOrderValueMinor: 29762, deliverySuccessRate: 0.91, platformRevenueMinor: 25000, outstandingSettlementsMinor: 0, newRegistrations: 8, activeStores: 14, availableProducts: 18, totalProducts: 22, openSupportTickets: 5, unreadNotifications: 3 } }) }, adminCatalog: { useQuery: () => ({ data: [{ skuId: 1, productHandle: "maggi-2-minute-noodles", canonicalTitle: "Maggi 2-Minute Noodles", brand: "Nestlé", category: "Instant Food", skuCode: "MAGGI-70G", barcode: "890123", packSize: "70g", mrpMinor: 1400, gstRate: 12, lifecycle: "active", merchandisingBadge: null }] }) }, adminLocalBrands: { useQuery: () => ({ data: [{ id: 1, name: "Purvanchal Foods", city: "Gorakhpur", companyType: "manufacturer", gstin: "09AA", status: "active", productCount: 3, verificationStatus: "GST verified", fssaiStatus: "Review required", story: "A local maker story.", storeAvailability: "Connected stores" }] }) } }, retailer: { offers: { useQuery: () => ({ data: [{ id: 1, title: "Staples weekend", offerType: "percentage", productHandle: "maggi-2-minute-noodles", discountValue: 10, minQuantity: 1, status: "active" }] }) } } } }));
 
 afterEach(() => cleanup());
+
+describe("Admin Control Tower commerce surfaces", () => {
+  it("renders persisted KPIs and navigates to catalog, promotions, and Local Brands", async () => {
+    const user = userEvent.setup();
+    render(createElement(AdminHub));
+    expect(screen.getByText("See the network before the network sees the problem.")).toBeTruthy();
+    expect(screen.getByText("₹12,500")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Catalog" }));
+    expect(screen.getByText("One product identity. Many governed variants.")).toBeTruthy();
+    expect(screen.getByText("Maggi 2-Minute Noodles")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Promotions" }));
+    expect(screen.getByText("Make every offer explain itself.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Local Brands" }));
+    expect(screen.getByText("Turn verified makers into a commerce network.")).toBeTruthy();
+    expect(screen.getByText("Purvanchal Foods")).toBeTruthy();
+  });
+});
 
 describe("Admin control center", () => {
   it("separates Manufacturer, Retailer, and Customer profile controls", async () => {

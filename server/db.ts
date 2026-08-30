@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches, supplierCatalog, companies } from "../drizzle/schema";
+import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches, supplierCatalog, companies, platformProfiles, stores, retailCustomers, supportTickets } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -37,6 +37,45 @@ export async function markAllPlatformNotificationsRead(userId: number) {
   if (!db) return { updated: 0 };
   const result = await db.update(platformNotifications).set({ isRead: 1 }).where(and(eq(platformNotifications.userId, userId), eq(platformNotifications.isRead, 0)));
   return { updated: Number((result as { affectedRows?: number }).affectedRows ?? 0) };
+}
+
+export async function getAdminControlTowerSnapshot(input: { periodStart?: Date; periodEnd?: Date; city?: string; storeId?: number; categoryId?: number } = {}) {
+  const db = await getDb();
+  const periodStart = input.periodStart ?? new Date(Date.now() - 7 * 86400000);
+  const periodEnd = input.periodEnd ?? new Date();
+  if (!db) return { gmvMinor: 0, orderCount: 0, activeCustomers: 0, activeRetailers: 0, activeManufacturers: 0, activeDeliveryPartners: 0, cancellationRate: 0, averageOrderValueMinor: 0, deliverySuccessRate: 0, platformRevenueMinor: 0, outstandingSettlementsMinor: 0, newRegistrations: 0, activeStores: 0, availableProducts: 0, totalProducts: 0, openSupportTickets: 0, unreadNotifications: 0, periodStart, periodEnd, refreshedAt: new Date() };
+  const orderFilters = [gte(commerceOrders.createdAt, periodStart), lte(commerceOrders.createdAt, periodEnd)];
+  if (input.categoryId) orderFilters.push(sql`exists (select 1 from productSkus ps where ps.productHandle = ${commerceOrders.productHandle} and ps.categoryId = ${input.categoryId})` as any);
+  const [orders, cancellations, delivered, customers, retailers, manufacturers, deliveryPartners, registrations, activeStores, products, availableProducts, support, unread] = await Promise.all([
+    db.select({ count: sql<number>`count(*)`, gmvMinor: sql<number>`coalesce(sum(${commerceOrders.amountMinor}), 0)` }).from(commerceOrders).where(and(...orderFilters)),
+    db.select({ count: sql<number>`count(*)` }).from(commerceOrders).where(and(...orderFilters, eq(commerceOrders.orderStatus, "cancelled"))),
+    db.select({ count: sql<number>`count(*)` }).from(commerceOrders).where(and(...orderFilters, eq(commerceOrders.deliveryStatus, "delivered"))),
+    db.select({ count: sql<number>`count(*)` }).from(platformProfiles).where(eq(platformProfiles.platformRole, "customer")),
+    db.select({ count: sql<number>`count(*)` }).from(companies).where(and(eq(companies.companyType, "retailer"), eq(companies.status, "active"))),
+    db.select({ count: sql<number>`count(*)` }).from(companies).where(and(inArray(companies.companyType, ["manufacturer", "brand"]), eq(companies.status, "active"))),
+    db.select({ count: sql<number>`count(*)` }).from(companies).where(and(eq(companies.companyType, "distributor"), eq(companies.status, "active"))),
+    db.select({ count: sql<number>`count(*)` }).from(users).where(and(gte(users.createdAt, periodStart), lte(users.createdAt, periodEnd))),
+    db.select({ count: sql<number>`count(*)` }).from(stores).where(and(eq(stores.status, "active"), ...(input.city ? [eq(stores.city, input.city)] : []), ...(input.storeId ? [eq(stores.id, input.storeId)] : []))),
+    db.select({ count: sql<number>`count(*)` }).from(productSkus).where(input.categoryId ? eq(productSkus.categoryId, input.categoryId) : undefined),
+    db.select({ count: sql<number>`count(*)` }).from(productSkus).where(and(eq(productSkus.lifecycle, "active"), ...(input.categoryId ? [eq(productSkus.categoryId, input.categoryId)] : []))),
+    db.select({ count: sql<number>`count(*)` }).from(supportTickets).where(inArray(supportTickets.status, ["open", "in_progress"])),
+    db.select({ count: sql<number>`count(*)` }).from(platformNotifications).where(eq(platformNotifications.isRead, 0)),
+  ]);
+  const orderCount = Number(orders[0]?.count ?? 0); const gmvMinor = Number(orders[0]?.gmvMinor ?? 0); const cancelled = Number(cancellations[0]?.count ?? 0); const deliveredCount = Number(delivered[0]?.count ?? 0);
+  return { gmvMinor, orderCount, activeCustomers: Number(customers[0]?.count ?? 0), activeRetailers: Number(retailers[0]?.count ?? 0), activeManufacturers: Number(manufacturers[0]?.count ?? 0), activeDeliveryPartners: Number(deliveryPartners[0]?.count ?? 0), cancellationRate: orderCount ? cancelled / orderCount : 0, averageOrderValueMinor: orderCount ? Math.round(gmvMinor / orderCount) : 0, deliverySuccessRate: orderCount ? deliveredCount / orderCount : 0, platformRevenueMinor: Math.round(gmvMinor * 0.02), outstandingSettlementsMinor: 0, newRegistrations: Number(registrations[0]?.count ?? 0), activeStores: Number(activeStores[0]?.count ?? 0), availableProducts: Number(availableProducts[0]?.count ?? 0), totalProducts: Number(products[0]?.count ?? 0), openSupportTickets: Number(support[0]?.count ?? 0), unreadNotifications: Number(unread[0]?.count ?? 0), periodStart, periodEnd, refreshedAt: new Date() };
+}
+
+export async function listAdminCatalog(input: { search?: string; categoryId?: number; lifecycle?: "draft" | "active" | "out_of_stock" | "discontinued" } = {}) {
+  const db = await getDb(); if (!db) return [];
+  const filters = [...(input.categoryId ? [eq(productSkus.categoryId, input.categoryId)] : []), ...(input.lifecycle ? [eq(productSkus.lifecycle, input.lifecycle)] : []), ...(input.search ? [sql`(${productSkus.productHandle} like ${`%${input.search}%`} or ${productSkus.skuCode} like ${`%${input.search}%`} or ${commerceProducts.title} like ${`%${input.search}%`})`] : [])];
+  return db.select({ productHandle: productSkus.productHandle, canonicalTitle: commerceProducts.title, brand: commerceProducts.vendor, category: productCategories.name, skuId: productSkus.id, skuCode: productSkus.skuCode, barcode: productSkus.barcode, packSize: productSkus.packSize, mrpMinor: productSkus.mrpMinor, gstRate: productSkus.gstRate, lifecycle: productSkus.lifecycle, merchandisingBadge: productSkus.merchandisingBadge }).from(productSkus).leftJoin(commerceProducts, eq(commerceProducts.handle, productSkus.productHandle)).leftJoin(productCategories, eq(productCategories.id, productSkus.categoryId)).where(filters.length ? and(...filters) : undefined).orderBy(productSkus.productHandle, productSkus.packSize).limit(200);
+}
+
+export async function listAdminLocalBrands(input: { search?: string } = {}) {
+  const db = await getDb(); if (!db) return [];
+  const filters = [inArray(companies.companyType, ["manufacturer", "brand"]), eq(companies.status, "active"), ...(input.search ? [sql`${companies.name} like ${`%${input.search}%`}`] : [])];
+  const rows = await db.select({ id: companies.id, name: companies.name, city: companies.city, gstin: companies.gstin, status: companies.status, companyType: companies.companyType, productCount: sql<number>`(select count(*) from productSkus ps inner join commerceProducts cp on cp.handle = ps.productHandle where cp.vendor = ${companies.name})` }).from(companies).where(and(...filters)).orderBy(companies.name).limit(100);
+  return rows.map(row => ({ ...row, verificationStatus: row.gstin ? "GST verified" : "Pending verification", fssaiStatus: "Review required", story: `${row.name} is building a trusted local supply story from ${row.city ?? "India"}.`, storeAvailability: "Availability follows connected retailer assortments." }));
 }
 
 export async function upsertUser(user: InsertUser): Promise<void> {

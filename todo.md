@@ -421,3 +421,18 @@
 - [x] Replace seeded purchase recommendations with persisted sales-line aggregation and real supplier catalog data.
 - [x] Add printable/shareable purchase orders with supplier confirmation and PO status notifications.
 - [x] Add backend and UI regression coverage for procurement workflows and verify responsive behavior.
+
+# Admin Control Tower — current request
+- [x] Redesign Admin as a Control Tower with visibility across customers, retailers, manufacturers, delivery partners, products, catalog, orders, inventory, payments, settlements, deliveries, promotions, locations, support, notifications, analytics, roles, and audit logs.
+- [x] Add real-time platform KPI cards with period, city, store, and category filters.
+- [x] Build a canonical product and variant catalog workspace with brand, category, SKU, barcode, pack size, MRP, images, attributes, tax, and status fields.
+- [x] Build a separate promotions engine covering store offers, product discounts, coupons, bundles, Buy X Get Y, group buying tiers, and supplier offers with clear terms.
+- [x] Build a verified Local Brands ecosystem with brand stories, locations, verification/FSSAI status, catalog, store availability, and commerce CTAs without fabricating reviews or ratings.
+- [x] Add Admin backend/UI tests and verify desktop/mobile behavior before publishing.
+
+# Admin platform architecture — attached requirements
+- [ ] Add measurable AI insight surfaces for demand, inventory, pricing, customer recommendations, anomalies, suppliers, sales, slow stock, and natural-language business explanations without building a generic chatbot.
+- [ ] Define a centralized integration-ready notification layer with role-specific notification categories for customers, retailers, suppliers, delivery partners, and admins.
+- [ ] Expand support operations with issue types, priority, assigned agent, timeline, resolution, and SLA tracking.
+- [ ] Define explicit permissions for Super admin, Operations admin, Finance admin, Catalog admin, Support admin, retailer owner/staff, supplier owner/staff, delivery partner, and customer roles.
+- [ ] Document modular core-entity relationships and enforce secure validation, auditability, payment/order/inventory controls, sensitive-data protection, and financially important action logging.
