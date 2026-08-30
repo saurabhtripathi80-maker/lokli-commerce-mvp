@@ -436,3 +436,11 @@
 - [x] Expand support operations with issue types, priority, assigned agent, timeline, resolution, and SLA tracking.
 - [x] Define explicit permissions for Super admin, Operations admin, Finance admin, Catalog admin, Support admin, retailer owner/staff, supplier owner/staff, delivery partner, and customer roles.
 - [x] Document modular core-entity relationships and enforce secure validation, auditability, payment/order/inventory controls, sensitive-data protection, and financially important action logging.
+
+# Admin Control Tower production readiness — current request
+- [x] Add role-specific analytics for customer, retailer, supplier, delivery partner, and admin workspaces.
+- [x] Add persisted audit-log records for every financial, inventory, permission, and order-state mutation.
+- [x] Add explicit supplier and delivery-partner workspaces with role-aware data and notification-adapter boundaries.
+- [x] Expand support operations with persisted SLA tracking and unresolved-ticket visibility.
+- [x] Connect AI signals to production-model provenance with confidence, freshness, and measurable outcome tracking.
+- [x] Add regression tests and responsive verification for the production-readiness milestone.

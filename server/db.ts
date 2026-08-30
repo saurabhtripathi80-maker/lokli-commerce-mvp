@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches, supplierCatalog, companies, platformProfiles, stores, retailCustomers, supportTickets } from "../drizzle/schema";
+import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches, supplierCatalog, companies, platformProfiles, stores, retailCustomers, supportTickets, auditLogs, aiSignalOutcomes } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -77,6 +77,23 @@ export async function listAdminLocalBrands(input: { search?: string } = {}) {
   const rows = await db.select({ id: companies.id, name: companies.name, city: companies.city, gstin: companies.gstin, status: companies.status, companyType: companies.companyType, productCount: sql<number>`(select count(*) from productSkus ps inner join commerceProducts cp on cp.handle = ps.productHandle where cp.vendor = ${companies.name})` }).from(companies).where(and(...filters)).orderBy(companies.name).limit(100);
   return rows.map(row => ({ ...row, verificationStatus: row.gstin ? "GST verified" : "Pending verification", fssaiStatus: "Review required", story: `${row.name} is building a trusted local supply story from ${row.city ?? "India"}.`, storeAvailability: "Availability follows connected retailer assortments." }));
 }
+
+export async function recordAuditLog(input: { actorUserId?: number; actorRole?: string; actionType: string; entityType: string; entityId: string | number; beforeState?: unknown; afterState?: unknown; metadata?: unknown }) {
+  const db = await getDb(); if (!db) return { persisted: false } as const;
+  await db.insert(auditLogs).values({ actorUserId: input.actorUserId, actorRole: input.actorRole, actionType: input.actionType, entityType: input.entityType, entityId: String(input.entityId), beforeState: input.beforeState === undefined ? undefined : JSON.stringify(input.beforeState), afterState: input.afterState === undefined ? undefined : JSON.stringify(input.afterState), metadata: input.metadata === undefined ? undefined : JSON.stringify(input.metadata) });
+  return { persisted: true } as const;
+}
+
+export async function recordAiSignalOutcome(input: { signalType: string; entityType: string; entityId: string | number; modelName: string; modelVersion?: string; confidenceScore: number; freshnessAt: Date; recommendation?: string; outcome?: string; outcomeValue?: number }) {
+  const db = await getDb(); if (!db) return { persisted: false } as const;
+  await db.insert(aiSignalOutcomes).values({ ...input, entityId: String(input.entityId) });
+  return { persisted: true } as const;
+}
+
+export async function listAdminSuppliers(input: { search?: string } = {}) { const db = await getDb(); if (!db) return []; const filters = [inArray(companies.companyType, ["manufacturer", "brand"]), ...(input.search ? [sql`${companies.name} like ${`%${input.search}%`}`] : [])]; return db.select({ id: companies.id, name: companies.name, city: companies.city, gstin: companies.gstin, status: companies.status, catalogItems: sql<number>`(select count(*) from supplierCatalog sc where sc.supplierCompanyId = ${companies.id} and sc.active = 1)`, linkedRetailers: sql<number>`(select count(distinct ra.retailerCompanyId) from retailerAssortments ra inner join productSkus ps on ps.id = ra.skuId inner join supplierCatalog sc on sc.productHandle = ps.productHandle where sc.supplierCompanyId = ${companies.id})` }).from(companies).where(and(...filters)).orderBy(companies.name).limit(100); }
+
+export async function listRecentAuditLogs(limit = 100) { const db = await getDb(); if (!db) return []; return db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(limit); }
+export async function listAiSignalOutcomes(limit = 100) { const db = await getDb(); if (!db) return []; return db.select().from(aiSignalOutcomes).orderBy(desc(aiSignalOutcomes.createdAt)).limit(limit); }
 
 export async function upsertUser(user: InsertUser): Promise<void> {
   if (!user.openId) {
@@ -342,6 +359,7 @@ export async function createRetailerPurchaseOrder(input: { retailerCompanyId: nu
   return db.transaction(async tx => {
     const [created] = await tx.insert(purchaseOrders).values({ purchaseOrderNumber, retailerCompanyId: input.retailerCompanyId, supplierCompanyId: input.supplierCompanyId, status: "draft", subtotalMinor, totalMinor: subtotalMinor, expectedAt: input.expectedAt }).$returningId();
     await tx.insert(purchaseOrderLines).values(input.lines.map(line => ({ purchaseOrderId: created.id, productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor })));
+    await tx.insert(auditLogs).values({ actionType: "purchase_order.created", entityType: "purchase_order", entityId: String(created.id), afterState: JSON.stringify({ status: "draft", lineCount: input.lines.length, subtotalMinor }), metadata: JSON.stringify({ retailerCompanyId: input.retailerCompanyId, supplierCompanyId: input.supplierCompanyId }) });
     return { id: created.id, purchaseOrderNumber, status: "draft" as const, subtotalMinor, totalMinor: subtotalMinor, lineCount: input.lines.length, expectedAt: input.expectedAt };
   });
 }
@@ -378,6 +396,7 @@ export async function updateRetailerPurchaseOrderConfirmation(input: { purchaseO
   const order = rows[0];
   if (!order) throw new Error("Purchase order not found.");
   await db.update(purchaseOrders).set({ confirmationStatus: input.status, confirmationNote: input.note, confirmedAt: new Date(), status: input.status === "confirmed" ? "approved" : "rejected" }).where(eq(purchaseOrders.id, input.purchaseOrderId));
+  await recordAuditLog({ actorUserId: input.userId, actionType: "purchase_order.confirmation", entityType: "purchase_order", entityId: input.purchaseOrderId, beforeState: { status: order.status, confirmationStatus: order.confirmationStatus }, afterState: { status: input.status === "confirmed" ? "approved" : "rejected", confirmationStatus: input.status }, metadata: { note: input.note } });
   await db.insert(platformNotifications).values({ userId: input.userId, notificationType: "purchase-order-confirmation", title: `${order.purchaseOrderNumber} ${input.status}`, body: input.note ?? `Supplier confirmation recorded for ${order.purchaseOrderNumber}.`, targetHref: "/retailer/purchasing", targetLabel: "Open Purchasing" });
   return { updated: true, status: input.status } as const;
 }
@@ -388,6 +407,7 @@ export async function updateRetailerPurchaseOrderStatus(input: { purchaseOrderId
   const rows = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, input.purchaseOrderId)).limit(1);
   if (!rows[0]) throw new Error("Purchase order not found.");
   await db.update(purchaseOrders).set({ status: input.status, ...(input.status === "delivered" ? { receivedAt: new Date(), receivingNote: input.note } : {}) }).where(eq(purchaseOrders.id, input.purchaseOrderId));
+  await recordAuditLog({ actorUserId: input.userId, actionType: "purchase_order.status_changed", entityType: "purchase_order", entityId: input.purchaseOrderId, beforeState: { status: rows[0].status }, afterState: { status: input.status }, metadata: { note: input.note } });
   await db.insert(platformNotifications).values({ userId: input.userId, notificationType: "purchase-order-status", title: `${rows[0].purchaseOrderNumber} marked ${input.status}`, body: input.note ?? `Purchase order status updated to ${input.status}.`, targetHref: "/retailer/purchasing", targetLabel: "Open Purchasing" });
   return { updated: true, status: input.status } as const;
 }
@@ -417,6 +437,7 @@ export async function receiveRetailerPurchaseOrder(input: { purchaseOrderId: num
     const complete = totals.every(total => total.received + total.shortage + total.damaged >= total.ordered);
     await tx.update(purchaseOrders).set({ status: complete ? "delivered" : "dispatched", receivedAt: complete ? new Date() : null, receivingNote: input.note }).where(eq(purchaseOrders.id, input.purchaseOrderId));
     await tx.insert(platformNotifications).values({ userId: input.userId, notificationType: "purchase-order-receiving", title: `${order.purchaseOrderNumber} receiving recorded`, body: `${acceptedUnits} accepted · ${shortageUnits} short · ${damagedUnits} damaged.`, targetHref: "/retailer/purchasing", targetLabel: "Review receiving" });
+    await tx.insert(auditLogs).values({ actorUserId: input.userId, actionType: "inventory.receive_stock", entityType: "purchase_order", entityId: String(input.purchaseOrderId), beforeState: JSON.stringify({ status: order.status }), afterState: JSON.stringify({ status: complete ? "delivered" : "dispatched", acceptedUnits, shortageUnits, damagedUnits }), metadata: JSON.stringify({ storeId: input.storeId, note: input.note }) });
     return { updated: true, acceptedUnits, shortageUnits, damagedUnits, status: complete ? "delivered" as const : "dispatched" as const };
   });
 }
@@ -458,7 +479,9 @@ export async function createManufacturerProductionBatch(input: { companyId: numb
 export async function updateManufacturerProductionStage(input: { id: number; stage: "planned" | "raw_material" | "mixing" | "filling" | "packaging" | "completed" | "delayed"; producedQuantity?: number }) {
   const db = await getDb();
   if (!db) return { ...input, updated: true };
+  const before = await db.select({ stage: productionBatches.stage, producedQuantity: productionBatches.producedQuantity }).from(productionBatches).where(eq(productionBatches.id, input.id)).limit(1);
   await db.update(productionBatches).set({ stage: input.stage, ...(input.producedQuantity === undefined ? {} : { producedQuantity: input.producedQuantity }), ...(input.stage === "completed" ? { completedAt: new Date() } : {}) }).where(eq(productionBatches.id, input.id));
+  await recordAuditLog({ actionType: "production.stage_changed", entityType: "production_batch", entityId: input.id, beforeState: before[0], afterState: { stage: input.stage, producedQuantity: input.producedQuantity } });
   return { ...input, updated: true };
 }
 
@@ -566,6 +589,7 @@ export async function createRetailerPosSale(input: RetailerPosSaleInput) {
     }
     await tx.insert(paymentEvents).values({ orderId: order.id, status: "paid", amountMinor: totalMinor, currencyCode: "INR" });
     await tx.insert(ledgerEntries).values({ storeId: input.storeId, customerId: input.customerId, entryType: "customer_payment", amountMinor: totalMinor, status: "settled" });
+    await tx.insert(auditLogs).values({ actorUserId: input.cashierUserId, actionType: "sale.completed", entityType: "pos_transaction", entityId: String(transaction.id), afterState: JSON.stringify({ orderReference, totalMinor, paymentMethod: input.paymentMethod, quantity }), metadata: JSON.stringify({ storeId: input.storeId, customerId: input.customerId }) });
     return { orderReference, transactionId: transaction.id, persisted: true, receipt: { orderReference, transactionId: transaction.id, paymentMethod: input.paymentMethod, subtotalMinor, taxMinor, totalMinor, lines: input.lines.map(line => ({ productHandle: line.productHandle, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor, name: line.displayName, description: line.description })) } };
   });
 }
@@ -600,6 +624,7 @@ export async function refundRetailerPosSale(input: { transactionId: number; reas
       await tx.update(commerceOrders).set({ paymentStatus: "refunded", orderStatus: "cancelled" }).where(eq(commerceOrders.id, transaction.orderId));
       await tx.insert(paymentEvents).values({ orderId: transaction.orderId, status: "refunded", amountMinor: refundedMinor, currencyCode: "INR" });
     }
+    await tx.insert(auditLogs).values({ actionType: "payment.refund", entityType: "pos_transaction", entityId: String(input.transactionId), afterState: JSON.stringify({ refundedMinor, lineCount: input.lines.length }), metadata: JSON.stringify({ reason: input.reason, storeId: transaction.storeId }) });
     return { persisted: true, transactionId: input.transactionId, refundedMinor };
   });
 }

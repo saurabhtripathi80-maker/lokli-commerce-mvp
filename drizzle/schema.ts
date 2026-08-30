@@ -387,6 +387,35 @@ export const supportTickets = mysqlTable("supportTickets", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 
+export const auditLogs = mysqlTable("auditLogs", {
+  id: int("id").autoincrement().primaryKey(),
+  actorUserId: int("actorUserId"),
+  actorRole: varchar("actorRole", { length: 64 }),
+  actionType: varchar("actionType", { length: 128 }).notNull(),
+  entityType: varchar("entityType", { length: 64 }).notNull(),
+  entityId: varchar("entityId", { length: 128 }).notNull(),
+  beforeState: text("beforeState"),
+  afterState: text("afterState"),
+  metadata: text("metadata"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const aiSignalOutcomes = mysqlTable("aiSignalOutcomes", {
+  id: int("id").autoincrement().primaryKey(),
+  signalType: varchar("signalType", { length: 64 }).notNull(),
+  entityType: varchar("entityType", { length: 64 }).notNull(),
+  entityId: varchar("entityId", { length: 128 }).notNull(),
+  modelName: varchar("modelName", { length: 128 }).notNull(),
+  modelVersion: varchar("modelVersion", { length: 64 }),
+  confidenceScore: int("confidenceScore").notNull().default(0),
+  freshnessAt: timestamp("freshnessAt").notNull(),
+  recommendation: text("recommendation"),
+  outcome: varchar("outcome", { length: 64 }),
+  outcomeValue: int("outcomeValue"),
+  measuredAt: timestamp("measuredAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
 export const operationsNodes = mysqlTable("operationsNodes", {
   id: int("id").autoincrement().primaryKey(),
   companyId: int("companyId").notNull(),
