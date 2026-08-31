@@ -35,3 +35,15 @@ Protected tRPC procedures enforce role boundaries at the server boundary. Inputs
 ## Support SLA contract
 
 Every support ticket carries an issue type, priority, status, assigned agent, SLA due time, timeline, and resolution. Admin views should calculate overdue state from `slaDueAt`, preserve the timeline as append-only events, and expose queue-level SLA performance without exposing unrelated customer data.
+
+## Canonical entity relationship map
+
+`User` owns identity and authentication. `Role` and `workspaceMemberships` authorize access to a `Customer`, `Retailer`, `Supplier`, `Manufacturer`, `DeliveryPartner`, or Admin workspace. A `Retailer` owns one or more `Store` records; a `Supplier` or `Manufacturer` owns product supply; `Product` is the canonical identity and `ProductVariant` is the sellable SKU with barcode, pack size, MRP, attributes, tax, and lifecycle. `Category` classifies products. A `Store` owns `Inventory`, whose changes are represented by append-only `InventoryMovement` events. `Customer` owns `Cart`, `Address`, `CustomerCredit`, `Order`, and `Review`; an `Order` owns `OrderItem` records and links to `Payment`, `Delivery`, and optional `Promotion`/`Coupon`. `PurchaseOrder` links retailer demand to supplier catalog terms and `SupplierInvoice`; `Settlement` reconciles money across the platform, retailer, supplier, and delivery partner. `Notification`, `SupportTicket`, and `AuditLog` reference the relevant actor and entity without copying business state.
+
+## Revenue-neutral extension points
+
+Commercial policy is represented as configuration and ledger events rather than hard-coded pricing logic. SaaS subscriptions, transaction fees, delivery fees, supplier services, promotional placements, procurement margins, premium analytics, financial integrations, and group-buying commissions can each be implemented as separate fee rules and settlement entries. The core order, payment, inventory, and settlement contracts remain independent of any single revenue stream.
+
+## Workflow and resilience contract
+
+Before adding a feature, the owning role, event frequency, expected GMV/retention/efficiency/trust impact, cost reduction, training burden, and simpler alternatives must be recorded. Major screens expose loading, empty, error, offline, success, and partial-data states with a next action. Query reads use bounded retries and cache-friendly invalidation; safe edits use optimistic updates with rollback; financial actions remain server-confirmed. Retailer workflows surface connectivity status globally, preserve local draft context, and must never imply that an offline payment or stock mutation succeeded until the server confirms it.

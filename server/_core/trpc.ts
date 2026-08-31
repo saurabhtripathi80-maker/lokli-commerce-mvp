@@ -7,8 +7,21 @@ const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
 });
 
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+const rateLimit = t.middleware(async opts => {
+  const { ctx, next, path } = opts;
+  const identity = ctx.user?.id ? `user:${ctx.user.id}` : `ip:${ctx.req?.ip ?? "unknown"}`;
+  const key = `${identity}:${path}`;
+  const now = Date.now();
+  const current = rateBuckets.get(key);
+  if (!current || current.resetAt <= now) rateBuckets.set(key, { count: 1, resetAt: now + 60_000 });
+  else if (current.count >= 120) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many requests. Please retry shortly." });
+  else current.count += 1;
+  return next({ ctx });
+});
+
 export const router = t.router;
-export const publicProcedure = t.procedure;
+export const publicProcedure = t.procedure.use(rateLimit);
 
 const requireUser = t.middleware(async opts => {
   const { ctx, next } = opts;
@@ -25,9 +38,9 @@ const requireUser = t.middleware(async opts => {
   });
 });
 
-export const protectedProcedure = t.procedure.use(requireUser);
+export const protectedProcedure = t.procedure.use(rateLimit).use(requireUser);
 
-export const adminProcedure = t.procedure.use(
+export const adminProcedure = t.procedure.use(rateLimit).use(
   t.middleware(async opts => {
     const { ctx, next } = opts;
 

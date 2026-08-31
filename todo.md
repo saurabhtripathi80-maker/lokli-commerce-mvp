@@ -444,3 +444,20 @@
 - [x] Expand support operations with persisted SLA tracking and unresolved-ticket visibility.
 - [x] Connect AI signals to production-model provenance with confidence, freshness, and measurable outcome tracking.
 - [x] Add regression tests and responsive verification for the production-readiness milestone.
+
+# Modular architecture hardening — current request
+- [x] Map and document clear relationships for the requested core entities without duplicating business records.
+- [x] Harden authentication, role-based authorization, secure API access, input validation, payment verification, order-state validation, rate limiting, and sensitive-data protection.
+- [x] Ensure financially important actions create persisted audit records: payment changes, refunds, cancellations, inventory adjustments, credit edits, and settlement changes.
+- [x] Add resilient retailer workflows with caching, retries, optimistic updates where safe, offline-friendly POS behavior, and reconnect handling.
+- [x] Ensure major workflow screens communicate loading, empty, error, offline, success, and partial-data states with next actions.
+- [x] Document revenue-neutral extension points and workflow-first product decision criteria.
+- [x] Add regression coverage and verify performance-oriented responsive behavior before publishing.
+
+# Modular architecture rebuild — current request
+- [x] Repair the shared rate-limit middleware so direct tRPC test contexts without an Express request remain safe.
+- [x] Reconcile the current core-entity relationship map, secure API boundaries, validation, and sensitive-data handling with the attached architecture command.
+- [x] Complete auditable financial, inventory, order, credit, settlement, and payment mutation coverage without duplicating business data.
+- [x] Improve retailer offline-friendly workflows, retry behavior, caching, and explicit loading/empty/error/offline/success/partial states.
+- [x] Document the rebuilt architecture, revenue-neutral extension points, and workflow-first feature decision rubric.
+- [x] Add regression coverage, run the full validation suite, verify responsive behavior, and publish the rebuild.
