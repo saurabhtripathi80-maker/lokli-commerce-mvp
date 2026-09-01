@@ -461,3 +461,9 @@
 - [x] Improve retailer offline-friendly workflows, retry behavior, caching, and explicit loading/empty/error/offline/success/partial states.
 - [x] Document the rebuilt architecture, revenue-neutral extension points, and workflow-first feature decision rubric.
 - [x] Add regression coverage, run the full validation suite, verify responsive behavior, and publish the rebuild.
+
+# Workflow visibility improvements — current request
+- [x] Add a retailer POS indicator for pending offline transactions awaiting reconnect sync.
+- [x] Add dynamic group-buy progress to the next price-drop tier for customers.
+- [x] Add Admin Control Tower CSV export for the filtered live KPI snapshot.
+- [x] Add regression tests and verify the new workflows responsively before publishing.

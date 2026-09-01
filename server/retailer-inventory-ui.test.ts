@@ -334,6 +334,16 @@ describe("retailer inventory controls", () => {
     expect(screen.getByText("Buy the right stock at the right time.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Submit to supplier" }));
     expect(toastSuccess).toHaveBeenCalledWith("PO-1048 moved to Submitted.");
+    expect(screen.getByText("36% to next drop")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add 8 units" }));
+    expect(screen.getByText("52% to next drop")).toBeTruthy();
+  });
+
+  it("shows pending offline POS transactions awaiting reconnect", () => {
+    window.localStorage.setItem("lokli:pos-pending", "2");
+    render(createElement(POSView, { search: "", setSearch: () => undefined, filtered: demoProducts, cart: [], total: 0, changeQty: () => undefined, onComplete: () => undefined }));
+    expect(screen.getByRole("status").textContent).toContain("2 offline transactions pending sync");
+    window.localStorage.removeItem("lokli:pos-pending");
   });
 
   it("updates a sample reorder point inline and refreshes the alert", async () => {
