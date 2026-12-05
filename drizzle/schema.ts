@@ -189,6 +189,8 @@ export const retailerAssortments = mysqlTable("retailerAssortments", {
 export const retailCustomers = mysqlTable("retailCustomers", {
   id: int("id").autoincrement().primaryKey(),
   storeId: int("storeId").notNull(),
+  /** Authenticated customer account linked by an admin/verified onboarding flow. */
+  customerUserId: int("customerUserId").unique(),
   name: varchar("name", { length: 255 }).notNull(),
   phone: varchar("phone", { length: 32 }).notNull(),
   address: text("address"),
