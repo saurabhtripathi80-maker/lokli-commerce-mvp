@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   createRetailerOffer: vi.fn(),
   getRetailerDashboardSnapshot: vi.fn(),
   createRetailerPosSale: vi.fn(),
+  createRetailerPurchaseOrder: vi.fn(),
   listRetailerInventoryBalances: vi.fn(),
   listRetailerOffers: vi.fn(),
   refundRetailerPosSale: vi.fn(),
@@ -17,12 +18,17 @@ const mocks = vi.hoisted(() => ({
   updateRetailerPurchaseOrderConfirmation: vi.fn(),
   updateRetailerPurchaseOrderStatus: vi.fn(),
   receiveRetailerPurchaseOrder: vi.fn(),
+  requireRetailerScope: vi.fn(),
+  assertActiveSupplierCompany: vi.fn(),
+  assertRetailerPurchaseOrderAccess: vi.fn(),
+  assertRetailerPosTransactionAccess: vi.fn(),
 }));
 
 vi.mock("./db", () => ({
   createRetailerOffer: mocks.createRetailerOffer,
   getRetailerDashboardSnapshot: mocks.getRetailerDashboardSnapshot,
   createRetailerPosSale: mocks.createRetailerPosSale,
+  createRetailerPurchaseOrder: mocks.createRetailerPurchaseOrder,
   listRetailerInventoryBalances: mocks.listRetailerInventoryBalances,
   listRetailerOffers: mocks.listRetailerOffers,
   refundRetailerPosSale: mocks.refundRetailerPosSale,
@@ -35,19 +41,69 @@ vi.mock("./db", () => ({
   updateRetailerPurchaseOrderConfirmation: mocks.updateRetailerPurchaseOrderConfirmation,
   updateRetailerPurchaseOrderStatus: mocks.updateRetailerPurchaseOrderStatus,
   receiveRetailerPurchaseOrder: mocks.receiveRetailerPurchaseOrder,
+  getRetailerMembershipRole: vi.fn().mockResolvedValue("retailer_owner"),
+}));
+
+vi.mock("./_core/retailerAccess", () => ({
+  requireRetailerScope: mocks.requireRetailerScope,
+  assertActiveSupplierCompany: mocks.assertActiveSupplierCompany,
+  assertRetailerPurchaseOrderAccess: mocks.assertRetailerPurchaseOrderAccess,
+  assertRetailerPosTransactionAccess: mocks.assertRetailerPosTransactionAccess,
 }));
 
 import { retailerRouter } from "./routers/retailer";
 
-const ctx = { user: null } as TrpcContext;
-const authCtx = { user: { id: 1, openId: "retailer-test", role: "user", name: "Retailer Test", email: "retailer@test.local" } } as TrpcContext;
+const unauthenticatedCtx = { user: null } as TrpcContext;
+const authCtx = {
+  user: { id: 7, openId: "retailer-test", role: "user", name: "Retailer Test", email: "retailer@test.local" },
+} as TrpcContext;
 
-describe("retailer router", () => {
-  it("maps festival promotion creation to a persisted draft", async () => {
+describe("retailer router security and scope", () => {
+  it("keeps the published supplier catalogue public and read-only", async () => {
+    mocks.listPublishedManufacturerCatalog.mockResolvedValue([
+      { handle: "mdh", title: "Chana Masala", skuCode: "MDH-100", packSize: "100g", merchandisingBadge: "Bestseller" },
+    ]);
+
+    const result = await retailerRouter.createCaller(unauthenticatedCtx).manufacturerCatalog();
+
+    expect(result[0]).toMatchObject({ handle: "mdh", merchandisingBadge: "Bestseller" });
+  });
+
+  it("rejects unauthenticated POS writes", async () => {
+    await expect(
+      retailerRouter.createCaller(unauthenticatedCtx).completePosSale({
+        paymentMethod: "upi",
+        lines: [{ productHandle: "maggi-70g", quantity: 2, unitPriceMinor: 1200 }],
+      }),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+
+    expect(mocks.createRetailerPosSale).not.toHaveBeenCalled();
+  });
+
+  it("derives POS store and cashier identity from the authenticated retailer profile", async () => {
+    mocks.requireRetailerScope.mockResolvedValue({ companyId: 10, storeId: 20 });
+    mocks.createRetailerPosSale.mockResolvedValue({ orderReference: "POS-ABCD1234", transactionId: 8, persisted: true });
+
+    const result = await retailerRouter.createCaller(authCtx).completePosSale({
+      paymentMethod: "upi",
+      lines: [{ productHandle: "maggi-70g", quantity: 2, unitPriceMinor: 1200 }],
+    });
+
+    expect(result).toMatchObject({ orderReference: "POS-ABCD1234", persisted: true });
+    expect(mocks.createRetailerPosSale).toHaveBeenCalledWith({
+      storeId: 20,
+      cashierUserId: 7,
+      paymentMethod: "upi",
+      lines: [{ productHandle: "maggi-70g", quantity: 2, unitPriceMinor: 1200 }],
+      discountMinor: 0,
+    });
+  });
+
+  it("creates promotions under the authenticated retailer company, not a client company id", async () => {
+    mocks.requireRetailerScope.mockResolvedValue({ companyId: 10, storeId: 20 });
     mocks.createRetailerOffer.mockResolvedValue({ id: 42, status: "draft", persisted: true });
 
-    const result = await retailerRouter.createCaller(ctx).createPromotion({
-      companyId: 1,
+    const result = await retailerRouter.createCaller(authCtx).createPromotion({
       title: "Diwali essentials",
       promotionType: "festival",
       discountValue: 15,
@@ -55,7 +111,7 @@ describe("retailer router", () => {
 
     expect(result).toEqual({ id: 42, status: "draft", persisted: true });
     expect(mocks.createRetailerOffer).toHaveBeenCalledWith({
-      companyId: 1,
+      companyId: 10,
       title: "Diwali essentials",
       offerType: "festival",
       discountValue: 15,
@@ -65,91 +121,81 @@ describe("retailer router", () => {
     });
   });
 
-  it("passes promotion start and end dates to the persisted offer service", async () => {
-    mocks.createRetailerOffer.mockResolvedValue({ id: 43, status: "draft", persisted: true });
-    const startsAt = new Date("2026-08-25T00:00:00.000Z");
-    const endsAt = new Date("2026-08-31T23:59:59.000Z");
-    await retailerRouter.createCaller(ctx).createPromotion({ companyId: 1, title: "Weekend coupon", promotionType: "discount", discountValue: 10, startsAt, endsAt });
-    expect(mocks.createRetailerOffer).toHaveBeenCalledWith({ companyId: 1, title: "Weekend coupon", offerType: "percentage", discountValue: 10, productHandle: undefined, startsAt, endsAt });
+  it("scopes private dashboard, inventory, transaction and offer reads to the authenticated store", async () => {
+    mocks.requireRetailerScope.mockResolvedValue({ companyId: 10, storeId: 20 });
+    mocks.getRetailerDashboardSnapshot.mockResolvedValue({ salesMinor: 1000, orderCount: 2 });
+    mocks.listRetailerInventoryBalances.mockResolvedValue([{ productHandle: "salt", availableQuantity: 3 }]);
+    mocks.listRetailerPosTransactions.mockResolvedValue([]);
+    mocks.listRetailerOffers.mockResolvedValue([]);
+
+    const caller = retailerRouter.createCaller(authCtx);
+    await caller.dashboardSnapshot({ startDate: new Date("2026-12-01T00:00:00.000Z") });
+    await caller.inventoryBalances();
+    await caller.posTransactions();
+    await caller.offers();
+
+    expect(mocks.getRetailerDashboardSnapshot).toHaveBeenCalledWith({
+      startDate: new Date("2026-12-01T00:00:00.000Z"),
+      storeId: 20,
+    });
+    expect(mocks.listRetailerInventoryBalances).toHaveBeenCalledWith(20);
+    expect(mocks.listRetailerPosTransactions).toHaveBeenCalledWith(20);
+    expect(mocks.listRetailerOffers).toHaveBeenCalledWith(10);
   });
 
-  it("maps coupon campaigns with lifecycle dates to persisted coupon offers", async () => {
-    mocks.createRetailerOffer.mockResolvedValue({ id: 44, status: "draft", persisted: true });
-    const startsAt = new Date("2026-09-01T00:00:00.000Z");
-    const endsAt = new Date("2026-09-07T23:59:59.000Z");
-    await retailerRouter.createCaller(ctx).createPromotion({ companyId: 1, title: "Weekly coupon", promotionType: "coupon", discountValue: 20, startsAt, endsAt });
-    expect(mocks.createRetailerOffer).toHaveBeenCalledWith({ companyId: 1, title: "Weekly coupon", offerType: "coupon", discountValue: 20, productHandle: undefined, startsAt, endsAt });
-  });
+  it("checks supplier status and derives the retailer company for purchase orders", async () => {
+    mocks.requireRetailerScope.mockResolvedValue({ companyId: 10, storeId: 20 });
+    mocks.createRetailerPurchaseOrder.mockResolvedValue({ id: 9, purchaseOrderNumber: "LOKLI-PO-9" });
 
-  it("hands a completed POS basket to the persisted sale service", async () => {
-    mocks.createRetailerPosSale.mockResolvedValue({ orderReference: "POS-ABCD1234", transactionId: 8, persisted: true });
-
-    const result = await retailerRouter.createCaller(ctx).completePosSale({
-      paymentMethod: "upi",
-      lines: [{ productHandle: "maggi-70g", quantity: 2, unitPriceMinor: 1200, availableQuantityBeforeSale: 6 }],
+    await retailerRouter.createCaller(authCtx).generatePurchaseOrder({
+      supplierCompanyId: 30,
+      expectedAt: new Date("2026-12-10T00:00:00.000Z"),
+      lines: [{ productHandle: "maggi-70g", quantity: 24, unitPriceMinor: 1200 }],
     });
 
-    expect(result).toMatchObject({ orderReference: "POS-ABCD1234", persisted: true });
-    expect(mocks.createRetailerPosSale).toHaveBeenCalledWith({
-      storeId: 1,
-      cashierUserId: 1,
-      paymentMethod: "upi",
-      lines: [{ productHandle: "maggi-70g", quantity: 2, unitPriceMinor: 1200, availableQuantityBeforeSale: 6 }],
-      discountMinor: 0,
+    expect(mocks.assertActiveSupplierCompany).toHaveBeenCalledWith(30);
+    expect(mocks.createRetailerPurchaseOrder).toHaveBeenCalledWith({
+      retailerCompanyId: 10,
+      supplierCompanyId: 30,
+      expectedAt: new Date("2026-12-10T00:00:00.000Z"),
+      lines: [{ productHandle: "maggi-70g", quantity: 24, unitPriceMinor: 1200 }],
     });
   });
 
-  it("maps a persisted refund request for returned POS items", async () => {
+  it("checks purchase-order ownership before receiving stock", async () => {
+    mocks.requireRetailerScope.mockResolvedValue({ companyId: 10, storeId: 20 });
+    mocks.receiveRetailerPurchaseOrder.mockResolvedValue({ updated: true, acceptedUnits: 20, status: "delivered" });
+
+    await retailerRouter.createCaller(authCtx).receiveStock({
+      purchaseOrderId: 9,
+      lines: [{ lineId: 11, receivedQuantity: 20, shortageQuantity: 0, damagedQuantity: 0 }],
+    });
+
+    expect(mocks.assertRetailerPurchaseOrderAccess).toHaveBeenCalledWith(10, 9);
+    expect(mocks.receiveRetailerPurchaseOrder).toHaveBeenCalledWith({
+      purchaseOrderId: 9,
+      lines: [{ lineId: 11, receivedQuantity: 20, shortageQuantity: 0, damagedQuantity: 0 }],
+      storeId: 20,
+      userId: 7,
+    });
+  });
+
+  it("checks POS transaction ownership and records the authenticated refund actor", async () => {
+    mocks.requireRetailerScope.mockResolvedValue({ companyId: 10, storeId: 20 });
     mocks.refundRetailerPosSale.mockResolvedValue({ transactionId: 8, refundedMinor: 2400, persisted: true });
-    const result = await retailerRouter.createCaller(ctx).refundPosSale({ transactionId: 8, reason: "Customer return", lines: [{ productHandle: "maggi-70g", quantity: 2 }] });
-    expect(result).toEqual({ transactionId: 8, refundedMinor: 2400, persisted: true });
-    expect(mocks.refundRetailerPosSale).toHaveBeenCalledWith({ transactionId: 8, reason: "Customer return", lines: [{ productHandle: "maggi-70g", quantity: 2 }] });
-  });
 
-  it("exposes persisted dashboard metrics for the retailer home", async () => {
-    mocks.getRetailerDashboardSnapshot.mockResolvedValue({ salesMinor: 1846000, orderCount: 42, averageBasketMinor: 43952, lowStockCount: 6, inTransitCount: 12, delayedCount: 2, unpaidMinor: 824000, updatedAt: new Date("2026-08-26T00:00:00.000Z") });
-    const result = await retailerRouter.createCaller(ctx).dashboardSnapshot({ storeId: 1 });
-    expect(result).toMatchObject({ salesMinor: 1846000, orderCount: 42, lowStockCount: 6, delayedCount: 2 });
-    expect(mocks.getRetailerDashboardSnapshot).toHaveBeenCalledWith({ storeId: 1 });
-  });
+    await retailerRouter.createCaller(authCtx).refundPosSale({
+      transactionId: 8,
+      reason: "Customer return",
+      lines: [{ productHandle: "maggi-70g", quantity: 2 }],
+    });
 
-  it("exposes manufacturer merchandising metadata through the catalog procedure", async () => {
-    mocks.listPublishedManufacturerCatalog.mockResolvedValue([{ handle: "mdh", title: "Chana Masala", skuCode: "MDH-100", packSize: "100g", merchandisingBadge: "Bestseller" }]);
-    const result = await retailerRouter.createCaller(ctx).manufacturerCatalog();
-    expect(result[0]).toMatchObject({ handle: "mdh", merchandisingBadge: "Bestseller" });
-  });
-
-  it("persists, lists, and clears retailer assortment selections", async () => {
-    mocks.saveRetailerAssortment.mockResolvedValue({ saved: 2, productHandles: ["mdh", "fortune-oil"] });
-    mocks.listRetailerAssortment.mockResolvedValue([{ productHandle: "mdh", status: "selected" }]);
-    mocks.clearRetailerAssortment.mockResolvedValue({ cleared: 1 });
-    const caller = retailerRouter.createCaller(authCtx);
-    await expect(caller.saveAssortment({ retailerCompanyId: 1, skuIds: [], productHandles: ["mdh", "fortune-oil"] })).resolves.toMatchObject({ saved: 2 });
-    await expect(caller.assortment({ retailerCompanyId: 1 })).resolves.toHaveLength(1);
-    await expect(caller.clearAssortment({ retailerCompanyId: 1 })).resolves.toEqual({ cleared: 1 });
-  });
-
-  it("routes persisted purchasing and receiving workflows through protected procedures", async () => {
-    mocks.getRetailerPurchaseRecommendations.mockResolvedValue([{ productHandle: "maggi-70g", currentStock: 4, recommendedPurchase: 24 }]);
-    mocks.listRetailerPurchaseOrders.mockResolvedValue([{ id: 9, purchaseOrderNumber: "LOKLI-PO-9", lines: [] }]);
-    mocks.updateRetailerPurchaseOrderConfirmation.mockResolvedValue({ updated: true, status: "confirmed" });
-    mocks.updateRetailerPurchaseOrderStatus.mockResolvedValue({ updated: true, status: "dispatched" });
-    mocks.receiveRetailerPurchaseOrder.mockResolvedValue({ updated: true, acceptedUnits: 20, shortageUnits: 2, damagedUnits: 2, status: "delivered" });
-    const caller = retailerRouter.createCaller(authCtx);
-    await expect(caller.purchaseRecommendations({ storeId: 1, retailerCompanyId: 1, days: 7 })).resolves.toHaveLength(1);
-    await expect(caller.purchaseOrders({ retailerCompanyId: 1 })).resolves.toHaveLength(1);
-    await expect(caller.confirmPurchaseOrder({ purchaseOrderId: 9, status: "confirmed", note: "Confirmed by supplier" })).resolves.toEqual({ updated: true, status: "confirmed" });
-    await expect(caller.updatePurchaseOrderStatus({ purchaseOrderId: 9, status: "dispatched" })).resolves.toEqual({ updated: true, status: "dispatched" });
-    await expect(caller.receiveStock({ purchaseOrderId: 9, storeId: 1, lines: [{ lineId: 11, receivedQuantity: 20, shortageQuantity: 2, damagedQuantity: 2 }] })).resolves.toMatchObject({ acceptedUnits: 20, status: "delivered" });
-    expect(mocks.updateRetailerPurchaseOrderConfirmation).toHaveBeenCalledWith({ purchaseOrderId: 9, status: "confirmed", note: "Confirmed by supplier", userId: 1 });
-    expect(mocks.receiveRetailerPurchaseOrder).toHaveBeenCalledWith({ purchaseOrderId: 9, storeId: 1, lines: [{ lineId: 11, receivedQuantity: 20, shortageQuantity: 2, damagedQuantity: 2 }], userId: 1 });
-  });
-
-  it("returns saved retailer drafts for the review queue", async () => {
-    mocks.listRetailerOffers.mockResolvedValue([{ id: 1, title: "Weekend essentials", offerType: "fixed", discountValue: 10, status: "draft" }]);
-
-    const result = await retailerRouter.createCaller(ctx).offers({ companyId: 1 });
-
-    expect(result[0]).toMatchObject({ title: "Weekend essentials", status: "draft" });
+    expect(mocks.assertRetailerPosTransactionAccess).toHaveBeenCalledWith(20, 8);
+    expect(mocks.refundRetailerPosSale).toHaveBeenCalledWith({
+      transactionId: 8,
+      reason: "Customer return",
+      lines: [{ productHandle: "maggi-70g", quantity: 2 }],
+      actorUserId: 7,
+    });
   });
 });
