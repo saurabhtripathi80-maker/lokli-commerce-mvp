@@ -10,9 +10,9 @@ import { trpc } from "@/lib/trpc";
 
 type LocalStore = { name: string; area: string; distance: string; eta: string; minimum: string; closing: string; status: "Open" | "Closed"; trust: string; tag: string; region: string };
 const stores: LocalStore[] = [
-  { name: "Sharma General Store", area: "Golghar", distance: "1.2 km", eta: "15–25 min", minimum: "₹99 minimum", closing: "Closes 10 PM", status: "Open", trust: "Verified local business", tag: "Local essentials available", region: "Gorakhpur" },
-  { name: "Anand Daily Needs", area: "Civil Lines", distance: "2.1 km", eta: "18–28 min", minimum: "₹149 minimum", closing: "Closes 9:30 PM", status: "Open", trust: "Verified local business", tag: "Local essentials available", region: "Gorakhpur" },
-  { name: "Fresh Basket Local", area: "Gorakhpur East", distance: "2.8 km", eta: "20–30 min", minimum: "₹199 minimum", closing: "Closes 10 PM", status: "Open", trust: "Verified local business", tag: "Local essentials available", region: "Gorakhpur" },
+  { name: "Sharma General Store", area: "Golghar", distance: "1.2 km", eta: "15–25 min", minimum: "₹99 minimum", closing: "Closes 10 PM", status: "Open", trust: "Demo listing · not verified", tag: "Local essentials available", region: "Gorakhpur" },
+  { name: "Anand Daily Needs", area: "Civil Lines", distance: "2.1 km", eta: "18–28 min", minimum: "₹149 minimum", closing: "Closes 9:30 PM", status: "Open", trust: "Demo listing · not verified", tag: "Local essentials available", region: "Gorakhpur" },
+  { name: "Fresh Basket Local", area: "Gorakhpur East", distance: "2.8 km", eta: "20–30 min", minimum: "₹199 minimum", closing: "Closes 10 PM", status: "Open", trust: "Demo listing · not verified", tag: "Local essentials available", region: "Gorakhpur" },
 ];
 
 type StoreOffer = { storeName: string; price: number; eta: string; stock: "In stock" | "Low stock" | "Unavailable" };
