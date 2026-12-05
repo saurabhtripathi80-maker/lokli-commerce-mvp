@@ -1,7 +1,7 @@
 # Phase 2 — Admin Onboarding and Customer Loyalty Access
 
 **Branch:** `feature/lokli-foundation-scope`  
-**Status:** Implemented on feature branch; automated validation pending.  
+**Status:** Implemented on feature branch; automated validation passed.  
 **Production status:** Not deployed. The new SQL migration has not been applied.
 
 ## Implemented
@@ -33,6 +33,15 @@
 - Removed the hardcoded customer ID from the loyalty page.
 - Sample points/catalog are explicitly labelled as a demo preview.
 - Redemption is disabled until the customer account has a verified link.
+
+## Automated validation completed
+
+GitHub Actions on commit `29bd9c9c590c901c6460aa540cad2aac2ba48b6e`:
+- TypeScript check: passed
+- Vitest: 17 test files passed; 91 tests passed, 1 skipped
+- Production build: passed
+
+This validates compilation, automated test coverage and build output. It does not validate the new migration against a real database, prove live identity verification, or certify financial/regulatory readiness.
 
 ## Wallet status
 
