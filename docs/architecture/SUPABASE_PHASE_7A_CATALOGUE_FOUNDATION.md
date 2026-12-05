@@ -46,9 +46,9 @@ Final Supabase issue checks returned no warning findings; security, performance 
 - The current app runtime is still Manus-session + MySQL/Drizzle. Do not point it at these tables until the PostgreSQL runtime adapter and identity mapping are ready.
 - Legacy MySQL tables `commerceProducts`, `productSkus`, `retailerAssortments` and `storeProductOffers` remain in source code for compatibility review; this phase does not migrate their data.
 - Supplier catalogue, inventory quantities, stock movements, purchase orders, cart, checkout and order tables are later phases.
-- `updated_at` is currently application-managed on update; add a shared timestamp trigger or ensure every write path sets it before app integration.
-- Category-cycle prevention belongs in trusted category write workflows; the self-reference FK alone does not prevent cycles.
+- Phase 7B now adds database-managed `updated_at` triggers to all five catalogue tables.
+- Phase 7B adds database-level category-cycle prevention.
 
 ## Next implementation gate
 
-Phase 7B should define the trusted catalogue administration/write path and its test fixtures, then connect the retailer product/offer screens through a server-side adapter. Before any app cutover, test negative access cases: a customer cannot read draft offers; a store member cannot read another store's draft offers; one retailer organization cannot edit another retailer's assortment or offers.
+Phase 7B added catalogue integrity triggers and lifecycle guardrails. Phase 7C should define the trusted catalogue administration/write path and authenticated integration fixtures, then connect retailer product/offer screens through a server-side adapter. Before any app cutover, test negative access cases: a customer cannot read draft offers; a store member cannot read another store's draft offers; one retailer organization cannot edit another retailer's assortment or offers.
