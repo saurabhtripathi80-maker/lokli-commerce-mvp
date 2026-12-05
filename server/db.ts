@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches, supplierCatalog, companies, platformProfiles, stores, retailCustomers, supportTickets, auditLogs, aiSignalOutcomes, storeProductOffers } from "../drizzle/schema";
+import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches, supplierCatalog, companies, platformProfiles, stores, retailCustomers, supportTickets, auditLogs, aiSignalOutcomes, storeProductOffers, customerCarts, customerCartStores, customerCartLines } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -822,4 +822,147 @@ export async function listActiveMarketplaceStores() {
     ))
     .orderBy(stores.city, stores.area, stores.name)
     .limit(100);
+}
+
+
+/**
+ * Native multi-store customer cart.
+ * Customer identity always comes from the authenticated userId; browser cart IDs and prices are never accepted.
+ */
+async function assertCustomerAccount(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Customer commerce database is unavailable.");
+  const profile = await db.select({ userId: platformProfiles.userId })
+    .from(platformProfiles)
+    .where(and(eq(platformProfiles.userId, userId), eq(platformProfiles.platformRole, "customer")))
+    .limit(1);
+  if (!profile[0]) throw new Error("An active Lokli customer account is required to use the cart.");
+  return db;
+}
+
+async function getOrCreateCustomerCart(userId: number) {
+  const db = await assertCustomerAccount(userId);
+  await db.insert(customerCarts).values({ customerUserId: userId, status: "active" })
+    .onDuplicateKeyUpdate({ set: { updatedAt: new Date() } });
+  const rows = await db.select({ id: customerCarts.id, status: customerCarts.status })
+    .from(customerCarts)
+    .where(eq(customerCarts.customerUserId, userId))
+    .limit(1);
+  if (!rows[0] || rows[0].status !== "active") throw new Error("Your cart is not active.");
+  return { db, cartId: rows[0].id };
+}
+
+export async function getNativeCustomerCart(userId: number) {
+  const db = await assertCustomerAccount(userId);
+  const carts = await db.select({ id: customerCarts.id, status: customerCarts.status })
+    .from(customerCarts)
+    .where(eq(customerCarts.customerUserId, userId))
+    .limit(1);
+  if (!carts[0]) return { stores: [], totalMinor: 0, currencyCode: "INR" as const };
+  const groups = await db.select({
+    cartStoreId: customerCartStores.id,
+    storeId: stores.id,
+    storeName: stores.name,
+    city: stores.city,
+    area: stores.area,
+  }).from(customerCartStores)
+    .innerJoin(stores, eq(stores.id, customerCartStores.storeId))
+    .where(and(eq(customerCartStores.cartId, carts[0].id), eq(customerCartStores.status, "active")));
+  const result = [];
+  let totalMinor = 0;
+  for (const group of groups) {
+    const lines = await db.select({
+      lineId: customerCartLines.id,
+      skuId: productSkus.id,
+      productHandle: productSkus.productHandle,
+      title: commerceProducts.title,
+      brand: commerceProducts.vendor,
+      packSize: productSkus.packSize,
+      quantity: customerCartLines.quantity,
+      sellingPriceMinor: storeProductOffers.sellingPriceMinor,
+      inStock: sql<boolean>`case when ${retailerInventoryBalances.availableQuantity} >= ${customerCartLines.quantity} then true else false end`,
+    }).from(customerCartLines)
+      .innerJoin(storeProductOffers, and(eq(storeProductOffers.id, customerCartLines.offerId), eq(storeProductOffers.storeId, group.storeId), eq(storeProductOffers.skuId, customerCartLines.skuId), eq(storeProductOffers.status, "published")))
+      .innerJoin(productSkus, and(eq(productSkus.id, customerCartLines.skuId), eq(productSkus.lifecycle, "active")))
+      .innerJoin(commerceProducts, eq(commerceProducts.handle, productSkus.productHandle))
+      .innerJoin(retailerInventoryBalances, and(eq(retailerInventoryBalances.storeId, group.storeId), eq(retailerInventoryBalances.productHandle, productSkus.productHandle)))
+      .where(and(eq(customerCartLines.cartStoreId, group.cartStoreId), eq(customerCartLines.storeId, group.storeId)));
+    const subtotalMinor = lines.reduce((sum, line) => sum + Number(line.sellingPriceMinor) * Number(line.quantity), 0);
+    totalMinor += subtotalMinor;
+    result.push({ storeId: group.storeId, storeName: group.storeName, city: group.city, area: group.area, subtotalMinor, lines });
+  }
+  return { stores: result, totalMinor, currencyCode: "INR" as const };
+}
+
+export async function addNativeCustomerCartItem(input: { userId: number; storeId: number; skuId: number; quantity: number }) {
+  if (!Number.isSafeInteger(input.quantity) || input.quantity < 1 || input.quantity > 99) throw new Error("Quantity must be between 1 and 99.");
+  const { db, cartId } = await getOrCreateCustomerCart(input.userId);
+  const offers = await db.select({
+    offerId: storeProductOffers.id,
+    productHandle: productSkus.productHandle,
+    sellingPriceMinor: storeProductOffers.sellingPriceMinor,
+    availableQuantity: retailerInventoryBalances.availableQuantity,
+  }).from(storeProductOffers)
+    .innerJoin(stores, eq(stores.id, storeProductOffers.storeId))
+    .innerJoin(companies, eq(companies.id, stores.companyId))
+    .innerJoin(productSkus, eq(productSkus.id, storeProductOffers.skuId))
+    .innerJoin(retailerInventoryBalances, and(eq(retailerInventoryBalances.storeId, stores.id), eq(retailerInventoryBalances.productHandle, productSkus.productHandle)))
+    .innerJoin(retailerAssortments, and(eq(retailerAssortments.retailerCompanyId, stores.companyId), eq(retailerAssortments.productHandle, productSkus.productHandle)))
+    .where(and(
+      eq(stores.id, input.storeId), eq(stores.status, "active"), eq(companies.status, "active"),
+      eq(companies.companyType, "retailer"), eq(storeProductOffers.skuId, input.skuId),
+      eq(storeProductOffers.status, "published"), eq(productSkus.lifecycle, "active"),
+      inArray(retailerAssortments.status, ["selected", "active"]),
+      sql`${retailerInventoryBalances.availableQuantity} > 0`,
+    )).limit(1);
+  const offer = offers[0];
+  if (!offer) throw new Error("This product is not currently available from the selected store.");
+  const groups = await db.insert(customerCartStores).values({ cartId, storeId: input.storeId, status: "active" })
+    .onDuplicateKeyUpdate({ set: { status: "active", updatedAt: new Date() } });
+  const groupRows = await db.select({ id: customerCartStores.id }).from(customerCartStores)
+    .where(and(eq(customerCartStores.cartId, cartId), eq(customerCartStores.storeId, input.storeId), eq(customerCartStores.status, "active"))).limit(1);
+  const group = groupRows[0];
+  if (!group) throw new Error("Could not create the selected store basket.");
+  const existing = await db.select({ quantity: customerCartLines.quantity }).from(customerCartLines)
+    .where(and(eq(customerCartLines.cartStoreId, group.id), eq(customerCartLines.skuId, input.skuId), eq(customerCartLines.storeId, input.storeId))).limit(1);
+  const nextQuantity = Number(existing[0]?.quantity ?? 0) + input.quantity;
+  if (nextQuantity > Number(offer.availableQuantity)) throw new Error("The selected store does not have enough stock for that quantity.");
+  await db.insert(customerCartLines).values({
+    cartStoreId: group.id, storeId: input.storeId, skuId: input.skuId, offerId: offer.offerId, quantity: input.quantity,
+  }).onDuplicateKeyUpdate({
+    set: { quantity: sql`${customerCartLines.quantity} + ${input.quantity}`, offerId: offer.offerId, updatedAt: new Date() },
+  });
+  return getNativeCustomerCart(input.userId);
+}
+
+export async function setNativeCustomerCartItemQuantity(input: { userId: number; lineId: number; quantity: number }) {
+  if (!Number.isSafeInteger(input.quantity) || input.quantity < 1 || input.quantity > 99) throw new Error("Quantity must be between 1 and 99.");
+  const db = await assertCustomerAccount(input.userId);
+  const rows = await db.select({
+    lineId: customerCartLines.id, cartId: customerCartStores.cartId, storeId: customerCartLines.storeId,
+    skuId: customerCartLines.skuId, productHandle: productSkus.productHandle, availableQuantity: retailerInventoryBalances.availableQuantity,
+    offerId: storeProductOffers.id,
+  }).from(customerCartLines)
+    .innerJoin(customerCartStores, eq(customerCartStores.id, customerCartLines.cartStoreId))
+    .innerJoin(customerCarts, eq(customerCarts.id, customerCartStores.cartId))
+    .innerJoin(storeProductOffers, and(eq(storeProductOffers.id, customerCartLines.offerId), eq(storeProductOffers.status, "published"), eq(storeProductOffers.storeId, customerCartLines.storeId), eq(storeProductOffers.skuId, customerCartLines.skuId)))
+    .innerJoin(productSkus, and(eq(productSkus.id, customerCartLines.skuId), eq(productSkus.lifecycle, "active")))
+    .innerJoin(retailerInventoryBalances, and(eq(retailerInventoryBalances.storeId, customerCartLines.storeId), eq(retailerInventoryBalances.productHandle, productSkus.productHandle)))
+    .where(and(eq(customerCartLines.id, input.lineId), eq(customerCarts.customerUserId, input.userId), eq(customerCarts.status, "active"), eq(customerCartStores.status, "active"))).limit(1);
+  const line = rows[0];
+  if (!line) throw new Error("Cart item not found.");
+  if (input.quantity > Number(line.availableQuantity)) throw new Error("The selected store does not have enough stock for that quantity.");
+  await db.update(customerCartLines).set({ quantity: input.quantity, updatedAt: new Date() }).where(and(eq(customerCartLines.id, input.lineId), eq(customerCartLines.storeId, line.storeId)));
+  return getNativeCustomerCart(input.userId);
+}
+
+export async function removeNativeCustomerCartItem(input: { userId: number; lineId: number }) {
+  const db = await assertCustomerAccount(input.userId);
+  const owned = await db.select({ lineId: customerCartLines.id }).from(customerCartLines)
+    .innerJoin(customerCartStores, eq(customerCartStores.id, customerCartLines.cartStoreId))
+    .innerJoin(customerCarts, eq(customerCarts.id, customerCartStores.cartId))
+    .where(and(eq(customerCartLines.id, input.lineId), eq(customerCarts.customerUserId, input.userId), eq(customerCarts.status, "active"))).limit(1);
+  if (!owned[0]) throw new Error("Cart item not found.");
+  await db.delete(customerCartLines).where(eq(customerCartLines.id, input.lineId));
+  return getNativeCustomerCart(input.userId);
 }
