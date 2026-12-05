@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { analyticsExports, creditFacilityRequests, loyaltyBalances, loyaltyPrograms, loyaltyRedemptions, loyaltyTransactions, platformAlertCounts, platformNotifications } from "../../drizzle/schema";
+import { analyticsExports, creditFacilityRequests, loyaltyBalances, loyaltyPrograms, loyaltyRedemptions, loyaltyTransactions, platformAlertCounts, platformNotifications, retailOffers } from "../../drizzle/schema";
 import { getAdminControlTowerSnapshot, getDb, listAdminCatalog, listAdminLocalBrands, listAdminSuppliers, listAiSignalOutcomes, listRecentAuditLogs, listPlatformNotifications, markAllPlatformNotificationsRead, markPlatformNotificationRead, recordAiSignalOutcome, recordAuditLog } from "../db";
 import { awardLoyaltyEvent, getCustomerLoyalty, redeemCustomerPoints } from "../loyalty";
 import { makeRequest, type GeocodingResult } from "../_core/map";
@@ -13,6 +13,7 @@ export const platformRouter = router({
   adminCatalog: adminProcedure.input(z.object({ search: z.string().trim().max(128).optional(), categoryId: z.number().int().positive().optional(), lifecycle: z.enum(["draft", "active", "out_of_stock", "discontinued"]).optional() }).optional()).query(({ input }) => listAdminCatalog(input ?? {})),
   adminLocalBrands: adminProcedure.input(z.object({ search: z.string().trim().max(128).optional() }).optional()).query(({ input }) => listAdminLocalBrands(input ?? {})),
   adminSuppliers: adminProcedure.input(z.object({ search: z.string().trim().max(128).optional() }).optional()).query(({ input }) => listAdminSuppliers(input ?? {})),
+  adminOffers: adminProcedure.query(async () => { const db = await getDb(); if (!db) return []; return db.select().from(retailOffers).orderBy(desc(retailOffers.createdAt)).limit(100); }),
   adminAuditLogs: adminProcedure.query(() => listRecentAuditLogs()),
   adminAiSignalOutcomes: adminProcedure.query(() => listAiSignalOutcomes()),
   recordAiSignalOutcome: adminProcedure.input(z.object({ signalType: z.string().trim().min(2).max(64), entityType: z.string().trim().min(2).max(64), entityId: z.union([z.string(), z.number()]), modelName: z.string().trim().min(2).max(128), modelVersion: z.string().trim().max(64).optional(), confidenceScore: z.number().int().min(0).max(100), freshnessAt: z.coerce.date(), recommendation: z.string().max(2000).optional(), outcome: z.string().max(64).optional(), outcomeValue: z.number().int().optional() })).mutation(({ input }) => recordAiSignalOutcome(input)),
