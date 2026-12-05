@@ -199,6 +199,40 @@ export const storeProductOffers = mysqlTable("storeProductOffers", {
   storeSkuUnique: uniqueIndex("store_product_offer_store_sku_unique").on(table.storeId, table.skuId),
 }));
 
+
+export const customerCarts = mysqlTable("customerCarts", {
+  id: int("id").autoincrement().primaryKey(),
+  customerUserId: int("customerUserId").notNull().unique(),
+  status: mysqlEnum("status", ["active", "checked_out", "abandoned"]).notNull().default("active"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const customerCartStores = mysqlTable("customerCartStores", {
+  id: int("id").autoincrement().primaryKey(),
+  cartId: int("cartId").notNull(),
+  storeId: int("storeId").notNull(),
+  status: mysqlEnum("status", ["active", "checked_out", "removed"]).notNull().default("active"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => ({
+  cartStoreUnique: uniqueIndex("customer_cart_store_unique").on(table.cartId, table.storeId),
+}));
+
+export const customerCartLines = mysqlTable("customerCartLines", {
+  id: int("id").autoincrement().primaryKey(),
+  cartStoreId: int("cartStoreId").notNull(),
+  storeId: int("storeId").notNull(),
+  skuId: int("skuId").notNull(),
+  offerId: int("offerId").notNull(),
+  quantity: int("quantity").notNull().default(1),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => ({
+  cartStoreSkuUnique: uniqueIndex("customer_cart_store_sku_unique").on(table.cartStoreId, table.skuId),
+}));
+
+
 export const retailCustomers = mysqlTable("retailCustomers", {
   id: int("id").autoincrement().primaryKey(),
   storeId: int("storeId").notNull(),
