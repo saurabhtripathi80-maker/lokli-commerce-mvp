@@ -197,7 +197,6 @@ export const storeProductOffers = mysqlTable("storeProductOffers", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => ({
   storeSkuUnique: uniqueIndex("store_product_offer_store_sku_unique").on(table.storeId, table.skuId),
-  storeStatusIdx: uniqueIndex("store_product_offer_store_status_idx").on(table.storeId, table.status),
 }));
 
 export const retailCustomers = mysqlTable("retailCustomers", {
