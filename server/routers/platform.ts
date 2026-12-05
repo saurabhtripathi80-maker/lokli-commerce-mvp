@@ -2,7 +2,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { analyticsExports, creditFacilityRequests, loyaltyBalances, loyaltyPrograms, loyaltyRedemptions, loyaltyTransactions, platformAlertCounts, platformNotifications, retailOffers } from "../../drizzle/schema";
 import { getAdminControlTowerSnapshot, getDb, listAdminCatalog, listAdminLocalBrands, listAdminSuppliers, listAiSignalOutcomes, listRecentAuditLogs, listPlatformNotifications, markAllPlatformNotificationsRead, markPlatformNotificationRead, recordAiSignalOutcome, recordAuditLog } from "../db";
-import { awardLoyaltyEvent, getCustomerLoyalty, redeemCustomerPoints } from "../loyalty";
+import { getCustomerLoyalty, redeemCustomerPoints } from "../loyalty";
 import { makeRequest, type GeocodingResult } from "../_core/map";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 import { assertRetailCustomerAccess, requireCustomerRecord, requireRetailerScope } from "../_core/retailerAccess";
@@ -70,7 +70,6 @@ export const platformRouter = router({
     ]);
     return { points: balance[0]?.points ?? 0, creditEligible: Boolean(balance[0]?.creditEligible), creditThreshold: currentProgram.creditThreshold, creditLimitMinor: currentProgram.creditLimitMinor, history };
   }),
-  awardLoyaltyPoints: adminProcedure.input(z.object({ issuerType: z.enum(["manufacturer", "retailer"]), beneficiaryType: z.enum(["retailer", "customer"]), beneficiaryId: z.number().int().positive(), points: z.number().int().min(1).max(100000), source: z.string().min(2).max(128) })).mutation(async ({ ctx, input }) => {
     const db = await getDb();
     if (!db) return { persisted: false, creditEligible: false } as const;
     const programs = await db.select().from(loyaltyPrograms).where(and(eq(loyaltyPrograms.issuerType, input.issuerType), eq(loyaltyPrograms.issuerId, ctx.user.id), eq(loyaltyPrograms.active, 1))).limit(1);
