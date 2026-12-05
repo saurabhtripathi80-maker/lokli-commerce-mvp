@@ -100,3 +100,12 @@ If any validation fails, no order or stock reservation is committed until the cu
 - Retailer can transition only its own store order.
 - Client-supplied totals, store IDs and payment status are ignored as authority.
 - Duplicate payment webhook cannot duplicate payment or loyalty events.
+
+
+## Current native checkout implementation boundary (December 2026)
+- The additive order schema introduces a customer-owned checkout group, one child order per store, and immutable product/price snapshots.
+- The checkout group idempotency key is unique per customer; each checkout group can have at most one child order per store.
+- Child order records carry only that store's scope and customer fulfilment details. Retailer reads must filter by the authenticated store membership and must never expose sibling child orders.
+- Initial order payment state is always `pending`; this schema does not authorise payment capture or mark COD as paid.
+- This schema alone does not establish delivery serviceability, delivery fee, minimum-order rules, or atomic stock reservation. The order-placement API must remain disabled until those checks and transaction/rollback tests are implemented.
+- Address and phone are snapshots supplied during checkout; future saved-address support must be customer-owned and independently verified.
