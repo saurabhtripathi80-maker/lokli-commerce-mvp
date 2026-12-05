@@ -200,6 +200,66 @@ export const storeProductOffers = mysqlTable("storeProductOffers", {
 }));
 
 
+export const nativeCheckoutGroups = mysqlTable("nativeCheckoutGroups", {
+  id: int("id").autoincrement().primaryKey(),
+  checkoutReference: varchar("checkoutReference", { length: 64 }).notNull().unique(),
+  customerUserId: int("customerUserId").notNull(),
+  idempotencyKey: varchar("idempotencyKey", { length: 128 }).notNull(),
+  status: mysqlEnum("status", ["placed", "cancelled"]).notNull().default("placed"),
+  customerName: varchar("customerName", { length: 160 }).notNull(),
+  customerPhone: varchar("customerPhone", { length: 32 }).notNull(),
+  deliveryAddress: text("deliveryAddress").notNull(),
+  subtotalMinor: int("subtotalMinor").notNull(),
+  totalMinor: int("totalMinor").notNull(),
+  currencyCode: varchar("currencyCode", { length: 3 }).notNull().default("INR"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => ({
+  customerIdempotencyUnique: uniqueIndex("native_checkout_customer_idempotency_unique").on(table.customerUserId, table.idempotencyKey),
+  customerCreatedIdx: index("native_checkout_customer_created_idx").on(table.customerUserId, table.createdAt),
+}));
+
+export const nativeStoreOrders = mysqlTable("nativeStoreOrders", {
+  id: int("id").autoincrement().primaryKey(),
+  orderReference: varchar("orderReference", { length: 64 }).notNull().unique(),
+  checkoutGroupId: int("checkoutGroupId").notNull(),
+  customerUserId: int("customerUserId").notNull(),
+  storeId: int("storeId").notNull(),
+  orderStatus: mysqlEnum("orderStatus", ["placed", "accepted", "rejected", "preparing", "ready_for_pickup", "out_for_delivery", "delivered", "cancelled"]).notNull().default("placed"),
+  paymentMethod: mysqlEnum("paymentMethod", ["cod", "online"]).notNull().default("cod"),
+  paymentStatus: mysqlEnum("paymentStatus", ["pending", "paid", "failed", "refunded"]).notNull().default("pending"),
+  subtotalMinor: int("subtotalMinor").notNull(),
+  deliveryFeeMinor: int("deliveryFeeMinor").notNull().default(0),
+  totalMinor: int("totalMinor").notNull(),
+  currencyCode: varchar("currencyCode", { length: 3 }).notNull().default("INR"),
+  customerName: varchar("customerName", { length: 160 }).notNull(),
+  customerPhone: varchar("customerPhone", { length: 32 }).notNull(),
+  deliveryAddress: text("deliveryAddress").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => ({
+  checkoutStoreUnique: uniqueIndex("native_store_order_checkout_store_unique").on(table.checkoutGroupId, table.storeId),
+  retailerOrdersIdx: index("native_store_order_store_created_idx").on(table.storeId, table.createdAt),
+  customerOrdersIdx: index("native_store_order_customer_created_idx").on(table.customerUserId, table.createdAt),
+}));
+
+export const nativeStoreOrderLines = mysqlTable("nativeStoreOrderLines", {
+  id: int("id").autoincrement().primaryKey(),
+  orderId: int("orderId").notNull(),
+  storeId: int("storeId").notNull(),
+  skuId: int("skuId").notNull(),
+  productHandle: varchar("productHandle", { length: 128 }).notNull(),
+  productTitle: varchar("productTitle", { length: 255 }).notNull(),
+  brand: varchar("brand", { length: 255 }),
+  packSize: varchar("packSize", { length: 64 }),
+  quantity: int("quantity").notNull(),
+  unitPriceMinor: int("unitPriceMinor").notNull(),
+  lineTotalMinor: int("lineTotalMinor").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => ({
+  orderLinesIdx: index("native_store_order_lines_order_idx").on(table.orderId),
+  storeLinesIdx: index("native_store_order_lines_store_idx").on(table.storeId, table.orderId),
+}));
+
 export const customerCarts = mysqlTable("customerCarts", {
   id: int("id").autoincrement().primaryKey(),
   customerUserId: int("customerUserId").notNull(),
