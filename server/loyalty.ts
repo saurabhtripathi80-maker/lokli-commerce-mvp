@@ -34,11 +34,12 @@ export async function awardLoyaltyEvent(input: { issuerType: IssuerType; issuerI
   return { persisted: true, duplicate: false, points: nextPoints, awardedPoints: points, creditEligible, creditLimitMinor };
 }
 
-export async function getCustomerLoyalty(customerId: number) {
+export async function getCustomerLoyalty(customerId: number, storeId: number) {
   const db = await getDb();
   if (!db) return { points: 0, creditEligible: false, creditThreshold: 1000, creditLimitMinor: 0, history: [], catalog: [] };
-  const programs = await db.select().from(loyaltyPrograms).where(and(eq(loyaltyPrograms.issuerType, "retailer"), eq(loyaltyPrograms.active, 1))).limit(1);
-  const program = programs[0] ?? await getOrCreateProgram(db, "retailer", 1);
+  const programs = await db.select().from(loyaltyPrograms).where(and(eq(loyaltyPrograms.issuerType, "retailer"), eq(loyaltyPrograms.issuerId, storeId), eq(loyaltyPrograms.active, 1))).limit(1);
+  const program = programs[0];
+  if (!program) return { points: 0, creditEligible: false, creditThreshold: 1000, creditLimitMinor: 0, history: [], catalog: [], redemptions: [] };
   const [balances, history, catalog, redemptions] = await Promise.all([
     db.select().from(loyaltyBalances).where(and(eq(loyaltyBalances.programId, program.id), eq(loyaltyBalances.beneficiaryType, "customer"), eq(loyaltyBalances.beneficiaryId, customerId))).limit(1),
     db.select().from(loyaltyTransactions).where(and(eq(loyaltyTransactions.programId, program.id), eq(loyaltyTransactions.beneficiaryType, "customer"), eq(loyaltyTransactions.beneficiaryId, customerId))).orderBy(desc(loyaltyTransactions.createdAt)).limit(50),
@@ -48,11 +49,11 @@ export async function getCustomerLoyalty(customerId: number) {
   return { points: balances[0]?.points ?? 0, creditEligible: Boolean(balances[0]?.creditEligible), creditThreshold: program.creditThreshold, creditLimitMinor: program.creditLimitMinor, history, catalog, redemptions };
 }
 
-export async function redeemCustomerPoints(customerId: number, itemId: number) {
+export async function redeemCustomerPoints(customerId: number, itemId: number, storeId: number) {
   const db = await getDb();
   if (!db) return { persisted: false, points: 0 };
-  const programRows = await db.select().from(loyaltyPrograms).where(and(eq(loyaltyPrograms.issuerType, "retailer"), eq(loyaltyPrograms.active, 1))).limit(1);
-  const program = programRows[0] ?? await getOrCreateProgram(db, "retailer", 1);
+  const programRows = await db.select().from(loyaltyPrograms).where(and(eq(loyaltyPrograms.issuerType, "retailer"), eq(loyaltyPrograms.issuerId, storeId), eq(loyaltyPrograms.active, 1))).limit(1);
+  const program = programRows[0];
   const itemRows = await db.select().from(loyaltyRedemptionItems).where(and(eq(loyaltyRedemptionItems.id, itemId), eq(loyaltyRedemptionItems.active, 1))).limit(1);
   const item = itemRows[0];
   if (!program || !item) throw new Error("This reward is no longer available.");
