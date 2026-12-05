@@ -6,6 +6,7 @@ import {
   posSessions,
   posTransactions,
   purchaseOrders,
+  retailCustomers,
   stores,
 } from "../../drizzle/schema";
 import { getDb } from "../db";
@@ -126,5 +127,45 @@ export async function assertActiveSupplierCompany(supplierCompanyId: number) {
 
   if (!rows[0]) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Active supplier not found." });
+  }
+}
+
+export async function requireCustomerRecord(userId: number) {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Customer account data is unavailable." });
+
+  const rows = await db
+    .select({
+      customerId: retailCustomers.id,
+      storeId: retailCustomers.storeId,
+    })
+    .from(platformProfiles)
+    .innerJoin(retailCustomers, eq(retailCustomers.customerUserId, platformProfiles.userId))
+    .where(and(
+      eq(platformProfiles.userId, userId),
+      eq(platformProfiles.platformRole, "customer"),
+    ))
+    .limit(1);
+
+  if (!rows[0]) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Your customer account has not yet been linked to a verified store customer record.",
+    });
+  }
+  return rows[0];
+}
+
+export async function assertRetailCustomerAccess(storeId: number, customerId: number) {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Retailer customer data is unavailable." });
+
+  const rows = await db.select({ id: retailCustomers.id })
+    .from(retailCustomers)
+    .where(and(eq(retailCustomers.id, customerId), eq(retailCustomers.storeId, storeId)))
+    .limit(1);
+
+  if (!rows[0]) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Customer record not found for this store." });
   }
 }
