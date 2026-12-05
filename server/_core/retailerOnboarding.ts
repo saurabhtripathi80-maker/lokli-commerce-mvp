@@ -5,7 +5,7 @@ import { getDb } from "../db";
 
 export async function listRetailerOnboardingCandidates() {
   const db = await getDb();
-  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Retailer onboarding is unavailable until the database is connected." });
+  if (!db) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Retailer onboarding is unavailable until the database is connected." });
 
   const [pendingCompanies, unassignedUsers] = await Promise.all([
     db.select({
@@ -38,7 +38,7 @@ export async function provisionRetailerMembership(input: {
   storeId: number;
 }) {
   const db = await getDb();
-  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Retailer onboarding is unavailable until the database is connected." });
+  if (!db) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Retailer onboarding is unavailable until the database is connected." });
 
   const [userRows, companyRows, storeRows, profileRows] = await Promise.all([
     db.select({ id: users.id }).from(users).where(eq(users.id, input.userId)).limit(1),
@@ -76,7 +76,7 @@ export async function provisionRetailerMembership(input: {
 
 export async function listCustomerAccountLinkCandidates() {
   const db = await getDb();
-  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Customer account linking is unavailable until the database is connected." });
+  if (!db) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Customer account linking is unavailable until the database is connected." });
   return db.select({
     customerId: retailCustomers.id,
     customerName: retailCustomers.name,
@@ -98,7 +98,7 @@ export async function provisionCustomerMembership(input: {
   customerId: number;
 }) {
   const db = await getDb();
-  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Customer account linking is unavailable until the database is connected." });
+  if (!db) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Customer account linking is unavailable until the database is connected." });
 
   const [userRows, customerRows, profileRows] = await Promise.all([
     db.select({ id: users.id }).from(users).where(eq(users.id, input.userId)).limit(1),
