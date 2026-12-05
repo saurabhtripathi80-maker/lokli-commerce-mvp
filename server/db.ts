@@ -917,7 +917,7 @@ export async function addNativeCustomerCartItem(input: { userId: number; storeId
     )).limit(1);
   const offer = offers[0];
   if (!offer) throw new Error("This product is not currently available from the selected store.");
-  const groups = await db.insert(customerCartStores).values({ cartId, storeId: input.storeId, status: "active" })
+  await db.insert(customerCartStores).values({ cartId, storeId: input.storeId, status: "active" })
     .onDuplicateKeyUpdate({ set: { status: "active", updatedAt: new Date() } });
   const groupRows = await db.select({ id: customerCartStores.id }).from(customerCartStores)
     .where(and(eq(customerCartStores.cartId, cartId), eq(customerCartStores.storeId, input.storeId), eq(customerCartStores.status, "active"))).limit(1);
