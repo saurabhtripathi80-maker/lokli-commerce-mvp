@@ -1,0 +1,61 @@
+CREATE TABLE `nativeCheckoutGroups` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `checkoutReference` varchar(64) NOT NULL,
+  `customerUserId` int NOT NULL,
+  `idempotencyKey` varchar(128) NOT NULL,
+  `status` enum('placed','cancelled') NOT NULL DEFAULT 'placed',
+  `customerName` varchar(160) NOT NULL,
+  `customerPhone` varchar(32) NOT NULL,
+  `deliveryAddress` text NOT NULL,
+  `subtotalMinor` int NOT NULL,
+  `totalMinor` int NOT NULL,
+  `currencyCode` varchar(3) NOT NULL DEFAULT 'INR',
+  `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `checkoutReference` (`checkoutReference`),
+  UNIQUE KEY `native_checkout_customer_idempotency_unique` (`customerUserId`, `idempotencyKey`),
+  KEY `native_checkout_customer_created_idx` (`customerUserId`, `createdAt`)
+);
+
+CREATE TABLE `nativeStoreOrders` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `orderReference` varchar(64) NOT NULL,
+  `checkoutGroupId` int NOT NULL,
+  `customerUserId` int NOT NULL,
+  `storeId` int NOT NULL,
+  `orderStatus` enum('placed','accepted','rejected','preparing','ready_for_pickup','out_for_delivery','delivered','cancelled') NOT NULL DEFAULT 'placed',
+  `paymentMethod` enum('cod','online') NOT NULL DEFAULT 'cod',
+  `paymentStatus` enum('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
+  `subtotalMinor` int NOT NULL,
+  `deliveryFeeMinor` int NOT NULL DEFAULT 0,
+  `totalMinor` int NOT NULL,
+  `currencyCode` varchar(3) NOT NULL DEFAULT 'INR',
+  `customerName` varchar(160) NOT NULL,
+  `customerPhone` varchar(32) NOT NULL,
+  `deliveryAddress` text NOT NULL,
+  `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `orderReference` (`orderReference`),
+  UNIQUE KEY `native_store_order_checkout_store_unique` (`checkoutGroupId`, `storeId`),
+  KEY `native_store_order_store_created_idx` (`storeId`, `createdAt`),
+  KEY `native_store_order_customer_created_idx` (`customerUserId`, `createdAt`)
+);
+
+CREATE TABLE `nativeStoreOrderLines` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `orderId` int NOT NULL,
+  `storeId` int NOT NULL,
+  `skuId` int NOT NULL,
+  `productHandle` varchar(128) NOT NULL,
+  `productTitle` varchar(255) NOT NULL,
+  `brand` varchar(255),
+  `packSize` varchar(64),
+  `quantity` int NOT NULL,
+  `unitPriceMinor` int NOT NULL,
+  `lineTotalMinor` int NOT NULL,
+  `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `native_store_order_lines_order_idx` (`orderId`),
+  KEY `native_store_order_lines_store_idx` (`storeId`, `orderId`)
+);
