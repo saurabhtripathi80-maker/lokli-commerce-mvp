@@ -126,9 +126,11 @@ export async function provisionCustomerMembership(input: {
       platformRole: "customer",
       storeId: customerRows[0].storeId,
     });
-    await tx.update(retailCustomers)
+    const linkResult = await tx.update(retailCustomers)
       .set({ customerUserId: input.userId })
       .where(and(eq(retailCustomers.id, input.customerId), isNull(retailCustomers.customerUserId)));
+    const linkedRows = Number((linkResult as { affectedRows?: number }).affectedRows ?? 0);
+    if (linkedRows !== 1) throw new TRPCError({ code: "CONFLICT", message: "This store customer record was linked by another admin. Refresh and try again." });
     await tx.insert(auditLogs).values({
       actorUserId: input.actorUserId,
       actorRole: "admin",
