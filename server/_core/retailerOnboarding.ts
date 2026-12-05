@@ -19,7 +19,7 @@ export async function listRetailerOnboardingCandidates() {
     })
       .from(companies)
       .innerJoin(stores, eq(stores.companyId, companies.id))
-      .where(and(eq(companies.companyType, "retailer"), eq(companies.status, "pending"))),
+      .where(and(eq(companies.companyType, "retailer"), eq(companies.status, "pending"), eq(stores.status, "active"))),
     db.select({ userId: users.id, name: users.name, email: users.email, createdAt: users.createdAt })
       .from(users)
       .leftJoin(platformProfiles, eq(platformProfiles.userId, users.id))
