@@ -25,8 +25,8 @@
 - Reward redemption no longer accepts a customer ID from the browser.
 - Redemption point deduction uses a conditional database update inside a transaction, so concurrent redemption attempts cannot both spend the same balance.
 - Retailer loyalty-rule configuration derives the issuing store from the authenticated retailer membership and verifies that the beneficiary belongs to that store.
-- Manual points awards and credit-facility administration are admin-only pending a complete verified workflow.
-- Client-callable arbitrary loyalty-award and repayment-award procedures were removed. Reward awards should be triggered by trusted server-side order/payment events, not a client claim.
+- Manual points-award and repayment-award procedures were removed from the client-callable router. Reward awards must be triggered by trusted server-side order/payment events, not a client claim.
+- Credit-facility administration remains admin-only pending a complete verified workflow.
 - Admin redemption fulfilment update is now scoped to the selected redemption row.
 
 ### Customer UI
