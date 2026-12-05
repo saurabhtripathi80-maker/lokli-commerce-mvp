@@ -20,7 +20,6 @@ import {
   saveRetailerAssortment,
   updateRetailerPurchaseOrderConfirmation,
   updateRetailerPurchaseOrderStatus,
-  listMarketplaceStoreCatalog,
 } from "../db";
 import {
   assertActiveSupplierCompany,
@@ -45,13 +44,6 @@ const dateRangeInput = z.object({
 }).optional();
 
 export const retailerRouter = router({
-  marketplace: router({
-    storeCatalog: publicProcedure
-      .input(z.object({ storeId: z.number().int().positive() }))
-      .query(({ input }) => listMarketplaceStoreCatalog(input.storeId)),
-  }),
-
-
   myRole: protectedProcedure
     .input(z.object({ organizationId: z.number().int().positive().default(1) }).optional())
     .query(({ ctx, input }) => getRetailerMembershipRole(ctx.user.id, input?.organizationId ?? 1)),
