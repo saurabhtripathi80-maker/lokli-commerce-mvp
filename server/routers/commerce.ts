@@ -19,7 +19,7 @@ import {
   removeCartLines,
   updateCartLines,
 } from "../_core/shopify";
-import { listMarketplaceStoreCatalog } from "../db";
+import { listActiveMarketplaceStores, listMarketplaceStoreCatalog } from "../db";
 import { publicProcedure, router } from "../_core/trpc";
 
 const cartLineInputSchema = z.object({
@@ -35,6 +35,7 @@ const cartLineUpdateSchema = z.object({
 
 export const commerceRouter = router({
   marketplace: router({
+    stores: publicProcedure.query(() => listActiveMarketplaceStores()),
     storeCatalog: publicProcedure
       .input(z.object({ storeId: z.number().int().positive() }))
       .query(({ input }) => listMarketplaceStoreCatalog(input.storeId)),
