@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches, supplierCatalog, companies, platformProfiles, stores, retailCustomers, supportTickets, auditLogs, aiSignalOutcomes } from "../drizzle/schema";
+import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches, supplierCatalog, companies, platformProfiles, stores, retailCustomers, supportTickets, auditLogs, aiSignalOutcomes, storeProductOffers } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -667,4 +667,135 @@ export async function listRetailerOffers(companyId: number) {
     endsAt: retailOffers.endsAt,
     createdAt: retailOffers.createdAt,
   }).from(retailOffers).where(eq(retailOffers.companyId, companyId)).orderBy(desc(retailOffers.createdAt)).limit(20);
+}
+
+
+export async function listRetailerStoreOffers(storeId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    offerId: storeProductOffers.id,
+    storeId: storeProductOffers.storeId,
+    skuId: storeProductOffers.skuId,
+    productHandle: storeProductOffers.productHandle,
+    title: commerceProducts.title,
+    brand: commerceProducts.vendor,
+    category: productCategories.name,
+    skuCode: productSkus.skuCode,
+    packSize: productSkus.packSize,
+    mrpMinor: productSkus.mrpMinor,
+    sellingPriceMinor: storeProductOffers.sellingPriceMinor,
+    status: storeProductOffers.status,
+    lifecycle: productSkus.lifecycle,
+    updatedAt: storeProductOffers.updatedAt,
+  }).from(storeProductOffers)
+    .innerJoin(productSkus, eq(productSkus.id, storeProductOffers.skuId))
+    .innerJoin(commerceProducts, eq(commerceProducts.handle, storeProductOffers.productHandle))
+    .leftJoin(productCategories, eq(productCategories.id, productSkus.categoryId))
+    .where(eq(storeProductOffers.storeId, storeId))
+    .orderBy(desc(storeProductOffers.updatedAt))
+    .limit(500);
+}
+
+export async function saveRetailerStoreOffer(input: {
+  storeId: number;
+  retailerCompanyId: number;
+  skuId: number;
+  sellingPriceMinor: number;
+  status: "draft" | "published" | "paused";
+  actorUserId: number;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Live catalogue database is unavailable.");
+  const skuRows = await db.select({
+    skuId: productSkus.id,
+    productHandle: productSkus.productHandle,
+    lifecycle: productSkus.lifecycle,
+  }).from(productSkus)
+    .innerJoin(retailerAssortments, and(
+      eq(retailerAssortments.productHandle, productSkus.productHandle),
+      eq(retailerAssortments.retailerCompanyId, input.retailerCompanyId),
+    ))
+    .where(and(
+      eq(productSkus.id, input.skuId),
+      inArray(retailerAssortments.status, ["selected", "active"]),
+      inArray(productSkus.lifecycle, ["active", "out_of_stock"]),
+    ))
+    .limit(1);
+  const sku = skuRows[0];
+  if (!sku) throw new Error("Choose an active SKU from your retailer assortment before setting its store price.");
+  if (!Number.isSafeInteger(input.sellingPriceMinor) || input.sellingPriceMinor < 0) {
+    throw new Error("Selling price must be a non-negative integer in paise.");
+  }
+  await db.insert(storeProductOffers).values({
+    storeId: input.storeId,
+    skuId: input.skuId,
+    productHandle: sku.productHandle,
+    sellingPriceMinor: input.sellingPriceMinor,
+    status: input.status,
+  }).onDuplicateKeyUpdate({
+    set: {
+      productHandle: sku.productHandle,
+      sellingPriceMinor: input.sellingPriceMinor,
+      status: input.status,
+      updatedAt: new Date(),
+    },
+  });
+  await recordAuditLog({
+    actorUserId: input.actorUserId,
+    actorRole: "retailer",
+    actionType: "catalogue.store_offer_saved",
+    entityType: "store_product_offer",
+    entityId: `${input.storeId}:${input.skuId}`,
+    afterState: { skuId: input.skuId, sellingPriceMinor: input.sellingPriceMinor, status: input.status },
+    metadata: { storeId: input.storeId, retailerCompanyId: input.retailerCompanyId },
+  });
+  return { saved: true, skuId: input.skuId, status: input.status };
+}
+
+export async function listMarketplaceStoreCatalog(storeId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    storeId: stores.id,
+    storeName: stores.name,
+    city: stores.city,
+    area: stores.area,
+    skuId: productSkus.id,
+    productHandle: storeProductOffers.productHandle,
+    title: commerceProducts.title,
+    brand: commerceProducts.vendor,
+    category: productCategories.name,
+    skuCode: productSkus.skuCode,
+    packSize: productSkus.packSize,
+    mrpMinor: productSkus.mrpMinor,
+    sellingPriceMinor: storeProductOffers.sellingPriceMinor,
+    merchandisingBadge: productSkus.merchandisingBadge,
+    inStock: sql<boolean>`case when ${retailerInventoryBalances.availableQuantity} > 0 then true else false end`,
+  }).from(storeProductOffers)
+    .innerJoin(stores, eq(stores.id, storeProductOffers.storeId))
+    .innerJoin(companies, eq(companies.id, stores.companyId))
+    .innerJoin(productSkus, eq(productSkus.id, storeProductOffers.skuId))
+    .innerJoin(commerceProducts, eq(commerceProducts.handle, storeProductOffers.productHandle))
+    .innerJoin(retailerInventoryBalances, and(
+      eq(retailerInventoryBalances.storeId, stores.id),
+      eq(retailerInventoryBalances.productHandle, storeProductOffers.productHandle),
+    ))
+    .innerJoin(retailerAssortments, and(
+      eq(retailerAssortments.retailerCompanyId, stores.companyId),
+      eq(retailerAssortments.productHandle, storeProductOffers.productHandle),
+    ))
+    .leftJoin(productCategories, eq(productCategories.id, productSkus.categoryId))
+    .where(and(
+      eq(stores.id, storeId),
+      eq(stores.status, "active"),
+      eq(companies.status, "active"),
+      eq(companies.companyType, "retailer"),
+      eq(storeProductOffers.status, "published"),
+      eq(productSkus.lifecycle, "active"),
+      inArray(retailerAssortments.status, ["selected", "active"]),
+      sql`${retailerInventoryBalances.availableQuantity} > 0`,
+    ))
+    .orderBy(commerceProducts.title, productSkus.packSize)
+    .limit(500);
 }
