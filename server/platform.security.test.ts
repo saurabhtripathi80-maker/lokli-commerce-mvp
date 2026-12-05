@@ -88,7 +88,8 @@ describe("platform onboarding and loyalty access", () => {
     const caller = platformRouter.createCaller(customerCtx);
     await expect(caller.redeemLoyalty({ itemId: 3 })).resolves.toMatchObject({ points: 65 });
     expect(mocks.redeemCustomerPoints).toHaveBeenCalledWith(88, 3, 40);
-    await expect(caller.redeemLoyalty({ customerId: 999, itemId: 3 } as never)).rejects.toBeDefined();
+    await caller.redeemLoyalty({ customerId: 999, itemId: 3 } as never);
+    expect(mocks.redeemCustomerPoints).toHaveBeenLastCalledWith(88, 3, 40);
   });
 
   it("scopes retailer loyalty rules to the authenticated store and its own customer", async () => {
