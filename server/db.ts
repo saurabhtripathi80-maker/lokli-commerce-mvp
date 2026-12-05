@@ -527,7 +527,7 @@ export async function clearRetailerAssortment(retailerCompanyId = 1) {
 
 export async function getRetailerMembershipRole(userId: number, organizationId = 1) {
   const db = await getDb();
-  if (!db) return "retailer_owner" as const;
+  if (!db) return "viewer" as const;
   const rows = await db.select({ workspaceRole: workspaceMemberships.workspaceRole }).from(workspaceMemberships).where(and(eq(workspaceMemberships.userId, userId), eq(workspaceMemberships.organizationId, organizationId))).limit(1);
   return rows[0]?.workspaceRole ?? "viewer" as const;
 }
@@ -602,7 +602,7 @@ export async function listRetailerPosTransactions(storeId = 1) {
   return transactions.map(transaction => ({ ...transaction, lines: lines.filter(line => line.transactionId === transaction.id) }));
 }
 
-export async function refundRetailerPosSale(input: { transactionId: number; reason: string; lines: { productHandle: string; quantity: number }[] }) {
+export async function refundRetailerPosSale(input: { transactionId: number; reason: string; actorUserId: number; lines: { productHandle: string; quantity: number }[] }) {
   const db = await getDb();
   if (!db) return { persisted: false, transactionId: input.transactionId, refundedMinor: 0 };
   if (input.lines.length === 0) throw new Error("At least one refund line is required");
@@ -624,7 +624,7 @@ export async function refundRetailerPosSale(input: { transactionId: number; reas
       await tx.update(commerceOrders).set({ paymentStatus: "refunded", orderStatus: "cancelled" }).where(eq(commerceOrders.id, transaction.orderId));
       await tx.insert(paymentEvents).values({ orderId: transaction.orderId, status: "refunded", amountMinor: refundedMinor, currencyCode: "INR" });
     }
-    await tx.insert(auditLogs).values({ actionType: "payment.refund", entityType: "pos_transaction", entityId: String(input.transactionId), afterState: JSON.stringify({ refundedMinor, lineCount: input.lines.length }), metadata: JSON.stringify({ reason: input.reason, storeId: transaction.storeId }) });
+    await tx.insert(auditLogs).values({ actorUserId: input.actorUserId, actorRole: "retailer", actionType: "payment.refund", entityType: "pos_transaction", entityId: String(input.transactionId), afterState: JSON.stringify({ refundedMinor, lineCount: input.lines.length }), metadata: JSON.stringify({ reason: input.reason, storeId: transaction.storeId }) });
     return { persisted: true, transactionId: input.transactionId, refundedMinor };
   });
 }
