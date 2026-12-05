@@ -186,6 +186,20 @@ export const retailerAssortments = mysqlTable("retailerAssortments", {
   retailerProductUnique: uniqueIndex("retailer_assortments_retailer_product_idx").on(table.retailerCompanyId, table.productHandle),
 }));
 
+export const storeProductOffers = mysqlTable("storeProductOffers", {
+  id: int("id").autoincrement().primaryKey(),
+  storeId: int("storeId").notNull(),
+  skuId: int("skuId").notNull(),
+  productHandle: varchar("productHandle", { length: 128 }).notNull(),
+  sellingPriceMinor: int("sellingPriceMinor").notNull(),
+  status: mysqlEnum("status", ["draft", "published", "paused"]).notNull().default("draft"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => ({
+  storeSkuUnique: uniqueIndex("store_product_offer_store_sku_unique").on(table.storeId, table.skuId),
+  storeStatusIdx: uniqueIndex("store_product_offer_store_status_idx").on(table.storeId, table.status),
+}));
+
 export const retailCustomers = mysqlTable("retailCustomers", {
   id: int("id").autoincrement().primaryKey(),
   storeId: int("storeId").notNull(),
