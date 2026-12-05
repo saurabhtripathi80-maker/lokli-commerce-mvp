@@ -799,3 +799,27 @@ export async function listMarketplaceStoreCatalog(storeId: number) {
     .orderBy(commerceProducts.title, productSkus.packSize)
     .limit(500);
 }
+
+
+export async function listActiveMarketplaceStores() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    storeId: stores.id,
+    storeName: stores.name,
+    city: stores.city,
+    area: stores.area,
+    address: stores.address,
+    openingHours: stores.openingHours,
+    deliveryRadiusKm: stores.deliveryRadiusKm,
+    status: stores.status,
+  }).from(stores)
+    .innerJoin(companies, eq(companies.id, stores.companyId))
+    .where(and(
+      eq(stores.status, "active"),
+      eq(companies.status, "active"),
+      eq(companies.companyType, "retailer"),
+    ))
+    .orderBy(stores.city, stores.area, stores.name)
+    .limit(100);
+}
