@@ -11,7 +11,16 @@ const mocks = vi.hoisted(() => ({
   assertRetailCustomerAccess: vi.fn(),
   getCustomerLoyalty: vi.fn(),
   redeemCustomerPoints: vi.fn(),
+  getDb: vi.fn(),
 }));
+
+vi.mock("./db", async importOriginal => {
+  const actual = await importOriginal<typeof import("./db")>();
+  return {
+    ...actual,
+    getDb: mocks.getDb,
+  };
+});
 
 vi.mock("./_core/retailerOnboarding", () => ({
   listRetailerOnboardingCandidates: mocks.listRetailerOnboardingCandidates,
@@ -95,6 +104,7 @@ describe("platform onboarding and loyalty access", () => {
   it("scopes retailer loyalty rules to the authenticated store and its own customer", async () => {
     mocks.requireRetailerScope.mockResolvedValue({ companyId: 30, storeId: 40 });
     mocks.assertRetailCustomerAccess.mockResolvedValue(undefined);
+    mocks.getDb.mockResolvedValue({ insert: () => ({ values: () => ({ onDuplicateKeyUpdate: vi.fn().mockResolvedValue(undefined) }) }) });
 
     const caller = platformRouter.createCaller({
       user: { id: 7, openId: "retailer-test", role: "user", name: "Retailer", email: "retailer@test.local" },
