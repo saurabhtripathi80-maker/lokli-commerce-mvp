@@ -35,6 +35,7 @@ Lokli separates the retailer business (organization) from its individual stores.
 6. Added `accept_lokli_store_invitation(uuid)` as a SECURITY INVOKER RPC.
 7. Added a store membership trigger to block users from changing their own role.
 8. Added supporting indexes for foreign-key lookup paths.
+9. Granted only the required organization-membership update columns (role/status/timestamp); RLS still controls which rows can be changed, and identity columns remain non-updatable.
 
 ## Guardrails and limitations
 
@@ -50,6 +51,8 @@ Lokli separates the retailer business (organization) from its individual stores.
 - The former single-owner index is absent.
 - Store role constraint includes `owner`, `admin`, `manager`, `cashier`, `stock_manager`, `viewer`.
 - Both organization and store invitation acceptance RPCs are SECURITY INVOKER.
+- Authenticated users can update only the approved organization membership columns; they cannot update the membership user_id.
+- Authenticated can execute both invitation acceptance RPCs; anon cannot.
 - Organization membership policies: 4; store membership policies: 4.
 - Row counts remain zero for organizations, organization memberships, stores and store memberships.
 - Supabase Security advisor: no findings.
