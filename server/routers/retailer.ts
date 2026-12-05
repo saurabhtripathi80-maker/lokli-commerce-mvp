@@ -10,6 +10,8 @@ import {
   listPublishedManufacturerCatalog,
   listRetailerAssortment,
   listRetailerInventoryBalances,
+  listRetailerStoreOffers,
+  saveRetailerStoreOffer,
   listRetailerOffers,
   listRetailerPosTransactions,
   listRetailerPurchaseOrders,
@@ -18,6 +20,7 @@ import {
   saveRetailerAssortment,
   updateRetailerPurchaseOrderConfirmation,
   updateRetailerPurchaseOrderStatus,
+  listMarketplaceStoreCatalog,
 } from "../db";
 import {
   assertActiveSupplierCompany,
@@ -42,6 +45,13 @@ const dateRangeInput = z.object({
 }).optional();
 
 export const retailerRouter = router({
+  marketplace: router({
+    storeCatalog: publicProcedure
+      .input(z.object({ storeId: z.number().int().positive() }))
+      .query(({ input }) => listMarketplaceStoreCatalog(input.storeId)),
+  }),
+
+
   myRole: protectedProcedure
     .input(z.object({ organizationId: z.number().int().positive().default(1) }).optional())
     .query(({ ctx, input }) => getRetailerMembershipRole(ctx.user.id, input?.organizationId ?? 1)),
@@ -68,6 +78,27 @@ export const retailerRouter = router({
     const scope = await requireRetailerScope(ctx.user.id);
     return clearRetailerAssortment(scope.companyId);
   }),
+
+  storeCatalogueOffers: protectedProcedure.query(async ({ ctx }) => {
+    const scope = await requireRetailerScope(ctx.user.id);
+    return listRetailerStoreOffers(scope.storeId);
+  }),
+
+  saveStoreCatalogueOffer: protectedProcedure
+    .input(z.object({
+      skuId: z.number().int().positive(),
+      sellingPriceMinor: z.number().int().nonnegative().max(100000000),
+      status: z.enum(["draft", "published", "paused"]),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const scope = await requireRetailerScope(ctx.user.id);
+      return saveRetailerStoreOffer({
+        ...input,
+        storeId: scope.storeId,
+        retailerCompanyId: scope.companyId,
+        actorUserId: ctx.user.id,
+      });
+    }),
 
   dashboardSnapshot: protectedProcedure
     .input(dateRangeInput)
