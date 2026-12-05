@@ -202,11 +202,13 @@ export const storeProductOffers = mysqlTable("storeProductOffers", {
 
 export const customerCarts = mysqlTable("customerCarts", {
   id: int("id").autoincrement().primaryKey(),
-  customerUserId: int("customerUserId").notNull().unique(),
+  customerUserId: int("customerUserId").notNull(),
   status: mysqlEnum("status", ["active", "checked_out", "abandoned"]).notNull().default("active"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, table => ({
+  customerUnique: uniqueIndex("customer_cart_customer_unique").on(table.customerUserId),
+}));
 
 export const customerCartStores = mysqlTable("customerCartStores", {
   id: int("id").autoincrement().primaryKey(),
