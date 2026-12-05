@@ -45,7 +45,7 @@ Live development project checks:
 - `authenticated` can execute the intended RPCs.
 - Authenticated users do not have direct INSERT table privileges on organizations or memberships.
 - RLS remains enabled on all four tenancy tables.
-- One-owner-per-organization unique partial index exists.
+- The one-owner unique partial index was removed in Phase 5B; multiple co-owners are supported.
 - No test organizations or memberships were inserted.
 - Supabase security, performance, and health checks returned no warning-level findings after policy consolidation.
 
