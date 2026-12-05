@@ -50,6 +50,15 @@ A prototype role-selection click is not a real login or store membership. If the
 - **RLS/database policy:** review all database access paths and hosting/database permissions. Application middleware is not a replacement for database-level protections where supported.
 - **Secrets:** scan current and historical Git history. Rotate any credentials found in public history. This review does not certify that the repository is secret-free.
 
+## Validation completed
+
+At commit `0a49557f0fc41a154efa26ec4a5ae67a333c56e7`, GitHub Actions completed successfully:
+- TypeScript check: passed
+- Vitest: 16 test files passed; 85 tests passed, 1 skipped
+- Production build: passed
+
+This validates the checked branch snapshot only. It does not certify live database policies, payment settlement, multi-tenant security beyond the tested paths, or production deployment readiness.
+
 ## Required validation before merge/deployment
 
 - CI type-check, tests and production build pass.
