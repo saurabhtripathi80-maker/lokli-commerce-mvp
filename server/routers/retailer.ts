@@ -232,6 +232,6 @@ export const retailerRouter = router({
     .mutation(async ({ ctx, input }) => {
       const scope = await requireRetailerScope(ctx.user.id);
       await assertRetailerPosTransactionAccess(scope.storeId, input.transactionId);
-      return refundRetailerPosSale(input);
+      return refundRetailerPosSale({ ...input, actorUserId: ctx.user.id });
     }),
 });
