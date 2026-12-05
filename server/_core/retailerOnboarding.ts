@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { auditLogs, companies, platformProfiles, stores, users } from "../../drizzle/schema";
+import { auditLogs, companies, platformProfiles, retailCustomers, stores, users } from "../../drizzle/schema";
 import { getDb } from "../db";
 
 export async function listRetailerOnboardingCandidates() {
@@ -72,4 +72,73 @@ export async function provisionRetailerMembership(input: {
   });
 
   return { provisioned: true as const, userId: input.userId, companyId: input.companyId, storeId: input.storeId };
+}
+
+export async function listCustomerAccountLinkCandidates() {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Customer account linking is unavailable until the database is connected." });
+  return db.select({
+    customerId: retailCustomers.id,
+    customerName: retailCustomers.name,
+    customerPhone: retailCustomers.phone,
+    storeId: stores.id,
+    storeName: stores.name,
+    city: stores.city,
+  })
+    .from(retailCustomers)
+    .innerJoin(stores, eq(stores.id, retailCustomers.storeId))
+    .where(and(isNull(retailCustomers.customerUserId), eq(stores.status, "active")))
+    .orderBy(retailCustomers.createdAt)
+    .limit(100);
+}
+
+export async function provisionCustomerMembership(input: {
+  actorUserId: number;
+  userId: number;
+  customerId: number;
+}) {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Customer account linking is unavailable until the database is connected." });
+
+  const [userRows, customerRows, profileRows] = await Promise.all([
+    db.select({ id: users.id }).from(users).where(eq(users.id, input.userId)).limit(1),
+    db.select({
+      id: retailCustomers.id,
+      storeId: retailCustomers.storeId,
+      name: retailCustomers.name,
+    }).from(retailCustomers)
+      .innerJoin(stores, eq(stores.id, retailCustomers.storeId))
+      .where(and(
+        eq(retailCustomers.id, input.customerId),
+        isNull(retailCustomers.customerUserId),
+        eq(stores.status, "active"),
+      )).limit(1),
+    db.select({ id: platformProfiles.id }).from(platformProfiles).where(eq(platformProfiles.userId, input.userId)).limit(1),
+  ]);
+
+  if (!userRows[0]) throw new TRPCError({ code: "NOT_FOUND", message: "The selected Lokli account was not found." });
+  if (!customerRows[0]) throw new TRPCError({ code: "NOT_FOUND", message: "An unlinked customer record at an active store was not found." });
+  if (profileRows[0]) throw new TRPCError({ code: "CONFLICT", message: "This account already has a Lokli platform profile." });
+
+  await db.transaction(async tx => {
+    await tx.insert(platformProfiles).values({
+      userId: input.userId,
+      platformRole: "customer",
+      storeId: customerRows[0].storeId,
+    });
+    await tx.update(retailCustomers)
+      .set({ customerUserId: input.userId })
+      .where(and(eq(retailCustomers.id, input.customerId), isNull(retailCustomers.customerUserId)));
+    await tx.insert(auditLogs).values({
+      actorUserId: input.actorUserId,
+      actorRole: "admin",
+      actionType: "customer.account.linked",
+      entityType: "retailCustomer",
+      entityId: String(input.customerId),
+      afterState: JSON.stringify({ customerId: input.customerId, userId: input.userId, storeId: customerRows[0].storeId }),
+      metadata: JSON.stringify({ customerName: customerRows[0].name }),
+    });
+  });
+
+  return { linked: true as const, userId: input.userId, customerId: input.customerId, storeId: customerRows[0].storeId };
 }
