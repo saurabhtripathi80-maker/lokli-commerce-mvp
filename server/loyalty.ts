@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { loyaltyBalances, loyaltyPartnerRules, loyaltyPrograms, loyaltyRedemptionItems, loyaltyRedemptions, loyaltyTransactions } from "../drizzle/schema";
 
@@ -52,17 +52,58 @@ export async function getCustomerLoyalty(customerId: number, storeId: number) {
 export async function redeemCustomerPoints(customerId: number, itemId: number, storeId: number) {
   const db = await getDb();
   if (!db) return { persisted: false, points: 0 };
-  const programRows = await db.select().from(loyaltyPrograms).where(and(eq(loyaltyPrograms.issuerType, "retailer"), eq(loyaltyPrograms.issuerId, storeId), eq(loyaltyPrograms.active, 1))).limit(1);
+
+  const programRows = await db.select().from(loyaltyPrograms).where(and(
+    eq(loyaltyPrograms.issuerType, "retailer"),
+    eq(loyaltyPrograms.issuerId, storeId),
+    eq(loyaltyPrograms.active, 1),
+  )).limit(1);
   const program = programRows[0];
-  const itemRows = await db.select().from(loyaltyRedemptionItems).where(and(eq(loyaltyRedemptionItems.id, itemId), eq(loyaltyRedemptionItems.active, 1))).limit(1);
+  const itemRows = await db.select().from(loyaltyRedemptionItems).where(and(
+    eq(loyaltyRedemptionItems.id, itemId),
+    eq(loyaltyRedemptionItems.active, 1),
+  )).limit(1);
   const item = itemRows[0];
   if (!program || !item) throw new Error("This reward is no longer available.");
-  const balanceRows = await db.select().from(loyaltyBalances).where(and(eq(loyaltyBalances.programId, program.id), eq(loyaltyBalances.beneficiaryType, "customer"), eq(loyaltyBalances.beneficiaryId, customerId))).limit(1);
-  const current = balanceRows[0]?.points ?? 0;
-  if (current < item.pointsCost) throw new Error("You need more points for this reward.");
-  const next = current - item.pointsCost;
-  if (balanceRows[0]) await db.update(loyaltyBalances).set({ points: next, creditEligible: next >= program.creditThreshold ? 1 : 0 }).where(eq(loyaltyBalances.id, balanceRows[0].id));
-  await db.insert(loyaltyRedemptions).values({ programId: program.id, beneficiaryType: "customer", beneficiaryId: customerId, itemId, pointsSpent: item.pointsCost, status: "requested" });
-  await db.insert(loyaltyTransactions).values({ programId: program.id, beneficiaryType: "customer", beneficiaryId: customerId, pointsDelta: -item.pointsCost, source: "redemption", sourceReference: `redemption-${customerId}-${itemId}-${Date.now()}` });
+
+  const balanceRows = await db.select().from(loyaltyBalances).where(and(
+    eq(loyaltyBalances.programId, program.id),
+    eq(loyaltyBalances.beneficiaryType, "customer"),
+    eq(loyaltyBalances.beneficiaryId, customerId),
+  )).limit(1);
+  const balance = balanceRows[0];
+  if (!balance || balance.points < item.pointsCost) throw new Error("You need more points for this reward.");
+
+  const next = balance.points - item.pointsCost;
+  await db.transaction(async tx => {
+    const updateResult = await tx.update(loyaltyBalances).set({
+      points: sql`${loyaltyBalances.points} - ${item.pointsCost}`,
+      creditEligible: next >= program.creditThreshold ? 1 : 0,
+    }).where(and(
+      eq(loyaltyBalances.id, balance.id),
+      gte(loyaltyBalances.points, item.pointsCost),
+    ));
+    const affectedRows = Number((updateResult as { affectedRows?: number }).affectedRows ?? 0);
+    if (affectedRows !== 1) throw new Error("Your points balance changed. Refresh and try again.");
+
+    const [redemption] = await tx.insert(loyaltyRedemptions).values({
+      programId: program.id,
+      beneficiaryType: "customer",
+      beneficiaryId: customerId,
+      itemId,
+      pointsSpent: item.pointsCost,
+      status: "requested",
+    }).$returningId();
+
+    await tx.insert(loyaltyTransactions).values({
+      programId: program.id,
+      beneficiaryType: "customer",
+      beneficiaryId: customerId,
+      pointsDelta: -item.pointsCost,
+      source: "redemption",
+      sourceReference: `redemption-${redemption.id}`,
+    });
+  });
+
   return { persisted: true, points: next, redeemed: item.name };
 }
