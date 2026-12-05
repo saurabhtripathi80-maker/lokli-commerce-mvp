@@ -132,7 +132,7 @@ export async function assertActiveSupplierCompany(supplierCompanyId: number) {
 
 export async function requireCustomerRecord(userId: number) {
   const db = await getDb();
-  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Customer account data is unavailable." });
+  if (!db) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Customer account data is unavailable." });
 
   const rows = await db
     .select({
@@ -158,7 +158,7 @@ export async function requireCustomerRecord(userId: number) {
 
 export async function assertRetailCustomerAccess(storeId: number, customerId: number) {
   const db = await getDb();
-  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Retailer customer data is unavailable." });
+  if (!db) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Retailer customer data is unavailable." });
 
   const rows = await db.select({ id: retailCustomers.id })
     .from(retailCustomers)
