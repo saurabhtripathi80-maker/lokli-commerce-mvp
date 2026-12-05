@@ -19,8 +19,15 @@ import {
   removeCartLines,
   updateCartLines,
 } from "../_core/shopify";
-import { listActiveMarketplaceStores, listMarketplaceStoreCatalog } from "../db";
-import { publicProcedure, router } from "../_core/trpc";
+import {
+  addNativeCustomerCartItem,
+  getNativeCustomerCart,
+  listActiveMarketplaceStores,
+  listMarketplaceStoreCatalog,
+  removeNativeCustomerCartItem,
+  setNativeCustomerCartItemQuantity,
+} from "../db";
+import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 
 const cartLineInputSchema = z.object({
   variantId: z.string().min(1),
@@ -71,6 +78,25 @@ export const commerceRouter = router({
       .query(async ({ input }) => {
         return getCollectionByHandle(input.handle);
       }),
+  }),
+  nativeCart: router({
+    get: protectedProcedure.query(({ ctx }) => getNativeCustomerCart(ctx.user.id)),
+    addItem: protectedProcedure
+      .input(z.object({
+        storeId: z.number().int().positive(),
+        skuId: z.number().int().positive(),
+        quantity: z.number().int().min(1).max(99).default(1),
+      }))
+      .mutation(({ ctx, input }) => addNativeCustomerCartItem({ ...input, userId: ctx.user.id })),
+    setQuantity: protectedProcedure
+      .input(z.object({
+        lineId: z.number().int().positive(),
+        quantity: z.number().int().min(1).max(99),
+      }))
+      .mutation(({ ctx, input }) => setNativeCustomerCartItemQuantity({ ...input, userId: ctx.user.id })),
+    removeItem: protectedProcedure
+      .input(z.object({ lineId: z.number().int().positive() }))
+      .mutation(({ ctx, input }) => removeNativeCustomerCartItem({ ...input, userId: ctx.user.id })),
   }),
   cart: router({
     create: publicProcedure
