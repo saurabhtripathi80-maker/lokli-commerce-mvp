@@ -33,7 +33,7 @@ All IDs are UUIDs. Timestamps use `timestamptz`. Monetary values use integer pai
 Applied Supabase migrations:
 
 - `20261205173422 lokli_catalogue_foundation`
-- `202612051734xx lokli_catalogue_select_policy_consolidation` (the exact version is recorded in Supabase migration history)
+- `20261205173435 lokli_catalogue_select_policy_consolidation`
 
 After the first application, the advisor identified duplicate permissive SELECT policies for authenticated users on `store_product_offers`. The policies were consolidated into one authenticated policy plus a separate anonymous marketplace policy.
 
