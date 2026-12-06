@@ -30,7 +30,7 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
         .select("sku_id, selling_price_paise").eq("store_id", storeId)
         .eq("available_for_sale", true).in("status", ["published", "draft"]);
       if (offerError) throw offerError;
-      const skuIds = [...new Set((offers ?? []).map((offer) => offer.sku_id))];
+      const skuIds = Array.from(new Set((offers ?? []).map((offer) => offer.sku_id)));
       if (!skuIds.length) { setProducts([]); return; }
 
       const [skuResult, inventoryResult] = await Promise.all([
@@ -44,7 +44,7 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
       if (skuResult.error) throw skuResult.error;
       if (inventoryResult.error) throw inventoryResult.error;
       const skus = skuResult.data ?? [];
-      const productIds = [...new Set(skus.map((sku) => sku.product_id))];
+      const productIds = Array.from(new Set(skus.map((sku) => sku.product_id)));
       const { data: productRows, error: productError } = await supabase.from("products")
         .select("id, title, brand_name").in("id", productIds).eq("status", "active");
       if (productError) throw productError;
