@@ -34,6 +34,26 @@ export default function RetailerOnboarding() {
   const [teamBusy, setTeamBusy] = useState(false);
   const [teamLoading, setTeamLoading] = useState(false);
   const [teamMessage, setTeamMessage] = useState("");
+  const [manageableStoreId, setManageableStoreId] = useState("");
+  const [storeTeamMembers, setStoreTeamMembers] = useState<Array<{ membership_id: string; store_id: string; user_id: string; email: string | null; full_name: string | null; role: string; status: string; created_at: string }>>([]);
+  const [storeTeamInvitations, setStoreTeamInvitations] = useState<Array<{ invitation_id: string; store_id: string; email: string; role: string; status: string; expires_at: string; created_at: string }>>([]);
+  const [storeTeamRoleDrafts, setStoreTeamRoleDrafts] = useState<Record<string, string>>({});
+  const [storeInviteEmail, setStoreInviteEmail] = useState("");
+  const [storeInviteRole, setStoreInviteRole] = useState("cashier");
+  const [storeTeamBusy, setStoreTeamBusy] = useState(false);
+  const [storeTeamLoading, setStoreTeamLoading] = useState(false);
+  const [storeTeamMessage, setStoreTeamMessage] = useState("");
+
+  const manageableStores = useMemo(
+    () => (authorization?.storeMemberships ?? []).filter(
+      membership => membership.status === "active"
+        && ["owner", "admin", "manager"].includes(membership.role)
+        && membership.store?.[0],
+    ),
+    [authorization],
+  );
+  const selectedStoreMembership = manageableStores.find(membership => membership.store_id === manageableStoreId)
+    ?? manageableStores[0];
 
   useEffect(() => {
     if (!loading && !user) setLocation("/auth?next=/retailer/onboarding");
@@ -178,6 +198,137 @@ export default function RetailerOnboarding() {
       setTeamMessage(error instanceof Error ? error.message : "Invitation could not be revoked.");
     } finally {
       setTeamBusy(false);
+    }
+  }
+
+  async function refreshStoreTeam(storeId: string) {
+    setStoreTeamLoading(true);
+    try {
+      const [membersResult, invitationsResult] = await Promise.all([
+        getSupabaseClient().rpc("list_lokli_store_team_members", { p_store_id: storeId }),
+        getSupabaseClient().rpc("list_lokli_store_invitations", { p_store_id: storeId }),
+      ]);
+      if (membersResult.error) throw membersResult.error;
+      if (invitationsResult.error) throw invitationsResult.error;
+      const members = (membersResult.data ?? []) as typeof storeTeamMembers;
+      setStoreTeamMembers(members);
+      setStoreTeamRoleDrafts(Object.fromEntries(members.map(member => [member.membership_id, member.role])));
+      setStoreTeamInvitations((invitationsResult.data ?? []) as typeof storeTeamInvitations);
+      setStoreTeamMessage("");
+    } catch (error) {
+      setStoreTeamMessage(error instanceof Error ? error.message : "Store team could not be loaded.");
+    } finally {
+      setStoreTeamLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!manageableStores.length) {
+      setManageableStoreId("");
+      setStoreTeamMembers([]);
+      setStoreTeamInvitations([]);
+      return;
+    }
+    if (!manageableStores.some(membership => membership.store_id === manageableStoreId)) {
+      setManageableStoreId(manageableStores[0].store_id);
+    }
+  }, [manageableStores, manageableStoreId]);
+
+  useEffect(() => {
+    if (selectedStoreMembership) void refreshStoreTeam(selectedStoreMembership.store_id);
+  }, [selectedStoreMembership?.store_id]);
+
+  async function handleStoreInvite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedStoreMembership) return;
+    setStoreTeamBusy(true);
+    setStoreTeamMessage("");
+    try {
+      const email = storeInviteEmail.trim().toLowerCase();
+      const { data: invitationId, error } = await getSupabaseClient().rpc("create_lokli_store_email_invitation", {
+        p_store_id: selectedStoreMembership.store_id,
+        p_email: email,
+        p_role: storeInviteRole,
+      });
+      if (error) throw error;
+      const { error: emailError } = await getSupabaseClient().auth.signInWithOtp({
+        email,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: `${window.location.origin}/auth?next=/retailer/onboarding`,
+        },
+      });
+      setStoreInviteEmail("");
+      await refreshStoreTeam(selectedStoreMembership.store_id);
+      setStoreTeamMessage(emailError
+        ? `Store invitation saved (${String(invitationId).slice(0, 8)}…). Sign-in email could not be sent: ${emailError.message}. Ask the teammate to sign up using this email address.`
+        : "Store invitation saved and a secure sign-in link has been sent. The teammate must verify the same email address.");
+    } catch (error) {
+      setStoreTeamMessage(error instanceof Error ? error.message : "Store invitation could not be created.");
+    } finally {
+      setStoreTeamBusy(false);
+    }
+  }
+
+  async function handleStoreMemberUpdate(membershipId: string, newRole: string) {
+    if (!selectedStoreMembership) return;
+    setStoreTeamBusy(true);
+    setStoreTeamMessage("");
+    try {
+      const { error } = await getSupabaseClient().rpc("manage_lokli_store_member", {
+        p_store_id: selectedStoreMembership.store_id,
+        p_membership_id: membershipId,
+        p_new_role: newRole,
+        p_new_status: null,
+      });
+      if (error) throw error;
+      await refreshStoreTeam(selectedStoreMembership.store_id);
+      await refreshAuthorization();
+      setStoreTeamMessage("Store role updated. This change applies only to the selected store.");
+    } catch (error) {
+      setStoreTeamMessage(error instanceof Error ? error.message : "Store role could not be updated.");
+    } finally {
+      setStoreTeamBusy(false);
+    }
+  }
+
+  async function handleStoreMemberStatus(membershipId: string, status: "active" | "suspended") {
+    if (!selectedStoreMembership) return;
+    setStoreTeamBusy(true);
+    setStoreTeamMessage("");
+    try {
+      const { error } = await getSupabaseClient().rpc("manage_lokli_store_member", {
+        p_store_id: selectedStoreMembership.store_id,
+        p_membership_id: membershipId,
+        p_new_role: null,
+        p_new_status: status,
+      });
+      if (error) throw error;
+      await refreshStoreTeam(selectedStoreMembership.store_id);
+      await refreshAuthorization();
+      setStoreTeamMessage(status === "suspended"
+        ? "Access suspended for this store only. Other store memberships are unchanged."
+        : "Access reactivated for this store only.");
+    } catch (error) {
+      setStoreTeamMessage(error instanceof Error ? error.message : "Store access could not be changed.");
+    } finally {
+      setStoreTeamBusy(false);
+    }
+  }
+
+  async function handleRevokeStoreInvitation(invitationId: string) {
+    if (!selectedStoreMembership) return;
+    setStoreTeamBusy(true);
+    setStoreTeamMessage("");
+    try {
+      const { error } = await getSupabaseClient().rpc("revoke_lokli_store_invitation", { p_invitation_id: invitationId });
+      if (error) throw error;
+      await refreshStoreTeam(selectedStoreMembership.store_id);
+      setStoreTeamMessage("Invitation revoked for this store.");
+    } catch (error) {
+      setStoreTeamMessage(error instanceof Error ? error.message : "Store invitation could not be revoked.");
+    } finally {
+      setStoreTeamBusy(false);
     }
   }
 
@@ -335,6 +486,82 @@ export default function RetailerOnboarding() {
                       ))}
                       {teamInvitations.filter(invite => invite.status === "pending").length === 0 ? <p className="text-sm text-[#788378]">No pending invitations.</p> : null}
                     </div>
+                  </div>
+                ) : null}
+                {manageableStores.length > 0 ? (
+                  <div className="mt-10 border-t border-[#e4e7dc] pt-7">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                      <div>
+                        <h3 className="text-xl font-semibold">Store team access</h3>
+                        <p className="mt-1 text-xs leading-5 text-[#788378]">Manage staff separately for each location. Access to one store does not grant access to another.</p>
+                      </div>
+                      {storeTeamLoading ? <span className="text-xs text-[#788378]">Refreshing store team…</span> : null}
+                    </div>
+                    <label className="mt-5 block text-sm font-medium text-[#526258]">Select store
+                      <select value={selectedStoreMembership?.store_id ?? ""} onChange={e => setManageableStoreId(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 text-sm">
+                        {manageableStores.map(membership => (
+                          <option key={membership.store_id} value={membership.store_id}>
+                            {membership.store?.[0]?.name ?? "Store"}{membership.store?.[0]?.locality ? ` · ${membership.store[0].locality}` : ""}{membership.store?.[0]?.city ? `, ${membership.store[0].city}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {selectedStoreMembership ? (
+                      <>
+                        <p className="mt-3 text-xs text-[#788378]">Your access: <span className="font-semibold capitalize">{selectedStoreMembership.role.replace("_", " ")}</span> · Store status: {selectedStoreMembership.store?.[0]?.status ?? "unknown"}</p>
+                        <form onSubmit={handleStoreInvite} className="mt-5 grid gap-3 sm:grid-cols-[1fr_170px_auto]">
+                          <input type="email" required maxLength={254} value={storeInviteEmail} onChange={e => setStoreInviteEmail(e.target.value)} className="w-full rounded-xl border border-[#d9dfd3] px-4 py-3 text-sm outline-none focus:border-[#67866e]" placeholder="Staff email address" />
+                          <select value={storeInviteRole} onChange={e => setStoreInviteRole(e.target.value)} className="rounded-xl border border-[#d9dfd3] px-3 py-3 text-sm">
+                            {selectedStoreMembership.role === "owner" ? <><option value="owner">Store owner</option><option value="admin">Store admin</option></> : null}
+                            {selectedStoreMembership.role !== "manager" ? <option value="manager">Manager</option> : null}
+                            <option value="cashier">Cashier</option><option value="stock_manager">Stock manager</option><option value="viewer">Viewer</option>
+                          </select>
+                          <button type="submit" disabled={storeTeamBusy || !storeInviteEmail.trim()} className="rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{storeTeamBusy ? "Please wait…" : "Invite to this store"}</button>
+                        </form>
+                        <p className="mt-2 text-xs leading-5 text-[#7a857b]">The invitation grants access only to this selected store. It expires after 7 days and is accepted after the invited email is verified.</p>
+                        {storeTeamMessage ? <p role="status" className="mt-4 rounded-xl bg-[#f4f5ed] p-3 text-sm leading-5 text-[#526258]">{storeTeamMessage}</p> : null}
+                        <div className="mt-6 space-y-3">
+                          <h4 className="text-sm font-semibold">Store members</h4>
+                          {storeTeamMembers.map(member => (
+                            <div key={member.membership_id} className="rounded-2xl border border-[#e2e5dc] p-4">
+                              <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0"><p className="break-all text-sm font-semibold">{member.full_name || member.email || member.user_id}</p><p className="mt-1 break-all text-xs text-[#788378]">{member.email} · {member.status}</p></div>
+                                <span className="rounded-full bg-[#edf1e9] px-3 py-1 text-xs font-semibold capitalize">{member.role.replace("_", " ")}</span>
+                              </div>
+                              {member.status === "active" && member.user_id !== user?.id ? (
+                                <div className="mt-3 flex flex-wrap items-center gap-2">
+                                  <select aria-label={`Store role for ${member.email || member.user_id}`} value={storeTeamRoleDrafts[member.membership_id] || member.role} onChange={e => setStoreTeamRoleDrafts(current => ({ ...current, [member.membership_id]: e.target.value }))} disabled={selectedStoreMembership.role === "manager" || (selectedStoreMembership.role === "admin" && ["owner", "admin"].includes(member.role))} className="rounded-lg border border-[#d9dfd3] px-3 py-2 text-xs">
+                                    {selectedStoreMembership.role === "owner" ? <><option value="owner">Owner</option><option value="admin">Admin</option></> : null}
+                                    {selectedStoreMembership.role !== "manager" ? <option value="manager">Manager</option> : null}
+                                    <option value="cashier">Cashier</option><option value="stock_manager">Stock manager</option><option value="viewer">Viewer</option>
+                                  </select>
+                                  {selectedStoreMembership.role !== "manager" && !(selectedStoreMembership.role === "admin" && ["owner", "admin"].includes(member.role)) ? (
+                                    <button type="button" disabled={storeTeamBusy || (storeTeamRoleDrafts[member.membership_id] || member.role) === member.role} onClick={() => void handleStoreMemberUpdate(member.membership_id, storeTeamRoleDrafts[member.membership_id] || member.role)} className="rounded-lg border border-[#d9dfd3] px-3 py-2 text-xs font-semibold disabled:opacity-40">Save role</button>
+                                  ) : null}
+                                  {!(selectedStoreMembership.role === "manager" && ["owner", "admin", "manager"].includes(member.role)) && !(selectedStoreMembership.role === "admin" && ["owner", "admin"].includes(member.role)) ? (
+                                    <button type="button" disabled={storeTeamBusy} onClick={() => void handleStoreMemberStatus(member.membership_id, "suspended")} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">Suspend in this store</button>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                              {member.status === "suspended" && selectedStoreMembership.role !== "manager" ? (
+                                <button type="button" disabled={storeTeamBusy} onClick={() => void handleStoreMemberStatus(member.membership_id, "active")} className="mt-3 rounded-lg border border-[#d9dfd3] px-3 py-2 text-xs font-semibold">Reactivate in this store</button>
+                              ) : null}
+                            </div>
+                          ))}
+                          {storeTeamMembers.length === 0 && !storeTeamLoading ? <p className="text-sm text-[#788378]">No members found for this store.</p> : null}
+                        </div>
+                        <div className="mt-7 space-y-3">
+                          <h4 className="text-sm font-semibold">Pending store invitations</h4>
+                          {storeTeamInvitations.filter(invite => invite.status === "pending").map(invite => (
+                            <div key={invite.invitation_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f7f7f1] px-4 py-3">
+                              <div className="min-w-0"><p className="break-all text-sm font-medium">{invite.email}</p><p className="text-xs text-[#788378] capitalize">{invite.role.replace("_", " ")} · expires {new Date(invite.expires_at).toLocaleDateString()}</p></div>
+                              <button type="button" disabled={storeTeamBusy} onClick={() => void handleRevokeStoreInvitation(invite.invitation_id)} className="text-xs font-semibold text-red-700">Revoke</button>
+                            </div>
+                          ))}
+                          {storeTeamInvitations.filter(invite => invite.status === "pending").length === 0 ? <p className="text-sm text-[#788378]">No pending invitations for this store.</p> : null}
+                        </div>
+                      </>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
