@@ -316,3 +316,51 @@ end;
 $function$;
 revoke all on function public.create_lokli_order_pos_sale(uuid,uuid,jsonb,text) from public,anon;
 grant execute on function public.create_lokli_order_pos_sale(uuid,uuid,jsonb,text) to authenticated;
+
+-- Guard prepaid/authorized orders and persist the final adjusted bill amount.
+alter table public.store_orders add column if not exists billed_total_paise bigint;
+alter table public.store_orders add constraint store_orders_billed_total_paise_check
+  check (billed_total_paise is null or billed_total_paise >= 0);
+
+create or replace function private.guard_online_order_pos_sale()
+returns trigger language plpgsql security definer set search_path=''
+as $function$
+declare v_order public.store_orders%rowtype;
+begin
+  if new.source_store_order_id is null then return new; end if;
+  select * into v_order from public.store_orders
+  where id=new.source_store_order_id and store_id=new.store_id for update;
+  if not found then raise exception 'Linked online order does not belong to this store' using errcode='23503'; end if;
+  if v_order.payment_status='authorized' then
+    raise exception 'Online payment is only authorized, not captured. Complete payment capture before POS billing.' using errcode='23514';
+  end if;
+  if v_order.payment_status='paid' and new.grand_total_paise<>v_order.grand_total_paise then
+    raise exception 'Prepaid order has unavailable items or an adjusted total. Refund/adjustment must be handled before POS billing.' using errcode='23514';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function private.guard_online_order_pos_sale() from public,anon,authenticated;
+drop trigger if exists pos_sales_guard_online_order on public.pos_sales;
+create trigger pos_sales_guard_online_order before insert on public.pos_sales
+for each row execute function private.guard_online_order_pos_sale();
+
+create or replace function private.sync_online_order_billed_total()
+returns trigger language plpgsql security definer set search_path=''
+as $function$
+begin
+  if new.source_store_order_id is not null then
+    update public.store_orders
+    set billing_status='billed',
+        billed_total_paise=new.grand_total_paise,
+        payment_status=case when payment_status='paid' then payment_status else 'paid' end,
+        updated_at=now()
+    where id=new.source_store_order_id and store_id=new.store_id;
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function private.sync_online_order_billed_total() from public,anon,authenticated;
+drop trigger if exists pos_sales_sync_online_order on public.pos_sales;
+create trigger pos_sales_sync_online_order after insert on public.pos_sales
+for each row execute function private.sync_online_order_billed_total();
