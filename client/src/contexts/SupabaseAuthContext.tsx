@@ -103,6 +103,8 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
 
       const { error: invitationError } = await supabase.rpc("accept_lokli_organization_email_invitations");
       if (invitationError) throw invitationError;
+      const { error: storeInvitationError } = await supabase.rpc("accept_lokli_store_email_invitations");
+      if (storeInvitationError) throw storeInvitationError;
 
       const [organizationResult, storeResult] = await Promise.all([
         supabase
@@ -171,6 +173,8 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
 
         const { error: invitationError } = await supabase.rpc("accept_lokli_organization_email_invitations");
         if (invitationError) throw invitationError;
+        const { error: storeInvitationError } = await supabase.rpc("accept_lokli_store_email_invitations");
+        if (storeInvitationError) throw storeInvitationError;
 
         const [organizationResult, storeResult] = await Promise.all([
           supabase
