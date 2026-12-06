@@ -45,6 +45,7 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
       if (inventoryResult.error) throw inventoryResult.error;
       const skus = skuResult.data ?? [];
       const productIds = Array.from(new Set(skus.map((sku) => sku.product_id)));
+      if (!productIds.length) { setProducts([]); return; }
       const { data: productRows, error: productError } = await supabase.from("products")
         .select("id, title, brand_name").in("id", productIds).eq("status", "active");
       if (productError) throw productError;
@@ -100,6 +101,18 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
     setCart((current) => ({ ...current, [product.skuId]: (current[product.skuId] ?? 0) + stepFor(product.unit) }));
     setReceipt(null);
   };
+  const setExactQuantity = (skuId: string, value: number) => {
+    const product = products.find((item) => item.skuId === skuId);
+    if (!product || !Number.isFinite(value) || value < 0 || value > product.availableQuantity) return;
+    if (product.unit === "piece" || product.unit === "pack" || product.unit === "dozen") {
+      if (!Number.isInteger(value)) return;
+    } else if (Number(value.toFixed(3)) !== value) return;
+    setCart((current) => {
+      const next = { ...current };
+      if (value === 0) delete next[skuId]; else next[skuId] = value;
+      return next;
+    });
+  };
   const changeQuantity = (skuId: string, delta: number) => {
     const product = products.find((item) => item.skuId === skuId);
     if (!product) return;
@@ -149,7 +162,7 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
         <label className="flex items-center gap-3 rounded-2xl border border-[#dbe0d7] bg-white px-4 py-3">
           <Search className="h-4 w-4 text-[#718176]" />
           <input value={search} onChange={(event) => setSearch(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Enter" && filtered[0]) { event.preventDefault(); addProduct(filtered[0]); setSearch(""); } }}
+            onKeyDown={(event) => { if (event.key === "Enter" && filtered[0]) { event.preventDefault(); const query = search.trim().toLowerCase(); const exact = products.find((item) => item.barcode === search.trim() || item.skuCode.toLowerCase() === query); addProduct(exact ?? filtered[0]); setSearch(""); } }}
             placeholder="Search product, SKU or scan barcode" className="w-full bg-transparent text-sm outline-none" aria-label="Search products or scan barcode" />
           <Barcode className="h-4 w-4 shrink-0 text-[#718176]" />
         </label>
@@ -176,7 +189,7 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
               <button type="button" aria-label="Remove item" onClick={() => setCart((current) => { const next = { ...current }; delete next[product.skuId]; return next; })} className="rounded-full p-1 text-[#9a6658] hover:bg-[#fff1e8]"><X className="h-4 w-4" /></button></div>
             <div className="mt-2 flex items-center justify-between"><div className="inline-flex items-center gap-2 rounded-full border border-[#dbe0d7] px-2 py-1">
               <button type="button" aria-label="Decrease quantity" onClick={() => changeQuantity(product.skuId, -stepFor(product.unit))} className="rounded-full p-1"><Minus className="h-3 w-3" /></button>
-              <span className="min-w-8 text-center text-xs font-semibold">{quantity.toLocaleString("en-IN")}</span>
+              <input aria-label="Item quantity" type="number" min="0" max={product.availableQuantity} step={product.unit === "piece" || product.unit === "pack" || product.unit === "dozen" || product.unit === "g" || product.unit === "ml" ? 1 : 0.001} value={quantity} onChange={(event) => setExactQuantity(product.skuId, Number(event.target.value))} className="w-16 bg-transparent text-center text-xs font-semibold outline-none" />
               <button type="button" aria-label="Increase quantity" onClick={() => changeQuantity(product.skuId, stepFor(product.unit))} disabled={quantity + stepFor(product.unit) > product.availableQuantity} className="rounded-full p-1 disabled:opacity-30"><Plus className="h-3 w-3" /></button>
             </div><strong className="text-sm">{money(Math.round(product.pricePaise * quantity))}</strong></div>
           </article>) : <div className="rounded-xl bg-[#f6f8f3] px-3 py-8 text-center text-sm text-[#778077]">Add products to start a bill.</div>}
