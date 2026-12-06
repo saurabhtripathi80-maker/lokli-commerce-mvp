@@ -21,6 +21,11 @@ export default function RetailerOnboarding() {
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [created, setCreated] = useState(false);
+  const [additionalStoreName, setAdditionalStoreName] = useState("");
+  const [additionalCity, setAdditionalCity] = useState("");
+  const [additionalLocality, setAdditionalLocality] = useState("");
+  const [additionalAddress, setAdditionalAddress] = useState("");
+  const [additionalStoreCreated, setAdditionalStoreCreated] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) setLocation("/auth?next=/retailer/onboarding");
@@ -57,6 +62,32 @@ export default function RetailerOnboarding() {
       setCreated(true);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Store setup could not be completed. Please try again.");
+    } finally { setBusy(false); }
+  }
+
+  async function handleAddStore(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !existingRetailer) return;
+    setBusy(true);
+    setErrorMessage("");
+    try {
+      const { data, error } = await getSupabaseClient().rpc("create_lokli_store_for_organization", {
+        p_organization_id: existingRetailer.organization_id,
+        p_store_name: additionalStoreName.trim(),
+        p_address_line1: additionalAddress.trim() || null,
+        p_locality: additionalLocality.trim() || null,
+        p_city: additionalCity.trim() || null,
+        p_state: null,
+        p_postal_code: null,
+        p_delivery_radius_km: 5,
+      });
+      if (error) throw error;
+      if (!Array.isArray(data) || data.length !== 1 || !data[0]?.store_id) throw new Error("Lokli could not confirm the new store.");
+      await refreshAuthorization();
+      setAdditionalStoreCreated(true);
+      setAdditionalStoreName("");
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "The additional store could not be created.");
     } finally { setBusy(false); }
   }
 
