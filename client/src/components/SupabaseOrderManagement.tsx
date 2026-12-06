@@ -98,7 +98,7 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
   };
 
   const counts = orders.reduce((result, order) => { result[order.status] = (result[order.status] ?? 0) + 1; return result; }, {} as Record<string, number>);
-  const tabs = ["all", "placed", "accepted", "preparing", "ready_for_dispatch", "out_for_delivery", "delivered"];
+  const tabs = ["all", "placed", "accepted", "preparing", "ready_for_dispatch", "out_for_delivery", "delivered", "rejected", "cancelled"];
 
   return <section className="mt-6 text-[#20382c]">
     <header className="flex flex-wrap items-end justify-between gap-3">
