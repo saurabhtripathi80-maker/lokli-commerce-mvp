@@ -30,7 +30,7 @@ export function SupabaseRetailerGrowth({ storeId, storeName, canManage }: { stor
     const supabase = getSupabaseClient();
     const [programResult, offersResult, campaignsResult] = await Promise.all([
       supabase.from("store_loyalty_programs").select("id,name,points_per_100_rupees,minimum_order_paise,is_active").eq("store_id", storeId).maybeSingle(),
-      supabase.from("store_product_offers").select("sku_id,selling_price_paise,product_skus(sku_code,pack_size_label,products(title,brand_name))").eq("store_id", storeId).eq("available_for_sale", true).eq("status", "active").limit(200),
+      supabase.from("store_product_offers").select("sku_id,selling_price_paise,product_skus(sku_code,pack_size_label,products(title,brand_name))").eq("store_id", storeId).eq("available_for_sale", true).eq("status", "published").limit(200),
       supabase.from("group_buy_campaigns").select("id,product_name,group_price_paise,regular_price_paise,minimum_participants,maximum_participants,participant_count,ends_at,status").eq("store_id", storeId).order("created_at", { ascending: false }).limit(30),
     ]);
     const failure = programResult.error || offersResult.error || campaignsResult.error;
