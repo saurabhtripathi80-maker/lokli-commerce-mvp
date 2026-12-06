@@ -15,7 +15,7 @@ const stages = ["placed", "accepted", "preparing", "ready_for_dispatch", "out_fo
 const progress = (status: string) => status === "rejected" || status === "cancelled" ? -1 : stages.indexOf(status);
 
 export default function CustomerOrders() {
-  const { user, loading: authLoading } = useOptionalSupabaseAuth();
+  const { user, loading: authLoading } = useSupabaseAuth();
   const [groups, setGroups] = useState<CheckoutGroup[]>([]);
   const [orders, setOrders] = useState<StoreOrder[]>([]);
   const [items, setItems] = useState<OrderItem[]>([]);
