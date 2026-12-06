@@ -15,6 +15,7 @@ import NotFound from "./pages/NotFound";
 import OrderStatus from "./pages/OrderStatus";
 import ProductDetail from "./pages/ProductDetail";
 import RetailerHub from "./pages/RetailerHub";
+import RetailerOnboarding from "./pages/RetailerOnboarding";
 import RoleSelect from "./pages/RoleSelect";
 import Shop from "./pages/Shop";
 
@@ -23,6 +24,7 @@ function Router() {
     <Route path="/" component={Home} />
     <Route path="/access" component={RoleSelect} />
     <Route path="/auth" component={AuthPage} />
+    <Route path="/retailer/onboarding" component={RetailerOnboarding} />
     {/* Legacy manufacturer URLs now route into the retailer-owned Supplier Network and insights. */}
     <Route path="/manufacturer/ai-forecasts" component={() => <RetailerHub params={{}} initialView="Business insights" />} />
     <Route path="/manufacturer" component={() => <RetailerHub params={{}} initialView="Suppliers" />} />
