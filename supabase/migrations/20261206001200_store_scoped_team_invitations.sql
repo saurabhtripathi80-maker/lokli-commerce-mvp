@@ -216,7 +216,7 @@ begin
     on om.organization_id=sm.organization_id and om.user_id=sm.user_id
   where sm.store_id=p_store_id and sm.user_id=v_actor
     and sm.status='active' and om.status='active';
-  if v_actor_role not in ('owner','admin','manager') then
+  if v_actor_role is null or v_actor_role not in ('owner','admin','manager') then
     raise exception 'You cannot view invitations for this store' using errcode='42501';
   end if;
   return query
