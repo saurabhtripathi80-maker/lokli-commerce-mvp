@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Barcode, Minus, Plus, RefreshCw, Search, ShoppingCart, X } from "lucide-react";
 import { toast } from "sonner";
 import { getSupabaseClient } from "@/lib/supabase";
+import { SupabaseOrderBilling } from "@/components/SupabaseOrderBilling";
 
 type PosProduct = {
   skuId: string; skuCode: string; barcode: string | null; title: string;
@@ -148,7 +149,7 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
     } finally { setSaving(false); }
   };
 
-  return <section className="mt-6">
+  return <section className="mt-6">\n    <SupabaseOrderBilling storeId={storeId} onBilled={() => void loadCatalog()} />
     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
       <div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Supabase live POS</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.05em]">Counter billing</h2><p className="mt-1 text-sm text-[#68736a]">{storeName} · Store-scoped products, pricing and stock</p></div>
       <div className="flex flex-wrap items-center gap-2">
