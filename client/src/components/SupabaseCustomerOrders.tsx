@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, Clock3, RefreshCw, Store, Truck } from "lucide-react";
-import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
+import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type CheckoutGroup = { id: string; checkout_number: string; payment_status: string; grand_total_paise: number; created_at: string };
