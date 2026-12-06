@@ -23,7 +23,7 @@ as $$
 declare v_actor uuid:=auth.uid(); v_actor_role text; v_email text:=lower(btrim(coalesce(p_email,''))); v_id uuid;
 begin
  if v_actor is null then raise exception 'Authentication required' using errcode='28000'; end if;
- if v_email !~ '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$' then raise exception 'Enter a valid email address' using errcode='22023'; end if;
+ if v_email !~ '^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$' then raise exception 'Enter a valid email address' using errcode='22023'; end if;
  if p_role is null or p_role not in ('owner','admin','manager','staff','viewer') then raise exception 'Invalid organization role' using errcode='22023'; end if;
  perform 1 from public.organizations where id=p_organization_id for update;
  if not found then raise exception 'Organization not found' using errcode='P0002'; end if;
