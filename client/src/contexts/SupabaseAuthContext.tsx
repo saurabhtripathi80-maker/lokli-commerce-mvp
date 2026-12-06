@@ -101,6 +101,9 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
         throw new Error("Lokli could not verify this Supabase account.");
       }
 
+      const { error: invitationError } = await supabase.rpc("accept_lokli_organization_email_invitations");
+      if (invitationError) throw invitationError;
+
       const [organizationResult, storeResult] = await Promise.all([
         supabase
           .from("organization_memberships")
@@ -165,6 +168,9 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
         if (identity?.authenticated !== true || identity?.user?.id !== session.user.id) {
           throw new Error("Lokli could not verify this Supabase account.");
         }
+
+        const { error: invitationError } = await supabase.rpc("accept_lokli_organization_email_invitations");
+        if (invitationError) throw invitationError;
 
         const [organizationResult, storeResult] = await Promise.all([
           supabase
