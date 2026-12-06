@@ -59,7 +59,18 @@ export default function CustomerOrders() {
     } finally { setLoading(false); setRefreshing(false); }
   }, [user]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    if (!user) return;
+    const supabase = getSupabaseClient();
+    const channel = supabase.channel(`customer-orders-${user.id}`)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "store_orders",
+        filter: `customer_id=eq.${user.id}`,
+      }, () => { void load(true); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [load, user]);
 
   if (authLoading) return <main className="mx-auto max-w-3xl p-6 text-sm text-[#68736a]">Checking your account…</main>;
   if (!user) return <main className="mx-auto max-w-3xl p-6 text-[#20382c]">
