@@ -91,9 +91,19 @@ export default function RetailerOnboarding() {
               <div className="py-4">
                 <Store className="h-9 w-9 text-[#3e7951]" />
                 <h2 className="mt-4 text-2xl font-semibold">A retailer organisation already exists</h2>
-                <p className="mt-3 text-sm leading-6 text-[#66736a]">We found an existing retailer organisation linked to this account. To prevent duplicate businesses, this first-store form is disabled. The next onboarding step will support adding another store to the same organisation.</p>
+                <p className="mt-3 text-sm leading-6 text-[#66736a]">Add another location to this retailer organisation. Owners receive store-owner access; organisation admins receive manager-level access to the new store.</p>
                 <p className="mt-4 text-sm font-semibold">{existingRetailer.organization?.[0]?.name ?? "Your retailer organisation"}</p>
-                <p className="mt-1 text-xs text-[#7a857b]">Organisation status: {existingRetailer.organization?.[0]?.status ?? "unknown"}</p>
+                <p className="mt-1 text-xs text-[#7a857b]">Organisation status: {existingRetailer.organization?.[0]?.status ?? "unknown"} · Your role: {existingRetailer.role}</p>
+                {additionalStoreCreated ? <p className="mt-5 rounded-xl bg-[#eaf2e8] p-4 text-sm text-[#315e45]">New store saved successfully. You can add another location below.</p> : null}
+                <form onSubmit={handleAddStore} className="mt-6 space-y-4">
+                  <h3 className="text-lg font-semibold">Add another store</h3>
+                  <label className="block text-sm font-medium text-[#526258]">Store / mart name *<input required minLength={2} maxLength={160} value={additionalStoreName} onChange={e => setAdditionalStoreName(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" placeholder="e.g. Kumar Daily Mart - Taramandal" /></label>
+                  <label className="block text-sm font-medium text-[#526258]">Address<input value={additionalAddress} onChange={e => setAdditionalAddress(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" placeholder="Building, road, landmark" /></label>
+                  <label className="block text-sm font-medium text-[#526258]">Locality<input value={additionalLocality} onChange={e => setAdditionalLocality(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" /></label>
+                  <label className="block text-sm font-medium text-[#526258]">City<input value={additionalCity} onChange={e => setAdditionalCity(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" /></label>
+                  {errorMessage && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{errorMessage}</p>}
+                  <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-full bg-[#203e31] px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 className="h-4 w-4 animate-spin" />}Add store to this organisation {!busy && <ArrowRight className="h-4 w-4" />}</button>
+                </form>
               </div>
             ) : (
               <>
