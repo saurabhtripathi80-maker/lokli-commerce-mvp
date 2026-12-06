@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, CheckCheck, Clock3 } from "lucide-react";
 import { Link } from "wouter";
 import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
