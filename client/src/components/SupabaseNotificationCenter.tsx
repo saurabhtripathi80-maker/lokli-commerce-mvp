@@ -87,7 +87,7 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
     } finally { setBusy(false); }
   };
 
-  if (!user || role === "admin") return null;
+  if (role === "admin") return null;
   const foreground = dark ? "text-[#f8fbf4]" : "text-[#223c2f]";
   const muted = dark ? "text-[#c7dac9]" : "text-[#68756b]";
   const panel = dark ? "border-white/10 bg-[#203d31]" : "border-[#ded7c8] bg-[#fffdf7]";
@@ -99,14 +99,14 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
       <Bell className="h-4 w-4" />
       {unread > 0 ? <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-[#d96645] px-1 text-[9px] font-bold leading-none text-white">{unread > 99 ? "99+" : unread}</span> : null}
     </button>
-    {open ? <section role="dialog" aria-label="Notifications" className={"absolute right-0 top-full z-[60] mt-2 w-[min(92vw,370px)] overflow-hidden rounded-2xl border p-2 shadow-[0_18px_45px_rgba(25,51,38,.2)] " + panel + " " + foreground}>
+    {open ? <section role="dialog" aria-label="Recent notifications" className={"absolute right-0 top-full z-[60] mt-2 w-[min(92vw,370px)] overflow-hidden rounded-2xl border p-2 shadow-[0_18px_45px_rgba(25,51,38,.2)] " + panel + " " + foreground}>
       <header className="flex items-center justify-between gap-3 px-3 pb-3 pt-2">
-        <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] opacity-70">Lokli alerts</p><h2 className="mt-1 text-sm font-semibold">Notifications</h2></div>
+        <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] opacity-70">Lokli alerts</p><h2 className="mt-1 text-sm font-semibold">Recent alerts and messages</h2></div>
         <button type="button" disabled={busy || unread === 0} onClick={() => void markAllRead()} className={"inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[10px] font-semibold disabled:opacity-40 " + muted}><CheckCheck className="h-3.5 w-3.5" />Mark all read</button>
       </header>
       {error ? <p role="alert" className="mx-2 mb-2 rounded-lg bg-[#fff1e8] p-2 text-[11px] text-[#9a4934]">{error}</p> : null}
       {loading && rows.length === 0 ? <p className={"px-3 py-5 text-center text-xs " + muted}>Loading notifications…</p>
-        : rows.length === 0 ? <p className={"border-t px-3 py-6 text-center text-xs " + muted + " " + (dark ? "border-white/10" : "border-[#e8e2d6]")}>You’re all caught up. New order alerts will appear here.</p>
+        : rows.length === 0 ? <p className={"border-t px-3 py-6 text-center text-xs " + muted + " " + (dark ? "border-white/10" : "border-[#e8e2d6]")}>{user ? "You’re all caught up. New order alerts will appear here." : "Sign in to receive your order alerts here."}</p>
         : <div className="max-h-[min(65vh,440px)] overflow-y-auto">{rows.map(row => <article key={row.id} className={"border-t px-3 py-3 " + (dark ? "border-white/10" : "border-[#e8e2d6]") + " " + (row.read_at ? "opacity-75" : "")}>
           <div className="flex items-start gap-2">
             <span className={"mt-1.5 h-2 w-2 shrink-0 rounded-full " + (row.read_at ? "bg-[#8a958b]" : "bg-[#d96645]")} />
