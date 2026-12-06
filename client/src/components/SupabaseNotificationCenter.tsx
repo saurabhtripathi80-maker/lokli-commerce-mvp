@@ -49,7 +49,7 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
     const supabase = getSupabaseClient();
     const channel = supabase.channel("user-notifications-" + user.id)
       .on("postgres_changes", {
-        event: "*", schema: "public", table: "user_notifications",
+        event: "INSERT", schema: "public", table: "user_notifications",
         filter: "recipient_user_id=eq." + user.id,
       }, () => { void load(); })
       .subscribe();
