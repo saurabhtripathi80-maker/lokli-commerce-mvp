@@ -77,7 +77,7 @@ revoke all on public.store_loyalty_programs, public.store_loyalty_accounts, publ
 grant select, insert, update on public.store_loyalty_programs to authenticated;
 grant select on public.store_loyalty_accounts, public.store_loyalty_transactions to authenticated;
 create policy loyalty_program_active_read on public.store_loyalty_programs for select to authenticated using (is_active or private.has_store_permission(store_id,'offers.manage'));
-create policy loyalty_program_manage on public.store_loyalty_programs for all to authenticated using (private.has_store_permission(store_id,'offers.manage')) with check (private.has_store_permission(store_id,'offers.manage') and created_by = (select auth.uid()));
+create policy loyalty_program_manage on public.store_loyalty_programs for all to authenticated using (private.has_store_permission(store_id,'offers.manage')) with check (private.has_store_permission(store_id,'offers.manage'));
 create policy loyalty_accounts_customer_read on public.store_loyalty_accounts for select to authenticated using ((select auth.uid()) = customer_id);
 create policy loyalty_transactions_customer_read on public.store_loyalty_transactions for select to authenticated using ((select auth.uid()) = customer_id);
 
