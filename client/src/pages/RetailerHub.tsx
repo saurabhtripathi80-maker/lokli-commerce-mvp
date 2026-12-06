@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowLeft, Award, Barcode, Bell, Boxes, CalendarDays, Ch
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { useSupabaseAuth, type LokliStoreMembership } from "@/contexts/SupabaseAuthContext";
+import { useOptionalSupabaseAuth, type LokliStoreMembership } from "@/contexts/SupabaseAuthContext";
 import { useLocation, type RouteComponentProps } from "wouter";
 import { applyInventorySale, filterLowStockRows, getInventoryStatus, isBelowReorderPoint, searchInventoryRows, searchRetailItems, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
 
@@ -27,7 +27,7 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   const [, setLocation] = useLocation();
   const goBack = () => { if (window.history.length > 1) window.history.back(); else setActive("Dashboard"); };
   const [staffRole, setStaffRole] = useState<"Owner" | "Manager" | "Cashier" | "Stock associate">("Owner");
-  const { user: supabaseUser, authorization, authorizationLoading } = useSupabaseAuth();
+  const { user: supabaseUser, authorization, authorizationLoading } = useOptionalSupabaseAuth();
   const activeStoreMembership = authorization?.storeMemberships.find(m => m.status === "active" && m.store?.[0]?.status === "active");
   const activeOrganizationAdmin = authorization?.organizationMemberships.some(m => m.status === "active" && ["owner", "admin"].includes(m.role) && m.organization?.some(o => o.organization_type === "retailer" && o.status === "active")) ?? false;
   const [metricRange, setMetricRange] = useState<"today" | "7d" | "30d">("today");
