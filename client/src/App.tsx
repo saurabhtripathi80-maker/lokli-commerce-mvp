@@ -5,6 +5,7 @@ import { CartDrawer } from "./components/CartDrawer";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import AdminHub from "./pages/AdminHub";
+import AuthPage from "./pages/AuthPage";
 import AdminControls from "./pages/AdminControls";
 import CustomerBenefits from "./pages/CustomerBenefits";
 import CustomerHome, { CustomerSettings } from "./pages/CustomerHome";
@@ -21,6 +22,7 @@ function Router() {
   return <Switch>
     <Route path="/" component={Home} />
     <Route path="/access" component={RoleSelect} />
+    <Route path="/auth" component={AuthPage} />
     {/* Legacy manufacturer URLs now route into the retailer-owned Supplier Network and insights. */}
     <Route path="/manufacturer/ai-forecasts" component={() => <RetailerHub params={{}} initialView="Business insights" />} />
     <Route path="/manufacturer" component={() => <RetailerHub params={{}} initialView="Suppliers" />} />
