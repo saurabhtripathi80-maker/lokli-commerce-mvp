@@ -24,7 +24,7 @@ create table if not exists public.store_order_events (
   store_id uuid not null,
   event_type text not null check (event_type in (
     'accepted','rejected','preparing','ready_for_dispatch','out_for_delivery',
-    'delivered','cancelled','availability_checked'
+    'delivered','cancelled'
   )),
   previous_status text,
   new_status text not null,
