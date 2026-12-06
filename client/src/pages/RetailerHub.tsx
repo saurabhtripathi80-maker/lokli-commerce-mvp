@@ -64,18 +64,18 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
 }
 
 function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManageTeam, initialView }: { membership?: LokliStoreMembership; organizationAdmin: boolean; email: string; onManageTeam: () => void; initialView?: string }) {
-  if (initialView === "Group Buying" && membership) {
-    const canManageGrowth = organizationAdmin || ["owner","admin","manager"].includes(membership.role);
+  if (initialView === "Group Buying" && membership && (organizationAdmin || ["owner","admin","manager","stock_manager"].includes(membership.role))) {
+    const canManageGrowth = organizationAdmin || ["owner","admin","manager","stock_manager"].includes(membership.role);
     return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-6xl"><header className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{membership.store?.[0]?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><SupabaseRetailerGrowth storeId={membership.store_id} storeName={membership.store?.[0]?.name ?? "Your store"} canManage={canManageGrowth} /></div></div>;
   }
 
   const role = organizationAdmin ? "Organization owner / admin" : membership?.role === "stock_manager" ? "Stock manager" : membership?.role === "cashier" ? "Cashier" : membership?.role === "viewer" ? "Viewer" : membership?.role === "manager" ? "Store manager" : "Store owner / admin";
   const permissions: Record<string, string[]> = {
-    owner: ["Dashboard", "POS / Billing", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Team & access", "Settings"],
+    owner: ["Dashboard", "POS / Billing", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Group Buying", "Team & access", "Settings"],
     admin: ["Dashboard", "POS / Billing", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Team & access", "Settings"],
     manager: ["Dashboard", "POS / Billing", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Team & access", "Settings"],
     cashier: ["Dashboard", "POS / Billing", "Transactions", "Orders", "Customers"],
-    stock_manager: ["Dashboard", "Inventory", "Purchasing", "Suppliers", "Offers", "Products"],
+    stock_manager: ["Dashboard", "Inventory", "Purchasing", "Suppliers", "Offers", "Products", "Group Buying"],
     viewer: ["Dashboard", "Inventory"],
   };
   const allowed = organizationAdmin ? permissions.owner : permissions[membership?.role ?? "viewer"];
