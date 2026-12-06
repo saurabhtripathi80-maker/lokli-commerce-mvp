@@ -272,6 +272,7 @@ export default function RetailerOnboarding() {
                 <p className="mt-4 text-sm font-semibold">{existingRetailer.organization?.[0]?.name ?? "Your retailer organisation"}</p>
                 <p className="mt-1 text-xs text-[#7a857b]">Organisation status: {existingRetailer.organization?.[0]?.status ?? "unknown"} · Your role: {existingRetailer.role}</p>
                 {additionalStoreCreated ? <p className="mt-5 rounded-xl bg-[#eaf2e8] p-4 text-sm text-[#315e45]">New store saved successfully. You can add another location below.</p> : null}
+                {["owner", "admin"].includes(existingRetailer.role) ? (
                 <form onSubmit={handleAddStore} className="mt-6 space-y-4">
                   <h3 className="text-lg font-semibold">Add another store</h3>
                   <label className="block text-sm font-medium text-[#526258]">Store / mart name *<input required minLength={2} maxLength={160} value={additionalStoreName} onChange={e => setAdditionalStoreName(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" placeholder="e.g. Kumar Daily Mart - Taramandal" /></label>
@@ -281,6 +282,9 @@ export default function RetailerOnboarding() {
                   {errorMessage && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{errorMessage}</p>}
                   <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-full bg-[#203e31] px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 className="h-4 w-4 animate-spin" />}Add store to this organisation {!busy && <ArrowRight className="h-4 w-4" />}</button>
                 </form>
+                ) : (
+                  <p className="mt-6 rounded-xl bg-[#f4f5ed] p-4 text-sm leading-6 text-[#66736a]">Only an active organisation owner or admin can add another store. Ask your organisation owner to create a new location or update your access.</p>
+                )}
                 {["owner", "admin"].includes(existingRetailer.role) ? (
                   <div className="mt-10 border-t border-[#e4e7dc] pt-7">
                     <div className="flex flex-wrap items-end justify-between gap-3">
