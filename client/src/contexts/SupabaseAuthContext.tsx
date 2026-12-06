@@ -20,12 +20,12 @@ export type LokliOrganizationMembership = {
   organization_id: string;
   role: "owner" | "admin" | "manager" | "staff" | "viewer";
   status: "invited" | "active" | "suspended";
-  organization: {
+  organization: Array<{
     id: string;
     name: string;
     organization_type: "retailer" | "supplier" | "brand";
     status: "pending" | "active" | "suspended";
-  } | null;
+  }>;
 };
 
 export type LokliStoreMembership = {
@@ -34,13 +34,13 @@ export type LokliStoreMembership = {
   organization_id: string;
   role: "owner" | "admin" | "manager" | "cashier" | "stock_manager" | "viewer";
   status: "invited" | "active" | "suspended";
-  store: {
+  store: Array<{
     id: string;
     name: string;
     status: "draft" | "active" | "suspended";
     locality: string | null;
     city: string | null;
-  } | null;
+  }>;
 };
 
 export type LokliAuthorizationContext = {
