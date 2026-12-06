@@ -60,7 +60,17 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
     } finally { setLoading(false); }
   }, [storeId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const supabase = getSupabaseClient();
+    const channel = supabase.channel(`retailer-orders-${storeId}`)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "store_orders",
+        filter: `store_id=eq.${storeId}`,
+      }, () => { void load(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [load, storeId]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
