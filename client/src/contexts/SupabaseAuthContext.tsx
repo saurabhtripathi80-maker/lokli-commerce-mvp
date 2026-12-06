@@ -281,6 +281,15 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function useOptionalSupabaseAuth() {
+  const context = useContext(SupabaseAuthContext);
+  return context ?? {
+    user: null,
+    authorization: null,
+    authorizationLoading: false,
+  };
+}
+
 export function useSupabaseAuth() {
   const context = useContext(SupabaseAuthContext);
   if (!context) {
