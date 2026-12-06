@@ -1,0 +1,138 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Clock3, PackageCheck, RefreshCw, Search, Truck, XCircle } from "lucide-react";
+import { toast } from "sonner";
+import { getSupabaseClient } from "@/lib/supabase";
+
+type StoreOrder = {
+  id: string; order_number: string; status: string; payment_status: string;
+  item_subtotal_paise: number; grand_total_paise: number; tax_total_paise: number;
+  delivery_address_snapshot: Record<string, string> | null; customer_note: string | null;
+  created_at: string; accepted_at: string | null; delivered_at: string | null;
+};
+type OrderItem = {
+  id: string; store_order_id: string; product_title_snapshot: string; sku_code_snapshot: string;
+  quantity_unit_snapshot: string; quantity: number; unit_price_paise: number;
+  line_total_paise: number; accepted_quantity: number; unavailable_quantity: number;
+  reserved_quantity: number; fulfilment_status: string;
+};
+type OrderEvent = { id: string; event_type: string; previous_status: string | null; new_status: string; note: string | null; created_at: string };
+const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(paise) / 100);
+const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+const statusLabel = (status: string) => status.replaceAll("_", " ");
+
+export function SupabaseOrderManagement({ storeId, storeName, canManage }: { storeId: string; storeName: string; canManage: boolean }) {
+  const [orders, setOrders] = useState<StoreOrder[]>([]);
+  const [items, setItems] = useState<OrderItem[]>([]);
+  const [events, setEvents] = useState<OrderEvent[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [note, setNote] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true); setErrorMessage("");
+    try {
+      const supabase = getSupabaseClient();
+      const { data, error } = await supabase.from("store_orders")
+        .select("id,order_number,status,payment_status,item_subtotal_paise,grand_total_paise,tax_total_paise,delivery_address_snapshot,customer_note,created_at,accepted_at,delivered_at")
+        .eq("store_id", storeId).order("created_at", { ascending: false }).limit(100);
+      if (error) throw error;
+      const rows = (data ?? []) as StoreOrder[];
+      setOrders(rows);
+      const ids = rows.map(row => row.id);
+      if (!ids.length) { setItems([]); setEvents([]); setSelectedId(null); return; }
+      const [itemResult, eventResult] = await Promise.all([
+        supabase.from("store_order_items").select("id,store_order_id,product_title_snapshot,sku_code_snapshot,quantity_unit_snapshot,quantity,unit_price_paise,line_total_paise,accepted_quantity,unavailable_quantity,reserved_quantity,fulfilment_status")
+          .eq("store_id", storeId).in("store_order_id", ids).order("created_at"),
+        supabase.rpc("get_lokli_order_timeline", { p_store_order_ids: ids }),
+      ]);
+      if (itemResult.error) throw itemResult.error;
+      if (eventResult.error) throw eventResult.error;
+      setItems((itemResult.data ?? []) as OrderItem[]);
+      setEvents((eventResult.data ?? []) as OrderEvent[]);
+      setSelectedId(current => current && ids.includes(current) ? current : ids[0]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not load store orders.";
+      setErrorMessage(message); toast.error(message);
+    } finally { setLoading(false); }
+  }, [storeId]);
+
+  useEffect(() => {
+    void load();
+    const supabase = getSupabaseClient();
+    const channel = supabase.channel(`retailer-orders-${storeId}`)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "store_orders",
+        filter: `store_id=eq.${storeId}`,
+      }, () => { void load(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [load, storeId]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return orders.filter(order => (statusFilter === "all" || order.status === statusFilter)
+      && (!q || order.order_number.toLowerCase().includes(q) || (order.delivery_address_snapshot?.recipient_name ?? "").toLowerCase().includes(q)));
+  }, [orders, query, statusFilter]);
+  const selected = orders.find(order => order.id === selectedId) ?? filtered[0] ?? null;
+  const selectedItems = selected ? items.filter(item => item.store_order_id === selected.id) : [];
+  const selectedEvents = selected ? events.filter(event => (event as OrderEvent & { store_order_id?: string }).store_order_id === selected.id) : [];
+  const address = selected?.delivery_address_snapshot ?? {};
+  const actions: Record<string, { action: string; label: string; icon: typeof CheckCircle2; style: string }[]> = {
+    placed: [{ action: "accept", label: "Accept & check stock", icon: CheckCircle2, style: "bg-[#1d4837] text-white" }, { action: "reject", label: "Reject order", icon: XCircle, style: "border border-[#e5c6bd] bg-[#fff5f1] text-[#a14a33]" }],
+    accepted: [{ action: "preparing", label: "Start preparing", icon: PackageCheck, style: "bg-[#1d4837] text-white" }, { action: "cancel", label: "Cancel order", icon: XCircle, style: "border border-[#e5c6bd] bg-[#fff5f1] text-[#a14a33]" }],
+    preparing: [{ action: "ready_for_dispatch", label: "Mark ready", icon: PackageCheck, style: "bg-[#1d4837] text-white" }, { action: "cancel", label: "Cancel order", icon: XCircle, style: "border border-[#e5c6bd] bg-[#fff5f1] text-[#a14a33]" }],
+    ready_for_dispatch: [{ action: "out_for_delivery", label: "Dispatch order", icon: Truck, style: "bg-[#1d4837] text-white" }, { action: "cancel", label: "Cancel order", icon: XCircle, style: "border border-[#e5c6bd] bg-[#fff5f1] text-[#a14a33]" }],
+    out_for_delivery: [{ action: "delivered", label: "Mark delivered", icon: CheckCircle2, style: "bg-[#1d4837] text-white" }],
+  };
+
+  const runAction = async (action: string) => {
+    if (!selected || !canManage) return;
+    setBusy(true);
+    try {
+      const { data, error } = await getSupabaseClient().rpc("manage_lokli_store_order", {
+        p_store_order_id: selected.id, p_action: action, p_note: note.trim() || null,
+      });
+      if (error) throw error;
+      const result = data as { status?: string };
+      toast.success(`Order ${selected.order_number}: ${statusLabel(result.status ?? action)}.`);
+      setNote("");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Order update failed.");
+    } finally { setBusy(false); }
+  };
+
+  const counts = orders.reduce((result, order) => { result[order.status] = (result[order.status] ?? 0) + 1; return result; }, {} as Record<string, number>);
+  const tabs = ["all", "placed", "accepted", "preparing", "ready_for_dispatch", "out_for_delivery", "delivered", "rejected", "cancelled"];
+
+  return <section className="mt-6 text-[#20382c]">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Supabase · Store-scoped orders</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.05em]">Order management</h2><p className="mt-1 text-sm text-[#68736a]">{storeName} · Latest 100 customer orders</p></div>
+      <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5" />Refresh</button>
+    </header>
+    <div className="mt-5 flex flex-wrap gap-2">{tabs.map(tab => <button key={tab} type="button" onClick={() => setStatusFilter(tab)} className={statusFilter === tab ? "rounded-full bg-[#1d4837] px-3 py-2 text-xs font-semibold text-white" : "rounded-full border border-[#dbe0d7] bg-white px-3 py-2 text-xs font-semibold text-[#68736a]"}>{tab === "all" ? "All" : statusLabel(tab)} <span className="ml-1 opacity-70">{tab === "all" ? orders.length : counts[tab] ?? 0}</span></button>)}</div>
+    <label className="mt-4 flex max-w-xl items-center gap-2 rounded-xl border border-[#dbe0d7] bg-white px-3 py-2.5"><Search className="h-4 w-4 text-[#718176]" /><input aria-label="Search orders" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search order number or customer" className="w-full text-sm outline-none" /></label>
+    {errorMessage ? <p className="mt-4 rounded-xl bg-[#fff1e8] p-4 text-sm text-[#9a4934]">Orders could not be loaded: {errorMessage}</p> : null}
+    <div className="mt-5 grid gap-5 xl:grid-cols-[.85fr_1.15fr]">
+      <div className="space-y-2">
+        {loading ? <p className="rounded-2xl bg-white p-8 text-center text-sm text-[#718176]">Loading store orders…</p> : filtered.length ? filtered.map(order => <button type="button" key={order.id} onClick={() => setSelectedId(order.id)} className={selected?.id === order.id ? "w-full rounded-2xl border border-[#9fbea0] bg-[#eff6ec] p-4 text-left" : "w-full rounded-2xl border border-[#dbe0d7] bg-white p-4 text-left hover:bg-[#f8faf6]"}><div className="flex items-center justify-between gap-2"><strong className="text-sm">{order.order_number}</strong><span className="text-sm font-semibold">{money(order.grand_total_paise)}</span></div><div className="mt-2 flex justify-between gap-2 text-xs text-[#718176]"><span>{when(order.created_at)}</span><span className="capitalize">{statusLabel(order.status)}</span></div><p className="mt-2 text-xs text-[#68736a]">{order.delivery_address_snapshot?.recipient_name ?? "Customer order"} · {order.payment_status}</p></button>) : <p className="rounded-2xl border border-dashed border-[#dbe0d7] bg-white p-8 text-center text-sm text-[#718176]">No orders match this filter.</p>}
+      </div>
+      <div className="min-w-0">
+        {selected ? <article className="rounded-2xl border border-[#dbe0d7] bg-white p-5 sm:p-7">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#718176]">Store order</p><h3 className="mt-2 text-2xl font-semibold">{selected.order_number}</h3><p className="mt-1 text-xs text-[#718176]">{when(selected.created_at)}</p></div><span className="rounded-full bg-[#eff6ec] px-3 py-1.5 text-xs font-semibold capitalize text-[#315e45]">{statusLabel(selected.status)}</span></div>
+          <div className="mt-5 grid gap-3 rounded-xl bg-[#f7f9f5] p-4 sm:grid-cols-2"><div><p className="text-[10px] font-semibold uppercase tracking-wide text-[#718176]">Customer</p><p className="mt-1 text-sm font-semibold">{address.recipient_name ?? "Customer"}</p><p className="mt-1 text-xs text-[#68736a]">{address.phone ?? "Phone not available"}</p></div><div><p className="text-[10px] font-semibold uppercase tracking-wide text-[#718176]">Delivery address</p><p className="mt-1 text-sm">{[address.address_line1,address.address_line2,address.landmark,address.locality,address.city,address.postal_code].filter(Boolean).join(", ") || "Address not available"}</p></div></div>
+          {selected.customer_note ? <p className="mt-3 rounded-xl border border-[#e8ece5] p-3 text-sm"><strong>Customer note:</strong> {selected.customer_note}</p> : null}
+          <div className="mt-5"><h4 className="text-sm font-semibold">Items & stock availability</h4><div className="mt-2 divide-y divide-[#edf0ea]">{selectedItems.map(item => <div key={item.id} className="py-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="text-sm font-semibold">{item.product_title_snapshot}</p><p className="mt-1 text-[10px] text-[#718176]">{item.sku_code_snapshot} · {Number(item.quantity)} {item.quantity_unit_snapshot}</p></div><strong className="text-sm">{money(item.line_total_paise)}</strong></div><div className="mt-2 flex flex-wrap gap-2 text-[11px]"><span className="rounded-full bg-[#eef6ec] px-2 py-1 text-[#315e45]">Available: {Number(item.accepted_quantity)}</span><span className="rounded-full bg-[#fff5e7] px-2 py-1 text-[#8b652b]">Unavailable: {Number(item.unavailable_quantity)}</span><span className="rounded-full bg-[#f1f3ef] px-2 py-1 text-[#68736a]">Reserved: {Number(item.reserved_quantity)}</span></div></div>)}</div></div>
+          <div className="mt-4 flex justify-end border-t border-dashed border-[#dbe0d7] pt-4"><div className="w-full max-w-xs space-y-2 text-sm"><div className="flex justify-between"><span className="text-[#718176]">Subtotal</span><span>{money(selected.item_subtotal_paise)}</span></div><div className="flex justify-between"><span className="text-[#718176]">Tax</span><span>{money(selected.tax_total_paise)}</span></div><div className="flex justify-between text-base font-bold"><span>Total</span><span>{money(selected.grand_total_paise)}</span></div></div></div>
+          {canManage && actions[selected.status]?.length ? <div className="mt-5 border-t border-[#edf0ea] pt-4"><label className="block text-xs font-semibold text-[#68736a]">Internal order note (optional)<textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={2} placeholder="Add a note for the order history…" className="mt-2 w-full rounded-xl border border-[#dbe0d7] p-3 text-sm outline-none focus:border-[#9fbea0]" /></label><div className="mt-3 flex flex-wrap gap-2">{actions[selected.status].map(action => { const Icon = action.icon; return <button key={action.action} type="button" disabled={busy} onClick={() => void runAction(action.action)} className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold disabled:opacity-50 ${action.style}`}><Icon className="h-3.5 w-3.5" />{busy ? "Updating…" : action.label}</button>; })}</div><p className="mt-3 text-[11px] leading-5 text-[#718176]">Accepting an order checks live store stock and reserves only available quantities. Unavailable quantities are recorded separately; no WhatsApp message is sent automatically.</p></div> : null}
+          {!canManage ? <p className="mt-5 rounded-xl bg-[#f7f9f5] p-3 text-xs text-[#68736a]">Read-only order access. A store owner, admin or manager must process this order.</p> : null}
+          {selectedEvents.length ? <div className="mt-5 border-t border-[#edf0ea] pt-4"><h4 className="text-sm font-semibold">Order activity</h4><div className="mt-3 space-y-3">{selectedEvents.map(event => <div key={event.id} className="flex gap-3 text-xs"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#718176]" /><div><p className="font-semibold capitalize">{statusLabel(event.event_type)}</p><p className="mt-0.5 text-[#718176]">{when(event.created_at)}{event.note ? ` · ${event.note}` : ""}</p></div></div>)}</div></div> : null}
+        </article> : <p className="rounded-2xl border border-dashed border-[#dbe0d7] bg-white p-8 text-center text-sm text-[#718176]">Select an order to review its details.</p>}
+      </div>
+    </div>
+  </section>;
+}

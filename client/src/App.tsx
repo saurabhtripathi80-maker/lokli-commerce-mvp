@@ -2,20 +2,22 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Route, Switch } from "wouter";
 import { CartDrawer } from "./components/CartDrawer";
-import { AiForecastsPage } from "./components/NetworkCommandView";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import AdminHub from "./pages/AdminHub";
+import AuthPage from "./pages/AuthPage";
 import AdminControls from "./pages/AdminControls";
 import CustomerBenefits from "./pages/CustomerBenefits";
 import CustomerHome, { CustomerSettings } from "./pages/CustomerHome";
 import CustomerLoyalty from "./pages/CustomerLoyalty";
 import Home from "./pages/Home";
-import ManufacturerHub from "./pages/ManufacturerHub";
 import NotFound from "./pages/NotFound";
 import OrderStatus from "./pages/OrderStatus";
+import CustomerOrders from "./components/SupabaseCustomerOrders";
+import CustomerGroupBuying from "./pages/CustomerGroupBuying";
 import ProductDetail from "./pages/ProductDetail";
 import RetailerHub from "./pages/RetailerHub";
+import RetailerOnboarding from "./pages/RetailerOnboarding";
 import RoleSelect from "./pages/RoleSelect";
 import Shop from "./pages/Shop";
 
@@ -23,8 +25,11 @@ function Router() {
   return <Switch>
     <Route path="/" component={Home} />
     <Route path="/access" component={RoleSelect} />
-    <Route path="/manufacturer/ai-forecasts" component={AiForecastsPage} />
-    <Route path="/manufacturer" component={ManufacturerHub} />
+    <Route path="/auth" component={AuthPage} />
+    <Route path="/retailer/onboarding" component={RetailerOnboarding} />
+    {/* Legacy manufacturer URLs now route into the retailer-owned Supplier Network and insights. */}
+    <Route path="/manufacturer/ai-forecasts" component={() => <RetailerHub params={{}} initialView="Business insights" />} />
+    <Route path="/manufacturer" component={() => <RetailerHub params={{}} initialView="Suppliers" />} />
     <Route path="/retailer/inventory" component={() => <RetailerHub params={{}} initialView="Inventory" />} />
     <Route path="/retailer/transactions" component={() => <RetailerHub params={{}} initialView="Transactions" />} />
     <Route path="/retailer/pos" component={() => <RetailerHub params={{}} initialView="POS / Billing" />} />
@@ -32,7 +37,7 @@ function Router() {
     <Route path="/retailer/products" component={() => <RetailerHub params={{}} initialView="Products" />} />
     <Route path="/retailer/brands" component={() => <RetailerHub params={{}} initialView="Brand Discovery" />} />
     <Route path="/retailer/purchasing" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
-    <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
+    <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Group Buying" />} />
     <Route path="/retailer/suppliers" component={() => <RetailerHub params={{}} initialView="Suppliers" />} />
     <Route path="/retailer/ledger" component={() => <RetailerHub params={{}} initialView="Khata / Credit" />} />
     <Route path="/retailer/customers" component={() => <RetailerHub params={{}} initialView="Customers" />} />
@@ -45,6 +50,8 @@ function Router() {
     <Route path="/retailer" component={RetailerHub} />
     <Route path="/customer/settings" component={CustomerSettings} />
     <Route path="/customer/loyalty" component={CustomerLoyalty} />
+    <Route path="/customer/group-buying" component={CustomerGroupBuying} />
+    <Route path="/customer/orders" component={CustomerOrders} />
     <Route path="/customer" component={CustomerHome} />
     <Route path="/admin" component={AdminHub} />
     <Route path="/admin/controls" component={AdminControls} />

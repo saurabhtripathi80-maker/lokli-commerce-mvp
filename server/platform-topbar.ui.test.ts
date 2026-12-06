@@ -30,7 +30,7 @@ describe("PlatformTopbar hamburger navigation", () => {
   });
 
   it("opens the recent notification center from the bell", () => {
-    render(createElement(PlatformTopbar, { role: "manufacturer" }));
+    render(createElement(PlatformTopbar, { role: "retailer" }));
     fireEvent.click(screen.getByRole("button", { name: /^Notifications/ }));
     expect(screen.getByRole("dialog", { name: "Recent notifications" })).toBeTruthy();
     expect(screen.getByText("Recent alerts and messages")).toBeTruthy();

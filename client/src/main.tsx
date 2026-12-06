@@ -8,6 +8,7 @@ import App from "./App";
 import { startLogin } from "./const";
 import { CartProvider } from "./contexts/CartContext";
 import { PlatformRoleProvider } from "./contexts/PlatformRoleContext";
+import { SupabaseAuthProvider } from "./contexts/SupabaseAuthContext";
 import "./index.css";
 
 const queryClient = new QueryClient();
@@ -75,13 +76,15 @@ const trpcClient = trpc.createClient({
 });
 
 createRoot(document.getElementById("root")!).render(
-  <trpc.Provider client={trpcClient} queryClient={queryClient}>
-    <QueryClientProvider client={queryClient}>
-      <CartProvider>
-        <PlatformRoleProvider>
-          <App />
-        </PlatformRoleProvider>
-      </CartProvider>
-    </QueryClientProvider>
-  </trpc.Provider>
+  <SupabaseAuthProvider>
+    <trpc.Provider client={trpcClient} queryClient={queryClient}>
+      <QueryClientProvider client={queryClient}>
+        <CartProvider>
+          <PlatformRoleProvider>
+            <App />
+          </PlatformRoleProvider>
+        </CartProvider>
+      </QueryClientProvider>
+    </trpc.Provider>
+  </SupabaseAuthProvider>
 );

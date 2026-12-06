@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 
-export type PlatformRole = "manufacturer" | "retailer" | "customer" | "admin";
+export type PlatformRole = "retailer" | "customer";
 
 type PlatformRoleContextValue = {
   activeRole: PlatformRole | null;
@@ -15,7 +15,7 @@ export function PlatformRoleProvider({ children }: { children: ReactNode }) {
   const [activeRole, setActiveRole] = useState<PlatformRole | null>(() => {
     if (typeof window === "undefined") return null;
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    return saved === "manufacturer" || saved === "retailer" || saved === "customer" || saved === "admin" ? saved : null;
+    return saved === "retailer" || saved === "customer" ? saved : null;
   });
 
   useEffect(() => {
