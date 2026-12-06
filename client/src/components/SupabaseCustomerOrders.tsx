@@ -48,7 +48,7 @@ export default function CustomerOrders() {
       if (!orderIds.length) { setItems([]); setEvents([]); return; }
       const [itemResult, eventResult] = await Promise.all([
         supabase.from("store_order_items").select("id,store_order_id,product_title_snapshot,quantity,accepted_quantity,unavailable_quantity,quantity_unit_snapshot").in("store_order_id", orderIds).order("created_at"),
-        supabase.from("store_order_events").select("id,store_order_id,event_type,new_status,created_at").in("store_order_id", orderIds).order("created_at"),
+        supabase.rpc("get_lokli_order_timeline", { p_store_order_ids: orderIds }),
       ]);
       if (itemResult.error) throw itemResult.error;
       if (eventResult.error) throw eventResult.error;
