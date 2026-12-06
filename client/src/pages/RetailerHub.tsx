@@ -10,11 +10,12 @@ import { useOptionalSupabaseAuth, type LokliStoreMembership } from "@/contexts/S
 import { SupabasePosWorkspace } from "@/components/SupabasePosWorkspace";
 import { SupabasePosTransactions } from "@/components/SupabasePosTransactions";
 import { SupabaseOrderManagement } from "@/components/SupabaseOrderManagement";
+import { SupabaseRetailerGrowth } from "@/components/SupabaseRetailerGrowth";
 import { useLocation, type RouteComponentProps } from "wouter";
 import { applyInventorySale, filterLowStockRows, getInventoryStatus, isBelowReorderPoint, searchInventoryRows, searchRetailItems, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
 
 const navigation = [
-  ["Dashboard", LayoutDashboard], ["POS / Billing", ReceiptText], ["Orders", ClipboardList], ["Inventory", PackagePlus], ["Purchasing", ShoppingCart], ["Suppliers", Store], ["Customers", UsersRound], ["Khata / Credit", WalletCards], ["Payments", CreditCard], ["Delivery", Truck], ["Offers", Percent], ["Reports", FileText], ["Business insights", LineChart], ["Loyalty & customer credit", Award], ["Transactions", ReceiptText], ["Products", Boxes], ["Brand Discovery", Store], ["Team & access", UsersRound], ["Settings", Bell],
+  ["Dashboard", LayoutDashboard], ["POS / Billing", ReceiptText], ["Orders", ClipboardList], ["Inventory", PackagePlus], ["Purchasing", ShoppingCart], ["Suppliers", Store], ["Customers", UsersRound], ["Khata / Credit", WalletCards], ["Payments", CreditCard], ["Delivery", Truck], ["Offers", Percent], ["Reports", FileText], ["Business insights", LineChart], ["Loyalty & customer credit", Award], ["Group Buying", UsersRound], ["Transactions", ReceiptText], ["Products", Boxes], ["Brand Discovery", Store], ["Team & access", UsersRound], ["Settings", Bell],
 ] as const;
 
 type InventoryRow = typeof demoProducts[number] & { current: number; reorder: number; purchase: number; supplier: string; sku: string; expiry?: string };
@@ -63,6 +64,11 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
 }
 
 function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManageTeam, initialView }: { membership?: LokliStoreMembership; organizationAdmin: boolean; email: string; onManageTeam: () => void; initialView?: string }) {
+  if (initialView === "Group Buying" && membership) {
+    const canManageGrowth = organizationAdmin || ["owner","admin","manager"].includes(membership.role);
+    return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-6xl"><header className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{membership.store?.[0]?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><SupabaseRetailerGrowth storeId={membership.store_id} storeName={membership.store?.[0]?.name ?? "Your store"} canManage={canManageGrowth} /></div></div>;
+  }
+
   const role = organizationAdmin ? "Organization owner / admin" : membership?.role === "stock_manager" ? "Stock manager" : membership?.role === "cashier" ? "Cashier" : membership?.role === "viewer" ? "Viewer" : membership?.role === "manager" ? "Store manager" : "Store owner / admin";
   const permissions: Record<string, string[]> = {
     owner: ["Dashboard", "POS / Billing", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Team & access", "Settings"],
