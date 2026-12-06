@@ -329,7 +329,7 @@ begin
     and sm.status='active' and om.status='active'
   for update of sm;
   select si.role into v_target_role from public.store_invitations si where si.id=p_invitation_id;
-  if v_actor_role not in ('owner','admin','manager') then
+  if v_actor_role is null or v_actor_role not in ('owner','admin','manager') then
     raise exception 'You cannot revoke invitations for this store' using errcode='42501';
   end if;
   if v_actor_role='manager' and v_target_role in ('owner','admin','manager') then
