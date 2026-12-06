@@ -14,6 +14,7 @@ import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
 import OrderStatus from "./pages/OrderStatus";
 import CustomerOrders from "./components/SupabaseCustomerOrders";
+import CustomerGroupBuying from "./pages/CustomerGroupBuying";
 import ProductDetail from "./pages/ProductDetail";
 import RetailerHub from "./pages/RetailerHub";
 import RetailerOnboarding from "./pages/RetailerOnboarding";
@@ -36,7 +37,7 @@ function Router() {
     <Route path="/retailer/products" component={() => <RetailerHub params={{}} initialView="Products" />} />
     <Route path="/retailer/brands" component={() => <RetailerHub params={{}} initialView="Brand Discovery" />} />
     <Route path="/retailer/purchasing" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
-    <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
+    <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Group Buying" />} />
     <Route path="/retailer/suppliers" component={() => <RetailerHub params={{}} initialView="Suppliers" />} />
     <Route path="/retailer/ledger" component={() => <RetailerHub params={{}} initialView="Khata / Credit" />} />
     <Route path="/retailer/customers" component={() => <RetailerHub params={{}} initialView="Customers" />} />
@@ -49,6 +50,7 @@ function Router() {
     <Route path="/retailer" component={RetailerHub} />
     <Route path="/customer/settings" component={CustomerSettings} />
     <Route path="/customer/loyalty" component={CustomerLoyalty} />
+    <Route path="/customer/group-buying" component={CustomerGroupBuying} />
     <Route path="/customer/orders" component={CustomerOrders} />
     <Route path="/customer" component={CustomerHome} />
     <Route path="/admin" component={AdminHub} />
