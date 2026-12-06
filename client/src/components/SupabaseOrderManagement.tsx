@@ -47,8 +47,7 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
       const [itemResult, eventResult] = await Promise.all([
         supabase.from("store_order_items").select("id,store_order_id,product_title_snapshot,sku_code_snapshot,quantity_unit_snapshot,quantity,unit_price_paise,line_total_paise,accepted_quantity,unavailable_quantity,reserved_quantity,fulfilment_status")
           .eq("store_id", storeId).in("store_order_id", ids).order("created_at"),
-        supabase.from("store_order_events").select("id,store_order_id,event_type,previous_status,new_status,note,created_at")
-          .eq("store_id", storeId).in("store_order_id", ids).order("created_at", { ascending: false }),
+        supabase.rpc("get_lokli_order_timeline", { p_store_order_ids: ids }),
       ]);
       if (itemResult.error) throw itemResult.error;
       if (eventResult.error) throw eventResult.error;
