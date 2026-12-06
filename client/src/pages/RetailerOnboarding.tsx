@@ -26,6 +26,14 @@ export default function RetailerOnboarding() {
   const [additionalLocality, setAdditionalLocality] = useState("");
   const [additionalAddress, setAdditionalAddress] = useState("");
   const [additionalStoreCreated, setAdditionalStoreCreated] = useState(false);
+  const [teamMembers, setTeamMembers] = useState<Array<{ membership_id: string; user_id: string; email: string | null; full_name: string | null; role: string; status: string; created_at: string }>>([]);
+  const [teamInvitations, setTeamInvitations] = useState<Array<{ invitation_id: string; email: string; role: string; status: string; expires_at: string; created_at: string }>>([]);
+  const [teamRoleDrafts, setTeamRoleDrafts] = useState<Record<string, string>>({});
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("staff");
+  const [teamBusy, setTeamBusy] = useState(false);
+  const [teamLoading, setTeamLoading] = useState(false);
+  const [teamMessage, setTeamMessage] = useState("");
 
   useEffect(() => {
     if (!loading && !user) setLocation("/auth?next=/retailer/onboarding");
@@ -34,6 +42,144 @@ export default function RetailerOnboarding() {
   const existingRetailer = useMemo(() => authorization?.organizationMemberships.find(
     membership => membership.status === "active" && membership.organization?.some(org => org.organization_type === "retailer"),
   ), [authorization]);
+
+  async function refreshTeamManagement(organizationId: string) {
+    setTeamLoading(true);
+    try {
+      const [membersResult, invitationsResult] = await Promise.all([
+        getSupabaseClient().rpc("list_lokli_organization_members", { p_organization_id: organizationId }),
+        getSupabaseClient().rpc("list_lokli_organization_invitations", { p_organization_id: organizationId }),
+      ]);
+      if (membersResult.error) throw membersResult.error;
+      if (invitationsResult.error) throw invitationsResult.error;
+      const members = (membersResult.data ?? []) as typeof teamMembers;
+      setTeamMembers(members);
+      setTeamRoleDrafts(Object.fromEntries(members.map(member => [member.membership_id, member.role])));
+      setTeamInvitations((invitationsResult.data ?? []) as typeof teamInvitations);
+    } catch (error) {
+      setTeamMessage(error instanceof Error ? error.message : "Team details could not be loaded.");
+    } finally {
+      setTeamLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!existingRetailer || !["owner", "admin"].includes(existingRetailer.role)) return;
+    void refreshTeamManagement(existingRetailer.organization_id);
+  }, [existingRetailer?.organization_id, existingRetailer?.role]);
+
+  async function handleInviteMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!existingRetailer) return;
+    setTeamBusy(true);
+    setTeamMessage("");
+    try {
+      const { data: invitationId, error } = await getSupabaseClient().rpc("create_lokli_organization_email_invitation", {
+        p_organization_id: existingRetailer.organization_id,
+        p_email: inviteEmail.trim().toLowerCase(),
+        p_role: inviteRole,
+      });
+      if (error) throw error;
+      const { error: emailError } = await getSupabaseClient().auth.signInWithOtp({
+        email: inviteEmail.trim().toLowerCase(),
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: `${window.location.origin}/auth?next=/retailer/onboarding`,
+        },
+      });
+      setInviteEmail("");
+      await refreshTeamManagement(existingRetailer.organization_id);
+      setTeamMessage(emailError
+        ? `Invitation saved (${String(invitationId).slice(0, 8)}…). The sign-in email could not be sent: ${emailError.message}. Ask the teammate to sign up with the invited email address.`
+        : "Invitation saved and a secure sign-in link has been sent. The teammate must open it using the invited email address.");
+    } catch (error) {
+      setTeamMessage(error instanceof Error ? error.message : "The invitation could not be created.");
+    } finally {
+      setTeamBusy(false);
+    }
+  }
+
+  async function handleMemberUpdate(membershipId: string, newRole: string) {
+    if (!existingRetailer) return;
+    setTeamBusy(true);
+    setTeamMessage("");
+    try {
+      const { error } = await getSupabaseClient().rpc("manage_lokli_organization_member", {
+        p_organization_id: existingRetailer.organization_id,
+        p_membership_id: membershipId,
+        p_new_role: newRole,
+        p_new_status: null,
+      });
+      if (error) throw error;
+      await refreshTeamManagement(existingRetailer.organization_id);
+      setTeamMessage("Team member role updated.");
+      await refreshAuthorization();
+    } catch (error) {
+      setTeamMessage(error instanceof Error ? error.message : "The role could not be updated.");
+    } finally {
+      setTeamBusy(false);
+    }
+  }
+
+  async function handleMemberStatus(membershipId: string, status: "active" | "suspended") {
+    if (!existingRetailer) return;
+    setTeamBusy(true);
+    setTeamMessage("");
+    try {
+      const { error } = await getSupabaseClient().rpc("manage_lokli_organization_member", {
+        p_organization_id: existingRetailer.organization_id,
+        p_membership_id: membershipId,
+        p_new_role: null,
+        p_new_status: status,
+      });
+      if (error) throw error;
+      await refreshTeamManagement(existingRetailer.organization_id);
+      setTeamMessage(status === "suspended" ? "Member suspended across the organisation's stores." : "Organisation membership reactivated. Store access remains suspended until separately restored.");
+      await refreshAuthorization();
+    } catch (error) {
+      setTeamMessage(error instanceof Error ? error.message : "Member status could not be changed.");
+    } finally {
+      setTeamBusy(false);
+    }
+  }
+
+  async function handleOwnershipTransfer(membershipId: string) {
+    if (!existingRetailer) return;
+    const target = teamMembers.find(member => member.membership_id === membershipId);
+    if (!target || !window.confirm(`Transfer organisation ownership to ${target.full_name || target.email || "this member"}? Your role will become admin.`)) return;
+    setTeamBusy(true);
+    setTeamMessage("");
+    try {
+      const { error } = await getSupabaseClient().rpc("transfer_lokli_organization_ownership", {
+        p_organization_id: existingRetailer.organization_id,
+        p_new_owner_membership_id: membershipId,
+      });
+      if (error) throw error;
+      await refreshAuthorization();
+      await refreshTeamManagement(existingRetailer.organization_id);
+      setTeamMessage("Ownership transferred. Your organisation role is now admin.");
+    } catch (error) {
+      setTeamMessage(error instanceof Error ? error.message : "Ownership could not be transferred.");
+    } finally {
+      setTeamBusy(false);
+    }
+  }
+
+  async function handleRevokeInvitation(invitationId: string) {
+    if (!existingRetailer) return;
+    setTeamBusy(true);
+    setTeamMessage("");
+    try {
+      const { error } = await getSupabaseClient().rpc("revoke_lokli_organization_invitation", { p_invitation_id: invitationId });
+      if (error) throw error;
+      await refreshTeamManagement(existingRetailer.organization_id);
+      setTeamMessage("Pending invitation revoked.");
+    } catch (error) {
+      setTeamMessage(error instanceof Error ? error.message : "Invitation could not be revoked.");
+    } finally {
+      setTeamBusy(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -135,6 +281,58 @@ export default function RetailerOnboarding() {
                   {errorMessage && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{errorMessage}</p>}
                   <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-full bg-[#203e31] px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 className="h-4 w-4 animate-spin" />}Add store to this organisation {!busy && <ArrowRight className="h-4 w-4" />}</button>
                 </form>
+                {["owner", "admin"].includes(existingRetailer.role) ? (
+                  <div className="mt-10 border-t border-[#e4e7dc] pt-7">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                      <div><h3 className="text-xl font-semibold">Organisation team</h3><p className="mt-1 text-xs text-[#788378]">Invite co-owners and staff, manage access, or transfer ownership.</p></div>
+                      {teamLoading ? <span className="text-xs text-[#788378]">Refreshing team…</span> : null}
+                    </div>
+                    <form onSubmit={handleInviteMember} className="mt-5 grid gap-3 sm:grid-cols-[1fr_150px_auto]">
+                      <input type="email" required maxLength={254} value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} className="w-full rounded-xl border border-[#d9dfd3] px-4 py-3 text-sm outline-none focus:border-[#67866e]" placeholder="Teammate email address" />
+                      <select value={inviteRole} onChange={e => setInviteRole(e.target.value)} className="rounded-xl border border-[#d9dfd3] px-3 py-3 text-sm">
+                        {existingRetailer.role === "owner" ? <><option value="owner">Co-owner</option><option value="admin">Admin</option></> : null}
+                        <option value="manager">Manager</option><option value="staff">Staff</option><option value="viewer">Viewer</option>
+                      </select>
+                      <button type="submit" disabled={teamBusy || !inviteEmail.trim()} className="rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{teamBusy ? "Please wait…" : "Invite teammate"}</button>
+                    </form>
+                    <p className="mt-2 text-xs leading-5 text-[#7a857b]">An email sign-in link is sent through Supabase Auth. The invitation is accepted only after the recipient verifies and opens the link using the same email address.</p>
+                    {teamMessage ? <p role="status" className="mt-4 rounded-xl bg-[#f4f5ed] p-3 text-sm leading-5 text-[#526258]">{teamMessage}</p> : null}
+                    <div className="mt-6 space-y-3">
+                      <h4 className="text-sm font-semibold">Members</h4>
+                      {teamMembers.map(member => (
+                        <div key={member.membership_id} className="rounded-2xl border border-[#e2e5dc] p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0"><p className="break-all text-sm font-semibold">{member.full_name || member.email || member.user_id}</p><p className="mt-1 break-all text-xs text-[#788378]">{member.email} · {member.status}</p></div>
+                            <span className="rounded-full bg-[#edf1e9] px-3 py-1 text-xs font-semibold capitalize">{member.role}</span>
+                          </div>
+                          {member.status === "active" && member.user_id !== user?.id ? (
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                              <select aria-label={`Role for ${member.email || member.user_id}`} value={teamRoleDrafts[member.membership_id] || member.role} onChange={e => setTeamRoleDrafts(current => ({ ...current, [member.membership_id]: e.target.value }))} className="rounded-lg border border-[#d9dfd3] px-3 py-2 text-xs">
+                                {existingRetailer.role === "owner" ? <><option value="owner">Owner</option><option value="admin">Admin</option></> : null}
+                                <option value="manager">Manager</option><option value="staff">Staff</option><option value="viewer">Viewer</option>
+                              </select>
+                              <button type="button" disabled={teamBusy || teamRoleDrafts[member.membership_id] === member.role} onClick={() => void handleMemberUpdate(member.membership_id, teamRoleDrafts[member.membership_id] || member.role)} className="rounded-lg border border-[#d9dfd3] px-3 py-2 text-xs font-semibold disabled:opacity-40">Save role</button>
+                              {existingRetailer.role === "owner" && member.role !== "owner" ? <button type="button" disabled={teamBusy} onClick={() => void handleOwnershipTransfer(member.membership_id)} className="rounded-lg border border-[#d9dfd3] px-3 py-2 text-xs font-semibold">Transfer ownership</button> : null}
+                              <button type="button" disabled={teamBusy} onClick={() => void handleMemberStatus(member.membership_id, "suspended")} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">Suspend</button>
+                            </div>
+                          ) : null}
+                          {member.status === "suspended" ? <button type="button" disabled={teamBusy} onClick={() => void handleMemberStatus(member.membership_id, "active")} className="mt-3 rounded-lg border border-[#d9dfd3] px-3 py-2 text-xs font-semibold">Reactivate organisation access</button> : null}
+                        </div>
+                      ))}
+                      {teamMembers.length === 0 && !teamLoading ? <p className="text-sm text-[#788378]">No team members found.</p> : null}
+                    </div>
+                    <div className="mt-7 space-y-3">
+                      <h4 className="text-sm font-semibold">Invitations</h4>
+                      {teamInvitations.filter(invite => invite.status === "pending").map(invite => (
+                        <div key={invite.invitation_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f7f7f1] px-4 py-3">
+                          <div className="min-w-0"><p className="break-all text-sm font-medium">{invite.email}</p><p className="text-xs text-[#788378] capitalize">{invite.role} · expires {new Date(invite.expires_at).toLocaleDateString()}</p></div>
+                          <button type="button" disabled={teamBusy} onClick={() => void handleRevokeInvitation(invite.invitation_id)} className="text-xs font-semibold text-red-700">Revoke</button>
+                        </div>
+                      ))}
+                      {teamInvitations.filter(invite => invite.status === "pending").length === 0 ? <p className="text-sm text-[#788378]">No pending invitations.</p> : null}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : (
               <>
