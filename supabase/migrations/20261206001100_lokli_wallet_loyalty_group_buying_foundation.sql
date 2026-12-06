@@ -74,10 +74,12 @@ alter table public.store_loyalty_programs enable row level security;
 alter table public.store_loyalty_accounts enable row level security;
 alter table public.store_loyalty_transactions enable row level security;
 revoke all on public.store_loyalty_programs, public.store_loyalty_accounts, public.store_loyalty_transactions from public, anon, authenticated;
-grant select, insert, update on public.store_loyalty_programs to authenticated;
+grant select, insert on public.store_loyalty_programs to authenticated;
+grant update(name, points_per_100_rupees, minimum_order_paise, is_active, updated_at) on public.store_loyalty_programs to authenticated;
 grant select on public.store_loyalty_accounts, public.store_loyalty_transactions to authenticated;
 create policy loyalty_program_active_read on public.store_loyalty_programs for select to authenticated using (is_active or private.has_store_permission(store_id,'offers.manage'));
-create policy loyalty_program_manage on public.store_loyalty_programs for all to authenticated using (private.has_store_permission(store_id,'offers.manage')) with check (private.has_store_permission(store_id,'offers.manage'));
+create policy loyalty_program_insert on public.store_loyalty_programs for insert to authenticated with check (private.has_store_permission(store_id,'offers.manage') and created_by = (select auth.uid()));
+create policy loyalty_program_update on public.store_loyalty_programs for update to authenticated using (private.has_store_permission(store_id,'offers.manage')) with check (private.has_store_permission(store_id,'offers.manage'));
 create policy loyalty_accounts_customer_read on public.store_loyalty_accounts for select to authenticated using ((select auth.uid()) = customer_id);
 create policy loyalty_transactions_customer_read on public.store_loyalty_transactions for select to authenticated using ((select auth.uid()) = customer_id);
 
@@ -151,10 +153,10 @@ create index group_buy_members_customer_idx on public.group_buy_members(customer
 alter table public.group_buy_campaigns enable row level security;
 alter table public.group_buy_members enable row level security;
 revoke all on public.group_buy_campaigns, public.group_buy_members from public, anon, authenticated;
-grant select, insert, update on public.group_buy_campaigns to authenticated;
+grant select, insert on public.group_buy_campaigns to authenticated;
 grant select on public.group_buy_members to authenticated;
 create policy group_buy_campaign_read on public.group_buy_campaigns for select to authenticated using (status in ('active','threshold_met') or private.has_store_permission(store_id,'offers.manage'));
-create policy group_buy_campaign_manage on public.group_buy_campaigns for all to authenticated using (private.has_store_permission(store_id,'offers.manage')) with check (private.has_store_permission(store_id,'offers.manage') and created_by = (select auth.uid()));
+create policy group_buy_campaign_insert on public.group_buy_campaigns for insert to authenticated with check (private.has_store_permission(store_id,'offers.manage') and created_by = (select auth.uid()));
 create policy group_buy_member_read_own on public.group_buy_members for select to authenticated using ((select auth.uid()) = customer_id);
 create or replace function private.join_lokli_group_buy(p_campaign_id uuid, p_quantity integer default 1)
 returns jsonb language plpgsql security definer set search_path = ''
