@@ -13,6 +13,7 @@ import CustomerLoyalty from "./pages/CustomerLoyalty";
 import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
 import OrderStatus from "./pages/OrderStatus";
+import CustomerOrders from "./components/SupabaseCustomerOrders";
 import ProductDetail from "./pages/ProductDetail";
 import RetailerHub from "./pages/RetailerHub";
 import RetailerOnboarding from "./pages/RetailerOnboarding";
@@ -48,6 +49,7 @@ function Router() {
     <Route path="/retailer" component={RetailerHub} />
     <Route path="/customer/settings" component={CustomerSettings} />
     <Route path="/customer/loyalty" component={CustomerLoyalty} />
+    <Route path="/customer/orders" component={CustomerOrders} />
     <Route path="/customer" component={CustomerHome} />
     <Route path="/admin" component={AdminHub} />
     <Route path="/admin/controls" component={AdminControls} />
