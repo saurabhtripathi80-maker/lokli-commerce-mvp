@@ -28,8 +28,7 @@ create unique index if not exists user_notifications_event_once
 
 alter table public.user_notifications enable row level security;
 revoke all on table public.user_notifications from public, anon, authenticated;
-grant select (id, recipient_user_id, notification_type, store_id, store_order_id, title, body, target_path, created_at, read_at)
-  on table public.user_notifications to authenticated;
+grant select on table public.user_notifications to authenticated;
 grant update (read_at) on table public.user_notifications to authenticated;
 
 drop policy if exists user_notifications_read_own on public.user_notifications;
