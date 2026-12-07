@@ -31,6 +31,9 @@ export default function CustomerCheckout() {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [selectedAddress, setSelectedAddress] = useState("");
   const [note, setNote] = useState("");
+  const [showAddressForm, setShowAddressForm] = useState(false);
+  const [addressSaving, setAddressSaving] = useState(false);
+  const [newAddress, setNewAddress] = useState({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -70,6 +73,18 @@ export default function CustomerCheckout() {
   const subtotal = useMemo(() => lines.reduce((sum, line) =>
     sum + Math.round(Number(line.store_product_offers.selling_price_paise) * Number(line.quantity)), 0), [lines]);
   const storeCount = useMemo(() => new Set(lines.map(line => line.store_id)).size, [lines]);
+
+  const saveAddress = async () => {
+    if (!user || addressSaving) return;
+    if (!newAddress.recipient_name.trim() || !/^[6-9]\\d{9}$/.test(newAddress.phone.trim()) || !newAddress.address_line1.trim() || !newAddress.locality.trim() || !newAddress.city.trim() || !newAddress.state.trim() || !/^\\d{6}$/.test(newAddress.postal_code.trim())) {
+      setError("Please enter recipient name, valid 10-digit Indian mobile, full address and 6-digit PIN code."); return;
+    }
+    setAddressSaving(true); setError("");
+    const { data, error: saveError } = await getSupabaseClient().from("customer_addresses").insert({ user_id: user.id, ...newAddress, label: newAddress.label.trim() || "Home", address_line2: newAddress.address_line2.trim() || null, landmark: newAddress.landmark.trim() || null, delivery_instructions: newAddress.delivery_instructions.trim() || null, is_default: addresses.length === 0 }).select("id,label,recipient_name,phone,address_line1,address_line2,landmark,locality,city,state,postal_code,delivery_instructions,is_default").single();
+    if (saveError) setError(saveError.message);
+    else if (data) { setAddresses(current => [...current, data as Address]); setSelectedAddress(data.id); setShowAddressForm(false); setNewAddress({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" }); }
+    setAddressSaving(false);
+  };
 
   const placeOrder = async () => {
     if (!user || !selectedAddress || !lines.length || submitting) return;
@@ -116,11 +131,13 @@ export default function CustomerCheckout() {
       </section>
       <section className="rounded-2xl border border-[#e2dccd] bg-white p-4">
         <h2 className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4" /> Delivery address</h2>
-        {!addresses.length ? <div className="mt-3 text-sm text-[#718176]">No saved delivery address. Add one in <Link href="/customer/settings" className="font-semibold text-[#315e45]">Customer settings</Link> before checkout.</div> :
+        {!addresses.length ? <div className="mt-3 text-sm text-[#718176]">No saved delivery address. Add one below to continue.</div> :
           <div className="mt-3 grid gap-2">{addresses.map(address => <label key={address.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${selectedAddress === address.id ? "border-[#7fa384] bg-[#f1f7ee]" : "border-[#e5e9e1]"}`}>
             <input type="radio" name="delivery-address" checked={selectedAddress === address.id} onChange={() => setSelectedAddress(address.id)} />
             <span className="text-sm"><strong>{address.label} · {address.recipient_name}</strong><span className="mt-1 block text-xs text-[#718176]">{address.address_line1}{address.address_line2 ? ", " + address.address_line2 : ""}, {address.locality}, {address.city}, {address.state} – {address.postal_code}<br />{address.phone}</span></span>
           </label>)}</div>}
+        <button type="button" onClick={() => setShowAddressForm(value => !value)} className="mt-3 rounded-lg border border-[#9eb7a0] px-3 py-2 text-xs font-semibold text-[#315e45]">{showAddressForm ? "Close address form" : "+ Add delivery address"}</button>
+        {showAddressForm ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{(["label","recipient_name","phone","address_line1","address_line2","landmark","locality","city","state","postal_code","delivery_instructions"] as const).map(field => <input key={field} aria-label={field.replaceAll("_"," ")} value={newAddress[field]} onChange={event => setNewAddress(current => ({ ...current, [field]: event.target.value }))} placeholder={({label:"Label (Home/Work)",recipient_name:"Recipient name",phone:"10-digit mobile number",address_line1:"House / street / building",address_line2:"Area details (optional)",landmark:"Landmark (optional)",locality:"Locality / area",city:"City",state:"State",postal_code:"6-digit PIN code",delivery_instructions:"Delivery instructions (optional)"} as Record<string,string>)[field]} className="rounded-xl border border-[#d7e1d5] px-3 py-2.5 text-sm" />)}<button type="button" onClick={() => void saveAddress()} disabled={addressSaving} className="rounded-xl bg-[#1e4938] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{addressSaving ? "Saving…" : "Save address"}</button></div> : null}
       </section>
       <section className="rounded-2xl border border-[#e2dccd] bg-white p-4">
         <h2 className="flex items-center gap-2 font-semibold"><Truck className="h-4 w-4" /> Delivery instructions (optional)</h2>
