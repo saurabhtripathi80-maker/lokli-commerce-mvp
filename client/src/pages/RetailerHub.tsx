@@ -118,7 +118,7 @@ function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManag
           <div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{store?.name ?? "Your store"}</h1></div>
           <button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button>
         </header>
-        <SupabasePosWorkspace storeId={membership.store_id} storeName={store?.name ?? "Your store"} />
+        <SupabasePosWorkspace storeId={membership.store_id} storeName={store?.name ?? "Your store"} canCreateCredit={organizationAdmin || ["owner", "admin", "manager"].includes(membership.role)} />
       </div>
     </div>;
   }
