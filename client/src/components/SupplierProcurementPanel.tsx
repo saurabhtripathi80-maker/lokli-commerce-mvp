@@ -38,9 +38,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
   const [dispatchQty,setDispatchQty]=useState<Record<string,string>>({});
   const [receiveQty,setReceiveQty]=useState<Record<string,string>>({});
   const [acceptedQty,setAcceptedQty]=useState<Record<string,string>>({});
-  const [batchNumber,setBatchNumber]=useState<Record<string,string>>({});
-  const [manufacturedOn,setManufacturedOn]=useState<Record<string,string>>({});
-  const [expiresOn,setExpiresOn]=useState<Record<string,string>>({});
+  const [lotDrafts,setLotDrafts]=useState<Record<string,LotDraft[]>>({});
   const [busy,setBusy]=useState<string|null>(null);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
