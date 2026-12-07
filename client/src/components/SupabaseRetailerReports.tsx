@@ -79,8 +79,7 @@ export function SupabaseRetailerReports({storeId,storeName}:{storeId:string;stor
  const exportCsv=()=>{
   if(!rows.length){toast.info("No records are available for this report and period.");return;}
   const headers=cols;
-  const csv=[headers.join(","),...rows.map(row=>headers.map(key=>{const v=row[key];const out=key.endsWith("_paise")?(Number(v||0)/100).toFixed(2):v??"";return '"'+String(out).replaceAll('"','""')+'"';}).join(","))].join("\r
-");
+  const csv=[headers.join(","),...rows.map(row=>headers.map(key=>{const v=row[key];const out=key.endsWith("_paise")?(Number(v||0)/100).toFixed(2):v??"";return '"'+String(out).replaceAll('"','""')+'"';}).join(","))].join("\r\n");
   const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
   const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="lokli-"+selected+"-"+from+"-to-"+to+".csv";link.click();URL.revokeObjectURL(url);
   toast.success(labels[selected]+" CSV downloaded.");
@@ -109,8 +108,7 @@ export function SupabaseRetailerReports({storeId,storeName}:{storeId:string;stor
 
  function exportCsvFor(id:string,data:Row[]){
   const keys=columns[id]||Object.keys(data[0]||{});if(!data.length)return;
-  const csv=[keys.join(","),...data.map(row=>keys.map(key=>{const v=row[key];const value=key.endsWith("_paise")?(Number(v||0)/100).toFixed(2):v??"";return '"'+String(value).replaceAll('"','""')+'"';}).join(","))].join("\r
-");
+  const csv=[keys.join(","),...data.map(row=>keys.map(key=>{const v=row[key];const value=key.endsWith("_paise")?(Number(v||0)/100).toFixed(2):v??"";return '"'+String(value).replaceAll('"','""')+'"';}).join(","))].join("\r\n");
   const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="lokli-"+id+"-"+from+"-to-"+to+".csv";link.click();URL.revokeObjectURL(url);toast.success((labels[id]||"Report")+" CSV downloaded.");
  }
 }
