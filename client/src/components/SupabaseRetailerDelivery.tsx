@@ -39,7 +39,7 @@ export function SupabaseRetailerDelivery({storeId,storeName,canManage}:{storeId:
     } catch(e) {const message=e instanceof Error?e.message:"Could not load delivery queue.";setError(message);toast.error(message);}
     finally {setLoading(false);}
   },[storeId,canManage]);
-  useEffect(()=>{void load();},[load]);
+  useEffect(()=>{\n    void load();\n    const supabase=getSupabaseClient();\n    const channel=supabase.channel("retailer-delivery-"+storeId).on("postgres_changes",{event:"*",schema:"public",table:"store_orders",filter:"store_id=eq."+storeId},()=>{void load();}).subscribe();\n    return ()=>{void supabase.removeChannel(channel);};\n  },[load,storeId]);
   const selected=useMemo(()=>orders.find(x=>x.store_order_id===selectedId)??null,[orders,selectedId]);
   useEffect(()=>{setAssignee(selected?.delivery_assignee_user_id??"");setNote("");setConfirmation("");},[selectedId,selected?.delivery_assignee_user_id]);
 
