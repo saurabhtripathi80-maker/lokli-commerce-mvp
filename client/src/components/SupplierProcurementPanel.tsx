@@ -3,6 +3,7 @@ import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {CheckCircle2,ClipboardList,PackageCheck,Truck} from "lucide-react";
 import {SupplierInvoiceReconciliation} from "@/components/SupplierInvoiceReconciliation";
+import {SupplierInvoicePayments} from "@/components/SupplierInvoicePayments";
 
 type Org={id:string;name:string};
 type PO={id:string;po_number:string;booking_id:string;campaign_id:string;supplier_organization_id:string;buyer_organization_id:string;status:string;supplier_name_snapshot:string;supplier_legal_name_snapshot:string|null;supplier_gstin_snapshot:string|null;buyer_name_snapshot:string;buyer_legal_name_snapshot:string|null;buyer_gstin_snapshot:string|null;subtotal_paise:number;gst_note:string;created_at:string;delivery_store_id:string|null;delivery_store_name_snapshot:string|null;delivery_address_snapshot:string|null;delivery_locality_snapshot:string|null;delivery_city_snapshot:string|null;delivery_state_snapshot:string|null;delivery_postal_code_snapshot:string|null};
@@ -151,5 +152,6 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
       </article>;
     })}</div>}
   <SupplierInvoiceReconciliation mode={mode} orgs={orgs}/>
+    <SupplierInvoicePayments mode={mode} orgs={orgs}/>
   </section>;
 }
