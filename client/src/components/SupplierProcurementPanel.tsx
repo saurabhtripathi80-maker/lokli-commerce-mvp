@@ -12,7 +12,7 @@ type Dispatch={id:string;purchase_order_id:string;dispatch_number:string;supplie
 type DispatchLine={id:string;dispatch_id:string;purchase_order_item_id:string;quantity_dispatched:number};
 type Receipt={id:string;purchase_order_id:string;dispatch_id:string;store_id:string;grn_number:string;received_at:string};
 type ReceiptLine={id:string;goods_receipt_id:string;dispatch_item_id:string;purchase_order_item_id:string;quantity_received:number;quantity_accepted:number;quantity_damaged:number};
-type Store={id:string;organization_id:string;name:string;locality:string|null;city:string|null;address_line1?:string|null;state?:string|null;postal_code?:string|null};
+type Store={id:string;organization_id:string;name:string;locality:string|null;city:string|null;address_line1?:string|null;state?:string|null;postal_code?:string|null};\ntype LotDraft={id:string;quantity:string;batch_number:string;manufactured_on:string;expires_on:string};
 
 const inr=(paise:number)=>"₹"+(Number(paise||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const qty=(value:number)=>Number(value||0).toLocaleString("en-IN",{maximumFractionDigits:3});
@@ -105,14 +105,16 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
   const receive=async(po:PO,d:Dispatch)=>{
     const receivingStoreId=po.delivery_store_id||"";
     if(!receivingStoreId){setError("Select and save a delivery store on this purchase order first.");return;}
-    const payload=dispatchLines.filter(x=>x.dispatch_id===d.id).map(x=>({
-      dispatch_item_id:x.id,quantity_received:Number(receiveQty[x.id]||0),
-      quantity_accepted:Number(acceptedQty[x.id]===undefined?receiveQty[x.id]||0:acceptedQty[x.id]),
-      batch_number:(batchNumber[x.id]??"").trim(),manufactured_on:manufacturedOn[x.id]||null,expires_on:expiresOn[x.id]||null
-    })).filter(x=>x.quantity_received>0);
+    const payload=dispatchLines.filter(x=>x.dispatch_id===d.id).map(x=>{
+      const accepted=Number(acceptedQty[x.id]===undefined?receiveQty[x.id]||0:acceptedQty[x.id]);
+      const lots=(lotDrafts[x.id]??[{id:"default",quantity:String(accepted||""),batch_number:"",manufactured_on:"",expires_on:""}])
+        .map(l=>({quantity:Number(l.quantity||0),batch_number:l.batch_number.trim(),manufactured_on:l.manufactured_on||null,expires_on:l.expires_on||null}));
+      return {dispatch_item_id:x.id,quantity_received:Number(receiveQty[x.id]||0),quantity_accepted:accepted,lots:accepted>0?lots:[]};
+    }).filter(x=>x.quantity_received>0);
     if(!payload.length){setError("Enter received quantity for at least one dispatched product.");return;}
-    if(payload.some(x=>x.quantity_accepted>0&&!x.batch_number)){setError("Enter the supplier batch number for every accepted product line.");return;}
-    if(payload.some(x=>x.manufactured_on&&x.expires_on&&x.expires_on<x.manufactured_on)){setError("Expiry date cannot be earlier than manufacturing date.");return;}
+    if(payload.some(x=>x.quantity_accepted>0&&(!x.lots.length||x.lots.some(l=>!l.batch_number||l.quantity<=0)))){setError("Each accepted lot needs a batch number and a positive quantity.");return;}
+    if(payload.some(x=>x.quantity_accepted>0&&Math.abs(x.lots.reduce((n,l)=>n+l.quantity,0)-x.quantity_accepted)>0.000001)){setError("The total quantity across lots must exactly match the accepted quantity for each product.");return;}
+    if(payload.some(x=>x.lots.some(l=>l.manufactured_on&&l.expires_on&&l.expires_on<l.manufactured_on))){setError("Expiry date cannot be earlier than manufacturing date.");return;}
     setBusy(d.id);setError("");setNotice("");
     const {error:e}=await getSupabaseClient().rpc("receive_lokli_purchase_order",{
       p_purchase_order_id:po.id,p_store_id:receivingStoreId,p_idempotency_key:crypto.randomUUID(),p_items:payload,p_note:null
@@ -124,6 +126,19 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
   const dispatchedFor=(lineId:string)=>dispatchLines.filter(x=>x.purchase_order_item_id===lineId).reduce((n,x)=>n+Number(x.quantity_dispatched),0);
   const receivedFor=(dispatchLineId:string)=>receiptLines.filter(x=>x.dispatch_item_id===dispatchLineId).reduce((n,x)=>n+Number(x.quantity_received),0);
   const acceptedFor=(dispatchLineId:string)=>receiptLines.filter(x=>x.dispatch_item_id===dispatchLineId).reduce((n,x)=>n+Number(x.quantity_accepted),0);
+  const lotsFor=(dispatchLineId:string,accepted:string):LotDraft[]=>lotDrafts[dispatchLineId]??[{id:"default",quantity:accepted,batch_number:"",manufactured_on:"",expires_on:""}];
+  const updateLot=(dispatchLineId:string,lotId:string,patch:Partial<LotDraft>)=>{
+    const current=lotsFor(dispatchLineId,acceptedQty[dispatchLineId]??receiveQty[dispatchLineId]??"");
+    setLotDrafts(v=>({...v,[dispatchLineId]:current.map(l=>l.id===lotId?{...l,...patch}:l)}));
+  };
+  const addLot=(dispatchLineId:string)=>{
+    const current=lotsFor(dispatchLineId,acceptedQty[dispatchLineId]??receiveQty[dispatchLineId]??"");
+    setLotDrafts(v=>({...v,[dispatchLineId]:[...current,{id:crypto.randomUUID(),quantity:"",batch_number:"",manufactured_on:"",expires_on:""}]}));
+  };
+  const removeLot=(dispatchLineId:string,lotId:string)=>{
+    const current=lotsFor(dispatchLineId,acceptedQty[dispatchLineId]??receiveQty[dispatchLineId]??"");
+    setLotDrafts(v=>({...v,[dispatchLineId]:current.filter(l=>l.id!==lotId)}));
+  };
 
   if(!user||!orgs.length)return null;
   return <section className="mt-8">
@@ -150,7 +165,9 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
             {mode==="retailer"?<div className="mt-3 space-y-2">{dlines.map(dl=>{
               const line=poLines.find(x=>x.id===dl.purchase_order_item_id);
               const remaining=Math.max(0,Number(dl.quantity_dispatched)-receivedFor(dl.id));
-              return <div key={dl.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf0e9] pt-2"><div className="min-w-0"><p className="text-xs font-semibold">{line?.product_name_snapshot||"Product"}</p><p className="text-[10px] text-[#68756b]">Dispatched {qty(Number(dl.quantity_dispatched))} · Received {qty(receivedFor(dl.id))} · Accepted {qty(acceptedFor(dl.id))} · Balance {qty(remaining)}</p></div>{remaining>0?<div className="grid w-full gap-2 sm:grid-cols-2 lg:grid-cols-5"><label className="text-[10px] font-semibold">Received<input type="number" min="0" max={remaining} step="0.001" value={receiveQty[dl.id]??""} onChange={e=>{setReceiveQty(v=>({...v,[dl.id]:e.target.value}));setAcceptedQty(v=>({...v,[dl.id]:e.target.value}));}} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold">Accepted<input type="number" min="0" max={Number(receiveQty[dl.id]||0)} step="0.001" value={acceptedQty[dl.id]??""} onChange={e=>setAcceptedQty(v=>({...v,[dl.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold">Supplier batch no.<input maxLength={80} value={batchNumber[dl.id]??""} onChange={e=>setBatchNumber(v=>({...v,[dl.id]:e.target.value}))} placeholder="Batch / lot no." className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold">Mfg. date (optional)<input type="date" value={manufacturedOn[dl.id]??""} onChange={e=>setManufacturedOn(v=>({...v,[dl.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold">Expiry / best before<input type="date" value={expiresOn[dl.id]??""} onChange={e=>setExpiresOn(v=>({...v,[dl.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label></div>:<span className="text-[10px] text-[#315e45]">Fully received</span>}</div>;
+              const acceptedValue=acceptedQty[dl.id]??receiveQty[dl.id]??"";
+              const lots=lotsFor(dl.id,acceptedValue);
+              return <div key={dl.id} className="border-t border-[#edf0e9] pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p className="text-xs font-semibold">{line?.product_name_snapshot||"Product"}</p><p className="text-[10px] text-[#68756b]">Dispatched {qty(Number(dl.quantity_dispatched))} · Received {qty(receivedFor(dl.id))} · Accepted {qty(acceptedFor(dl.id))} · Balance {qty(remaining)}</p></div>{remaining<=0?<span className="text-[10px] text-[#315e45]">Fully received</span>:null}</div>{remaining>0?<><div className="mt-2 grid w-full gap-2 sm:grid-cols-2"><label className="text-[10px] font-semibold">Received<input type="number" min="0" max={remaining} step="0.001" value={receiveQty[dl.id]??""} onChange={e=>{setReceiveQty(v=>({...v,[dl.id]:e.target.value}));setAcceptedQty(v=>({...v,[dl.id]:e.target.value}));setLotDrafts(v=>({...v,[dl.id]:[{id:"default",quantity:e.target.value,batch_number:"",manufactured_on:"",expires_on:""}]}));}} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold">Accepted<input type="number" min="0" max={Number(receiveQty[dl.id]||0)} step="0.001" value={acceptedQty[dl.id]??""} onChange={e=>{setAcceptedQty(v=>({...v,[dl.id]:e.target.value}));setLotDrafts(v=>{const current=v[dl.id]??[{id:"default",quantity:e.target.value,batch_number:"",manufactured_on:"",expires_on:""}];return {...v,[dl.id]:current.length===1&&current[0].id==="default"?[{...current[0],quantity:e.target.value}]:current};});}} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label></div><div className="mt-3 rounded-lg bg-[#f7f8f4] p-3"><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold">Accepted stock — batch / lot split</p><button type="button" onClick={()=>addLot(dl.id)} className="rounded-full border border-[#cbd8c8] bg-white px-3 py-1.5 text-[10px] font-semibold">+ Add another lot</button></div>{lots.map((lot,index)=><div key={lot.id} className="mb-2 rounded-lg border border-[#dbe0d7] bg-white p-2"><div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-semibold">Lot {index+1}</span>{lots.length>1?<button type="button" onClick={()=>removeLot(dl.id,lot.id)} className="text-[10px] font-semibold text-[#9a4934]">Remove</button>:null}</div><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"><label className="text-[10px] font-semibold">Lot quantity<input type="number" min="0" step="0.001" value={lot.quantity} onChange={e=>updateLot(dl.id,lot.id,{quantity:e.target.value})} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold">Supplier batch no.<input maxLength={80} value={lot.batch_number} onChange={e=>updateLot(dl.id,lot.id,{batch_number:e.target.value})} placeholder="Batch / lot no." className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold">Mfg. date (optional)<input type="date" value={lot.manufactured_on} onChange={e=>updateLot(dl.id,lot.id,{manufactured_on:e.target.value})} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold">Expiry / best before<input type="date" value={lot.expires_on} onChange={e=>updateLot(dl.id,lot.id,{expires_on:e.target.value})} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label></div></div>)}<p className="text-[10px] text-[#68756b]">Lot quantities ka total accepted quantity ke barabar hona chahiye. Damaged quantity inventory mein add nahi hogi.</p></div></>:null}</div>;
             })}<button disabled={busy===d.id||!po.delivery_store_id} onClick={()=>void receive(po,d)} className="mt-3 rounded-full px-4 py-2.5 text-xs font-bold ink-button disabled:opacity-50">{busy===d.id?"Saving…":"Create Goods Receipt (GRN)"}</button></div>:null}
             {receipts.filter(r=>r.dispatch_id===d.id).map(r=><p key={r.id} className="mt-2 text-[10px] text-[#55725b]"><PackageCheck className="mr-1 inline h-3.5 w-3.5"/>{r.grn_number} · {dateIN(r.received_at)}</p>)}
           </div>;
