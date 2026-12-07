@@ -8,7 +8,7 @@ type Sale = { id:string; sale_number:string; source_order_number:string|null; gr
 type Refund = { id:string; payment_id:string; sale_id:string; amount_paise:number; refund_method:string; reference_note:string|null; reason:string; created_at:string };
 const money=(v:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(Number(v||0)/100);
 const when=(v:string)=>new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(v));
-const modes=["cash","upi","card","bank_transfer","cheque","other"];
+const modes=["cash","upi","card","bank_transfer","cheque","wallet","other"];
 
 export function SupabasePaymentRefunds({storeId}:{storeId:string}){
  const [payments,setPayments]=useState<Payment[]>([]);
@@ -35,10 +35,10 @@ export function SupabasePaymentRefunds({storeId}:{storeId:string}){
    const sr=ids.length?await db.from("pos_sales").select("id,sale_number,source_order_number,grand_total_paise").eq("store_id",storeId).in("id",ids):{data:[],error:null};
    if(sr.error)throw sr.error;
    setPayments(ps);setRefunds(rs);setSales((sr.data||[]) as Sale[]);
-   if(!selectedId||!ps.some(x=>x.id===selectedId))setSelectedId(ps[0]?.id||"");
+   setSelectedId(current=>current&&ps.some(x=>x.id===current)?current:ps[0]?.id||"");
   }catch(e){toast.error(e instanceof Error?e.message:"Refund register could not be loaded.");}
   finally{setLoading(false);}
- },[storeId,selectedId]);
+ },[storeId]);
  useEffect(()=>{void load();},[load]);
  const salesById=useMemo(()=>new Map(sales.map(s=>[s.id,s])),[sales]);
  const refundedByPayment=useMemo(()=>refunds.reduce<Record<string,number>>((a,r)=>({...a,[r.payment_id]:(a[r.payment_id]||0)+Number(r.amount_paise)}),{}),[refunds]);
