@@ -122,7 +122,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
     <div className="mb-4 flex items-center gap-2"><ClipboardList className="h-5 w-5 text-[#55725b]"/><div><h2 className="font-semibold">{mode==="supplier"?"Purchase Orders & Dispatch":"Purchase Orders & Goods Receipt"}</h2><p className="text-xs text-[#68756b]">{mode==="supplier"?"Confirm mart orders and record supplier dispatch details.":"Receive supplier deliveries into the selected mart inventory."}</p></div></div>
     {error?<p role="alert" className="mb-3 rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{error}</p>:null}
     {notice?<p role="status" className="mb-3 rounded-xl bg-[#edf7ec] p-3 text-xs text-[#315e45]">{notice}</p>:null}
-    {mode==="retailer"?<div className="mb-4 rounded-xl border border-[#dbe0d7] bg-white p-4"><label className="block text-xs font-semibold text-[#52665a]">Receiving store<select value={storeId} onChange={e=>setStoreId(e.target.value)} className="mt-1 w-full max-w-md rounded-lg border border-[#d9ddd3] bg-white px-3 py-2.5 text-sm">{stores.map(s=><option key={s.id} value={s.id}>{s.name}{s.locality?", "+s.locality:""}{s.city?", "+s.city:""}</option>)}</select></label><p className="mt-2 text-[11px] text-[#68756b]">Accepted quantity will increase this store's inventory. Damaged quantity is recorded separately and is not added to stock.</p></div>:null}
+
     {pos.length===0?<div className="rounded-xl bg-white p-5 text-sm text-[#68756b]">No purchase orders generated yet. Supplier group-buy campaigns create individual POs after their closing time.</div>:<div className="space-y-4">{pos.map(po=>{
       const poLines=lines.filter(x=>x.purchase_order_id===po.id);
       const poDispatches=dispatches.filter(x=>x.purchase_order_id===po.id);
