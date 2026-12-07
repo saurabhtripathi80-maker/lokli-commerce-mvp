@@ -11,6 +11,13 @@ type TimelineEvent = { id: string; store_order_id: string; event_type: string; n
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(paise) / 100);
 const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const label = (value: string) => value.replaceAll("_", " ");
+const eventTitle = (event: TimelineEvent) => {
+  if (event.event_type === "delivery_assigned") return "Delivery team assigned";
+  if (event.event_type === "delivered") return "Order delivered";
+  if (event.event_type === "out_for_delivery") return "Order is on the way";
+  if (event.event_type === "ready_for_dispatch") return "Order ready for dispatch";
+  return label(event.new_status || event.event_type);
+};
 const stages = ["placed", "accepted", "preparing", "ready_for_dispatch", "out_for_delivery", "delivered"];
 const progress = (status: string) => status === "rejected" || status === "cancelled" ? -1 : stages.indexOf(status);
 
@@ -89,7 +96,9 @@ export default function CustomerOrders() {
           {current >= 0 ? <div className="mt-4 grid grid-cols-6 gap-1" aria-label={`Order progress: ${label(order.status)}`}>{stages.map((stage,index) => <div key={stage} className="min-w-0"><div className={`h-1.5 rounded-full ${index <= current ? "bg-[#4d8058]" : "bg-[#e1e7de]"}`} /><p className={`mt-2 text-center text-[8px] capitalize leading-3 sm:text-[10px] ${index === current ? "font-bold text-[#315e45]" : "text-[#8a958b]"}`}>{stage === "ready_for_dispatch" ? "Ready" : stage === "out_for_delivery" ? "On way" : stage}</p></div>)}</div> : <p className="mt-3 text-xs text-[#9a4934]">This store could not fulfil this order.</p>}
           <div className="mt-4 space-y-2">{orderItems.map(item => <div key={item.id} className="flex flex-wrap justify-between gap-2 text-xs"><span>{item.product_title_snapshot} · {Number(item.quantity)} {item.quantity_unit_snapshot}</span><span className="text-[#68736a]">{Number(item.accepted_quantity)} accepted{Number(item.unavailable_quantity) > 0 ? ` · ${Number(item.unavailable_quantity)} unavailable` : ""}</span></div>)}</div>
           <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-[#e7ece4] pt-3 text-sm"><span className="text-[#68736a]">Order total · {order.billing_status === "billed" ? "Final bill" : "Checkout estimate"}</span><strong>{money(finalAmount)}</strong></div>
-          {timeline.length ? <div className="mt-4 border-t border-[#e7ece4] pt-3"><h4 className="text-xs font-semibold">Status history</h4><div className="mt-3 space-y-3">{timeline.map(event => <div key={event.id} className="flex items-start gap-2 text-xs"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#718176]" /><div><p className="font-semibold capitalize">{label(event.new_status || event.event_type)}</p><p className="mt-0.5 text-[#718176]">{when(event.created_at)}</p></div></div>)}</div></div> : <p className="mt-3 text-[11px] text-[#718176]">Status history will appear after the store processes this order.</p>}
+          {order.status === "out_for_delivery" ? <div className="mt-4 flex items-start gap-3 rounded-xl border border-[#cbdcc8] bg-[#eff6ec] p-3"><Truck className="mt-0.5 h-5 w-5 shrink-0 text-[#315e45]" /><div><p className="text-sm font-semibold text-[#315e45]">Your order is on the way</p><p className="mt-1 text-xs text-[#55705b]">The store has handed your billed order to its delivery team. This page updates as the store confirms progress.</p></div></div> : null}
+          {order.status === "delivered" ? <div className="mt-4 flex items-start gap-3 rounded-xl border border-[#cbdcc8] bg-[#eff6ec] p-3"><Truck className="mt-0.5 h-5 w-5 shrink-0 text-[#315e45]" /><div><p className="text-sm font-semibold text-[#315e45]">Order delivered</p><p className="mt-1 text-xs text-[#55705b]">The store has confirmed delivery.</p></div></div> : null}
+          {timeline.length ? <div className="mt-4 border-t border-[#e7ece4] pt-3"><h4 className="text-xs font-semibold">Status & delivery history</h4><div className="mt-3 space-y-3">{timeline.map(event => <div key={event.id} className="flex items-start gap-2 text-xs"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#718176]" /><div><p className="font-semibold capitalize">{eventTitle(event)}</p><p className="mt-0.5 text-[#718176]">{when(event.created_at)}</p></div></div>)}</div></div> : <p className="mt-3 text-[11px] text-[#718176]">Status history will appear after the store processes this order.</p>}
         </article>; })}</div>
       </section>; })}
     </div>}
