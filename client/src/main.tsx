@@ -6,7 +6,6 @@ import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
-import { CartProvider } from "./contexts/CartContext";
 import { PlatformRoleProvider } from "./contexts/PlatformRoleContext";
 import { SupabaseAuthProvider } from "./contexts/SupabaseAuthContext";
 import "./index.css";
@@ -79,11 +78,9 @@ createRoot(document.getElementById("root")!).render(
   <SupabaseAuthProvider>
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
-        <CartProvider>
-          <PlatformRoleProvider>
-            <App />
-          </PlatformRoleProvider>
-        </CartProvider>
+        <PlatformRoleProvider>
+          <App />
+        </PlatformRoleProvider>
       </QueryClientProvider>
     </trpc.Provider>
   </SupabaseAuthProvider>
