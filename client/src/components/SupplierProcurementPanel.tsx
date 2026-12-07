@@ -107,7 +107,8 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
     if(!receivingStoreId){setError("Select and save a delivery store on this purchase order first.");return;}
     const payload=dispatchLines.filter(x=>x.dispatch_id===d.id).map(x=>({
       dispatch_item_id:x.id,quantity_received:Number(receiveQty[x.id]||0),
-      quantity_accepted:Number(acceptedQty[x.id]===undefined?receiveQty[x.id]||0:acceptedQty[x.id])
+      quantity_accepted:Number(acceptedQty[x.id]===undefined?receiveQty[x.id]||0:acceptedQty[x.id]),
+      batch_number:(batchNumber[x.id]??"").trim(),manufactured_on:manufacturedOn[x.id]||null,expires_on:expiresOn[x.id]||null
     })).filter(x=>x.quantity_received>0);
     if(!payload.length){setError("Enter received quantity for at least one dispatched product.");return;}
     if(payload.some(x=>x.quantity_accepted>0&&!x.batch_number)){setError("Enter the supplier batch number for every accepted product line.");return;}
