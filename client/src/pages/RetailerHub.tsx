@@ -16,12 +16,13 @@ import { SupabaseRetailerSuppliers } from "@/components/SupabaseRetailerSupplier
 import { SupabaseRetailerCustomers } from "@/components/SupabaseRetailerCustomers";
 import { SupabaseRetailerKhata } from "@/components/SupabaseRetailerKhata";
 import { SupabaseRetailerPayments } from "@/components/SupabaseRetailerPayments";
+import { SupabaseCashRegister } from "@/components/SupabaseCashRegister";
 import { SupabaseRetailerGrowth } from "@/components/SupabaseRetailerGrowth";
 import { useLocation, type RouteComponentProps } from "wouter";
 import { applyInventorySale, filterLowStockRows, getInventoryStatus, isBelowReorderPoint, searchInventoryRows, searchRetailItems, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
 
 const navigation = [
-  ["Dashboard", LayoutDashboard], ["POS / Billing", ReceiptText], ["Orders", ClipboardList], ["Inventory", PackagePlus], ["Purchasing", ShoppingCart], ["Suppliers", Store], ["Customers", UsersRound], ["Khata / Credit", WalletCards], ["Payments", CreditCard], ["Delivery", Truck], ["Offers", Percent], ["Reports", FileText], ["Business insights", LineChart], ["Group Buying", UsersRound], ["Supplier Bulk Deals", Store], ["Transactions", ReceiptText], ["Products", Boxes], ["Brand Discovery", Store], ["Team & access", UsersRound], ["Settings", Bell],
+  ["Dashboard", LayoutDashboard], ["POS / Billing", ReceiptText], ["Cash Register", WalletCards], ["Orders", ClipboardList], ["Inventory", PackagePlus], ["Purchasing", ShoppingCart], ["Suppliers", Store], ["Customers", UsersRound], ["Khata / Credit", WalletCards], ["Payments", CreditCard], ["Delivery", Truck], ["Offers", Percent], ["Reports", FileText], ["Business insights", LineChart], ["Group Buying", UsersRound], ["Supplier Bulk Deals", Store], ["Transactions", ReceiptText], ["Products", Boxes], ["Brand Discovery", Store], ["Team & access", UsersRound], ["Settings", Bell],
 ] as const;
 
 type InventoryRow = typeof demoProducts[number] & { current: number; reorder: number; purchase: number; supplier: string; sku: string; expiry?: string };
@@ -77,10 +78,10 @@ function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManag
 
   const role = organizationAdmin ? "Organization owner / admin" : membership?.role === "stock_manager" ? "Stock manager" : membership?.role === "cashier" ? "Cashier" : membership?.role === "viewer" ? "Viewer" : membership?.role === "manager" ? "Store manager" : "Store owner / admin";
   const permissions: Record<string, string[]> = {
-    owner: ["Dashboard", "POS / Billing", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Group Buying", "Supplier Bulk Deals", "Team & access", "Settings"],
-    admin: ["Dashboard", "POS / Billing", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Group Buying", "Supplier Bulk Deals", "Team & access", "Settings"],
-    manager: ["Dashboard", "POS / Billing", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Group Buying", "Supplier Bulk Deals", "Team & access", "Settings"],
-    cashier: ["Dashboard", "POS / Billing", "Transactions", "Orders", "Customers"],
+    owner: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Group Buying", "Supplier Bulk Deals", "Team & access", "Settings"],
+    admin: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Group Buying", "Supplier Bulk Deals", "Team & access", "Settings"],
+    manager: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Group Buying", "Supplier Bulk Deals", "Team & access", "Settings"],
+    cashier: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Customers"],
     stock_manager: ["Dashboard", "Inventory", "Purchasing", "Suppliers", "Offers", "Products", "Group Buying"],
     viewer: ["Dashboard", "Inventory"],
   };
@@ -107,6 +108,9 @@ function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManag
   }
   if (initialView === "Transactions" && membership && allowed.includes("Transactions")) {
     return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{store?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><SupabasePosTransactions storeId={membership.store_id} storeName={store?.name ?? "Your store"} /></div></div>;
+  }
+  if (initialView === "Cash Register" && membership && allowed.includes("Cash Register")) {
+    return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{store?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><div className="mt-6"><SupabaseCashRegister storeId={membership.store_id} storeName={store?.name ?? "Your store"} /></div></div></div>;
   }
   if (initialView === "Payments" && membership && allowed.includes("Payments")) {
     return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{store?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><div className="mt-6"><SupabaseRetailerPayments storeId={membership.store_id} storeName={store?.name ?? "Your store"} /></div></div></div>;
