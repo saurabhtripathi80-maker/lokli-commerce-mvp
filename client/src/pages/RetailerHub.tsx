@@ -2,7 +2,7 @@ import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { brandDirectory, currency, demoProducts } from "@/data/demoCatalog";
 import RetailerPromotions from "@/pages/RetailerPromotions";
 import RetailerDecisionDashboard, { buildPurchaseRecommendations } from "@/components/RetailerDecisionDashboard";
-import { AlertTriangle, ArrowLeft, Barcode, Bell, Boxes, CalendarDays, Check, ChevronRight, ClipboardList, CreditCard, Download, Eye, FileText, LayoutDashboard, LineChart, Mail, PackagePlus, Pencil, Percent, Printer, ReceiptText, Search, ShoppingCart, Store, Truck, UsersRound, WalletCards, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Award, Barcode, Bell, Boxes, CalendarDays, Check, ChevronRight, ClipboardList, CreditCard, Download, Eye, FileText, LayoutDashboard, LineChart, Mail, PackagePlus, Pencil, Percent, Printer, ReceiptText, Search, ShoppingCart, Store, Truck, UsersRound, WalletCards, X } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
