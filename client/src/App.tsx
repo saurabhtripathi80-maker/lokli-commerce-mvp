@@ -15,6 +15,7 @@ import NotFound from "./pages/NotFound";
 import OrderStatus from "./pages/OrderStatus";
 import CustomerOrders from "./components/SupabaseCustomerOrders";
 import CustomerGroupBuying from "./pages/CustomerGroupBuying";
+import SupplierGroupBuying from "./pages/SupplierGroupBuying";
 import ProductDetail from "./pages/ProductDetail";
 import RetailerHub from "./pages/RetailerHub";
 import RetailerOnboarding from "./pages/RetailerOnboarding";
@@ -38,6 +39,8 @@ function Router() {
     <Route path="/retailer/brands" component={() => <RetailerHub params={{}} initialView="Brand Discovery" />} />
     <Route path="/retailer/purchasing" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
     <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Group Buying" />} />
+    <Route path="/retailer/supplier-group-buying" component={() => <SupplierGroupBuying mode="retailer" />} />
+    <Route path="/supplier/group-buying" component={() => <SupplierGroupBuying mode="supplier" />} />
     <Route path="/retailer/suppliers" component={() => <RetailerHub params={{}} initialView="Suppliers" />} />
     <Route path="/retailer/ledger" component={() => <RetailerHub params={{}} initialView="Khata / Credit" />} />
     <Route path="/retailer/customers" component={() => <RetailerHub params={{}} initialView="Customers" />} />
