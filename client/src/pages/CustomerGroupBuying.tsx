@@ -31,7 +31,7 @@ export default function CustomerGroupBuying() {
     ]);
     if(campaignResult.error){setError(campaignResult.error.message);setLoading(false);return;}
     const cs=(campaignResult.data??[]) as Campaign[];setCampaigns(cs);
-    const ids=cs.map(c=>c.id),storeIds=[...new Set(cs.map(c=>c.store_id))];
+    const ids=cs.map(c=>c.id),storeIds=Array.from(new Set(cs.map(c=>c.store_id)));
     if(!ids.length){setItems([]);setOffers([]);setBooked({});setLoading(false);return;}
     const [itemResult,offerResult]=await Promise.all([
       db.from("market_group_buy_items").select("id,campaign_id,selection_type,sku_id,category_id,discount_percent,max_quantity_per_customer,max_total_quantity").in("campaign_id",ids),
