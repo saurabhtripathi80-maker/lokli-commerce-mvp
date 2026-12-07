@@ -100,8 +100,8 @@ export function NativeMarketplaceSection() {
     });
     if (addError) toast.error(addError.message);
     else {
-      const result = data as { item_count?: number } | null;
-      setCartCount(Number(result?.item_count ?? cartCount + 1));
+      const result = data as { item_quantity_total?: number } | null;
+      setCartCount(Number(result?.item_quantity_total ?? cartCount + 1));
       setAddedQuantities(current => ({ ...current, [product.sku_id]: (current[product.sku_id] ?? 0) + 1 }));
       toast.success(product.title + " added to your live cart.");
     }
