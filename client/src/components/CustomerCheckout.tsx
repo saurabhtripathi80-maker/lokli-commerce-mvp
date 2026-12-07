@@ -76,7 +76,7 @@ export default function CustomerCheckout() {
 
   const saveAddress = async () => {
     if (!user || addressSaving) return;
-    if (!newAddress.recipient_name.trim() || !/^[6-9]\\d{9}$/.test(newAddress.phone.trim()) || !newAddress.address_line1.trim() || !newAddress.locality.trim() || !newAddress.city.trim() || !newAddress.state.trim() || !/^\\d{6}$/.test(newAddress.postal_code.trim())) {
+    if (!newAddress.recipient_name.trim() || !/^[6-9]\d{9}$/.test(newAddress.phone.trim()) || !newAddress.address_line1.trim() || !newAddress.locality.trim() || !newAddress.city.trim() || !newAddress.state.trim() || !/^\d{6}$/.test(newAddress.postal_code.trim())) {
       setError("Please enter recipient name, valid 10-digit Indian mobile, full address and 6-digit PIN code."); return;
     }
     setAddressSaving(true); setError("");
