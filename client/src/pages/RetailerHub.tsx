@@ -10,6 +10,7 @@ import { useOptionalSupabaseAuth, type LokliStoreMembership } from "@/contexts/S
 import { SupabasePosWorkspace } from "@/components/SupabasePosWorkspace";
 import { SupabasePosTransactions } from "@/components/SupabasePosTransactions";
 import { SupabaseOrderManagement } from "@/components/SupabaseOrderManagement";
+import { SupabaseRetailerDelivery } from "@/components/SupabaseRetailerDelivery";
 import { SupabaseRetailerInventory } from "@/components/SupabaseRetailerInventory";
 import { SupabaseRetailerPurchasing } from "@/components/SupabaseRetailerPurchasing";
 import { SupabaseRetailerSuppliers } from "@/components/SupabaseRetailerSuppliers";
@@ -83,7 +84,7 @@ function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManag
     owner: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Group Buying", "Supplier Bulk Deals", "Team & access", "Settings"],
     admin: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Group Buying", "Supplier Bulk Deals", "Team & access", "Settings"],
     manager: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Group Buying", "Supplier Bulk Deals", "Team & access", "Settings"],
-    cashier: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Customers"],
+    cashier: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Delivery", "Customers"],
     stock_manager: ["Dashboard", "Inventory", "Purchasing", "Suppliers", "Offers", "Products", "Group Buying"],
     viewer: ["Dashboard", "Inventory"],
   };
@@ -119,6 +120,10 @@ function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManag
   }
   if (initialView === "Payments" && membership && allowed.includes("Payments")) {
     return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{store?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><div className="mt-6"><SupabaseRetailerPayments storeId={membership.store_id} storeName={store?.name ?? "Your store"} /></div></div></div>;
+  }
+  if (initialView === "Delivery" && membership && allowed.includes("Delivery")) {
+    const canManageDelivery = organizationAdmin || ["owner", "admin", "manager"].includes(membership.role);
+    return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{store?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><SupabaseRetailerDelivery storeId={membership.store_id} storeName={store?.name ?? "Your store"} canManage={canManageDelivery} /></div></div>;
   }
   if (initialView === "Orders" && membership && allowed.includes("Orders")) {
     const canManageOrders = organizationAdmin || ["owner", "admin", "manager"].includes(membership.role);
