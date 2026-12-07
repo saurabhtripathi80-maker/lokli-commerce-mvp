@@ -61,14 +61,14 @@ export function PurchaseInvoiceOCRIntake({storeId}:{storeId:string}){
   try{
    const {error:uploadError}=await db.storage.from("purchase-invoices").upload(path,file,{contentType:file.type,upsert:false});
    if(uploadError)throw uploadError;
-   const {error:rowError}=await db.from("purchase_invoice_intakes").insert({id:intakeId,store_id:storeId,uploaded_by:user.id,file_path:path,original_file_name:file.name,mime_type:file.type,file_size_bytes:file.size,status:"extracting"});
+   const {error:rowError}=await db.from("purchase_invoice_intakes").insert({id:intakeId,store_id:storeId,uploaded_by:user.id,file_path:path,original_file_name:file.name,mime_type:file.type,file_size_bytes:file.size,status:"uploaded"});
    if(rowError)throw rowError;
    const text=await ocrFile(file,setProgress);if(!text)throw new Error("No readable text detected. Try a clearer photo or searchable PDF.");
    const parsed=parseHeader(text);
    const {error:updateError}=await db.from("purchase_invoice_intakes").update({status:"needs_review",extracted_data:{...parsed,raw_text:text,page_count:(text.match(/--- PAGE /g)||[]).length},extraction_warnings:["OCR output is a draft. Verify every field against the original invoice.","Line items, tax breakup and batch details require retailer review."],extraction_provider:"browser-tesseract",extraction_model:"tesseract.js 6"}).eq("id",intakeId).eq("store_id",storeId);
    if(updateError)throw updateError;
    setOcrText(text);setReview(parsed);toast.success("Invoice OCR complete. Verify all fields before approval.");await load();
-  }catch(e:any){await db.from("purchase_invoice_intakes").update({status:"failed",extraction_warnings:[String(e?.message||"OCR failed")]}).eq("id",intakeId).eq("store_id",storeId);toast.error(e?.message||"Invoice OCR failed.");await load();}
+  }catch(e:any){await db.from("purchase_invoice_intakes").update({status:"uploaded",extraction_warnings:[String(e?.message||"OCR failed")]}).eq("id",intakeId).eq("store_id",storeId);toast.error(e?.message||"Invoice OCR failed.");await load();}
   finally{setBusy(false);}
  };
  return <section className="mt-5 rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-5">
