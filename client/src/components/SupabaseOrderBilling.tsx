@@ -14,7 +14,7 @@ type OnlineOrderItem = {
   unavailable_quantity: number; reserved_quantity: number; unit_price_paise: number;
   discount_paise: number; fulfilment_status: string;
 };
-type PaymentMethod = "cash" | "upi" | "card";
+type PaymentMethod = "cash" | "upi" | "card" | "bank_transfer" | "cheque" | "wallet" | "other";
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
 const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 
@@ -23,6 +23,9 @@ export function SupabaseOrderBilling({ storeId, onBilled }: { storeId: string; o
   const [items, setItems] = useState<OnlineOrderItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [splitTender,setSplitTender]=useState(false);
+  const [tenderAmounts,setTenderAmounts]=useState<Record<PaymentMethod,string>>({cash:"",upi:"",card:"",bank_transfer:"",cheque:"",wallet:"",other:""});
+  const [paymentReferences,setPaymentReferences]=useState<Record<string,string>>({upi:"",card:"",bank_transfer:"",cheque:""});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -74,12 +77,21 @@ export function SupabaseOrderBilling({ storeId, onBilled }: { storeId: string; o
       toast.error("Reserved stock is not matching accepted quantities. Refresh the order before billing.");
       return;
     }
+    const paymentEntries = alreadyPaid || collectCodAtDelivery ? [] : splitTender
+      ? (Object.entries(tenderAmounts) as [PaymentMethod,string][]).map(([method,value])=>({method,amount_paise:value.trim()===""?0:Math.round(Number(value)*100),reference_note:paymentReferences[method]?.trim()||null})).filter(p=>p.amount_paise>0)
+      : [{method:paymentMethod,amount_paise:total,reference_note:paymentReferences[paymentMethod]?.trim()||null}];
+    if(paymentEntries.some(p=>!Number.isSafeInteger(p.amount_paise)||p.amount_paise<=0)||Object.values(paymentReferences).some(v=>v.length>120)){
+      toast.error("Check payment amounts and reference lengths.");return;
+    }
+    if(!alreadyPaid&&!collectCodAtDelivery&&paymentEntries.reduce((s,p)=>s+p.amount_paise,0)!==total){
+      toast.error("Payment split must exactly match the adjusted bill total.");return;
+    }
     setSaving(true);
     try {
       const { data, error } = await getSupabaseClient().rpc("create_lokli_order_pos_sale", {
         p_store_order_id: selected.id,
         p_request_id: crypto.randomUUID(),
-        p_payments: alreadyPaid || collectCodAtDelivery ? [] : [{ method: paymentMethod, amount_paise: total }],
+        p_payments: paymentEntries,
         p_customer_note: null,
       });
       if (error) throw error;
@@ -103,7 +115,7 @@ export function SupabaseOrderBilling({ storeId, onBilled }: { storeId: string; o
         <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-wide text-[#718176]">Selected order</p><h4 className="mt-1 text-lg font-semibold text-[#20382c]">{selected.order_number}</h4></div><span className="rounded-full bg-[#e7f2e3] px-3 py-1.5 text-[10px] font-semibold text-[#315e45]">Ready for POS bill</span></div>
         <div className="mt-3 divide-y divide-[#edf0ea]">{selectedItems.map(item => <div key={item.id} className="flex flex-wrap justify-between gap-2 py-2 text-xs"><div><p className="font-semibold text-[#20382c]">{item.product_title_snapshot}</p><p className="mt-0.5 text-[#718176]">{item.sku_code_snapshot} · ordered {Number(item.quantity)} {item.quantity_unit_snapshot}</p><p className="mt-0.5 text-[#315e45]">Accepted {Number(item.accepted_quantity)} · reserved {Number(item.reserved_quantity)} · unavailable {Number(item.unavailable_quantity)}</p></div><span className="font-semibold text-[#20382c]">{money(Math.round(Number(item.unit_price_paise)*Number(item.accepted_quantity)))}</span></div>)}</div>
         <div className="mt-3 space-y-2 border-t border-dashed border-[#dbe3d7] pt-3 text-xs"><div className="flex justify-between"><span className="text-[#718176]">Accepted items subtotal</span><strong>{money(subtotal)}</strong></div><div className="flex justify-between"><span className="text-[#718176]">Proportional item discount</span><strong>−{money(discount)}</strong></div><div className="flex justify-between"><span className="text-[#718176]">Delivery fee</span><strong>{money(deliveryFee)}</strong></div><div className="flex justify-between text-base"><strong>Adjusted bill total</strong><strong>{money(total)}</strong></div></div>
-        {paymentAuthorized ? <p className="mt-3 rounded-lg bg-[#fff3e8] p-3 text-xs text-[#9a4934]">Payment is only authorized, not captured. POS billing is paused until payment capture is completed.</p> : prepaidAmountMismatch ? <p className="mt-3 rounded-lg bg-[#fff3e8] p-3 text-xs text-[#9a4934]">This prepaid order has an adjusted amount because some items are unavailable. Billing is paused until the refund/adjustment is handled.</p> : collectCodAtDelivery ? <p className="mt-3 rounded-lg bg-[#fff7e7] p-3 text-xs text-[#805b1c]">COD order: create the bill now without collecting money. Record cash / UPI / card collection from Payments when the delivery is handed over.</p> : alreadyPaid ? <p className="mt-3 rounded-lg bg-[#f2f6f0] p-3 text-xs text-[#315e45]">Online order is already paid at the full amount. No additional payment will be collected.</p> : <div className="mt-3"><p className="text-xs font-semibold text-[#526257]">Record payment at POS</p><div className="mt-2 grid grid-cols-3 gap-2">{(["cash","upi","card"] as const).map(method => <button key={method} type="button" onClick={() => setPaymentMethod(method)} className={paymentMethod===method ? "rounded-lg bg-[#1d4837] px-2 py-2 text-xs font-semibold capitalize text-white" : "rounded-lg border border-[#dbe3d7] px-2 py-2 text-xs font-semibold capitalize text-[#526257]"}>{method}</button>)}</div></div>}
+        {paymentAuthorized ? <p className="mt-3 rounded-lg bg-[#fff3e8] p-3 text-xs text-[#9a4934]">Payment is only authorized, not captured. POS billing is paused until payment capture is completed.</p> : prepaidAmountMismatch ? <p className="mt-3 rounded-lg bg-[#fff3e8] p-3 text-xs text-[#9a4934]">This prepaid order has an adjusted amount because some items are unavailable. Billing is paused until the refund/adjustment is handled.</p> : collectCodAtDelivery ? <p className="mt-3 rounded-lg bg-[#fff7e7] p-3 text-xs text-[#805b1c]">COD order: create the bill now without collecting money. Record cash / UPI / card collection from Payments when the delivery is handed over.</p> : alreadyPaid ? <p className="mt-3 rounded-lg bg-[#f2f6f0] p-3 text-xs text-[#315e45]">Online order is already paid at the full amount. No additional payment will be collected.</p> : <div className="mt-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold text-[#526257]">Record payment at POS</p><button type="button" onClick={()=>setSplitTender(v=>!v)} className="rounded-full border border-[#dbe3d7] px-3 py-1.5 text-[10px] font-semibold text-[#315e45]">{splitTender?"Single payment":"Split payment"}</button></div>{!splitTender?<><div className="mt-2 grid grid-cols-3 gap-2">{(["cash","upi","card","bank_transfer","cheque","wallet","other"] as const).map(method=><button key={method} type="button" onClick={()=>setPaymentMethod(method)} className={paymentMethod===method?"rounded-lg bg-[#1d4837] px-2 py-2 text-xs font-semibold capitalize text-white":"rounded-lg border border-[#dbe3d7] px-2 py-2 text-xs font-semibold capitalize text-[#526257]"}>{method.replaceAll("_"," ")}</button>)}</div>{["upi","card","bank_transfer","cheque"].includes(paymentMethod)?<label className="mt-2 block text-[11px] font-semibold text-[#526257]">UTR / payment reference (optional)<input value={paymentReferences[paymentMethod]||""} onChange={e=>setPaymentReferences(v=>({...v,[paymentMethod]:e.target.value}))} maxLength={120} className="mt-1 w-full rounded-lg border border-[#dbe3d7] px-3 py-2 text-sm"/></label>:null}</>:<div className="mt-2 grid gap-2 rounded-lg bg-[#f6f8f3] p-3 sm:grid-cols-2">{(["cash","upi","card","bank_transfer","cheque","wallet","other"] as const).map(method=><label key={method} className="text-[11px] font-semibold capitalize text-[#526257]">{method.replaceAll("_"," ")} (₹)<input type="number" min="0" step="0.01" value={tenderAmounts[method]} onChange={e=>setTenderAmounts(v=>({...v,[method]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#dbe3d7] bg-white px-2 py-2 text-sm"/>{["upi","card","bank_transfer","cheque"].includes(method)?<input value={paymentReferences[method]||""} onChange={e=>setPaymentReferences(v=>({...v,[method]:e.target.value}))} maxLength={120} placeholder="UTR / reference (optional)" className="mt-1 w-full rounded-lg border border-[#dbe3d7] bg-white px-2 py-2 text-xs"/>:null}</label>)}<p className="text-[10px] text-[#718176] sm:col-span-2">All payment modes together must equal the adjusted bill total.</p></div>}</div>}
         <button type="button" onClick={() => void createBill()} disabled={saving || !acceptedLines.length || total<=0 || paymentAuthorized || prepaidAmountMismatch} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#1d4837] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"><CheckCircle2 className="h-4 w-4" />{saving ? "Creating POS bill…" : collectCodAtDelivery ? "Create POS bill · collect COD on delivery" : "Create POS bill & consume reserved stock"}</button>
         <p className="mt-2 text-[10px] leading-4 text-[#718176]">This action is atomic: bill, inventory ledger and order billing status succeed together or all roll back. Immediate payments are recorded with the bill; COD is collected later at delivery. Each online order can be billed only once.</p>
       </div> : null}
