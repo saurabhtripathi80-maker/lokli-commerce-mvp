@@ -30,10 +30,10 @@ export function SupabaseRetailerInventory({storeId,storeName,canAdjust,canViewHi
   if(pr.error){toast.error(pr.error.message);setLoading(false);return;}const pm=new Map(((pr.data??[]) as Product[]).map(x=>[x.id,x]));
   const om=new Map(offers.map(x=>[x.sku_id,x])),im=new Map(inv.map(x=>[x.sku_id,x]));
   const next=skus.flatMap(s=>{const product=pm.get(s.product_id);if(!product)return[];return[{sku:s,product,offer:om.get(s.id)??null,inventory:im.get(s.id)??{sku_id:s.id,on_hand_quantity:0,reserved_quantity:0,reorder_level:0}}]});
-  next.sort((a,b)=>a.product.title.localeCompare(b.product.title));setRows(next);if(!selectedSku&&next.length)setSelectedSku(next[0].sku.id);
+  next.sort((a,b)=>a.product.title.localeCompare(b.product.title));setRows(next);if(next.length)setSelectedSku(current=>current||next[0].sku.id);else setSelectedSku("");
   if(canViewHistory){const h=await db.from("inventory_movements").select("id,sku_id,movement_type,on_hand_delta,reserved_delta,reference_type,note,created_at").eq("store_id",storeId).order("created_at",{ascending:false}).limit(100);if(h.error)toast.error(h.error.message);else setMovements((h.data??[]) as Movement[]);}else setMovements([]);
   setLoading(false);
- },[user,storeId,canViewHistory,selectedSku]);
+ },[user,storeId,canViewHistory]);
  useEffect(()=>{void load();},[load]);
  const filtered=useMemo(()=>{const q=search.trim().toLowerCase();return rows.filter(r=>!q||[r.product.title,r.product.brand_name??"",r.sku.sku_code,r.sku.barcode??"",r.sku.pack_size_label??""].some(x=>x.toLowerCase().includes(q)));},[rows,search]);
  const summary=useMemo(()=>rows.reduce((s,r)=>{const on=Number(r.inventory.on_hand_quantity),reserved=Number(r.inventory.reserved_quantity),available=on-reserved;s.onHand+=on;s.reserved+=reserved;s.available+=available;if(available<=Number(r.inventory.reorder_level))s.low++;return s;},{onHand:0,reserved:0,available:0,low:0}),[rows]);
