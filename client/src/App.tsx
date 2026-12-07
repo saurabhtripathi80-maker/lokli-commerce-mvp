@@ -1,7 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Redirect, Route, Switch } from "wouter";
-import { CartDrawer } from "./components/CartDrawer";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import AdminHub from "./pages/AdminHub";
@@ -14,11 +13,9 @@ import NotFound from "./pages/NotFound";
 import CustomerOrders from "./components/SupabaseCustomerOrders";
 import CustomerGroupBuying from "./pages/CustomerGroupBuying";
 import SupplierGroupBuying from "./pages/SupplierGroupBuying";
-import ProductDetail from "./pages/ProductDetail";
 import RetailerHub from "./pages/RetailerHub";
 import RetailerOnboarding from "./pages/RetailerOnboarding";
 import RoleSelect from "./pages/RoleSelect";
-import Shop from "./pages/Shop";
 
 function Router() {
   return <Switch>
@@ -56,9 +53,9 @@ function Router() {
     <Route path="/customer" component={CustomerHome} />
     <Route path="/admin" component={AdminHub} />
     <Route path="/admin/controls" component={AdminControls} />
-    <Route path="/shop" component={Shop} />
+    <Route path="/shop" component={() => <Redirect to="/customer" />} />
     <Route path="/customer/benefits" component={() => <Redirect to="/customer/loyalty" />} />
-    <Route path="/shop/:handle" component={ProductDetail} />
+    <Route path="/shop/:handle" component={() => <Redirect to="/customer" />} />
     <Route path="/order-status" component={() => <Redirect to="/customer/orders" />} />
     <Route path="/404" component={NotFound} />
     <Route component={NotFound} />
@@ -66,5 +63,5 @@ function Router() {
 }
 
 export default function App() {
-  return <ErrorBoundary><ThemeProvider defaultTheme="light"><TooltipProvider><Toaster /><Router /><CartDrawer /></TooltipProvider></ThemeProvider></ErrorBoundary>;
+  return <ErrorBoundary><ThemeProvider defaultTheme="light"><TooltipProvider><Toaster /><Router /></TooltipProvider></ThemeProvider></ErrorBoundary>;
 }
