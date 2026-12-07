@@ -12,7 +12,8 @@ type Dispatch={id:string;purchase_order_id:string;dispatch_number:string;supplie
 type DispatchLine={id:string;dispatch_id:string;purchase_order_item_id:string;quantity_dispatched:number};
 type Receipt={id:string;purchase_order_id:string;dispatch_id:string;store_id:string;grn_number:string;received_at:string};
 type ReceiptLine={id:string;goods_receipt_id:string;dispatch_item_id:string;purchase_order_item_id:string;quantity_received:number;quantity_accepted:number;quantity_damaged:number};
-type Store={id:string;organization_id:string;name:string;locality:string|null;city:string|null;address_line1?:string|null;state?:string|null;postal_code?:string|null};\ntype LotDraft={id:string;quantity:string;batch_number:string;manufactured_on:string;expires_on:string};
+type Store={id:string;organization_id:string;name:string;locality:string|null;city:string|null;address_line1?:string|null;state?:string|null;postal_code?:string|null};
+type LotDraft={id:string;quantity:string;batch_number:string;manufactured_on:string;expires_on:string};
 
 const inr=(paise:number)=>"₹"+(Number(paise||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const qty=(value:number)=>Number(value||0).toLocaleString("en-IN",{maximumFractionDigits:3});
