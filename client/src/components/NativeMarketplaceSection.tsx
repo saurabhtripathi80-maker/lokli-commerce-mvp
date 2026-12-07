@@ -19,7 +19,7 @@ const money = (minor: number) => new Intl.NumberFormat("en-IN", {
 }).format(Number(minor) / 100);
 
 export function NativeMarketplaceSection() {
-  const { user, loading: authLoading, configured } = useOptionalSupabaseAuth();
+  const { user } = useOptionalSupabaseAuth();
   const [stores, setStores] = useState<MarketplaceStore[]>([]);
   const [storeId, setStoreId] = useState("");
   const [products, setProducts] = useState<MarketplaceProduct[]>([]);
@@ -154,7 +154,7 @@ export function NativeMarketplaceSection() {
               <div><p className="text-sm font-bold text-[#315e45]">{money(product.selling_price_paise)}</p>{product.mrp_paise > product.selling_price_paise ? <p className="text-[10px] text-[#858178] line-through">{money(product.mrp_paise)}</p> : null}</div>
               <span className="rounded-full bg-[#eaf4e7] px-2 py-1 text-[9px] font-bold text-[#356248]">{Number(product.available_quantity)} available</span>
             </div>
-            <button type="button" onClick={() => void addToCart(product)} disabled={!user || addingSku === product.sku_id || authLoading || Number(product.available_quantity) < 1} className="mt-3 w-full rounded-lg bg-[#1e4938] px-3 py-2 text-[11px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" onClick={() => void addToCart(product)} disabled={!user || addingSku === product.sku_id || Number(product.available_quantity) < 1} className="mt-3 w-full rounded-lg bg-[#1e4938] px-3 py-2 text-[11px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
               {!user ? "Sign in to add" : addingSku === product.sku_id ? "Adding…" : addedQuantities[product.sku_id] ? "Add another · " + addedQuantities[product.sku_id] + " in cart" : "Add to cart"}
             </button>
           </article>)}
