@@ -11,6 +11,7 @@ import CustomerLoyalty from "./pages/CustomerLoyalty";
 import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
 import CustomerOrders from "./components/SupabaseCustomerOrders";
+import CustomerCheckout from "./components/CustomerCheckout";
 import CustomerGroupBuying from "./pages/CustomerGroupBuying";
 import SupplierGroupBuying from "./pages/SupplierGroupBuying";
 import RetailerHub from "./pages/RetailerHub";
@@ -51,6 +52,7 @@ function Router() {
     <Route path="/customer/loyalty" component={CustomerLoyalty} />
     <Route path="/customer/group-buying" component={CustomerGroupBuying} />
     <Route path="/customer/orders" component={CustomerOrders} />
+    <Route path="/customer/checkout" component={CustomerCheckout} />
     <Route path="/customer" component={CustomerHome} />
     <Route path="/admin" component={AdminHub} />
     <Route path="/admin/controls" component={AdminControls} />
