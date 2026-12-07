@@ -6,7 +6,8 @@ import { getSupabaseClient } from "@/lib/supabase";
 type Row = Record<string, unknown>;
 type Summary = {
   from_date: string; to_date: string;
-  daily_sales: Row[];\n  sales: { bill_count: number; gross_sales_paise: number; discount_paise: number; tax_paise: number; refund_paise: number; net_after_refunds_paise: number };
+  daily_sales: Row[];
+  sales: { bill_count: number; gross_sales_paise: number; discount_paise: number; tax_paise: number; refund_paise: number; net_after_refunds_paise: number };
   orders: { order_count: number; delivered_count: number; cancelled_count: number; unbilled_count: number };
   inventory: { sku_count: number; low_stock_count: number; zero_stock_count: number; available_quantity: number };
   purchases: { po_count: number; po_value_paise: number; open_count: number; received_count: number };
@@ -19,10 +20,11 @@ type Summary = {
 };
 type Documents = Record<string, Row[]>;
 const money=(v:unknown)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(Number(v||0)/100);
-const fmt=(v:unknown)=>{if(v===null||v===undefined)return "—";if(typeof v==="number"&&Number.isFinite(v))return v.toLocaleString("en-IN");if(typeof v==="string"&&/^\\d{4}-\\d{2}-\\d{2}T/.test(v))return new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(v));return String(v);};
+const fmt=(v:unknown)=>{if(v===null||v===undefined)return "—";if(typeof v==="number"&&Number.isFinite(v))return v.toLocaleString("en-IN");if(typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T/.test(v))return new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(v));return String(v);};
 const labels:Record<string,string>={sales_ledger:"Sales ledger",payment_ledger:"Collection ledger",refund_ledger:"Refund register",daily_sales:"Daily sales summary",stock_register:"Current stock register",stock_movements:"Stock movement register",purchase_register:"Purchase order register",supplier_invoice_register:"Supplier invoice & GST register",khata_ledger:"Khata transaction register",orders_register:"Customer order register",customer_summary:"Customer purchase summary",output_gst_by_rate:"Sales GST summary by rate"};
 const reports=[
- {id:"sales_ledger",title:"Sales & billing",desc:"Bill-wise sales, discounts, tax and net sales."},\n {id:"daily_sales",title:"Daily sales summary",desc:"Daily, weekly and monthly period totals from actual POS bills."},
+ {id:"sales_ledger",title:"Sales & billing",desc:"Bill-wise sales, discounts, tax and net sales."},
+ {id:"daily_sales",title:"Daily sales summary",desc:"Daily, weekly and monthly period totals from actual POS bills."},
  {id:"payment_ledger",title:"Collections",desc:"Cash, UPI, card and other recorded POS collections."},
  {id:"refund_ledger",title:"Refund register",desc:"Recorded refunds, reasons and payment references."},
  {id:"stock_register",title:"Inventory / low stock",desc:"Current stock, reserved stock, available quantity and reorder level."},
@@ -31,10 +33,12 @@ const reports=[
  {id:"supplier_invoice_register",title:"GST purchase invoices",desc:"Supplier invoice tax split, paid and outstanding."},
  {id:"output_gst_by_rate",title:"GST sales summary",desc:"Output GST taxable value and tax grouped by GST rate."},
  {id:"khata_ledger",title:"Khata ledger",desc:"Customer credit, opening balance and repayment transactions."},
- {id:"orders_register",title:"Customer orders",desc:"Store-wise order status, billing and payment values."},\n {id:"customer_summary",title:"Customer purchase summary",desc:"Customer-wise completed purchases, frequency and spend."},
+ {id:"orders_register",title:"Customer orders",desc:"Store-wise order status, billing and payment values."},
+ {id:"customer_summary",title:"Customer purchase summary",desc:"Customer-wise completed purchases, frequency and spend."},
 ] as const;
 const columns:Record<string,string[]>={
- sales_ledger:["bill_number","date","status","source_order","subtotal_paise","discount_paise","tax_paise","delivery_fee_paise","total_paise"],\n daily_sales:["date","bill_count","sales_paise"],
+ sales_ledger:["bill_number","date","status","source_order","subtotal_paise","discount_paise","tax_paise","delivery_fee_paise","total_paise"],
+ daily_sales:["date","bill_count","sales_paise"],
  payment_ledger:["date","bill_number","method","amount_paise","reference"],
  refund_ledger:["date","bill_number","method","amount_paise","reason","reference"],
  stock_register:["product","brand","sku","barcode","hsn","unit","on_hand","reserved","available","reorder_level"],
@@ -42,7 +46,8 @@ const columns:Record<string,string[]>={
  purchase_register:["po_number","date","supplier","supplier_gstin","status","expected_delivery","subtotal_paise","tax_paise","total_paise"],
  supplier_invoice_register:["invoice_number","invoice_date","supplier_gstin","buyer_gstin","place_of_supply","taxable_paise","cgst_paise","sgst_paise","igst_paise","cess_paise","invoice_total_paise","paid_paise","outstanding_paise","payment_status"],
  khata_ledger:["date","customer","transaction_type","amount_paise","due_date","payment_method","reference","note"],
- orders_register:["order_number","date","status","payment_status","billing_status","subtotal_paise","discount_paise","tax_paise","delivery_fee_paise","total_paise"],\n customer_summary:["customer","purchase_count","total_spend_paise","last_purchase_at"],
+ orders_register:["order_number","date","status","payment_status","billing_status","subtotal_paise","discount_paise","tax_paise","delivery_fee_paise","total_paise"],
+ customer_summary:["customer","purchase_count","total_spend_paise","last_purchase_at"],
  output_gst_by_rate:["gst_rate","taxable_paise","tax_paise","line_count"],
 };
 const displayValue=(key:string,value:unknown)=>key.endsWith("_paise")?money(value):key==="date"||key==="invoice_date"||key==="expected_delivery"||key==="due_date"||key==="last_purchase_at"?fmt(value):fmt(value);
@@ -74,8 +79,9 @@ export function SupabaseRetailerReports({storeId,storeName}:{storeId:string;stor
  const exportCsv=()=>{
   if(!rows.length){toast.info("No records are available for this report and period.");return;}
   const headers=cols;
-  const csv=[headers.join(","),...rows.map(row=>headers.map(key=>{const v=row[key];const out=key.endsWith("_paise")?(Number(v||0)/100).toFixed(2):v??"";return '"'+String(out).replaceAll('"','""')+'"';}).join(","))].join("\\r\\n");
-  const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+  const csv=[headers.join(","),...rows.map(row=>headers.map(key=>{const v=row[key];const out=key.endsWith("_paise")?(Number(v||0)/100).toFixed(2):v??"";return '"'+String(out).replaceAll('"','""')+'"';}).join(","))].join("\r
+");
+  const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
   const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="lokli-"+selected+"-"+from+"-to-"+to+".csv";link.click();URL.revokeObjectURL(url);
   toast.success(labels[selected]+" CSV downloaded.");
  };
@@ -103,7 +109,8 @@ export function SupabaseRetailerReports({storeId,storeName}:{storeId:string;stor
 
  function exportCsvFor(id:string,data:Row[]){
   const keys=columns[id]||Object.keys(data[0]||{});if(!data.length)return;
-  const csv=[keys.join(","),...data.map(row=>keys.map(key=>{const v=row[key];const value=key.endsWith("_paise")?(Number(v||0)/100).toFixed(2):v??"";return '"'+String(value).replaceAll('"','""')+'"';}).join(","))].join("\\r\\n");
-  const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="lokli-"+id+"-"+from+"-to-"+to+".csv";link.click();URL.revokeObjectURL(url);toast.success((labels[id]||"Report")+" CSV downloaded.");
+  const csv=[keys.join(","),...data.map(row=>keys.map(key=>{const v=row[key];const value=key.endsWith("_paise")?(Number(v||0)/100).toFixed(2):v??"";return '"'+String(value).replaceAll('"','""')+'"';}).join(","))].join("\r
+");
+  const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="lokli-"+id+"-"+from+"-to-"+to+".csv";link.click();URL.revokeObjectURL(url);toast.success((labels[id]||"Report")+" CSV downloaded.");
  }
 }
