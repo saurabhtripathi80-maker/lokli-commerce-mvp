@@ -26,7 +26,6 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
   const [receipts,setReceipts]=useState<Receipt[]>([]);
   const [receiptLines,setReceiptLines]=useState<ReceiptLine[]>([]);
   const [stores,setStores]=useState<Store[]>([]);
-  const [storeId,setStoreId]=useState("");
   const [deliveryStore,setDeliveryStore]=useState<Record<string,string>>({});
   const [invoice,setInvoice]=useState<Record<string,string>>({});
   const [invoiceDate,setInvoiceDate]=useState<Record<string,string>>({});
@@ -49,7 +48,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
     const poRows=(poResult.data??[]) as PO[];setPos(poRows);
     if(mode==="retailer"){
       const sr=await db.from("stores").select("id,organization_id,name,locality,city,address_line1,state,postal_code").in("organization_id",orgs.map(o=>o.id)).not("status","in","(suspended,archived)").order("name");
-      if(!sr.error){const ss=(sr.data??[]) as Store[];setStores(ss);setStoreId(old=>old&&ss.some(x=>x.id===old)?old:(ss[0]?.id??""));}
+      if(!sr.error){const ss=(sr.data??[]) as Store[];setStores(ss);}
     }
     const ids=poRows.map(x=>x.id);
     if(!ids.length){setLines([]);setDispatches([]);setDispatchLines([]);setReceipts([]);setReceiptLines([]);return;}
@@ -99,7 +98,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
     setBusy(null);
   };
   const receive=async(po:PO,d:Dispatch)=>{
-    const receivingStoreId=po.delivery_store_id||storeId;
+    const receivingStoreId=po.delivery_store_id||"";
     if(!receivingStoreId){setError("Select and save a delivery store on this purchase order first.");return;}
     const payload=dispatchLines.filter(x=>x.dispatch_id===d.id).map(x=>({
       dispatch_item_id:x.id,quantity_received:Number(receiveQty[x.id]||0),
