@@ -76,7 +76,7 @@ export default function CustomerCheckout() {
     setSubmitting(true); setError("");
     try {
       try { sessionStorage.setItem("lokli.checkout.request", requestId); } catch { /* session storage is optional */ }
-      const { data, error: rpcError } = await getSupabaseClient().rpc("place_lokli_checkout_v2", {
+      const { error: rpcError } = await getSupabaseClient().rpc("place_lokli_checkout_v2", {
         p_address_id: selectedAddress,
         p_customer_note: note.trim() || null,
         p_payment_method: "cod",
