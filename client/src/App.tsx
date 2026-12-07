@@ -28,6 +28,7 @@ function Router() {
     <Route path="/manufacturer" component={() => <Redirect to="/retailer/suppliers" />} />
     <Route path="/retailer/inventory" component={() => <RetailerHub params={{}} initialView="Inventory" />} />
     <Route path="/retailer/transactions" component={() => <RetailerHub params={{}} initialView="Transactions" />} />
+    <Route path="/retailer/cash-register" component={() => <RetailerHub params={{}} initialView="Cash Register" />} />
     <Route path="/retailer/pos" component={() => <RetailerHub params={{}} initialView="POS / Billing" />} />
     <Route path="/retailer/orders" component={() => <RetailerHub params={{}} initialView="Orders" />} />
     <Route path="/retailer/products" component={() => <RetailerHub params={{}} initialView="Products" />} />
