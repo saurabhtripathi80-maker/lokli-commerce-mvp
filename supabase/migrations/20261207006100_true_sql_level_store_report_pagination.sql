@@ -1,0 +1,3 @@
+-- True database-level pagination for store report rows.
+-- Counts are computed separately; only the requested page is aggregated into JSON.
+CREATE OR REPLACE FUNCTION public.get_lokli_store_report_page ...
