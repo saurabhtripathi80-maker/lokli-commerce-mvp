@@ -44,7 +44,6 @@ export default function CustomerHome() {
     <PlatformTopbar role="customer" />
     <div className="mx-auto flex max-w-[1040px] justify-end gap-2 px-4 pt-3 sm:px-7">
       <Link href="/customer/orders" className="rounded-full border border-[#cbd9c8] bg-white px-4 py-2 text-xs font-semibold text-[#315e45]">My orders & tracking</Link>
-      <Link href="/customer/settings" className="rounded-full border border-[#cbd9c8] bg-white px-4 py-2 text-xs font-semibold text-[#315e45]">My account</Link>
     </div>
     <main className="mx-auto max-w-[1040px]">
       <NativeMarketplaceSection />
