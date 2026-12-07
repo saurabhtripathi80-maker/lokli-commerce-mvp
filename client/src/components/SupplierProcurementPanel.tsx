@@ -15,7 +15,7 @@ type Store={id:string;name:string;locality:string|null;city:string|null};
 const inr=(paise:number)=>"₹"+(Number(paise||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const qty=(value:number)=>Number(value||0).toLocaleString("en-IN",{maximumFractionDigits:3});
 const dateIN=(value:string)=>new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(value));
-const titleCase=(value:string)=>value.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
+const titleCase=(value:string)=>value.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 
 export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer";orgs:Org[]}) {
   const {user}=useOptionalSupabaseAuth();
