@@ -10,6 +10,7 @@ type PosProduct = {
   gstRate: number; pricePaise: number; availableQuantity: number;
 };
 type PaymentMethod = "cash" | "upi" | "card";
+type PosCustomer = { customer_id: string; customer_name: string; customer_phone: string | null };
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
 const stepFor = (unit: string) => unit === "kg" || unit === "litre" ? 0.1 : 1;
 
@@ -18,10 +19,14 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
   const [cart, setCart] = useState<Record<string, number>>({});
   const [search, setSearch] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [customers, setCustomers] = useState<PosCustomer[]>([]);
+  const [customerId, setCustomerId] = useState("");
+  const [receivedAmount, setReceivedAmount] = useState("");
+  const [creditDueDate, setCreditDueDate] = useState(() => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
-  const [receipt, setReceipt] = useState<{ saleNumber: string; totalPaise: number } | null>(null);
+  const [receipt, setReceipt] = useState<{ saleNumber: string; totalPaise: number; creditPaise: number } | null>(null);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -73,6 +78,15 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
   }, [storeId]);
 
   useEffect(() => { void loadCatalog(); }, [loadCatalog]);
+
+  const loadCustomers = useCallback(async () => {
+    try {
+      const { data, error } = await getSupabaseClient().rpc("get_lokli_store_customers", { p_store_id: storeId });
+      if (error) throw error;
+      setCustomers((data ?? []) as PosCustomer[]);
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Customer list could not be loaded."); }
+  }, [storeId]);
+  useEffect(() => { void loadCustomers(); }, [loadCustomers]);
   useEffect(() => {
     const onOnline = () => setOnline(true);
     const onOffline = () => setOnline(false);
@@ -129,21 +143,29 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
   const completeSale = async () => {
     if (!cartLines.length) { toast.error("Add at least one product before billing."); return; }
     if (!online) { toast.error("POS billing needs an active connection. Offline queue is not enabled yet."); return; }
+    const receivedPaise = receivedAmount.trim() === "" ? totalPaise : Math.round(Number(receivedAmount) * 100);
+    if (!Number.isSafeInteger(receivedPaise) || receivedPaise < 0 || receivedPaise > totalPaise) { toast.error("Received amount must be between ₹0 and the bill total."); return; }
+    const creditPaise = totalPaise - receivedPaise;
+    if (creditPaise > 0 && !customerId) { toast.error("Select a Lokli customer before creating a credit bill."); return; }
+    if (creditPaise > 0 && !creditDueDate) { toast.error("Choose a due date for the customer credit."); return; }
     setSaving(true);
     try {
       const { data, error } = await getSupabaseClient().rpc("create_lokli_pos_sale", {
         p_store_id: storeId,
         p_request_id: crypto.randomUUID(),
         p_items: cartLines.map((line) => ({ sku_id: line.product.skuId, quantity: line.quantity })),
-        p_payments: totalPaise > 0 ? [{ method: paymentMethod, amount_paise: totalPaise }] : [],
+        p_payments: receivedPaise > 0 ? [{ method: paymentMethod, amount_paise: receivedPaise }] : [],
         p_customer_note: null,
+        p_customer_id: customerId || null,
+        p_credit_due_date: creditPaise > 0 ? creditDueDate : null,
       });
       if (error) throw error;
       const result = data as { sale_number: string; grand_total_paise: number };
-      setReceipt({ saleNumber: result.sale_number, totalPaise: Number(result.grand_total_paise) });
+      setReceipt({ saleNumber: result.sale_number, totalPaise: Number(result.grand_total_paise), creditPaise });
       setCart({});
-      toast.success("Bill " + result.sale_number + " saved successfully.");
-      await loadCatalog();
+      setReceivedAmount("");
+      toast.success(creditPaise > 0 ? "Bill saved and customer credit added to Khata." : "Bill " + result.sale_number + " saved successfully.");
+      await Promise.all([loadCatalog(), loadCustomers()]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The bill could not be saved.");
     } finally { setSaving(false); }
@@ -158,7 +180,7 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
         <button type="button" onClick={() => void loadCatalog()} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd3] bg-white px-3 py-2 text-xs font-semibold disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5" />Refresh stock</button>
       </div>
     </div>
-    {receipt ? <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#bcd5b9] bg-[#f0f7ed] p-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-[#55725b]">Sale saved</p><p className="mt-1 text-lg font-semibold">{receipt.saleNumber}</p><p className="mt-1 text-sm text-[#55725b]">Total {money(receipt.totalPaise)}</p></div><button type="button" onClick={() => setReceipt(null)} className="rounded-full border border-[#bcd5b9] bg-white px-4 py-2 text-xs font-semibold text-[#315e45]">New bill</button></div> : null}
+    {receipt ? <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#bcd5b9] bg-[#f0f7ed] p-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-[#55725b]">Sale saved</p><p className="mt-1 text-lg font-semibold">{receipt.saleNumber}</p><p className="mt-1 text-sm text-[#55725b]">Total {money(receipt.totalPaise)}</p>{receipt.creditPaise > 0 ? <p className="mt-1 text-xs font-semibold text-[#9a6742]">Added to Khata: {money(receipt.creditPaise)}</p> : null}</div><button type="button" onClick={() => setReceipt(null)} className="rounded-full border border-[#bcd5b9] bg-white px-4 py-2 text-xs font-semibold text-[#315e45]">New bill</button></div> : null}
     <div className="mt-5 grid gap-5 xl:grid-cols-[1.25fr_.75fr]">
       <div className="rounded-[24px] border border-[#dbe0d7] bg-[#fbfcf8] p-4 sm:p-5">
         <label className="flex items-center gap-3 rounded-2xl border border-[#dbe0d7] bg-white px-4 py-3">
@@ -197,11 +219,15 @@ export function SupabasePosWorkspace({ storeId, storeName }: { storeId: string; 
           </article>) : <div className="rounded-xl bg-[#f6f8f3] px-3 py-8 text-center text-sm text-[#778077]">Add products to start a bill.</div>}
         </div>
         <div className="mt-4 border-t border-[#e6eae3] pt-4"><div className="flex justify-between text-sm"><span className="text-[#778077]">Items subtotal</span><strong>{money(totalPaise)}</strong></div>
-          <p className="mt-1 text-[10px] text-[#8a948a]">Displayed prices include applicable GST. Discounts and customer credit are not enabled in this first live POS slice.</p>
-          <p className="mt-4 text-xs font-semibold text-[#526257]">Payment method</p><div className="mt-2 grid grid-cols-3 gap-2">
+          <p className="mt-1 text-[10px] text-[#8a948a]">Displayed prices include applicable GST. Any unpaid balance is recorded against the selected customer in Khata.</p>
+          <label className="mt-4 block text-xs font-semibold text-[#526257]">Customer (required for credit)<select value={customerId} onChange={(event) => setCustomerId(event.target.value)} className="mt-2 w-full rounded-xl border border-[#dbe0d7] bg-white px-3 py-2.5 text-sm font-normal"><option value="">Walk-in / no customer</option>{customers.map((customer) => <option key={customer.customer_id} value={customer.customer_id}>{customer.customer_name}{customer.customer_phone ? " · "+customer.customer_phone : ""}</option>)}</select></label>
+          <p className="mt-4 text-xs font-semibold text-[#526257]">Payment method for amount received</p><div className="mt-2 grid grid-cols-3 gap-2">
             {(["cash", "upi", "card"] as const).map((method) => <button type="button" key={method} onClick={() => setPaymentMethod(method)} className={paymentMethod === method ? "rounded-xl bg-[#1d4837] px-2 py-2.5 text-xs font-semibold capitalize text-white" : "rounded-xl border border-[#dbe0d7] bg-white px-2 py-2.5 text-xs font-semibold capitalize text-[#526257]"}>{method}</button>)}
           </div>
+          <label className="mt-4 block text-xs font-semibold text-[#526257]">Amount received (₹)<input type="number" min="0" max={totalPaise/100} step="0.01" value={receivedAmount} onChange={(event) => setReceivedAmount(event.target.value)} placeholder={money(totalPaise)} className="mt-2 w-full rounded-xl border border-[#dbe0d7] bg-white px-3 py-2.5 text-sm font-normal" /><span className="mt-1 block text-[10px] font-normal text-[#8a948a]">Leave blank to collect the full bill amount.</span></label>
+          {totalPaise - (receivedAmount.trim()==="" ? totalPaise : Math.round(Number(receivedAmount)*100)) > 0 ? <label className="mt-3 block text-xs font-semibold text-[#526257]">Khata due date<input type="date" min={(() => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })()} value={creditDueDate} onChange={(event)=>setCreditDueDate(event.target.value)} className="mt-2 w-full rounded-xl border border-[#dbe0d7] bg-white px-3 py-2.5 text-sm font-normal" /></label> : null}
           <div className="mt-5 flex items-center justify-between"><span className="text-sm font-semibold">Bill total</span><strong className="text-2xl">{money(totalPaise)}</strong></div>
+          {totalPaise - (receivedAmount.trim()==="" ? totalPaise : Math.round(Number(receivedAmount)*100)) > 0 ? <div className="mt-2 flex justify-between rounded-xl bg-[#fff7e9] px-3 py-2 text-xs"><span>Balance to Khata</span><strong>{money(totalPaise - Math.round(Number(receivedAmount)*100))}</strong></div> : null}
           <button type="button" onClick={() => void completeSale()} disabled={!cartLines.length || saving || loading || !online} className="mt-4 w-full rounded-full bg-[#1d4837] px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Saving bill…" : "Complete sale"}</button>
         </div>
       </aside>
