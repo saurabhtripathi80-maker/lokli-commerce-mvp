@@ -10,6 +10,7 @@ import { useOptionalSupabaseAuth, type LokliStoreMembership } from "@/contexts/S
 import { SupabasePosWorkspace } from "@/components/SupabasePosWorkspace";
 import { SupabasePosTransactions } from "@/components/SupabasePosTransactions";
 import { SupabaseOrderManagement } from "@/components/SupabaseOrderManagement";
+import { SupabaseRetailerInventory } from "@/components/SupabaseRetailerInventory";
 import { SupabaseRetailerGrowth } from "@/components/SupabaseRetailerGrowth";
 import { useLocation, type RouteComponentProps } from "wouter";
 import { applyInventorySale, filterLowStockRows, getInventoryStatus, isBelowReorderPoint, searchInventoryRows, searchRetailItems, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
@@ -80,6 +81,10 @@ function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManag
   };
   const allowed = organizationAdmin ? permissions.owner : permissions[membership?.role ?? "viewer"];
   const store = membership?.store?.[0];
+  if (initialView === "Inventory" && membership && allowed.includes("Inventory")) {
+    const canAdjustInventory = organizationAdmin || ["owner", "admin", "manager", "stock_manager"].includes(membership.role);
+    return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{store?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><SupabaseRetailerInventory storeId={membership.store_id} storeName={store?.name ?? "Your store"} canAdjust={canAdjustInventory} canViewHistory={canAdjustInventory} /></div></div>;
+  }
   if (initialView === "Transactions" && membership && allowed.includes("Transactions")) {
     return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{store?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><SupabasePosTransactions storeId={membership.store_id} storeName={store?.name ?? "Your store"} /></div></div>;
   }
