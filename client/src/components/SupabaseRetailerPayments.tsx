@@ -6,7 +6,7 @@ import { getSupabaseClient } from "@/lib/supabase";
 type PosSale = { id:string; sale_number:string; source_order_number:string|null; grand_total_paise:number; created_at:string; status:string };
 type PosPayment = { id:string; sale_id:string; payment_method:string; amount_paise:number; reference_note:string|null; created_at:string };
 type KhataReceipt = { id:string; customer_id:string; amount_paise:number; payment_method:string|null; reference_number:string|null; note:string|null; created_at:string };
-type PendingOrder = { id:string; order_number:string; payment_status:string; grand_total_paise:number; created_at:string; status:string };
+type PendingOrder = { id:string; order_number:string; payment_status:string; grand_total_paise:number; billed_total_paise:number|null; billing_status:string; created_at:string; status:string };
 type Collection = { id:string; source:"POS"|"Khata repayment"; reference:string; method:string; amount:number; createdAt:string; note:string|null };
 const money=(v:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(Number(v||0)/100);
 const dateTime=(v:string)=>new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short"}).format(new Date(v));
@@ -15,7 +15,9 @@ const panel="rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-5";
 
 export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;storeName:string}) {
  const [sales,setSales]=useState<PosSale[]>([]),[posPayments,setPosPayments]=useState<PosPayment[]>([]),[khata,setKhata]=useState<KhataReceipt[]>([]),[orders,setOrders]=useState<PendingOrder[]>([]);
+ const [orderSaleMap,setOrderSaleMap]=useState<Record<string,{saleId:string;collected:number}>>({});
  const [range,setRange]=useState<7|30|90>(30),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const [collectingOrderId,setCollectingOrderId]=useState(""),[collectAmount,setCollectAmount]=useState(""),[collectMethod,setCollectMethod]=useState("cash"),[collectReference,setCollectReference]=useState(""),[savingCollection,setSavingCollection]=useState(false);
  const load=useCallback(async()=>{
   setLoading(true);setError("");
   try{
@@ -24,10 +26,22 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
     supabase.from("pos_sales").select("id,sale_number,source_order_number,grand_total_paise,created_at,status").eq("store_id",storeId).eq("status","completed").gte("created_at",since).order("created_at",{ascending:false}).limit(1000),
     supabase.from("pos_payments").select("id,sale_id,payment_method,amount_paise,reference_note,created_at").eq("store_id",storeId).gte("created_at",since).order("created_at",{ascending:false}).limit(2000),
     supabase.from("khata_transactions").select("id,customer_id,amount_paise,payment_method,reference_number,note,created_at").eq("store_id",storeId).eq("transaction_type","repayment").gte("created_at",since).order("created_at",{ascending:false}).limit(1000),
-    supabase.from("store_orders").select("id,order_number,payment_status,grand_total_paise,created_at,status").eq("store_id",storeId).in("payment_status",["pending","cod_due","authorized","failed"]).not("status","in","(cancelled,rejected)").order("created_at",{ascending:false}).limit(500)
+    supabase.from("store_orders").select("id,order_number,payment_status,grand_total_paise,billed_total_paise,billing_status,created_at,status").eq("store_id",storeId).in("payment_status",["pending","cod_due","authorized","failed"]).not("status","in","(cancelled,rejected)").order("created_at",{ascending:false}).limit(500)
    ]);
    for(const r of [salesResult,paymentsResult,khataResult,ordersResult]) if(r.error) throw r.error;
-   setSales((salesResult.data||[]) as PosSale[]);setPosPayments((paymentsResult.data||[]) as PosPayment[]);setKhata((khataResult.data||[]) as KhataReceipt[]);setOrders((ordersResult.data||[]) as PendingOrder[]);
+   const orderRows=(ordersResult.data||[]) as PendingOrder[];
+   setSales((salesResult.data||[]) as PosSale[]);setPosPayments((paymentsResult.data||[]) as PosPayment[]);setKhata((khataResult.data||[]) as KhataReceipt[]);setOrders(orderRows);
+   const codIds=orderRows.filter(o=>o.payment_status==="cod_due"&&o.billing_status==="billed").map(o=>o.id);
+   if(codIds.length){
+    const codSales=await supabase.from("pos_sales").select("id,source_store_order_id").eq("store_id",storeId).in("source_store_order_id",codIds);
+    if(codSales.error)throw codSales.error;
+    const saleRows=(codSales.data||[]) as {id:string;source_store_order_id:string|null}[];
+    const saleIds=saleRows.map(s=>s.id);
+    const codPayments=saleIds.length?await supabase.from("pos_payments").select("sale_id,amount_paise").eq("store_id",storeId).in("sale_id",saleIds):{data:[],error:null};
+    if(codPayments.error)throw codPayments.error;
+    const totals=(codPayments.data||[]).reduce<Record<string,number>>((a,p)=>({...a,[p.sale_id]:(a[p.sale_id]||0)+Number(p.amount_paise)}),{});
+    setOrderSaleMap(Object.fromEntries(saleRows.filter(s=>s.source_store_order_id).map(s=>[s.source_store_order_id!,{saleId:s.id,collected:totals[s.id]||0}])));
+   }else setOrderSaleMap({});
   }catch(e){const m=e instanceof Error?e.message:"Payments could not be loaded.";setError(m);toast.error(m);}
   finally{setLoading(false);}
  },[storeId,range]);
@@ -42,7 +56,21 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
  const todayTotal=collections.filter(c=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date(c.createdAt))===todayKey).reduce((s,c)=>s+c.amount,0);
  const total=collections.reduce((s,c)=>s+c.amount,0);
  const byMethod=collections.reduce<Record<string,number>>((a,c)=>({...a,[c.method]:(a[c.method]||0)+c.amount}),{});
- const pending=orders.reduce((s,o)=>s+Number(o.grand_total_paise),0);
+ const pending=orders.reduce((s,o)=>s+(o.payment_status==="cod_due"&&o.billing_status==="billed"?Math.max(0,Number(o.billed_total_paise??o.grand_total_paise)-(orderSaleMap[o.id]?.collected||0)):Number(o.grand_total_paise)),0);
+ const recordCodCollection=async(order:PendingOrder)=>{
+  const amount=Math.round(Number(collectAmount)*100);
+  if(!Number.isSafeInteger(amount)||amount<=0){toast.error("Enter a valid collection amount.");return;}
+  setSavingCollection(true);
+  try{
+   const {data,error}=await getSupabaseClient().rpc("record_lokli_order_payment_collection",{p_store_order_id:order.id,p_amount_paise:amount,p_payment_method:collectMethod,p_reference_note:collectReference.trim()||null,p_request_id:crypto.randomUUID()});
+   if(error)throw error;
+   const result=data as {remaining_paise:number;payment_status:string};
+   toast.success(result.payment_status==="paid"?"COD fully collected and order marked paid.":"Partial COD received · balance "+money(Number(result.remaining_paise)));
+   setCollectingOrderId("");setCollectAmount("");setCollectReference("");
+   await load();
+  }catch(e){toast.error(e instanceof Error?e.message:"COD collection could not be recorded.");}
+  finally{setSavingCollection(false);}
+ };
  const visible=collections.filter(c=>(c.reference+" "+c.method+" "+c.source+" "+(c.note||"")).toLowerCase().includes(search.toLowerCase()));
  return <main className="min-h-screen bg-[#f4f6f1] text-[#20382c]">
   <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#6d836f]">Retailer · Collections register</p><h2 className="mt-1 text-2xl font-semibold">{storeName} Payments</h2><p className="mt-1 text-sm text-[#718176]">POS receipts and Khata recoveries from the existing store ledgers</p></div><div className="flex items-center gap-2"><select aria-label="Collection date range" value={range} onChange={e=>setRange(Number(e.target.value) as 7|30|90)} className="rounded-full border border-[#d8ddd3] bg-white px-3 py-2.5 text-xs font-semibold"><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option></select><button onClick={()=>void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5"/>Refresh</button></div></header>
@@ -51,7 +79,7 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
   <section className={panel+" mt-5"}><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Collection register</h3><p className="mt-1 text-xs text-[#718176]">Each loaded POS payment line and Khata repayment is counted once. Online orders billed through POS appear under their POS receipt reference. Lists are capped to the latest 1,000 records per source for this first release.</p></div><label className="flex min-w-[220px] items-center gap-2 rounded-xl border border-[#dbe0d7] px-3 py-2"><Search className="h-4 w-4 text-[#718176]"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search receipt / UTR / method" className="w-full text-sm outline-none"/></label></div>
   {loading?<p className="mt-5 rounded-xl bg-[#f7f9f5] p-8 text-center text-sm text-[#718176]">Loading store collections…</p>:visible.length?<div className="mt-4 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-xs"><thead><tr className="border-b border-[#e8ece5] text-[#718176]"><th className="py-3 pr-3">Date & time</th><th className="px-3 py-3">Source / reference</th><th className="px-3 py-3">Method</th><th className="px-3 py-3">Reference / UTR</th><th className="py-3 pl-3 text-right">Collected</th></tr></thead><tbody>{visible.map(c=><tr key={c.id} className="border-b border-[#f0f2ee]"><td className="py-3 pr-3 whitespace-nowrap">{dateTime(c.createdAt)}</td><td className="px-3 py-3"><strong>{c.source}</strong><p className="mt-1 text-[10px] text-[#718176]">{c.reference}</p></td><td className="px-3 py-3 capitalize">{c.method.replaceAll("_"," ")}</td><td className="px-3 py-3 text-[#718176]">{c.note||"—"}</td><td className="py-3 pl-3 text-right font-semibold">{money(c.amount)}</td></tr>)}</tbody></table></div>:<p className="mt-5 rounded-xl border border-dashed border-[#dbe0d7] p-8 text-center text-sm text-[#718176]">No collection entries found for this period.</p>}
   </section>
-  <section className={panel+" mt-5"}><div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-[#718176]"/><h3 className="font-semibold">Pending customer payments</h3></div><p className="mt-1 text-xs text-[#718176]">Online orders that are pending, COD due, authorized or failed. This is outstanding order value, not collected revenue.</p>{orders.length?<div className="mt-3 divide-y divide-[#edf0ea]">{orders.map(o=><div key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><strong className="text-sm">{o.order_number}</strong><p className="mt-1 text-[11px] capitalize text-[#718176]">{o.status.replaceAll("_"," ")} · {o.payment_status.replaceAll("_"," ")} · {dateTime(o.created_at)}</p></div><strong className="text-sm">{money(Number(o.grand_total_paise))}</strong></div>)}</div>:<p className="mt-3 text-sm text-[#718176]">No pending online / COD orders found.</p>}</section>
+  <section className={panel+" mt-5"}><div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-[#718176]"/><h3 className="font-semibold">Pending customer payments</h3></div><p className="mt-1 text-xs text-[#718176]">Online orders that are pending, COD due, authorized or failed. This is outstanding order value, not collected revenue.</p>{orders.length?<div className="mt-3 divide-y divide-[#edf0ea]">{orders.map(o=>{const outstanding=o.payment_status==="cod_due"&&o.billing_status==="billed"?Math.max(0,Number(o.billed_total_paise??o.grand_total_paise)-(orderSaleMap[o.id]?.collected||0)):Number(o.grand_total_paise);const canCollect=o.payment_status==="cod_due"&&o.billing_status==="billed"&&["out_for_delivery","delivered"].includes(o.status);return <div key={o.id} className="py-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><strong className="text-sm">{o.order_number}</strong><p className="mt-1 text-[11px] capitalize text-[#718176]">{o.status.replaceAll("_"," ")} · {o.payment_status.replaceAll("_"," ")} · {dateTime(o.created_at)}</p>{o.payment_status==="cod_due"&&o.billing_status!=="billed"?<p className="mt-1 text-[11px] text-[#805b1c]">Create POS bill before dispatch; collect COD at delivery.</p>:null}</div><div className="text-right"><strong className="text-sm">{money(outstanding)}</strong><p className="mt-1 text-[10px] text-[#718176]">{o.payment_status==="cod_due"?"Balance due":"Order value"}</p></div></div>{canCollect?<div className="mt-3"><button type="button" onClick={()=>{setCollectingOrderId(collectingOrderId===o.id?"":o.id);setCollectAmount(String(outstanding/100));}} className="rounded-full bg-[#1d4837] px-4 py-2 text-xs font-semibold text-white">{collectingOrderId===o.id?"Close collection":"Record COD collection"}</button>{collectingOrderId===o.id?<div className="mt-3 grid gap-2 rounded-xl bg-[#f6f8f3] p-3 sm:grid-cols-4"><label className="text-[11px] font-semibold text-[#68736a]">Amount (₹)<input value={collectAmount} onChange={e=>setCollectAmount(e.target.value)} inputMode="decimal" className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white px-2 py-2 text-sm"/></label><label className="text-[11px] font-semibold text-[#68736a]">Method<select value={collectMethod} onChange={e=>setCollectMethod(e.target.value)} className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white px-2 py-2 text-sm"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="other">Other</option></select></label><label className="text-[11px] font-semibold text-[#68736a] sm:col-span-2">UPI ref / receipt note<input value={collectReference} onChange={e=>setCollectReference(e.target.value)} maxLength={100} placeholder="Optional UTR / reference" className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white px-2 py-2 text-sm"/></label><div className="sm:col-span-4"><button type="button" disabled={savingCollection} onClick={()=>void recordCodCollection(o)} className="rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{savingCollection?"Recording…":"Save collection"}</button><p className="mt-1 text-[10px] text-[#718176]">Partial collections are allowed; remaining balance stays due. Duplicate requests are protected.</p></div></div>:null}</div>:null}</div>})}</div>:<p className="mt-3 text-sm text-[#718176]">No pending online / COD orders found.</p>}</section>
   <p className="mt-4 text-[11px] leading-5 text-[#7b877c]">Supplier invoice payments are outgoing payables and stay in Purchasing. Gateway settlement, bank statement matching, refunds and automatic UPI/card status updates are not enabled yet. Amounts here reflect payments recorded in Lokli, not independent bank confirmation.</p>
  </main>;
 }
