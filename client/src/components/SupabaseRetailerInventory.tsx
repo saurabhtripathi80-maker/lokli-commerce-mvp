@@ -32,6 +32,8 @@ export function SupabaseRetailerInventory({storeId,storeName,canAdjust,canViewHi
   const om=new Map(offers.map(x=>[x.sku_id,x])),im=new Map(inv.map(x=>[x.sku_id,x]));
   const next=skus.flatMap(s=>{const product=pm.get(s.product_id);if(!product)return[];return[{sku:s,product,offer:om.get(s.id)??null,inventory:im.get(s.id)??{sku_id:s.id,on_hand_quantity:0,reserved_quantity:0,reorder_level:0}}]});
   next.sort((a,b)=>a.product.title.localeCompare(b.product.title));setRows(next);if(next.length)setSelectedSku(current=>current||next[0].sku.id);else setSelectedSku("");
+  const br=await db.from("inventory_batches").select("id,sku_id,batch_number,manufactured_on,expires_on,quantity_received,remaining_quantity,goods_receipt_item_id").eq("store_id",storeId).gt("remaining_quantity",0).order("expires_on",{ascending:true,nullsFirst:false}).limit(500);
+  if(br.error)toast.error(br.error.message);else setBatches((br.data??[]) as Batch[]);
   if(canViewHistory){const h=await db.from("inventory_movements").select("id,sku_id,movement_type,on_hand_delta,reserved_delta,reference_type,note,created_at").eq("store_id",storeId).order("created_at",{ascending:false}).limit(100);if(h.error)toast.error(h.error.message);else setMovements((h.data??[]) as Movement[]);}else setMovements([]);
   setLoading(false);
  },[user,storeId,canViewHistory]);
