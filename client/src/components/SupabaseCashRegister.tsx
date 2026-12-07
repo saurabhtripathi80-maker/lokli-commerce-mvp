@@ -17,7 +17,7 @@ type Snapshot = {
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(paise || 0) / 100);
 const stamp = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(value));
 const rupeesToPaise = (value: string) => {
-  if (!/^\\d{1,9}(\\.\\d{1,2})?$/.test(value.trim())) return null;
+  if (!/^\d{1,9}(\.\d{1,2})?$/.test(value.trim())) return null;
   const amount = Math.round(Number(value) * 100);
   return Number.isSafeInteger(amount) && amount >= 0 ? amount : null;
 };
