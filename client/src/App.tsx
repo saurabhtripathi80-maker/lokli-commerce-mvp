@@ -1,6 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Route, Switch } from "wouter";
+import { Redirect, Route, Switch } from "wouter";
 import { CartDrawer } from "./components/CartDrawer";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -27,8 +27,8 @@ function Router() {
     <Route path="/auth" component={AuthPage} />
     <Route path="/retailer/onboarding" component={RetailerOnboarding} />
     {/* Legacy manufacturer URLs now route into the retailer-owned Supplier Network and insights. */}
-    <Route path="/manufacturer/ai-forecasts" component={() => <RetailerHub params={{}} initialView="Business insights" />} />
-    <Route path="/manufacturer" component={() => <RetailerHub params={{}} initialView="Suppliers" />} />
+    <Route path="/manufacturer/ai-forecasts" component={() => <Redirect to="/retailer/analytics" />} />
+    <Route path="/manufacturer" component={() => <Redirect to="/retailer/suppliers" />} />
     <Route path="/retailer/inventory" component={() => <RetailerHub params={{}} initialView="Inventory" />} />
     <Route path="/retailer/transactions" component={() => <RetailerHub params={{}} initialView="Transactions" />} />
     <Route path="/retailer/pos" component={() => <RetailerHub params={{}} initialView="POS / Billing" />} />
@@ -57,9 +57,9 @@ function Router() {
     <Route path="/admin" component={AdminHub} />
     <Route path="/admin/controls" component={AdminControls} />
     <Route path="/shop" component={Shop} />
-    <Route path="/customer/benefits" component={CustomerLoyalty} />
+    <Route path="/customer/benefits" component={() => <Redirect to="/customer/loyalty" />} />
     <Route path="/shop/:handle" component={ProductDetail} />
-    <Route path="/order-status" component={CustomerOrders} />
+    <Route path="/order-status" component={() => <Redirect to="/customer/orders" />} />
     <Route path="/404" component={NotFound} />
     <Route component={NotFound} />
   </Switch>;
