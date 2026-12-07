@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, Printer, RefreshCw, FileBarChart2, AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { getSupabaseClient } from "@/lib/supabase";
+import { SupabaseMonthlyReportPacks } from "@/components/SupabaseMonthlyReportPacks";
 
 type Row = Record<string, unknown>;
 type Summary = {
@@ -61,7 +62,7 @@ const downloadCsv=(id:string,rows:Row[],from:string,to:string)=>{
  const url=URL.createObjectURL(blob),link=document.createElement("a");
  link.href=url;link.download="lokli-"+id+"-"+from+"-to-"+to+".csv";link.click();URL.revokeObjectURL(url);
 };
-export function SupabaseRetailerReports({storeId,storeName}:{storeId:string;storeName:string}) {
+export function SupabaseRetailerReports({storeId,storeName,canManageSchedule=false}:{storeId:string;storeName:string;canManageSchedule?:boolean}) {
  const [from,setFrom]=useState(()=>{const d=new Date();d.setDate(d.getDate()-29);return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(d);});
  const [to,setTo]=useState(()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date()));
  const [summary,setSummary]=useState<Summary|null>(null),[selected,setSelected]=useState<string>("sales_ledger");
@@ -132,6 +133,7 @@ export function SupabaseRetailerReports({storeId,storeName}:{storeId:string;stor
    <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead><tr className="border-b border-[#e5eae2]">{cols.map(k=><th key={k} className="px-3 py-3 font-semibold text-[#68756b]">{k.replaceAll("_"," ")}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={i} className="border-b border-[#eff2ed]">{cols.map(k=><td key={k} className="px-3 py-3 text-[#405347]">{k.endsWith("_paise")?money(row[k]):fmt(row[k])}</td>)}</tr>)}</tbody></table>{!rows.length?<p className="py-10 text-center text-sm text-[#718176]">{loading?"Loading report…":"No records found for this report and date range."}</p>:null}</div>
    <div className="mt-4 flex items-center justify-between gap-3"><span className="text-xs text-[#718176]">Showing {total?((page*PAGE_SIZE)+1).toLocaleString("en-IN"):"0"}–{Math.min((page+1)*PAGE_SIZE,total).toLocaleString("en-IN")} of {total.toLocaleString("en-IN")}</span><div className="flex gap-2"><button type="button" disabled={page===0||loading} onClick={()=>setPage(v=>Math.max(0,v-1))} className="inline-flex items-center gap-1 rounded-full border border-[#d8ddd3] px-3 py-2 text-xs disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5"/>Previous</button><button type="button" disabled={(page+1)*PAGE_SIZE>=total||loading} onClick={()=>setPage(v=>v+1)} className="inline-flex items-center gap-1 rounded-full border border-[#d8ddd3] px-3 py-2 text-xs disabled:opacity-40">Next<ChevronRight className="h-3.5 w-3.5"/></button></div></div>
   </section>
+  <SupabaseMonthlyReportPacks storeId={storeId} canManageSchedule={canManageSchedule} />
   <section className="mt-5 rounded-2xl border border-[#e5d7b8] bg-[#fffaf0] p-4"><div className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-[#9a722e]"/><h3 className="text-sm font-semibold">Accounting & GST notes</h3></div><ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-[#76613b]">{(summary?.limitations||[]).map(x=><li key={x}>{x}</li>)}</ul><p className="mt-2 text-xs text-[#76613b]">GST reports are management summaries, not statutory GSTR filing or CA-certified books. Profit is intentionally not shown until cost valuation is reliable. Cashier shift report includes recorded shifts and manager review state.</p></section>
  </main>;
 }
