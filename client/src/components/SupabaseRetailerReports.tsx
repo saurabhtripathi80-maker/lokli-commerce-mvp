@@ -20,7 +20,7 @@ type Summary = {
 type Documents = Record<string, Row[]>;
 const money=(v:unknown)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(Number(v||0)/100);
 const fmt=(v:unknown)=>{if(v===null||v===undefined)return "—";if(typeof v==="number"&&Number.isFinite(v))return v.toLocaleString("en-IN");if(typeof v==="string"&&/^\\d{4}-\\d{2}-\\d{2}T/.test(v))return new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(v));return String(v);};
-const labels:Record<string,string>={sales_ledger:"Sales ledger",payment_ledger:"Collection ledger",refund_ledger:"Refund register",stock_register:"Current stock register",stock_movements:"Stock movement register",purchase_register:"Purchase order register",supplier_invoice_register:"Supplier invoice & GST register",khata_ledger:"Khata transaction register",orders_register:"Customer order register",output_gst_by_rate:"Sales GST summary by rate"};
+const labels:Record<string,string>={sales_ledger:"Sales ledger",payment_ledger:"Collection ledger",refund_ledger:"Refund register",stock_register:"Current stock register",stock_movements:"Stock movement register",purchase_register:"Purchase order register",supplier_invoice_register:"Supplier invoice & GST register",khata_ledger:"Khata transaction register",orders_register:"Customer order register",customer_summary:"Customer purchase summary",output_gst_by_rate:"Sales GST summary by rate"};
 const reports=[
  {id:"sales_ledger",title:"Sales & billing",desc:"Bill-wise sales, discounts, tax and net sales."},
  {id:"payment_ledger",title:"Collections",desc:"Cash, UPI, card and other recorded POS collections."},
@@ -31,7 +31,7 @@ const reports=[
  {id:"supplier_invoice_register",title:"GST purchase invoices",desc:"Supplier invoice tax split, paid and outstanding."},
  {id:"output_gst_by_rate",title:"GST sales summary",desc:"Output GST taxable value and tax grouped by GST rate."},
  {id:"khata_ledger",title:"Khata ledger",desc:"Customer credit, opening balance and repayment transactions."},
- {id:"orders_register",title:"Customer orders",desc:"Store-wise order status, billing and payment values."},
+ {id:"orders_register",title:"Customer orders",desc:"Store-wise order status, billing and payment values."},\n {id:"customer_summary",title:"Customer purchase summary",desc:"Customer-wise completed purchases, frequency and spend."},
 ] as const;
 const columns:Record<string,string[]>={
  sales_ledger:["bill_number","date","status","source_order","subtotal_paise","discount_paise","tax_paise","delivery_fee_paise","total_paise"],
@@ -42,7 +42,7 @@ const columns:Record<string,string[]>={
  purchase_register:["po_number","date","supplier","supplier_gstin","status","expected_delivery","subtotal_paise","tax_paise","total_paise"],
  supplier_invoice_register:["invoice_number","invoice_date","supplier_gstin","buyer_gstin","place_of_supply","taxable_paise","cgst_paise","sgst_paise","igst_paise","cess_paise","invoice_total_paise","paid_paise","outstanding_paise","payment_status"],
  khata_ledger:["date","customer","transaction_type","amount_paise","due_date","payment_method","reference","note"],
- orders_register:["order_number","date","status","payment_status","billing_status","subtotal_paise","discount_paise","tax_paise","delivery_fee_paise","total_paise"],
+ orders_register:["order_number","date","status","payment_status","billing_status","subtotal_paise","discount_paise","tax_paise","delivery_fee_paise","total_paise"],\n customer_summary:["customer","purchase_count","total_spend_paise","last_purchase_at"],
  output_gst_by_rate:["gst_rate","taxable_paise","tax_paise","line_count"],
 };
 const displayValue=(key:string,value:unknown)=>key.endsWith("_paise")?money(value):key==="date"||key==="invoice_date"||key==="expected_delivery"||key==="due_date"?fmt(value):fmt(value);
@@ -56,7 +56,7 @@ export function SupabaseRetailerReports({storeId,storeName}:{storeId:string;stor
   setLoading(true);setError("");
   try{
    const client=getSupabaseClient();
-   const [a,b]=await Promise.all([
+   const [a,b,c]=await Promise.all([
     client.rpc("get_lokli_store_reports",{p_store_id:storeId,p_from_date:from,p_to_date:to}),
     client.rpc("get_lokli_store_report_documents",{p_store_id:storeId,p_from_date:from,p_to_date:to})
    ]);
