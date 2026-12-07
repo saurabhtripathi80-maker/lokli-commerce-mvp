@@ -6,7 +6,8 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import AdminHub from "./pages/AdminHub";
 import AuthPage from "./pages/AuthPage";
 import AdminControls from "./pages/AdminControls";
-import CustomerHome, { CustomerSettings } from "./pages/CustomerHome";
+import CustomerHome from "./pages/CustomerHome";
+import SupabaseCustomerSettings from "./components/SupabaseCustomerSettings";
 import CustomerLoyalty from "./pages/CustomerLoyalty";
 import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
@@ -48,7 +49,7 @@ function Router() {
     <Route path="/retailer/settings" component={() => <RetailerHub params={{}} initialView="Settings" />} />
     <Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Offers" />} />
     <Route path="/retailer" component={RetailerHub} />
-    <Route path="/customer/settings" component={CustomerSettings} />
+    <Route path="/customer/settings" component={SupabaseCustomerSettings} />
     <Route path="/customer/loyalty" component={CustomerLoyalty} />
     <Route path="/customer/group-buying" component={CustomerGroupBuying} />
     <Route path="/customer/orders" component={CustomerOrders} />
