@@ -38,7 +38,7 @@ function parseHeader(text:string):Header{
  const totalLine=lines.find(x=>/(grand\s*total|invoice\s*total|net\s*payable|total\s*amount)/i.test(x));
  const amount=totalLine?.match(/[₹]?\s*([\d,]+\.\d{1,2})\s*$/)?.[1]?.replace(/,/g,"")??"";
  const supplier=lines.find(x=>x.length>2&&!/(tax invoice|invoice|gstin|original|duplicate|date|phone|email)/i.test(x))??"";
- return {supplier_name:supplier.slice(0,160),supplier_gstin:gstin,invoice_number:invoiceNo,invoice_date:parseDate(rawDate),invoice_total_rupees:amount,other_charges_rupees:"0",discount_rupees:"0"};
+ return {supplier_name:supplier.slice(0,160),supplier_gstin:gstin,invoice_number:invoiceNo,invoice_date:parseDate(rawDate),invoice_total_rupees:amount,other_charges_rupees:"0",discount_rupees:"0",round_off_rupees:"0"};
 }
 function suggestLines(text:string,catalogue:SKU[]):Line[]{
  const ignored=/(page\\s+\\d|subtotal|grand total|invoice total|net payable|cgst|sgst|igst|taxable value|hsn code|description|quantity|qty\\s+rate|terms and conditions|bank details)/i;
