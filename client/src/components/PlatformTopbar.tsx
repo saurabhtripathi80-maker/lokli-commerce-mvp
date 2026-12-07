@@ -18,7 +18,7 @@ export function PlatformTopbar({ role, mode = "light", adminRole = "Super admin"
   const { clearRole } = usePlatformRole();
   const [menuOpen, setMenuOpen] = useState(false);
   const dark = mode === "dark";
-  const contextualLink = role === "customer" ? null : role === "admin" ? { href: "/admin/controls", label: "Operations queues" } : { href: "/customer", label: "Customer marketplace" }; const menuItems = platformMenus[role];
+  const contextualLink = role === "retailer" ? { href: "/customer", label: "Customer marketplace" } : null; const menuItems = platformMenus[role];
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine); const [confirmSwitch, setConfirmSwitch] = useState(false); const exit = () => { setMenuOpen(false); setConfirmSwitch(true); }; const confirmExit = () => { setConfirmSwitch(false); clearRole(); setLocation("/access"); }; const goBack = () => { if (window.history.length > 1) window.history.back(); else setLocation(role === "admin" ? "/admin" : role === "retailer" ? "/retailer" : "/customer"); };
   useEffect(() => {
     if (!menuOpen) return;
