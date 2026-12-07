@@ -60,8 +60,8 @@ begin
    from public.purchase_order_dispatches d
    join public.purchase_orders po on po.id=d.purchase_order_id
    where po.buyer_organization_id=(select st.organization_id from public.stores st where st.id=v_intake.store_id)
-     and upper(regexp_replace(coalesce(d.supplier_invoice_number,''),'\\s','','g'))=
-         upper(regexp_replace(coalesce(v_intake.invoice_number,''),'\\s','','g'))
+     and upper(regexp_replace(coalesce(d.supplier_invoice_number,''),'\s','','g'))=
+         upper(regexp_replace(coalesce(v_intake.invoice_number,''),'\s','','g'))
      and case
        when v_intake.supplier_gstin is not null and po.supplier_gstin_snapshot is not null
          then upper(po.supplier_gstin_snapshot)=upper(v_intake.supplier_gstin)
