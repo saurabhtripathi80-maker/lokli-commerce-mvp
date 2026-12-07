@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useMemo,useState} from "react";
 import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {SupplierProcurementPanel} from "@/components/SupplierProcurementPanel";
-import {AlertTriangle,ArrowRight,ClipboardList,PackagePlus,Plus,RefreshCw,ShoppingCart,Trash2,Truck} from "lucide-react";
+import {AlertTriangle,ArrowRight,Plus,RefreshCw,ShoppingCart,Trash2} from "lucide-react";
 import {toast} from "sonner";
 
 type Supplier={id:string;name:string;legal_name:string|null;gstin:string|null};
@@ -49,7 +49,7 @@ export function SupabaseRetailerPurchasing({storeId,storeName,organizationId,org
  const addLine=(skuId="")=>setLines(v=>[...v,newLine(skuId)]);
  const addSuggestion=(skuId:string,quantity:number)=>setLines(v=>{const found=v.find(x=>x.sku_id===skuId);return found?v.map(x=>x.sku_id===skuId?{...x,quantity:String(Math.max(Number(x.quantity)||0,quantity))}:x):[...v,{...newLine(skuId),quantity:String(quantity)}];});
  const updateLine=(id:string,key:keyof DraftLine,value:string)=>setLines(v=>v.map(x=>x.id===id?{...x,[key]:value}:x));
- const createPO=async()=>{if(!canManage){toast.error("You do not have purchasing permission.");return;}if(!selectedSupplier){toast.error("Select a supplier.");return;}if(!expectedDate||expectedDate<todayIndia()){toast.error("Expected delivery date must be today or later.");return;}if(!lines.length){toast.error("Add at least one product.");return;}if(lines.some(x=>!x.sku_id||!(Number(x.quantity)>0)||Number(x.quantity.toFixed?.(3))===NaN||x.unit_price_rupees===""||!Number.isFinite(Number(x.unit_price_rupees))||Number(x.unit_price_rupees)<0)){toast.error("Each PO line needs a product, valid quantity and unit price.");return;}const skuIds=lines.map(x=>x.sku_id);if(new Set(skuIds).size!==skuIds.length){toast.error("A product can appear only once. Combine its quantity in one line.");return;}
+ const createPO=async()=>{if(!canManage){toast.error("You do not have purchasing permission.");return;}if(!selectedSupplier){toast.error("Select a supplier.");return;}if(!expectedDate||expectedDate<todayIndia()){toast.error("Expected delivery date must be today or later.");return;}if(!lines.length){toast.error("Add at least one product.");return;}if(lines.some(x=>!x.sku_id||!Number.isFinite(Number(x.quantity))||Number(x.quantity)<=0||Number(Number(x.quantity).toFixed(3))!==Number(x.quantity)||x.unit_price_rupees===""||!Number.isFinite(Number(x.unit_price_rupees))||Number(x.unit_price_rupees)<0)){toast.error("Each PO line needs a product, valid quantity and unit price.");return;}const skuIds=lines.map(x=>x.sku_id);if(new Set(skuIds).size!==skuIds.length){toast.error("A product can appear only once. Combine its quantity in one line.");return;}
   setSaving(true);const {data,error}=await db.rpc("create_lokli_manual_purchase_order",{p_store_id:storeId,p_supplier_organization_id:selectedSupplier,p_expected_delivery_date:expectedDate,p_items:lines.map(x=>({sku_id:x.sku_id,quantity:Number(x.quantity),unit_price_paise:Math.round(Number(x.unit_price_rupees)*100)})),p_note:note.trim()||null,p_idempotency_key:crypto.randomUUID()});
   if(error)toast.error(error.message);else{toast.success(`Purchase order ${data?.purchase_order_number||""} created and sent for supplier confirmation.`);setLines([]);setNote("");await load();}
   setSaving(false);
