@@ -75,7 +75,10 @@ declare
  v_grn_id uuid := gen_random_uuid();
  v_grn_number text;
  v_item_id uuid;
+ v_batch_id uuid;
+ v_movement_id uuid;
  v_movement jsonb;
+ v_fy text;
  v_subtotal bigint := 0;
  v_total_tax bigint := 0;
  v_total bigint;
@@ -109,7 +112,8 @@ begin
  v_other:=coalesce(nullif(v_data->>'other_charges_paise','')::bigint,0);
  v_discount:=coalesce(nullif(v_data->>'discount_paise','')::bigint,0);
  if v_expected is null or v_expected<0 then raise exception 'Invoice grand total is missing'; end if;
- v_grn_number:='LOK/GRN/INV/'||to_char(now() at time zone 'Asia/Kolkata','YYYY')||'-'||substr(replace(v_grn_id::text,'-',''),1,8);
+ v_fy:=case when extract(month from (now() at time zone 'Asia/Kolkata'))>=4 then to_char(now() at time zone 'Asia/Kolkata','YYYY')||'-'||right((extract(year from (now() at time zone 'Asia/Kolkata'))::integer+1)::text,2) else (extract(year from (now() at time zone 'Asia/Kolkata'))::integer-1)::text||'-'||right(to_char(now() at time zone 'Asia/Kolkata','YYYY'),2) end;
+ v_grn_number:='LOK/GRN/INV/'||v_fy||'/'||substr(replace(v_grn_id::text,'-',''),1,8);
  insert into public.purchase_invoice_grns(id,grn_number,intake_id,store_id,supplier_name,supplier_gstin,invoice_number,invoice_date,invoice_total_paise,subtotal_paise,tax_paise,other_charges_paise,discount_paise,received_by,idempotency_key)
  values(v_grn_id,v_grn_number,p_intake_id,v_intake.store_id,v_intake.supplier_name,v_intake.supplier_gstin,v_intake.invoice_number,v_intake.invoice_date,v_expected,0,0,v_other,v_discount,v_user,p_idempotency_key);
 
@@ -134,11 +138,11 @@ begin
    from public.product_skus s join public.products p on p.id=s.product_id where s.id=v_sku;
    v_item_id:=gen_random_uuid();
    insert into public.inventory_batches(store_id,sku_id,batch_number,manufactured_on,expires_on,quantity_received,remaining_quantity)
-   values(v_intake.store_id,v_sku,btrim(v_line->>'batch_number'),nullif(v_line->>'manufactured_on','')::date,nullif(v_line->>'expires_on','')::date,v_qty+v_free,v_qty+v_free);
+   values(v_intake.store_id,v_sku,btrim(v_line->>'batch_number'),nullif(v_line->>'manufactured_on','')::date,nullif(v_line->>'expires_on','')::date,v_qty+v_free,v_qty+v_free)
+   returning id into v_batch_id;
    v_movement:=public.record_lokli_inventory_movement(v_intake.store_id,v_sku,'inward',v_qty+v_free,'purchase_invoice_grn',v_grn_id,'Purchase invoice '||v_intake.invoice_number);
-   update public.inventory_batches b set source_movement_id=(select m.id from public.inventory_movements m where m.store_id=v_intake.store_id and m.sku_id=v_sku and m.reference_type='purchase_invoice_grn' and m.reference_id=v_grn_id order by m.created_at desc limit 1)
-   where b.store_id=v_intake.store_id and b.sku_id=v_sku and b.batch_number=btrim(v_line->>'batch_number') and b.source_movement_id is null
-     and b.created_at>=now()-interval '2 minutes';
+   select m.id into v_movement_id from public.inventory_movements m where m.store_id=v_intake.store_id and m.sku_id=v_sku and m.reference_type='purchase_invoice_grn' and m.reference_id=v_grn_id order by m.created_at desc,m.id desc limit 1;
+   update public.inventory_batches set source_movement_id=v_movement_id where id=v_batch_id;
  end loop;
  v_total:=v_subtotal+v_total_tax+v_other-v_discount;
  if abs(v_total-v_expected)>1 then raise exception 'Approved invoice totals no longer reconcile with GRN'; end if;
