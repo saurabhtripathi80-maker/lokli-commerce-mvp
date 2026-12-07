@@ -56,13 +56,15 @@ export function SupabaseRetailerReports({storeId,storeName}:{storeId:string;stor
   setLoading(true);setError("");
   try{
    const client=getSupabaseClient();
-   const [a,b,c]=await Promise.all([
+   const [a,b,c,d]=await Promise.all([
     client.rpc("get_lokli_store_reports",{p_store_id:storeId,p_from_date:from,p_to_date:to}),
     client.rpc("get_lokli_store_report_documents",{p_store_id:storeId,p_from_date:from,p_to_date:to}),
-    client.rpc("get_lokli_store_customer_report",{p_store_id:storeId,p_from_date:from,p_to_date:to})
+    client.rpc("get_lokli_store_customer_report",{p_store_id:storeId,p_from_date:from,p_to_date:to}),
+    client.rpc("get_lokli_store_inventory_report",{p_store_id:storeId})
    ]);
-   if(a.error)throw a.error;if(b.error)throw b.error;if(c.error)throw c.error;
-   setSummary(a.data as Summary);setDocuments({...((b.data||{}) as Documents),customer_summary:(c.data||[]) as Row[]});
+   if(a.error)throw a.error;if(b.error)throw b.error;if(c.error)throw c.error;if(d.error)throw d.error;
+   setSummary({...((a.data||{}) as Summary),inventory:d.data as Summary["inventory"]});
+   setDocuments({...((b.data||{}) as Documents),customer_summary:(c.data||[]) as Row[]});
   }catch(e){const message=e instanceof Error?e.message:"Reports could not be loaded.";setError(message);toast.error(message);}
   finally{setLoading(false);}
  },[storeId,from,to]);
