@@ -19,7 +19,9 @@ const flagLabel=(s:string)=>({
  buyer_gstin_differs_from_po:"Buyer GSTIN differs from PO",
  price_or_taxable_value_differs_from_po:"Price or taxable value differs from PO",
  gst_rate_differs_from_po:"GST rate differs from PO",
- invoice_quantity_exceeds_accepted_grn:"Invoice quantity is higher than accepted GRN quantity"
+ invoice_quantity_exceeds_accepted_grn:"Invoice quantity is higher than accepted GRN quantity",
+ received_quantity_below_invoice_quantity:"Received quantity is lower than invoice quantity",
+ accepted_quantity_below_invoice_quantity:"Accepted quantity is lower than invoice quantity"
 }[s.split(":")[0]]||s.replace(/_/g," "));
 
 export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"retailer";orgs:Org[]}) {
@@ -76,7 +78,7 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
       return {dispatch_item_id:di.id,invoiced_quantity:Number(v.qty),unit_rate_paise:paise(v.rate),taxable_amount_paise:taxable,gst_rate:Number(v.gst||0),cgst_paise:cgst,sgst_paise:sgst,igst_paise:igst,cess_paise:cess,line_total_paise:taxable+cgst+sgst+igst+cess};
     });
     if(!header.stateCode.trim()){setError("Enter the two-digit GST state code for place of supply.");return;}
-    if(!header.supplierGstin.trim()||!header.buyerGstin.trim()){setError("Supplier and buyer GSTIN are required on the tax invoice.");return;}
+    if(!header.supplierGstin.trim()){setError("Supplier GSTIN is required for a GST tax invoice.");return;}
     if(payload.some(x=>!Number.isFinite(x.invoiced_quantity)||x.invoiced_quantity<=0)){setError("Enter a valid invoiced quantity for every dispatch line.");return;}
     setBusy(d.id);setError("");setNotice("");
     const {error:e,data}=await getSupabaseClient().rpc("submit_lokli_supplier_tax_invoice",{
@@ -112,7 +114,7 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
         <div className="flex flex-wrap justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6d836f]">{d.dispatch_number} · {po.po_number}</p><h3 className="font-semibold">{po.buyer_name_snapshot}</h3><p className="text-xs text-[#68756b]">Invoice {d.supplier_invoice_number} · {new Date(d.supplier_invoice_date).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})}</p></div><span className="rounded-full bg-[#fff4df] px-3 py-1 text-[10px] font-semibold">Invoice required</span></div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <label className="text-[10px] font-semibold">Supplier GSTIN<input value={h.supplierGstin} onChange={e=>setHeaders(v=>({...v,[d.id]:{...h,supplierGstin:e.target.value.toUpperCase()}}))} maxLength={15} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-3 py-2 text-sm font-normal"/></label>
-          <label className="text-[10px] font-semibold">Buyer GSTIN<input value={h.buyerGstin} onChange={e=>setHeaders(v=>({...v,[d.id]:{...h,buyerGstin:e.target.value.toUpperCase()}}))} maxLength={15} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-3 py-2 text-sm font-normal"/></label>
+          <label className="text-[10px] font-semibold">Buyer GSTIN (optional if unregistered)<input value={h.buyerGstin} onChange={e=>setHeaders(v=>({...v,[d.id]:{...h,buyerGstin:e.target.value.toUpperCase()}}))} maxLength={15} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-3 py-2 text-sm font-normal"/></label>
           <label className="text-[10px] font-semibold">Place of supply · GST state code<input value={h.stateCode} onChange={e=>setHeaders(v=>({...v,[d.id]:{...h,stateCode:e.target.value.replace(/\D/g,"").slice(0,2)}}))} maxLength={2} placeholder="e.g. 09" className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-3 py-2 text-sm font-normal"/></label>
           <label className="text-[10px] font-semibold">Round-off (+ / − ₹)<input type="number" step="0.01" value={h.roundOff} onChange={e=>setHeaders(v=>({...v,[d.id]:{...h,roundOff:e.target.value}}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-3 py-2 text-sm font-normal"/></label>
         </div>
