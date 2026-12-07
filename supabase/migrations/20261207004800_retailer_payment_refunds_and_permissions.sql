@@ -1,3 +1,11 @@
+do $constraint$
+begin
+  if not exists(select 1 from pg_constraint where conrelid='public.pos_payments'::regclass and conname='pos_payments_id_store_unique') then
+    alter table public.pos_payments add constraint pos_payments_id_store_unique unique(id,store_id);
+  end if;
+end;
+$constraint$;
+
 create table if not exists public.pos_payment_refunds (
   id uuid primary key default gen_random_uuid(),
   store_id uuid not null references public.stores(id) on delete restrict,
