@@ -3,7 +3,7 @@ import {Download,RefreshCw,CalendarClock,FileArchive,ShieldCheck} from "lucide-r
 import {toast} from "sonner";
 import {getSupabaseClient} from "@/lib/supabase";
 
-type PackSummary={id:string;period_start:string;period_end:string;generated_at:string;generated_by:string;sales?:{bill_count?:number;gross_sales_paise?:number;net_after_refunds_paise?:number};supplier_invoices?:{invoice_count?:number;outstanding_paise?:number};cash_summary?:{shift_count?:number;pending_review_count?:number;flagged_count?:number;variance_paise?:number}};
+type PackSummary={id:string;period_start:string;period_end:string;generated_at:string;generated_by:string;sales?:{bill_count?:number;gross_sales_paise?:number;net_after_refunds_paise?:number};pos_payment_collections?:{collected_paise?:number;payment_count?:number};khata_collections?:{repayments_paise?:number;repayment_count?:number};supplier_invoices?:{invoice_count?:number;outstanding_paise?:number};cash_summary?:{shift_count?:number;pending_review_count?:number;flagged_count?:number;variance_paise?:number}};
 type Schedule={enabled:boolean;frequency:string;timezone:string;last_generated_period:string|null};
 
 const inr=(value:unknown)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(Number(value||0)/100);
@@ -64,12 +64,12 @@ export function SupabaseMonthlyReportPacks({storeId,canManageSchedule=false}:{st
   </div>
   <div className="mt-4"><div className="flex items-center gap-2"><FileArchive className="h-4 w-4 text-[#47724f]"/><h4 className="text-sm font-semibold">Generated pack history</h4></div>
    {packs.length? <div className="mt-3 space-y-2">{packs.map(pack=><article key={pack.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3e9e0] p-3">
-    <div><p className="text-sm font-semibold">{pack.period_start} to {pack.period_end}</p><p className="mt-1 text-xs text-[#718176]">Sales: {inr(pack.sales?.net_after_refunds_paise??pack.sales?.gross_sales_paise)} · Bills: {pack.sales?.bill_count??0} · Supplier outstanding: {inr(pack.supplier_invoices?.outstanding_paise)}</p>
+    <div><p className="text-sm font-semibold">{pack.period_start} to {pack.period_end}</p><p className="mt-1 text-xs text-[#718176]">Net sales: {inr(pack.sales?.net_after_refunds_paise??pack.sales?.gross_sales_paise)} · Bills: {pack.sales?.bill_count??0} · POS collections: {inr(pack.pos_payment_collections?.collected_paise)} · Khata repayments: {inr(pack.khata_collections?.repayments_paise)} · Supplier outstanding: {inr(pack.supplier_invoices?.outstanding_paise)}</p>
      <p className="mt-1 text-xs text-[#718176]">Cash shifts: {pack.cash_summary?.shift_count??0} · Pending reviews: {pack.cash_summary?.pending_review_count??0} · Flagged: {pack.cash_summary?.flagged_count??0}</p>
     </div>
     <button type="button" onClick={()=>void openPack(pack.id)} disabled={opening===pack.id} className="inline-flex items-center gap-2 rounded-full border border-[#cbd8c9] px-3 py-2 text-xs font-semibold text-[#315e45]"><Download className="h-3.5 w-3.5"/>{opening===pack.id?"Preparing…":"Download pack"}</button>
    </article>)}</div>:<p className="mt-3 rounded-xl border border-dashed border-[#d8ddd3] p-4 text-xs text-[#718176]">{loading?"Loading report packs…":"No monthly report packs generated yet. Enable the schedule to generate the next monthly snapshot."}</p>}
   </div>
-  <p className="mt-3 text-[11px] leading-5 text-[#7b806f]">Monthly pack includes sales and billing summary, payment/refund context, inventory snapshot, purchase and supplier payable summary, GST management summary, Khata outstanding and cashier shift reconciliation. Detailed row-wise CSVs remain available in the reports above. GST data is not a statutory return.</p>
+  <p className="mt-3 text-[11px] leading-5 text-[#7b806f]">Monthly pack includes sales and billing summary, POS tender collections, Khata repayments, refund context, inventory snapshot at generation time, purchase and supplier payable summary, GST management summary, Khata outstanding and cashier shift reconciliation. Customer collections and supplier payables are kept separate. Detailed row-wise CSVs remain available in the reports above. GST data is not a statutory return.</p>
  </section>;
 }
