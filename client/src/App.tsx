@@ -7,12 +7,10 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import AdminHub from "./pages/AdminHub";
 import AuthPage from "./pages/AuthPage";
 import AdminControls from "./pages/AdminControls";
-import CustomerBenefits from "./pages/CustomerBenefits";
 import CustomerHome, { CustomerSettings } from "./pages/CustomerHome";
 import CustomerLoyalty from "./pages/CustomerLoyalty";
 import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
-import OrderStatus from "./pages/OrderStatus";
 import CustomerOrders from "./components/SupabaseCustomerOrders";
 import CustomerGroupBuying from "./pages/CustomerGroupBuying";
 import SupplierGroupBuying from "./pages/SupplierGroupBuying";
@@ -59,9 +57,9 @@ function Router() {
     <Route path="/admin" component={AdminHub} />
     <Route path="/admin/controls" component={AdminControls} />
     <Route path="/shop" component={Shop} />
-    <Route path="/customer/benefits" component={CustomerBenefits} />
+    <Route path="/customer/benefits" component={CustomerLoyalty} />
     <Route path="/shop/:handle" component={ProductDetail} />
-    <Route path="/order-status" component={OrderStatus} />
+    <Route path="/order-status" component={CustomerOrders} />
     <Route path="/404" component={NotFound} />
     <Route component={NotFound} />
   </Switch>;
