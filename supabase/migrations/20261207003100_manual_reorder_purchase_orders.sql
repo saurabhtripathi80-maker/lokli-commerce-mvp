@@ -91,7 +91,7 @@ begin
   if coalesce(jsonb_typeof(p_items),'')<>'array' or jsonb_array_length(p_items)=0 or jsonb_array_length(p_items)>100 then
     raise exception 'Add between 1 and 100 purchase order lines';
   end if;
-  if exists(select 1 from jsonb_array_elements(p_items) x group by x->>'sku_id' having count(*)>1) then
+  if exists(select 1 from jsonb_array_elements(p_items) as item(value) group by value->>'sku_id' having count(*)>1) then
     raise exception 'A SKU can appear only once in a purchase order. Combine its quantity into one line.';
   end if;
 
