@@ -159,7 +159,7 @@ describe("retailer inventory controls", () => {
     const onComplete = vi.fn();
     render(createElement(POSView, { search: "", setSearch: () => undefined, filtered: demoProducts, cart: [{ product: demoProducts[0], quantity: 2 }], total: demoProducts[0].price * 2, changeQty: () => undefined, selectedPayment: "cash", onComplete }));
 
-    await user.click(screen.getByRole("button", { name: /Cash/ }));
+    await user.click(screen.getByRole("button", { name: "Cash", exact: true }));
     await user.click(screen.getByRole("button", { name: "Complete Sale" }));
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
@@ -169,7 +169,7 @@ describe("retailer inventory controls", () => {
     saleMutate.mockClear();
     render(createElement(RetailerHub, { initialView: "POS / Billing", params: {} }));
 
-    await user.click(screen.getByRole("button", { name: /Cash/ }));
+    await user.click(screen.getByRole("button", { name: "Cash", exact: true }));
     await user.click(screen.getByRole("button", { name: "Complete Sale" }));
     expect(saleMutate).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Decrease 2-Minute Noodles quantity" })).toBeNull();
