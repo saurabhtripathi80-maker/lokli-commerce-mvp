@@ -9,8 +9,8 @@ type KhataReceipt = { id:string; customer_id:string; amount_paise:number; paymen
 type PendingOrder = { id:string; order_number:string; payment_status:string; grand_total_paise:number; billed_total_paise:number|null; billing_status:string; created_at:string; status:string };
 type Collection = { id:string; source:"POS"|"Khata repayment"; reference:string; method:string; amount:number; createdAt:string; note:string|null };
 const money=(v:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(Number(v||0)/100);
-const dateTime=(v:string)=>new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short"}).format(new Date(v));
-const dayStart=(days:number)=>{const d=new Date();d.setDate(d.getDate()-days);d.setHours(0,0,0,0);return d.toISOString();};
+const dateTime=(v:string)=>new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(v));
+const dayStart=(days:number)=>{const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));const utcMidnight=Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day)-days,0,0,0);return new Date(utcMidnight-330*60*1000).toISOString();};
 const panel="rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-5";
 
 export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;storeName:string}) {
