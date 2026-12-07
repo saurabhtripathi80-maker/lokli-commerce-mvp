@@ -9,7 +9,7 @@ type Intake={id:string;original_file_name:string;status:string;supplier_name:str
 async function ocrFile(file:File,onProgress:(value:number)=>void):Promise<string>{
  const moduleUrl="https://esm.sh/tesseract.js@6.0.1";
  const tesseract:any=await import(/* @vite-ignore */ moduleUrl);
- const worker=await tesseract.createWorker("eng",{logger:(m:any)=>{if(m.status==="recognizing text")onProgress(Math.round((m.progress||0)*100));}});
+ const worker=await tesseract.createWorker("eng",undefined,{logger:(m:any)=>{if(m.status==="recognizing text")onProgress(Math.round((m.progress||0)*100));}});
  try{
   const pages:HTMLCanvasElement[]=[];
   if(file.type==="application/pdf"){
