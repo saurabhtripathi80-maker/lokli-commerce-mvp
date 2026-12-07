@@ -47,7 +47,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
     if(poResult.error){setError(poResult.error.message);return;}
     const poRows=(poResult.data??[]) as PO[];setPos(poRows);
     if(mode==="retailer"){
-      const sr=await db.from("stores").select("id,organization_id,name,locality,city,address_line1,state,postal_code").in("organization_id",orgs.map(o=>o.id)).not("status","in","(suspended,archived)").order("name");
+      const sr=await db.from("stores").select("id,organization_id,name,locality,city,address_line1,state,postal_code").in("organization_id",orgs.map(o=>o.id)).eq("status","active").order("name");
       if(!sr.error){const ss=(sr.data??[]) as Store[];setStores(ss);}
     }
     const ids=poRows.map(x=>x.id);
