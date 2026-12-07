@@ -257,4 +257,3 @@ revoke all on function public.convert_lokli_purchase_invoice_to_grn(uuid,uuid) f
 grant execute on function public.convert_lokli_purchase_invoice_to_grn(uuid,uuid) to authenticated;
 
 commit;
-commit;
