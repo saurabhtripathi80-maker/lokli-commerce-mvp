@@ -4,13 +4,13 @@ import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {CheckCircle2,ClipboardList,PackageCheck,Truck} from "lucide-react";
 
 type Org={id:string;name:string};
-type PO={id:string;po_number:string;booking_id:string;campaign_id:string;supplier_organization_id:string;buyer_organization_id:string;status:string;supplier_name_snapshot:string;supplier_legal_name_snapshot:string|null;supplier_gstin_snapshot:string|null;buyer_name_snapshot:string;buyer_legal_name_snapshot:string|null;buyer_gstin_snapshot:string|null;subtotal_paise:number;gst_note:string;created_at:string};
+type PO={id:string;po_number:string;booking_id:string;campaign_id:string;supplier_organization_id:string;buyer_organization_id:string;status:string;supplier_name_snapshot:string;supplier_legal_name_snapshot:string|null;supplier_gstin_snapshot:string|null;buyer_name_snapshot:string;buyer_legal_name_snapshot:string|null;buyer_gstin_snapshot:string|null;subtotal_paise:number;gst_note:string;created_at:string;delivery_store_id:string|null;delivery_store_name_snapshot:string|null;delivery_address_snapshot:string|null;delivery_locality_snapshot:string|null;delivery_city_snapshot:string|null;delivery_state_snapshot:string|null;delivery_postal_code_snapshot:string|null};
 type POLine={id:string;purchase_order_id:string;sku_id:string;product_name_snapshot:string;sku_code_snapshot:string;pack_size_snapshot:string|null;hsn_code_snapshot:string|null;gst_rate_snapshot:number;ordered_quantity:number;unit_price_paise:number;taxable_amount_paise:number};
 type Dispatch={id:string;purchase_order_id:string;dispatch_number:string;supplier_invoice_number:string;supplier_invoice_date:string;eway_bill_number:string|null;transporter_name:string|null;lr_number:string|null;dispatched_at:string};
 type DispatchLine={id:string;dispatch_id:string;purchase_order_item_id:string;quantity_dispatched:number};
 type Receipt={id:string;purchase_order_id:string;dispatch_id:string;store_id:string;grn_number:string;received_at:string};
 type ReceiptLine={id:string;goods_receipt_id:string;dispatch_item_id:string;purchase_order_item_id:string;quantity_received:number;quantity_accepted:number;quantity_damaged:number};
-type Store={id:string;name:string;locality:string|null;city:string|null};
+type Store={id:string;organization_id:string;name:string;locality:string|null;city:string|null;address_line1?:string|null;state?:string|null;postal_code?:string|null};
 
 const inr=(paise:number)=>"₹"+(Number(paise||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const qty=(value:number)=>Number(value||0).toLocaleString("en-IN",{maximumFractionDigits:3});
@@ -27,6 +27,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
   const [receiptLines,setReceiptLines]=useState<ReceiptLine[]>([]);
   const [stores,setStores]=useState<Store[]>([]);
   const [storeId,setStoreId]=useState("");
+  const [deliveryStore,setDeliveryStore]=useState<Record<string,string>>({});
   const [invoice,setInvoice]=useState<Record<string,string>>({});
   const [invoiceDate,setInvoiceDate]=useState<Record<string,string>>({});
   const [eway,setEway]=useState<Record<string,string>>({});
@@ -47,7 +48,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
     if(poResult.error){setError(poResult.error.message);return;}
     const poRows=(poResult.data??[]) as PO[];setPos(poRows);
     if(mode==="retailer"){
-      const sr=await db.from("stores").select("id,name,locality,city").in("organization_id",orgs.map(o=>o.id)).not("status","in","(suspended,archived)").order("name");
+      const sr=await db.from("stores").select("id,organization_id,name,locality,city,address_line1,state,postal_code").in("organization_id",orgs.map(o=>o.id)).not("status","in","(suspended,archived)").order("name");
       if(!sr.error){const ss=(sr.data??[]) as Store[];setStores(ss);setStoreId(old=>old&&ss.some(x=>x.id===old)?old:(ss[0]?.id??""));}
     }
     const ids=poRows.map(x=>x.id);
@@ -75,6 +76,14 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
     if(e)setError(e.message);else{setNotice(action==="confirm"?"Purchase order confirmed.":"Purchase order rejected.");await load();}
     setBusy(null);
   };
+  const saveDeliveryStore=async(po:PO)=>{
+    const selected=deliveryStore[po.id]||po.delivery_store_id||"";
+    if(!selected){setError("Choose a delivery store for this purchase order.");return;}
+    setBusy("shipto:"+po.id);setError("");setNotice("");
+    const {error:e}=await getSupabaseClient().rpc("set_lokli_purchase_order_delivery_store",{p_purchase_order_id:po.id,p_store_id:selected});
+    if(e)setError(e.message);else{setNotice("PO delivery address saved. Supplier can now confirm the order.");await load();}
+    setBusy(null);
+  };
   const dispatch=async(po:PO)=>{
     const poLines=lines.filter(x=>x.purchase_order_id===po.id);
     const payload=poLines.map(x=>({purchase_order_item_id:x.id,quantity_dispatched:Number(dispatchQty[x.id]||0)})).filter(x=>x.quantity_dispatched>0);
@@ -90,7 +99,8 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
     setBusy(null);
   };
   const receive=async(po:PO,d:Dispatch)=>{
-    if(!storeId){setError("Select the receiving store first.");return;}
+    const receivingStoreId=po.delivery_store_id||storeId;
+    if(!receivingStoreId){setError("Select and save a delivery store on this purchase order first.");return;}
     const payload=dispatchLines.filter(x=>x.dispatch_id===d.id).map(x=>({
       dispatch_item_id:x.id,quantity_received:Number(receiveQty[x.id]||0),
       quantity_accepted:Number(acceptedQty[x.id]===undefined?receiveQty[x.id]||0:acceptedQty[x.id])
@@ -98,7 +108,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
     if(!payload.length){setError("Enter received quantity for at least one dispatched product.");return;}
     setBusy(d.id);setError("");setNotice("");
     const {error:e}=await getSupabaseClient().rpc("receive_lokli_purchase_order",{
-      p_purchase_order_id:po.id,p_store_id:storeId,p_idempotency_key:crypto.randomUUID(),p_items:payload,p_note:null
+      p_purchase_order_id:po.id,p_store_id:receivingStoreId,p_idempotency_key:crypto.randomUUID(),p_items:payload,p_note:null
     });
     if(e)setError(e.message);else{setNotice("Goods Receipt saved. Accepted quantities have been added to store inventory.");await load();}
     setBusy(null);
@@ -118,13 +128,13 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
       const poLines=lines.filter(x=>x.purchase_order_id===po.id);
       const poDispatches=dispatches.filter(x=>x.purchase_order_id===po.id);
       return <article key={po.id} className="rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6d836f]">{po.po_number}</p><h3 className="mt-1 font-semibold">{mode==="supplier"?po.buyer_name_snapshot:po.supplier_name_snapshot}</h3><p className="mt-1 text-xs text-[#68756b]">Created {dateIN(po.created_at)} · {po.supplier_gstin_snapshot?"Supplier GSTIN: "+po.supplier_gstin_snapshot:"Supplier GSTIN not provided"} · {po.buyer_gstin_snapshot?"Buyer GSTIN: "+po.buyer_gstin_snapshot:"Buyer GSTIN not provided"}</p></div><span className="rounded-full bg-[#f1f5ed] px-3 py-1.5 text-[11px] font-semibold capitalize">{titleCase(po.status)}</span></div>
-        <div className="mt-3 space-y-2">{poLines.map(line=>{
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6d836f]">{po.po_number}</p><h3 className="mt-1 font-semibold">{mode==="supplier"?po.buyer_name_snapshot:po.supplier_name_snapshot}</h3><p className="mt-1 text-xs text-[#68756b]">Created {dateIN(po.created_at)} · {po.supplier_gstin_snapshot?"Supplier GSTIN: "+po.supplier_gstin_snapshot:"Supplier GSTIN not provided"} · {po.buyer_gstin_snapshot?"Buyer GSTIN: "+po.buyer_gstin_snapshot:"Buyer GSTIN not provided"}</p><p className="mt-1 text-xs text-[#68756b]">Ship to: {po.delivery_store_name_snapshot||"Retailer store selection pending"}{po.delivery_address_snapshot?", "+po.delivery_address_snapshot:""}{po.delivery_locality_snapshot?", "+po.delivery_locality_snapshot:""}{po.delivery_city_snapshot?", "+po.delivery_city_snapshot:""}{po.delivery_state_snapshot?", "+po.delivery_state_snapshot:""}{po.delivery_postal_code_snapshot?" - "+po.delivery_postal_code_snapshot:""}</p></div><span className="rounded-full bg-[#f1f5ed] px-3 py-1.5 text-[11px] font-semibold capitalize">{titleCase(po.status)}</span></div>
+        {mode==="retailer"&&po.status==="pending_supplier_confirmation"?<div className="mt-3 rounded-xl bg-[#f7f8f4] p-3"><label className="block text-xs font-semibold">Deliver to this mart/store<select value={deliveryStore[po.id]??po.delivery_store_id??""} onChange={e=>setDeliveryStore(v=>({...v,[po.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] bg-white px-3 py-2.5 text-sm"><option value="">Select delivery store</option>{stores.filter(st=>st.organization_id===po.buyer_organization_id).map(st=><option key={st.id} value={st.id}>{st.name}{st.locality?", "+st.locality:""}{st.city?", "+st.city:""}</option>)}</select></label><button disabled={busy==="shipto:"+po.id||(!deliveryStore[po.id]&&!po.delivery_store_id)} onClick={()=>void saveDeliveryStore(po)} className="mt-2 rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold disabled:opacity-50">{busy==="shipto:"+po.id?"Saving…":"Save delivery location"}</button><p className="mt-1 text-[10px] text-[#68756b]">Supplier confirmation is enabled only after the delivery store is saved.</p></div>:null}<div className="mt-3 space-y-2">{poLines.map(line=>{
           const shipped=dispatchedFor(line.id);
           return <div key={line.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0e9] pt-2"><div className="min-w-0"><p className="text-sm font-semibold">{line.product_name_snapshot} · {line.pack_size_snapshot||line.sku_code_snapshot}</p><p className="text-[11px] text-[#68756b]">HSN {line.hsn_code_snapshot||"Not set"} · GST {qty(Number(line.gst_rate_snapshot))}% · {qty(Number(line.ordered_quantity))} × {inr(Number(line.unit_price_paise))}</p></div><p className="text-sm font-semibold tabular-nums">{inr(Number(line.taxable_amount_paise))}</p>{mode==="supplier"&&["confirmed","partially_dispatched","partially_received"].includes(po.status)&&poLines.some(x=>Number(x.ordered_quantity)>dispatchedFor(x.id))?<label className="w-28 text-[10px] font-semibold">Dispatch qty<input type="number" min="0" max={Math.max(0,Number(line.ordered_quantity)-shipped)} step="0.001" value={dispatchQty[line.id]??""} onChange={e=>setDispatchQty(v=>({...v,[line.id]:e.target.value}))} placeholder={qty(Math.max(0,Number(line.ordered_quantity)-shipped))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label>:null}</div>;
         })}</div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0e9] pt-3"><div><p className="text-xs text-[#68756b]">PO subtotal before GST</p><p className="text-lg font-semibold">{inr(Number(po.subtotal_paise))}</p><p className="max-w-xl text-[10px] text-[#778077]">{po.gst_note}</p></div>
-        {mode==="supplier"&&po.status==="pending_supplier_confirmation"?<div className="flex gap-2"><button disabled={busy===po.id} onClick={()=>void respond(po,"reject")} className="rounded-full border border-[#d9ddd3] px-4 py-2 text-xs font-semibold">Reject</button><button disabled={busy===po.id} onClick={()=>void respond(po,"confirm")} className="rounded-full px-4 py-2 text-xs font-bold ink-button"><CheckCircle2 className="mr-1 inline h-4 w-4"/>{busy===po.id?"Saving…":"Confirm PO"}</button></div>:null}
+        {mode==="supplier"&&po.status==="pending_supplier_confirmation"?<div className="flex gap-2"><button disabled={busy===po.id} onClick={()=>void respond(po,"reject")} className="rounded-full border border-[#d9ddd3] px-4 py-2 text-xs font-semibold">Reject</button><button disabled={busy===po.id||!po.delivery_store_id} onClick={()=>void respond(po,"confirm")} className="rounded-full px-4 py-2 text-xs font-bold ink-button disabled:opacity-50"><CheckCircle2 className="mr-1 inline h-4 w-4"/>{busy===po.id?"Saving…":"Confirm PO"}</button></div>:null}
         </div>
         {mode==="supplier"&&["confirmed","partially_dispatched"].includes(po.status)?<div className="mt-4 rounded-xl bg-[#f7f8f4] p-3"><div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Truck className="h-4 w-4"/>Record dispatch</div><div className="grid gap-2 sm:grid-cols-2"><label className="text-[10px] font-semibold">Supplier invoice no.<input value={invoice[po.id]??""} onChange={e=>setInvoice(v=>({...v,[po.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold">Invoice date<input type="date" value={invoiceDate[po.id]??new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})} onChange={e=>setInvoiceDate(v=>({...v,[po.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold">E-way bill no. (12 digits, if applicable)<input maxLength={12} value={eway[po.id]??""} onChange={e=>setEway(v=>({...v,[po.id]:e.target.value.replace(/\D/g,"")}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold">Transporter<input value={transporter[po.id]??""} onChange={e=>setTransporter(v=>({...v,[po.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="text-[10px] font-semibold sm:col-span-2">LR / consignment no.<input value={lr[po.id]??""} onChange={e=>setLr(v=>({...v,[po.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label></div><button disabled={busy===po.id} onClick={()=>void dispatch(po)} className="mt-3 rounded-full px-4 py-2.5 text-xs font-bold ink-button disabled:opacity-50">{busy===po.id?"Saving…":"Save dispatch"}</button></div>:null}
         {poDispatches.map(d=>{
@@ -134,7 +144,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
               const line=poLines.find(x=>x.id===dl.purchase_order_item_id);
               const remaining=Math.max(0,Number(dl.quantity_dispatched)-receivedFor(dl.id));
               return <div key={dl.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf0e9] pt-2"><div className="min-w-0"><p className="text-xs font-semibold">{line?.product_name_snapshot||"Product"}</p><p className="text-[10px] text-[#68756b]">Dispatched {qty(Number(dl.quantity_dispatched))} · Received {qty(receivedFor(dl.id))} · Accepted {qty(acceptedFor(dl.id))} · Balance {qty(remaining)}</p></div>{remaining>0?<div className="flex gap-2"><label className="w-24 text-[10px] font-semibold">Received<input type="number" min="0" max={remaining} step="0.001" value={receiveQty[dl.id]??""} onChange={e=>{setReceiveQty(v=>({...v,[dl.id]:e.target.value}));setAcceptedQty(v=>({...v,[dl.id]:e.target.value}));}} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label><label className="w-24 text-[10px] font-semibold">Accepted<input type="number" min="0" max={Number(receiveQty[dl.id]||0)} step="0.001" value={acceptedQty[dl.id]??""} onChange={e=>setAcceptedQty(v=>({...v,[dl.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-2 py-2 text-sm font-normal"/></label></div>:<span className="text-[10px] text-[#315e45]">Fully received</span>}</div>;
-            })}<button disabled={busy===d.id||!storeId} onClick={()=>void receive(po,d)} className="mt-3 rounded-full px-4 py-2.5 text-xs font-bold ink-button disabled:opacity-50">{busy===d.id?"Saving…":"Create Goods Receipt (GRN)"}</button></div>:null}
+            })}<button disabled={busy===d.id||!po.delivery_store_id} onClick={()=>void receive(po,d)} className="mt-3 rounded-full px-4 py-2.5 text-xs font-bold ink-button disabled:opacity-50">{busy===d.id?"Saving…":"Create Goods Receipt (GRN)"}</button></div>:null}
             {receipts.filter(r=>r.dispatch_id===d.id).map(r=><p key={r.id} className="mt-2 text-[10px] text-[#55725b]"><PackageCheck className="mr-1 inline h-3.5 w-3.5"/>{r.grn_number} · {dateIN(r.received_at)}</p>)}
           </div>;
         })}
