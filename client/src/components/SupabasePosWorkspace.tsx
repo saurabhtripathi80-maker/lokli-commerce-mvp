@@ -9,7 +9,7 @@ type PosProduct = {
   brand: string | null; packSize: string | null; unit: string;
   gstRate: number; pricePaise: number; availableQuantity: number;
 };
-type PaymentMethod = "cash" | "upi" | "card";
+type PaymentMethod = "cash" | "upi" | "card" | "bank_transfer" | "cheque" | "wallet" | "other";
 type PosCustomer = { customer_id: string; customer_name: string; customer_phone: string | null };
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
 const stepFor = (unit: string) => unit === "kg" || unit === "litre" ? 0.1 : 1;
@@ -19,6 +19,9 @@ export function SupabasePosWorkspace({ storeId, storeName, canCreateCredit }: { 
   const [cart, setCart] = useState<Record<string, number>>({});
   const [search, setSearch] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [splitTender, setSplitTender] = useState(false);
+  const [tenderAmounts, setTenderAmounts] = useState<Record<PaymentMethod,string>>({cash:"",upi:"",card:"",bank_transfer:"",cheque:"",wallet:"",other:""});
+  const [paymentReferences, setPaymentReferences] = useState<Record<string,string>>({upi:"",card:"",bank_transfer:"",cheque:""});
   const [customers, setCustomers] = useState<PosCustomer[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [receivedAmount, setReceivedAmount] = useState("");
@@ -143,9 +146,21 @@ export function SupabasePosWorkspace({ storeId, storeName, canCreateCredit }: { 
   const completeSale = async () => {
     if (!cartLines.length) { toast.error("Add at least one product before billing."); return; }
     if (!online) { toast.error("POS billing needs an active connection. Offline queue is not enabled yet."); return; }
-    const receivedPaise = receivedAmount.trim() === "" ? totalPaise : Math.round(Number(receivedAmount) * 100);
-    if (!Number.isSafeInteger(receivedPaise) || receivedPaise < 0 || receivedPaise > totalPaise) { toast.error("Received amount must be between ₹0 and the bill total."); return; }
-    const creditPaise = totalPaise - receivedPaise;
+    const paymentEntries = splitTender
+      ? (Object.entries(tenderAmounts) as [PaymentMethod,string][]).map(([method,value]) => {
+          const amount = value.trim()==="" ? 0 : Math.round(Number(value)*100);
+          return {method,amount_paise:amount,reference_note:paymentReferences[method]?.trim()||null};
+        }).filter(entry=>entry.amount_paise>0)
+      : (() => {
+          const amount=receivedAmount.trim()===""?totalPaise:Math.round(Number(receivedAmount)*100);
+          return amount>0?[{method:paymentMethod,amount_paise:amount,reference_note:paymentReferences[paymentMethod]?.trim()||null}]:[];
+        })();
+    if(paymentEntries.some(entry=>!Number.isSafeInteger(entry.amount_paise)||entry.amount_paise<0)||Object.values(paymentReferences).some(v=>v.length>120)){
+      toast.error("Check payment amounts and reference lengths.");return;
+    }
+    const receivedPaise=paymentEntries.reduce((sum,entry)=>sum+entry.amount_paise,0);
+    if(receivedPaise>totalPaise){toast.error("Received amount cannot exceed the bill total.");return;}
+    const creditPaise=totalPaise-receivedPaise;
     if (creditPaise > 0 && !canCreateCredit) { toast.error("Only store owners, admins and managers can create Khata credit bills."); return; }
     if (creditPaise > 0 && !customerId) { toast.error("Select a Lokli customer before creating a credit bill."); return; }
     if (creditPaise > 0 && !creditDueDate) { toast.error("Choose a due date for the customer credit."); return; }
@@ -155,7 +170,7 @@ export function SupabasePosWorkspace({ storeId, storeName, canCreateCredit }: { 
         p_store_id: storeId,
         p_request_id: crypto.randomUUID(),
         p_items: cartLines.map((line) => ({ sku_id: line.product.skuId, quantity: line.quantity })),
-        p_payments: receivedPaise > 0 ? [{ method: paymentMethod, amount_paise: receivedPaise }] : [],
+        p_payments: paymentEntries,
         p_customer_note: null,
         p_customer_id: customerId || null,
         p_credit_due_date: creditPaise > 0 ? creditDueDate : null,
@@ -165,6 +180,7 @@ export function SupabasePosWorkspace({ storeId, storeName, canCreateCredit }: { 
       setReceipt({ saleNumber: result.sale_number, totalPaise: Number(result.grand_total_paise), creditPaise });
       setCart({});
       setReceivedAmount("");
+      setSplitTender(false);setTenderAmounts({cash:"",upi:"",card:"",bank_transfer:"",cheque:"",wallet:"",other:""});setPaymentReferences({upi:"",card:"",bank_transfer:"",cheque:""});
       toast.success(creditPaise > 0 ? "Bill saved and customer credit added to Khata." : "Bill " + result.sale_number + " saved successfully.");
       await Promise.all([loadCatalog(), loadCustomers()]);
     } catch (error) {
@@ -222,14 +238,15 @@ export function SupabasePosWorkspace({ storeId, storeName, canCreateCredit }: { 
         <div className="mt-4 border-t border-[#e6eae3] pt-4"><div className="flex justify-between text-sm"><span className="text-[#778077]">Items subtotal</span><strong>{money(totalPaise)}</strong></div>
           <p className="mt-1 text-[10px] text-[#8a948a]">Displayed prices include applicable GST. Any unpaid balance is recorded against the selected customer in Khata.</p>
           <label className="mt-4 block text-xs font-semibold text-[#526257]">Customer (required for credit)<select value={customerId} onChange={(event) => setCustomerId(event.target.value)} className="mt-2 w-full rounded-xl border border-[#dbe0d7] bg-white px-3 py-2.5 text-sm font-normal"><option value="">Walk-in / no customer</option>{customers.map((customer) => <option key={customer.customer_id} value={customer.customer_id}>{customer.customer_name}{customer.customer_phone ? " · "+customer.customer_phone : ""}</option>)}</select></label>
-          <p className="mt-4 text-xs font-semibold text-[#526257]">Payment method for amount received</p><div className="mt-2 grid grid-cols-3 gap-2">
-            {(["cash", "upi", "card"] as const).map((method) => <button type="button" key={method} onClick={() => setPaymentMethod(method)} className={paymentMethod === method ? "rounded-xl bg-[#1d4837] px-2 py-2.5 text-xs font-semibold capitalize text-white" : "rounded-xl border border-[#dbe0d7] bg-white px-2 py-2.5 text-xs font-semibold capitalize text-[#526257]"}>{method}</button>)}
-          </div>
-          <label className="mt-4 block text-xs font-semibold text-[#526257]">Amount received (₹)<input type="number" min="0" max={totalPaise/100} step="0.01" disabled={!canCreateCredit} value={receivedAmount} onChange={(event) => setReceivedAmount(event.target.value)} placeholder={money(totalPaise)} className="mt-2 w-full rounded-xl border border-[#dbe0d7] bg-white px-3 py-2.5 text-sm font-normal" /><span className="mt-1 block text-[10px] font-normal text-[#8a948a]">{canCreateCredit ? "Leave blank to collect the full bill amount." : "Credit billing is restricted to store owners, admins and managers."}</span></label>
-          {totalPaise - (receivedAmount.trim()==="" ? totalPaise : Math.round(Number(receivedAmount)*100)) > 0 ? <label className="mt-3 block text-xs font-semibold text-[#526257]">Khata due date<input type="date" min={(() => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })()} value={creditDueDate} onChange={(event)=>setCreditDueDate(event.target.value)} className="mt-2 w-full rounded-xl border border-[#dbe0d7] bg-white px-3 py-2.5 text-sm font-normal" /></label> : null}
+          <div className="mt-4 flex items-center justify-between gap-3"><p className="text-xs font-semibold text-[#526257]">Payment collection</p><button type="button" onClick={()=>setSplitTender(v=>!v)} className="rounded-full border border-[#dbe0d7] px-3 py-1.5 text-[11px] font-semibold text-[#315e45]">{splitTender?"Use single payment":"Split payment"}</button></div>
+          {!splitTender ? <><div className="mt-2 grid grid-cols-3 gap-2">{(["cash","upi","card","bank_transfer","cheque","wallet","other"] as const).map(method=><button type="button" key={method} onClick={()=>setPaymentMethod(method)} className={paymentMethod===method?"rounded-xl bg-[#1d4837] px-2 py-2.5 text-xs font-semibold capitalize text-white":"rounded-xl border border-[#dbe0d7] bg-white px-2 py-2.5 text-xs font-semibold capitalize text-[#526257]"}>{method.replaceAll("_"," ")}</button>)}</div>
+          <label className="mt-4 block text-xs font-semibold text-[#526257]">Amount received (₹)<input type="number" min="0" max={totalPaise/100} step="0.01" disabled={!canCreateCredit} value={receivedAmount} onChange={event=>setReceivedAmount(event.target.value)} placeholder={money(totalPaise)} className="mt-2 w-full rounded-xl border border-[#dbe0d7] bg-white px-3 py-2.5 text-sm font-normal"/><span className="mt-1 block text-[10px] font-normal text-[#8a948a]">{canCreateCredit?"Leave blank to collect the full bill amount.":"Credit billing is restricted to store owners, admins and managers."}</span></label>
+          {["upi","card","bank_transfer","cheque"].includes(paymentMethod)?<label className="mt-3 block text-xs font-semibold text-[#526257]">Payment reference / UTR (optional)<input maxLength={120} value={paymentReferences[paymentMethod]||""} onChange={e=>setPaymentReferences(v=>({...v,[paymentMethod]:e.target.value}))} className="mt-2 w-full rounded-xl border border-[#dbe0d7] bg-white px-3 py-2.5 text-sm font-normal" placeholder="Enter bank / UPI reference"/></label>:null}</> :
+          <div className="mt-3 space-y-3 rounded-xl bg-[#f6f8f3] p-3">{(["cash","upi","card","bank_transfer","cheque","wallet","other"] as const).map(method=><div key={method} className="grid grid-cols-[1fr_1.2fr] items-center gap-2"><label className="text-xs font-semibold capitalize text-[#526257]">{method.replaceAll("_"," ")} (₹)<input type="number" min="0" step="0.01" value={tenderAmounts[method]} onChange={e=>setTenderAmounts(v=>({...v,[method]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white px-2 py-2 text-sm font-normal"/></label>{["upi","card","bank_transfer","cheque"].includes(method)?<label className="text-[10px] font-semibold text-[#718176]">Reference<input maxLength={120} value={paymentReferences[method]||""} onChange={e=>setPaymentReferences(v=>({...v,[method]:e.target.value}))} placeholder="Optional UTR / ref" className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white px-2 py-2 text-sm font-normal"/></label>:<span className="text-[10px] text-[#718176]"> </span>}</div>)}<p className="text-[10px] text-[#718176]">Enter the amount collected through each method. Total cannot exceed the bill.</p></div>}
+          {(()=>{const paid=splitTender?Object.values(tenderAmounts).reduce((s,v)=>s+(v.trim()===""?0:Math.round(Number(v)*100)),0):(receivedAmount.trim()===""?totalPaise:Math.round(Number(receivedAmount)*100));return paid<totalPaise?<label className="mt-3 block text-xs font-semibold text-[#526257]">Khata due date<input type="date" min={(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");})()} value={creditDueDate} onChange={e=>setCreditDueDate(e.target.value)} className="mt-2 w-full rounded-xl border border-[#dbe0d7] bg-white px-3 py-2.5 text-sm font-normal"/></label>:null;})()}
           <div className="mt-5 flex items-center justify-between"><span className="text-sm font-semibold">Bill total</span><strong className="text-2xl">{money(totalPaise)}</strong></div>
-          {totalPaise - (receivedAmount.trim()==="" ? totalPaise : Math.round(Number(receivedAmount)*100)) > 0 ? <div className="mt-2 flex justify-between rounded-xl bg-[#fff7e9] px-3 py-2 text-xs"><span>Balance to Khata</span><strong>{money(totalPaise - Math.round(Number(receivedAmount)*100))}</strong></div> : null}
-          <button type="button" onClick={() => void completeSale()} disabled={!cartLines.length || saving || loading || !online || (totalPaise - (receivedAmount.trim()==="" ? totalPaise : Math.round(Number(receivedAmount)*100)) > 0 && !canCreateCredit)} className="mt-4 w-full rounded-full bg-[#1d4837] px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Saving bill…" : "Complete sale"}</button>
+          {(()=>{const paid=splitTender?Object.values(tenderAmounts).reduce((s,v)=>s+(v.trim()===""?0:Math.round(Number(v)*100)),0):(receivedAmount.trim()===""?totalPaise:Math.round(Number(receivedAmount)*100));return paid<totalPaise?<div className="mt-2 flex justify-between rounded-xl bg-[#fff7e9] px-3 py-2 text-xs"><span>Balance to Khata</span><strong>{money(totalPaise-paid)}</strong></div>:null;})()}
+          <button type="button" onClick={()=>void completeSale()} disabled={!cartLines.length||saving||loading||!online||((splitTender?Object.values(tenderAmounts).reduce((s,v)=>s+(v.trim()===""?0:Math.round(Number(v)*100)),0):(receivedAmount.trim()===""?totalPaise:Math.round(Number(receivedAmount)*100)))<totalPaise&&!canCreateCredit)} className="mt-4 w-full rounded-full bg-[#1d4837] px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{saving?"Saving bill…":"Complete sale"}</button>
         </div>
       </aside>
     </div>
