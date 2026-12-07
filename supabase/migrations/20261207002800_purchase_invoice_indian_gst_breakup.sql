@@ -138,7 +138,6 @@ $$;
 revoke all on function public.review_lokli_purchase_invoice(uuid,text,jsonb,text) from public, anon;
 grant execute on function public.review_lokli_purchase_invoice(uuid,text,jsonb,text) to authenticated;
 
-commit;
 create or replace function public.convert_lokli_purchase_invoice_to_grn(
  p_intake_id uuid,
  p_idempotency_key uuid
@@ -248,7 +247,7 @@ begin
  v_total:=v_subtotal+v_total_tax+v_other-v_discount+v_round_off;
  if abs(v_total-v_expected)>1 then raise exception 'Approved invoice totals no longer reconcile with GRN'; end if;
  update public.purchase_invoice_grns set subtotal_paise=v_subtotal,tax_paise=v_total_tax where id=v_grn_id;
- update public.purchase_invoice_intakes set status='converted_to_grn',goods_receipt_id=null,updated_at=now() where id=p_intake_id;
+ update public.purchase_invoice_intakes set status='converted_to_grn',goods_receipt_id=null,invoice_grn_id=v_grn_id,updated_at=now() where id=p_intake_id;
  insert into public.purchase_invoice_review_events(intake_id,store_id,actor_user_id,action,reviewed_snapshot,review_note)
  values(p_intake_id,v_intake.store_id,v_user,'approved',v_data,'Inventory posted via GRN '||v_grn_number);
  return jsonb_build_object('status','converted_to_grn','grn_id',v_grn_id,'grn_number',v_grn_number,'subtotal_paise',v_subtotal,'tax_paise',v_total_tax,'invoice_total_paise',v_expected);
