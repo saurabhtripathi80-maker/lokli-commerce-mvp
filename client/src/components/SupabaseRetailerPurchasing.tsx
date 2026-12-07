@@ -15,7 +15,7 @@ const todayIndia=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolka
 const newLine=(skuId=""):DraftLine=>({id:crypto.randomUUID(),sku_id:skuId,quantity:"1",unit_price_rupees:""});
 
 export function SupabaseRetailerPurchasing({storeId,storeName,organizationId,organizationName,canManage=true}:{storeId:string;storeName:string;organizationId:string;organizationName:string;canManage?:boolean}){
- const {user}=useOptionalSupabaseAuth();const db=getSupabaseClient();
+ const {user}=useOptionalSupabaseAuth();const db=getSupabaseClient();const procurementOrgs=useMemo(()=>[{id:organizationId,name:organizationName}],[organizationId,organizationName]);
  const [suppliers,setSuppliers]=useState<Supplier[]>([]);const [catalogue,setCatalogue]=useState<SKU[]>([]);const [stock,setStock]=useState<StockRow[]>([]);
  const [selectedSupplier,setSelectedSupplier]=useState("");const [expectedDate,setExpectedDate]=useState(()=>new Date(Date.now()+3*86400000).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}));
  const [note,setNote]=useState("");const [lines,setLines]=useState<DraftLine[]>([]);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [poCount,setPoCount]=useState(0);
@@ -72,6 +72,6 @@ export function SupabaseRetailerPurchasing({storeId,storeName,organizationId,org
    </section>
   </div>
   <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dbe0d7] bg-[#f7f9f5] p-4"><div><p className="text-sm font-semibold">Supplier bulk deals</p><p className="mt-1 text-xs text-[#718176]">Use multi-mart wholesale campaigns when a supplier offers a group-buy price.</p></div><a href="/retailer/supplier-group-buying" className="inline-flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-xs font-semibold">Browse bulk deals <ArrowRight className="h-3.5 w-3.5"/></a></div>
-  <SupplierProcurementPanel mode="retailer" orgs={[{id:organizationId,name:organizationName}]}/>
+  <SupplierProcurementPanel mode="retailer" orgs={procurementOrgs}/>
  </section>;
 }
