@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowLeft, MapPin, ShoppingBag, ShieldCheck, Truck } from "lucide-react";
+import { ArrowLeft, MapPin, ShoppingBag, ShieldCheck, Truck, Minus, Plus, Trash2 } from "lucide-react";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -36,6 +36,8 @@ export default function CustomerCheckout() {
   const [newAddress, setNewAddress] = useState({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [updatingLine, setUpdatingLine] = useState<string | null>(null);
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [requestId, setRequestId] = useState(() => {
     try { return sessionStorage.getItem("lokli.checkout.request") || newRequestId(); }
@@ -73,6 +75,18 @@ export default function CustomerCheckout() {
   const subtotal = useMemo(() => lines.reduce((sum, line) =>
     sum + Math.round(Number(line.store_product_offers.selling_price_paise) * Number(line.quantity)), 0), [lines]);
   const storeCount = useMemo(() => new Set(lines.map(line => line.store_id)).size, [lines]);
+
+  const updateCartLine = async (lineId: string, quantity: number) => {
+    if (updatingLine) return;
+    setUpdatingLine(lineId); setError("");
+    const { error: updateError } = await getSupabaseClient().rpc("update_lokli_cart_item", {
+      p_cart_item_id: lineId, p_quantity: quantity,
+    });
+    if (updateError) setError(updateError.message);
+    setQuantityDrafts(current => { const next = { ...current }; delete next[lineId]; return next; });
+    await load();
+    setUpdatingLine(null);
+  };
 
   const saveAddress = async () => {
     if (!user || addressSaving) return;
@@ -122,8 +136,16 @@ export default function CustomerCheckout() {
           <div className="mt-3 space-y-3">{lines.map(line => {
             const offer = line.store_product_offers; const sku = offer.product_skus; const product = sku.products;
             const amount = Math.round(Number(offer.selling_price_paise) * Number(line.quantity));
-            return <div key={line.id} className="flex justify-between gap-3 border-b border-[#edf0e9] pb-3 text-sm">
-              <div className="min-w-0"><p className="font-semibold">{product.title}</p><p className="mt-0.5 text-xs text-[#718176]">{offer.stores.name} · {sku.pack_size_label || sku.sku_code} · {Number(line.quantity)} {sku.quantity_unit}</p></div>
+            const draftQuantity = quantityDrafts[line.id] ?? String(line.quantity);
+            return <div key={line.id} className="flex items-center justify-between gap-3 border-b border-[#edf0e9] pb-3 text-sm">
+              <div className="min-w-0 flex-1"><p className="font-semibold">{product.title}</p><p className="mt-0.5 text-xs text-[#718176]">{offer.stores.name} · {sku.pack_size_label || sku.sku_code} · {sku.quantity_unit}</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <button type="button" aria-label="Decrease quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, Math.max(0, Number(line.quantity) - 1))} className="grid h-7 w-7 place-items-center rounded-lg border border-[#d7e1d5] disabled:opacity-40"><Minus className="h-3 w-3" /></button>
+                  <input aria-label={product.title + " quantity"} type="number" min="0.001" max="9999" step="0.001" value={draftQuantity} disabled={updatingLine === line.id} onChange={event => setQuantityDrafts(current => ({ ...current, [line.id]: event.target.value }))} onBlur={() => { const next = Number(draftQuantity); if (Number.isFinite(next) && next > 0 && next <= 9999 && Math.round(next * 1000) === next * 1000 && next !== Number(line.quantity)) void updateCartLine(line.id, next); else if (draftQuantity !== String(line.quantity)) setQuantityDrafts(current => { const copy = { ...current }; delete copy[line.id]; return copy; }); }} className="w-16 rounded-md border border-[#d7e1d5] px-1.5 py-1 text-center text-xs" />
+                  <button type="button" aria-label="Increase quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, Number(line.quantity) + 1)} className="grid h-7 w-7 place-items-center rounded-lg border border-[#d7e1d5] disabled:opacity-40"><Plus className="h-3 w-3" /></button>
+                  <button type="button" aria-label="Remove item" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, 0)} className="ml-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#9b5142] disabled:opacity-40"><Trash2 className="h-3 w-3" /> Remove</button>
+                </div>
+              </div>
               <strong className="shrink-0">{money(amount)}</strong>
             </div>;
           })}</div>}
