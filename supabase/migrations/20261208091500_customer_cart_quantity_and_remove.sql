@@ -66,9 +66,14 @@ begin
   into v_available from public.store_inventory si where si.store_id=v_store_id and si.sku_id=v_sku_id for share;
   if not found then v_available:=0; end if;
   if not exists(
-   select 1 from public.cart_items ci join public.store_product_offers spo on spo.id=ci.offer_id
-   join public.product_skus ps on ps.id=spo.sku_id join public.products p on p.id=ps.product_id
+   select 1 from public.cart_items ci
+   join public.store_product_offers spo on spo.id=ci.offer_id
+   join public.stores s on s.id=spo.store_id
+   join public.organizations o on o.id=s.organization_id
+   join public.product_skus ps on ps.id=spo.sku_id
+   join public.products p on p.id=ps.product_id
    where ci.id=p_cart_item_id and spo.status='published' and spo.available_for_sale
+     and s.status='active' and o.status='active' and o.organization_type='retailer'
      and ps.status='active' and p.status='active'
   ) then raise exception 'This product is no longer available. Remove it from your cart.' using errcode='22023'; end if;
   if p_quantity>v_available then raise exception 'Only % units are currently available.',v_available using errcode='22023'; end if;
