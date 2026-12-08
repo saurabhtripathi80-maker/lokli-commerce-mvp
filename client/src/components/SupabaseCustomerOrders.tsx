@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { CustomerMobileNav } from "@/components/CustomerMobileNav";
+import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { ArrowLeft, Clock3, RefreshCw, Store, Truck } from "lucide-react";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -141,7 +142,7 @@ export default function CustomerOrders() {
     <section className="mt-8 rounded-3xl border border-[#e3e8f1] bg-white p-7"><h1 className="text-2xl font-semibold">Your Lokli orders</h1><p className="mt-2 text-sm text-[#68736a]">Sign in to see orders placed from your account.</p><Link href="/auth" className="mt-5 inline-flex rounded-full bg-[#202c46] px-5 py-3 text-sm font-semibold text-white">Sign in</Link></section>
   </main>;
 
-  return <main className="min-h-screen bg-[#f5f7fb] px-4 py-6 pb-24 sm:pb-6 text-[#18233d] sm:px-7"><div className="mx-auto max-w-4xl">
+  return <main className="min-h-screen bg-[#f5f7fb] pb-24 text-[#18233d] sm:pb-6"><PlatformTopbar role="customer" /><div className="mx-auto max-w-4xl px-4 py-6 sm:px-7">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><Link href="/customer" className="inline-flex items-center gap-2 text-xs font-semibold text-[#55705b]"><ArrowLeft className="h-4 w-4" /> Continue shopping</Link><p className="mt-4 text-[10px] font-semibold uppercase tracking-[.16em] text-[#6d836f]">Customer account</p><h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Your orders</h1><p className="mt-1 text-sm text-[#68736a]">Each local store order has its own status and timeline.</p></div><button type="button" onClick={() => void load(true)} disabled={refreshing || loading} className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh</button></div>
     {error ? <p role="alert" className="mt-5 rounded-xl bg-[#fff1e8] p-4 text-sm text-[#9a4934]">{error}</p> : null}
     {notifications.length ? <section className="mt-5 rounded-2xl border border-[#e3e8f1] bg-white p-4"><div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">Order updates</h2><span className="text-[11px] text-[#8792a8]">{notifications.filter(n=>!n.read_at).length} unread</span></div><div className="mt-3 space-y-2">{notifications.slice(0,8).map(item=><article key={item.id} className={`rounded-xl p-3 ${item.read_at?"bg-[#f7f9f5]":"bg-[#eff6ec]"}`}><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold">{item.title}</p><p className="mt-1 text-xs text-[#68736a]">{item.body}</p><p className="mt-1 text-[10px] text-[#89938a]">{when(item.created_at)}</p></div>{!item.read_at?<button type="button" onClick={()=>void markNotificationRead(item.id)} className="shrink-0 text-[10px] font-semibold text-[#6253c1]">Mark read</button>:null}</div></article>)}</div></section>:null}
