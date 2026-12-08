@@ -42,7 +42,7 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
    ]);
    if(il.error)setError(il.error.message);if(nl.error)setError(nl.error.message);
    const invoiceData=(il.data??[]) as Omit<InvoiceLine,"product_name_snapshot"|"sku_code_snapshot"|"hsn_code_snapshot">[];
-   const poIds=[...new Set(invoiceData.map(x=>x.purchase_order_item_id))];
+   const poIds=Array.from(new Set(invoiceData.map(x=>x.purchase_order_item_id)));
    const {data:poData,error:poError}=poIds.length?await getSupabaseClient().from("purchase_order_items").select("id,product_name_snapshot,sku_code_snapshot,hsn_code_snapshot").in("id",poIds):{data:[],error:null};
    if(poError)setError(poError.message);
    const poMap=new Map((poData??[]).map((x:any)=>[x.id,x]));
