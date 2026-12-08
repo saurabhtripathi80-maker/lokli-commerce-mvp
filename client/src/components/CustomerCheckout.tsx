@@ -121,24 +121,24 @@ export default function CustomerCheckout() {
   };
 
   if (authLoading || loading) return <main className="mx-auto max-w-3xl p-6 text-sm text-[#637067]">Loading secure checkout…</main>;
-  if (!configured || !user) return <main className="mx-auto max-w-3xl p-6"><Link href="/auth" className="text-sm font-semibold text-[#315e45]">Sign in to continue checkout</Link></main>;
+  if (!configured || !user) return <main className="mx-auto max-w-3xl p-6"><Link href="/auth" className="text-sm font-semibold text-[#6253c1]">Sign in to continue checkout</Link></main>;
 
-  return <div className="min-h-screen bg-[#fbfaf5] text-[#243b30]">
+  return <div className="min-h-screen bg-[#f5f7fb] text-[#18233d]">
     <header className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5">
       <Link href="/customer" className="rounded-full border border-[#d7e1d5] bg-white p-2"><ArrowLeft className="h-4 w-4" /></Link>
-      <div><p className="text-[10px] uppercase tracking-[.15em] text-[#718176]">Lokli checkout</p><h1 className="text-xl font-semibold">Review your order</h1></div>
+      <div><p className="text-[10px] uppercase tracking-[.15em] text-[#8792a8]">Lokli checkout</p><h1 className="text-xl font-semibold">Review your order</h1></div>
     </header>
     <main className="mx-auto grid max-w-3xl gap-4 px-4 pb-12">
       {error ? <div role="alert" className="rounded-xl border border-[#e8c7b8] bg-[#fff2eb] p-3 text-sm text-[#934b35]">{error}</div> : null}
-      <section className="rounded-2xl border border-[#e2dccd] bg-white p-4">
+      <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
         <h2 className="flex items-center gap-2 font-semibold"><ShoppingBag className="h-4 w-4" /> Items from your local marts</h2>
-        {!lines.length ? <p className="mt-3 text-sm text-[#718176]">Your live Lokli cart is empty. Demo catalogue items are not treated as live orders.</p> :
+        {!lines.length ? <p className="mt-3 text-sm text-[#8792a8]">Your live Lokli cart is empty. Demo catalogue items are not treated as live orders.</p> :
           <div className="mt-3 space-y-3">{lines.map(line => {
             const offer = line.store_product_offers; const sku = offer.product_skus; const product = sku.products;
             const amount = Math.round(Number(offer.selling_price_paise) * Number(line.quantity));
             const draftQuantity = quantityDrafts[line.id] ?? String(line.quantity);
             return <div key={line.id} className="flex items-center justify-between gap-3 border-b border-[#edf0e9] pb-3 text-sm">
-              <div className="min-w-0 flex-1"><p className="font-semibold">{product.title}</p><p className="mt-0.5 text-xs text-[#718176]">{offer.stores.name} · {sku.pack_size_label || sku.sku_code} · {sku.quantity_unit}</p>
+              <div className="min-w-0 flex-1"><p className="font-semibold">{product.title}</p><p className="mt-0.5 text-xs text-[#8792a8]">{offer.stores.name} · {sku.pack_size_label || sku.sku_code} · {sku.quantity_unit}</p>
                 <div className="mt-2 flex items-center gap-2">
                   <button type="button" aria-label="Decrease quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, Math.max(0, Number(line.quantity) - 1))} className="grid h-7 w-7 place-items-center rounded-lg border border-[#d7e1d5] disabled:opacity-40"><Minus className="h-3 w-3" /></button>
                   <input aria-label={product.title + " quantity"} type="number" min="0.001" max="9999" step="0.001" value={draftQuantity} disabled={updatingLine === line.id} onChange={event => setQuantityDrafts(current => ({ ...current, [line.id]: event.target.value }))} onBlur={() => { const next = Number(draftQuantity); if (Number.isFinite(next) && next > 0 && next <= 9999 && Math.round(next * 1000) === next * 1000 && next !== Number(line.quantity)) void updateCartLine(line.id, next); else if (draftQuantity !== String(line.quantity)) setQuantityDrafts(current => { const copy = { ...current }; delete copy[line.id]; return copy; }); }} className="w-16 rounded-md border border-[#d7e1d5] px-1.5 py-1 text-center text-xs" />
@@ -151,33 +151,33 @@ export default function CustomerCheckout() {
           })}</div>}
         {lines.length ? <div className="mt-3 flex justify-between text-sm"><span>Items subtotal · {lines.length} lines / {storeCount} marts</span><strong>{money(subtotal)}</strong></div> : null}
       </section>
-      <section className="rounded-2xl border border-[#e2dccd] bg-white p-4">
+      <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
         <h2 className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4" /> Delivery address</h2>
-        {!addresses.length ? <div className="mt-3 text-sm text-[#718176]">No saved delivery address. Add one below to continue.</div> :
+        {!addresses.length ? <div className="mt-3 text-sm text-[#8792a8]">No saved delivery address. Add one below to continue.</div> :
           <div className="mt-3 grid gap-2">{addresses.map(address => <label key={address.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${selectedAddress === address.id ? "border-[#7fa384] bg-[#f1f7ee]" : "border-[#e5e9e1]"}`}>
             <input type="radio" name="delivery-address" checked={selectedAddress === address.id} onChange={() => setSelectedAddress(address.id)} />
-            <span className="text-sm"><strong>{address.label} · {address.recipient_name}</strong><span className="mt-1 block text-xs text-[#718176]">{address.address_line1}{address.address_line2 ? ", " + address.address_line2 : ""}, {address.locality}, {address.city}, {address.state} – {address.postal_code}<br />{address.phone}</span></span>
+            <span className="text-sm"><strong>{address.label} · {address.recipient_name}</strong><span className="mt-1 block text-xs text-[#8792a8]">{address.address_line1}{address.address_line2 ? ", " + address.address_line2 : ""}, {address.locality}, {address.city}, {address.state} – {address.postal_code}<br />{address.phone}</span></span>
           </label>)}</div>}
-        <button type="button" onClick={() => setShowAddressForm(value => !value)} className="mt-3 rounded-lg border border-[#9eb7a0] px-3 py-2 text-xs font-semibold text-[#315e45]">{showAddressForm ? "Close address form" : "+ Add delivery address"}</button>
-        {showAddressForm ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{(["label","recipient_name","phone","address_line1","address_line2","landmark","locality","city","state","postal_code","delivery_instructions"] as const).map(field => <input key={field} aria-label={field.replaceAll("_"," ")} value={newAddress[field]} onChange={event => setNewAddress(current => ({ ...current, [field]: event.target.value }))} placeholder={({label:"Label (Home/Work)",recipient_name:"Recipient name",phone:"10-digit mobile number",address_line1:"House / street / building",address_line2:"Area details (optional)",landmark:"Landmark (optional)",locality:"Locality / area",city:"City",state:"State",postal_code:"6-digit PIN code",delivery_instructions:"Delivery instructions (optional)"} as Record<string,string>)[field]} className="rounded-xl border border-[#d7e1d5] px-3 py-2.5 text-sm" />)}<button type="button" onClick={() => void saveAddress()} disabled={addressSaving} className="rounded-xl bg-[#1e4938] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{addressSaving ? "Saving…" : "Save address"}</button></div> : null}
+        <button type="button" onClick={() => setShowAddressForm(value => !value)} className="mt-3 rounded-lg border border-[#d5d0f1] px-3 py-2 text-xs font-semibold text-[#6253c1]">{showAddressForm ? "Close address form" : "+ Add delivery address"}</button>
+        {showAddressForm ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{(["label","recipient_name","phone","address_line1","address_line2","landmark","locality","city","state","postal_code","delivery_instructions"] as const).map(field => <input key={field} aria-label={field.replaceAll("_"," ")} value={newAddress[field]} onChange={event => setNewAddress(current => ({ ...current, [field]: event.target.value }))} placeholder={({label:"Label (Home/Work)",recipient_name:"Recipient name",phone:"10-digit mobile number",address_line1:"House / street / building",address_line2:"Area details (optional)",landmark:"Landmark (optional)",locality:"Locality / area",city:"City",state:"State",postal_code:"6-digit PIN code",delivery_instructions:"Delivery instructions (optional)"} as Record<string,string>)[field]} className="rounded-xl border border-[#d7e1d5] px-3 py-2.5 text-sm" />)}<button type="button" onClick={() => void saveAddress()} disabled={addressSaving} className="rounded-xl bg-[#202c46] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{addressSaving ? "Saving…" : "Save address"}</button></div> : null}
       </section>
-      <section className="rounded-2xl border border-[#e2dccd] bg-white p-4">
+      <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
         <h2 className="flex items-center gap-2 font-semibold"><Truck className="h-4 w-4" /> Delivery instructions (optional)</h2>
-        <textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={2} placeholder="Landmark, gate, or delivery instructions" className="mt-3 w-full rounded-xl border border-[#d7e1d5] p-3 text-sm outline-none focus:border-[#7fa384]" />
+        <textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={2} placeholder="Landmark, gate, or delivery instructions" className="mt-3 w-full rounded-xl border border-[#d7e1d5] p-3 text-sm outline-none focus:border-[#8b7be0]" />
       </section>
       <section className="rounded-2xl border border-[#d6e4d3] bg-[#f1f7ee] p-4">
         <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4" /> Payment method</h2>
-        <label className="mt-3 flex items-start gap-3 rounded-xl border border-[#9eb7a0] bg-white p-3">
+        <label className="mt-3 flex items-start gap-3 rounded-xl border border-[#d5d0f1] bg-white p-3">
           <input type="radio" checked readOnly />
-          <span className="text-sm"><strong>Cash on Delivery (COD)</strong><span className="mt-1 block text-xs text-[#718176]">Pay the mart when your order is delivered. Final payable amount is confirmed by the mart after availability and billing review.</span></span>
+          <span className="text-sm"><strong>Cash on Delivery (COD)</strong><span className="mt-1 block text-xs text-[#8792a8]">Pay the mart when your order is delivered. Final payable amount is confirmed by the mart after availability and billing review.</span></span>
         </label>
-        <p className="mt-3 text-xs text-[#68756b]">Online payment is not enabled yet. Delivery fee is not added at checkout until each mart's delivery pricing is configured.</p>
+        <p className="mt-3 text-xs text-[#77839a]">Online payment is not enabled yet. Delivery fee is not added at checkout until each mart's delivery pricing is configured.</p>
         <div className="mt-4 flex justify-between border-t border-[#d8e5d3] pt-3 text-base"><span>Current item subtotal</span><strong>{money(subtotal)}</strong></div>
       </section>
-      <button onClick={() => void placeOrder()} disabled={!lines.length || !selectedAddress || submitting} className="rounded-xl bg-[#1e4938] px-5 py-3.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+      <button onClick={() => void placeOrder()} disabled={!lines.length || !selectedAddress || submitting} className="rounded-xl bg-[#202c46] px-5 py-3.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
         {submitting ? "Placing order…" : `Place COD order · ${money(subtotal)}`}
       </button>
-      <p className="text-center text-[11px] text-[#718176]">Secure account-scoped checkout · duplicate retries are protected · each mart receives only its own order</p>
+      <p className="text-center text-[11px] text-[#8792a8]">Secure account-scoped checkout · duplicate retries are protected · each mart receives only its own order</p>
     </main>
   </div>;
 }
