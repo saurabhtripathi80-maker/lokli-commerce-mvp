@@ -1,5 +1,5 @@
 import { PlatformTopbar } from "@/components/PlatformTopbar";
-import { NativeMarketplaceSection } from "@/components/NativeMarketplaceSection";
+import { NativeMarketplaceSection } from "@/components/NativeMarketplaceSection";\nimport { CustomerMobileNav } from "@/components/CustomerMobileNav";
 import { Link } from "wouter";
 import { ArrowUpRight, BadgePercent, Box, MapPin, PackageCheck, Sparkles, Store, WalletCards } from "lucide-react";
 
@@ -69,8 +69,6 @@ export default function CustomerHome() {
       </section>
     </main>
 
-    <nav aria-label="Customer quick navigation" className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 rounded-[22px] border border-white/70 bg-white/90 p-2 shadow-[0_12px_45px_rgba(16,24,43,.18)] backdrop-blur-xl sm:hidden">
-      {[{href:"/customer",label:"Home",icon:Store},{href:"/customer/orders",label:"Orders",icon:PackageCheck},{href:"/customer/group-buying",label:"Deals",icon:BadgePercent},{href:"/customer/loyalty",label:"Wallet",icon:WalletCards},{href:"/customer/settings",label:"Account",icon:Sparkles}].map(item=><Link key={item.href} href={item.href} className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[9px] font-bold ${item.href==="/customer"?"bg-[#eff8e8] text-[#315f32]":"text-[#7d8798]"}`}><item.icon className="h-[17px] w-[17px]" />{item.label}</Link>)}
-    </nav>
+    <CustomerMobileNav active="home" />
   </div>;
 }
