@@ -100,7 +100,7 @@ export function NativeMarketplaceSection() {
       tea: ["chai"], chai: ["tea"], biscuits: ["biscuit"],
       biscuit: ["biscuits"], noodles: ["noodle"],
     };
-    const tokens = search.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\\s+/).filter(Boolean);
+    const tokens = search.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter(Boolean);
     return products.filter(product => {
       if (!tokens.length) return true;
       const searchable = [product.title, product.brand, product.category, product.pack_size, product.sku_code]
