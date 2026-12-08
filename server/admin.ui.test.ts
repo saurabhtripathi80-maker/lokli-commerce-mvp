@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AdminHub from "@/pages/AdminHub";
 import { buildUnavailableItemsWhatsAppUrl } from "@/components/SupabaseOrderManagement";
+import { suggestLines } from "@/components/PurchaseInvoiceOCRIntake";
 
 const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => createElement("div", { "data-testid": "admin-topbar" }) }));
@@ -147,5 +148,21 @@ describe("Retailer unavailable-item WhatsApp handoff", () => {
     expect(buildUnavailableItemsWhatsAppUrl("9876543210", "LK-1001", [
       { product_title_snapshot: "Milk 1L", unavailable_quantity: 0, quantity_unit_snapshot: "bottle" },
     ])).toBeNull();
+  });
+});
+
+
+describe("Purchase invoice OCR line parser", () => {
+  it("splits invoice rows and parses quantity, unit rate, and GST despite normal whitespace", () => {
+    const catalogue = [{
+      id: "sku-1", sku_code: "MAGGI-70G", barcode: null, pack_size_label: "70g",
+      quantity_unit: "pack", product_id: "product-1", title: "Maggi Noodles", brand_name: "Maggi",
+    }];
+    const rows = suggestLines("Page 1\nMaggi Noodles 2 12.50 5% 1.25", catalogue);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].sku_id).toBe("sku-1");
+    expect(rows[0].quantity).toBe("2");
+    expect(rows[0].unit_rate_rupees).toBe("12.50");
+    expect(rows[0].gst_rate).toBe("5");
   });
 });
