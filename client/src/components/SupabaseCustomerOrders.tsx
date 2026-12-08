@@ -9,6 +9,7 @@ type StoreOrder = { id: string; checkout_group_id: string; order_number: string;
 type OrderItem = { id: string; store_order_id: string; product_title_snapshot: string; quantity: number; accepted_quantity: number; unavailable_quantity: number; quantity_unit_snapshot: string };
 type TimelineEvent = { id: string; store_order_id: string; event_type: string; new_status: string; created_at: string };
 type SubstitutionProposal = { id: string; store_order_id: string; source_order_item_id: string; product_title_snapshot: string; brand_name_snapshot: string | null; sku_code_snapshot: string; pack_size_snapshot: string | null; quantity_unit_snapshot: string; quantity: number; unit_price_paise: number; status: string; created_at: string };
+type CustomerNotification = { id:string; title:string; body:string; notification_type:string; target_path:string; created_at:string; read_at:string|null };
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(paise) / 100);
 const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const label = (value: string) => value.replaceAll("_", " ");
@@ -31,6 +32,7 @@ export default function CustomerOrders() {
   const [proposals, setProposals] = useState<SubstitutionProposal[]>([]);
   const [decisionBusy, setDecisionBusy] = useState<string | null>(null);
   const [deliveryCodes, setDeliveryCodes] = useState<Record<string, string>>({});
+  const [notifications, setNotifications] = useState<CustomerNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -41,6 +43,11 @@ export default function CustomerOrders() {
     setError("");
     try {
       const supabase = getSupabaseClient();
+      const { data: notificationRows, error: notificationError } = await supabase.from("user_notifications")
+        .select("id,title,body,notification_type,target_path,created_at,read_at")
+        .eq("recipient_user_id", user.id).order("created_at", { ascending: false }).limit(20);
+      if (notificationError) throw notificationError;
+      setNotifications((notificationRows ?? []) as CustomerNotification[]);
       const { data: groupRows, error: groupError } = await supabase.from("checkout_groups")
         .select("id,checkout_number,payment_status,grand_total_paise,created_at")
         .eq("customer_id", user.id).order("created_at", { ascending: false }).limit(50);
@@ -72,6 +79,12 @@ export default function CustomerOrders() {
       setError(e instanceof Error ? e.message : "Order history could not be loaded.");
     } finally { setLoading(false); setRefreshing(false); }
   }, [user]);
+
+  const markNotificationRead = async (notificationId: string) => {
+    const { error: updateError } = await getSupabaseClient().from("user_notifications").update({ read_at: new Date().toISOString() }).eq("id", notificationId);
+    if (updateError) { setError(updateError.message); return; }
+    setNotifications(current => current.map(item => item.id === notificationId ? { ...item, read_at: new Date().toISOString() } : item));
+  };
 
   const generateDeliveryCode = async (orderId: string) => {
     setDecisionBusy(orderId);
@@ -130,6 +143,7 @@ export default function CustomerOrders() {
   return <main className="min-h-screen bg-[#f6f7f2] px-4 py-6 text-[#20382c] sm:px-7"><div className="mx-auto max-w-4xl">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><Link href="/customer" className="inline-flex items-center gap-2 text-xs font-semibold text-[#55705b]"><ArrowLeft className="h-4 w-4" /> Continue shopping</Link><p className="mt-4 text-[10px] font-semibold uppercase tracking-[.16em] text-[#6d836f]">Customer account</p><h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Your orders</h1><p className="mt-1 text-sm text-[#68736a]">Each local store order has its own status and timeline.</p></div><button type="button" onClick={() => void load(true)} disabled={refreshing || loading} className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50"><RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh</button></div>
     {error ? <p role="alert" className="mt-5 rounded-xl bg-[#fff1e8] p-4 text-sm text-[#9a4934]">{error}</p> : null}
+    {notifications.length ? <section className="mt-5 rounded-2xl border border-[#dbe0d7] bg-white p-4"><div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">Order updates</h2><span className="text-[11px] text-[#718176]">{notifications.filter(n=>!n.read_at).length} unread</span></div><div className="mt-3 space-y-2">{notifications.slice(0,8).map(item=><article key={item.id} className={`rounded-xl p-3 ${item.read_at?"bg-[#f7f9f5]":"bg-[#eff6ec]"}`}><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold">{item.title}</p><p className="mt-1 text-xs text-[#68736a]">{item.body}</p><p className="mt-1 text-[10px] text-[#89938a]">{when(item.created_at)}</p></div>{!item.read_at?<button type="button" onClick={()=>void markNotificationRead(item.id)} className="shrink-0 text-[10px] font-semibold text-[#315e45]">Mark read</button>:null}</div></article>)}</div></section>:null}
     {loading ? <p className="mt-6 rounded-2xl bg-white p-8 text-center text-sm text-[#718176]">Loading your orders…</p> : groups.length === 0 ? <section className="mt-6 rounded-2xl border border-dashed border-[#cbd8c8] bg-white p-8 text-center"><Store className="mx-auto h-8 w-8 text-[#719078]" /><h2 className="mt-3 font-semibold">No orders yet</h2><p className="mt-1 text-sm text-[#68736a]">Your completed checkouts will appear here.</p><Link href="/customer" className="mt-4 inline-flex rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white">Explore local stores</Link></section> : <div className="mt-6 space-y-5">
       {groups.map(group => { const groupOrders = orders.filter(order => order.checkout_group_id === group.id); return <section key={group.id} className="rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#edf0ea] pb-4"><div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-[#718176]">Checkout</p><h2 className="mt-1 text-lg font-semibold">{group.checkout_number}</h2><p className="mt-1 text-xs text-[#718176]">{when(group.created_at)} · {groupOrders.length} store order(s)</p></div><div className="text-right"><p className="text-lg font-bold">{money(group.grand_total_paise)}</p><p className="text-xs capitalize text-[#718176]">Payment {group.payment_status}</p></div></div>
