@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
+import { PlatformTopbar } from "@/components/PlatformTopbar";
+import { CustomerMobileNav } from "@/components/CustomerMobileNav";
 import { ArrowLeft, MapPin, Plus, Save, Star, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
@@ -97,7 +99,7 @@ export default function SupabaseCustomerSettings() {
   if(authLoading||loading)return <main className="mx-auto max-w-3xl p-6 text-sm text-[#68776b]">Loading your account…</main>;
   if(!configured||!user)return <main className="mx-auto max-w-3xl p-6"><Link href="/auth" className="font-semibold text-[#315e45]">Sign in to manage your account</Link></main>;
 
-  return <div className="min-h-screen bg-[#fbfaf5] text-[#243b30]">
+  return <div className="min-h-screen bg-[#f5f7fb] pb-24 text-[#18233d] sm:pb-0"><PlatformTopbar role="customer" />
     <header className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5"><Link href="/customer" className="rounded-full border border-[#d7e1d5] bg-white p-2"><ArrowLeft className="h-4 w-4"/></Link><div><p className="text-[10px] uppercase tracking-[.15em] text-[#718176]">Customer account</p><h1 className="text-xl font-semibold">Profile & addresses</h1></div></header>
     <main className="mx-auto grid max-w-3xl gap-4 px-4 pb-12">
       {error?<div role="alert" className="rounded-xl border border-[#e8c7b8] bg-[#fff2eb] p-3 text-sm text-[#934b35]">{error}</div>:null}
