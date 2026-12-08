@@ -42,6 +42,7 @@ declare
  v_barcode text;
  v_sku_code text;
  v_match_sku_id uuid;
+ v_match_product_id uuid;
 begin
  if not private.is_platform_admin() then
   raise exception 'Platform admin access required' using errcode='42501';
@@ -112,14 +113,14 @@ begin
   end if;
  end if;
 
- select p.id,ps.id into v_product.id,v_match_sku_id
+ select p.id,ps.id into v_match_product_id,v_match_sku_id
  from public.products p join public.product_skus ps on ps.product_id=p.id
  where lower(btrim(p.title))=lower(btrim(v_row.product_title))
    and lower(btrim(coalesce(p.brand_name,'')))=lower(btrim(coalesce(v_row.brand_name,'')))
    and lower(btrim(coalesce(ps.pack_size_label,'')))=lower(btrim(coalesce(v_row.pack_size_label,'')))
  order by p.created_at limit 1;
  if found then
-  select * into v_product from public.products where id=v_product.id;
+  select * into v_product from public.products where id=v_match_product_id;
   select * into v_sku from public.product_skus where id=v_match_sku_id;
   update public.product_catalog_import_rows set validation_status='approved',approved_product_id=v_product.id,approved_sku_id=v_sku.id,reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where id=p_row_id;
   insert into public.product_catalog_provenance(product_id,sku_id,import_row_id,source_name,source_url,source_terms_url,source_record_key,data_license,attribution_text,share_alike_required,snapshot_date,created_by)
