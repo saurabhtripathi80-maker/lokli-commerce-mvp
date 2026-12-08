@@ -74,10 +74,20 @@ const trpcClient = trpc.createClient({
   ],
 });
 
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
+if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/customer/sw.js", { scope: "/customer" }).catch(error => {
-      console.error("[LOKLI customer PWA] Service worker registration failed", error);
+    if (!import.meta.env.PROD) return;
+    void navigator.serviceWorker.getRegistrations().then(async registrations => {
+      const legacyRootWorkerUrl = new URL("/sw.js", window.location.origin).href;
+      await Promise.all(registrations
+        .filter(registration => registration.scope === new URL("/", window.location.origin).href &&
+          (registration.active?.scriptURL === legacyRootWorkerUrl ||
+            registration.waiting?.scriptURL === legacyRootWorkerUrl ||
+            registration.installing?.scriptURL === legacyRootWorkerUrl))
+        .map(registration => registration.unregister()));
+      await navigator.serviceWorker.register("/customer/sw.js", { scope: "/customer" });
+    }).catch(error => {
+      console.error("[LOKLI customer PWA] Service worker setup failed", error);
     });
   });
 }
