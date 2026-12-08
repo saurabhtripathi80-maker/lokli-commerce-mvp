@@ -124,7 +124,7 @@ export default function CustomerCheckout() {
   if (authLoading || loading) return <main className="mx-auto max-w-3xl p-6 text-sm text-[#637067]">Loading secure checkout…</main>;
   if (!configured || !user) return <main className="mx-auto max-w-3xl p-6"><Link href="/auth" className="text-sm font-semibold text-[#6253c1]">Sign in to continue checkout</Link></main>;
 
-  return <div className="min-h-screen bg-[#f5f7fb] text-[#18233d]">
+  return <div className="min-h-screen bg-[#f5f7fb] text-[#18233d]"><PlatformTopbar role="customer" />
     <header className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5">
       <Link href="/customer" className="rounded-full border border-[#d7e1d5] bg-white p-2"><ArrowLeft className="h-4 w-4" /></Link>
       <div><p className="text-[10px] uppercase tracking-[.15em] text-[#8792a8]">Lokli checkout</p><h1 className="text-xl font-semibold">Review your order</h1></div>
