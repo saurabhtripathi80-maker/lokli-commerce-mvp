@@ -18,6 +18,7 @@ import SupplierGroupBuying from "./pages/SupplierGroupBuying";
 import RetailerHub from "./pages/RetailerHub";
 import RetailerOnboarding from "./pages/RetailerOnboarding";
 import RoleSelect from "./pages/RoleSelect";
+import { SupabaseRetailerCataloguePage } from "./components/SupabaseRetailerCataloguePage";
 
 function Router() {
   return <Switch>
@@ -33,7 +34,7 @@ function Router() {
     <Route path="/retailer/cash-register" component={() => <RetailerHub params={{}} initialView="Cash Register" />} />
     <Route path="/retailer/pos" component={() => <RetailerHub params={{}} initialView="POS / Billing" />} />
     <Route path="/retailer/orders" component={() => <RetailerHub params={{}} initialView="Orders" />} />
-    <Route path="/retailer/products" component={() => <RetailerHub params={{}} initialView="Products" />} />
+    <Route path="/retailer/products" component={SupabaseRetailerCataloguePage} />
     <Route path="/retailer/brands" component={() => <RetailerHub params={{}} initialView="Brand Discovery" />} />
     <Route path="/retailer/purchasing" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
     <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Group Buying" />} />
