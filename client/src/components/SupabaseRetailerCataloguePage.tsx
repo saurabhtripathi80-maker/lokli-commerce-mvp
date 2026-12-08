@@ -35,57 +35,54 @@ function CatalogueWorkspace({ storeId, organizationId, storeName }: { storeId: s
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "added" | "live">("all");
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
   const [savingSku, setSavingSku] = useState<string | null>(null);
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [showMasterNote, setShowMasterNote] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (append = false, offset = 0) => {
     setLoading(true);
     const db = getSupabaseClient();
-    const [productsResult, assortmentResult, offersResult, stockResult] = await Promise.all([
-      db.from("products").select("id,title,brand_name,description,image_path,category_id").eq("status", "active").order("title").limit(1000),
+    const [catalogueResult, assortmentResult, offersResult, stockResult] = await Promise.all([
+      db.rpc("search_lokli_master_catalogue", { p_query: query.trim() || null, p_limit: 100, p_offset: offset }),
       db.from("retailer_assortments").select("sku_id,status").eq("retailer_organization_id", organizationId),
       db.from("store_product_offers").select("id,sku_id,selling_price_paise,status,available_for_sale").eq("store_id", storeId),
       db.from("store_inventory").select("sku_id,on_hand_quantity,reserved_quantity").eq("store_id", storeId),
     ]);
-    const firstError = productsResult.error || assortmentResult.error || offersResult.error || stockResult.error;
+    const firstError = catalogueResult.error || assortmentResult.error || offersResult.error || stockResult.error;
     if (firstError) {
       toast.error(firstError.message);
-      setRows([]);
+      if (!append) setRows([]);
       setLoading(false);
       return;
     }
-    const products = (productsResult.data ?? []) as Product[];
-    if (!products.length) {
-      setRows([]);
-      setLoading(false);
-      return;
-    }
-    const skuResult = await db.from("product_skus").select("id,product_id,sku_code,barcode,pack_size_label,quantity_unit,pack_quantity,mrp_paise,gst_rate,hsn_code").in("product_id", products.map(p => p.id)).eq("status", "active").order("sku_code").limit(2000);
-    if (skuResult.error) {
-      toast.error(skuResult.error.message);
-      setRows([]);
-      setLoading(false);
-      return;
-    }
-    const productMap = new Map(products.map(p => [p.id, p]));
+    const masterRows = (catalogueResult.data ?? []) as Array<{
+      product_id:string; title:string; brand_name:string|null; description:string|null; image_path:string|null; category_id:string|null;
+      sku_id:string; sku_code:string; barcode:string|null; pack_size_label:string|null; quantity_unit:string; pack_quantity:number|null;
+      mrp_paise:number; gst_rate:number; hsn_code:string|null;
+    }>;
     const assortmentMap = new Map(((assortmentResult.data ?? []) as Assortment[]).map(a => [a.sku_id, a]));
     const offerMap = new Map(((offersResult.data ?? []) as Offer[]).map(o => [o.sku_id, o]));
     const stockMap = new Map(((stockResult.data ?? []) as Stock[]).map(s => [s.sku_id, s]));
-    const next = ((skuResult.data ?? []) as SKU[]).flatMap(sku => {
-      const product = productMap.get(sku.product_id);
-      return product ? [{ sku, product, assortment: assortmentMap.get(sku.id) ?? null, offer: offerMap.get(sku.id) ?? null, stock: stockMap.get(sku.id) ?? null }] : [];
+    const next: Row[] = masterRows.map(item => {
+      const product: Product = { id:item.product_id,title:item.title,brand_name:item.brand_name,description:item.description,image_path:item.image_path,category_id:item.category_id };
+      const sku: SKU = { id:item.sku_id,product_id:item.product_id,sku_code:item.sku_code,barcode:item.barcode,pack_size_label:item.pack_size_label,quantity_unit:item.quantity_unit,pack_quantity:item.pack_quantity,mrp_paise:item.mrp_paise,gst_rate:item.gst_rate,hsn_code:item.hsn_code };
+      return { sku,product,assortment:assortmentMap.get(sku.id)??null,offer:offerMap.get(sku.id)??null,stock:stockMap.get(sku.id)??null };
     });
-    setRows(next);
+    setRows(current => append ? [...current,...next] : next);
+    setHasMore(masterRows.length === 100);
     setPriceDrafts(current => {
       const updated = { ...current };
       for (const row of next) if (updated[row.sku.id] === undefined) updated[row.sku.id] = ((row.offer?.selling_price_paise ?? row.sku.mrp_paise) / 100).toFixed(2);
       return updated;
     });
     setLoading(false);
-  }, [organizationId, storeId]);
+  }, [organizationId, storeId, query]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(false, 0), 250);
+    return () => window.clearTimeout(timer);
+  }, [load]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("en-IN");
@@ -187,7 +184,7 @@ function CatalogueWorkspace({ storeId, organizationId, storeName }: { storeId: s
         <label className="flex min-h-12 flex-1 items-center gap-3 rounded-xl border border-[#d7ddd3] bg-white px-3"><Search className="h-4 w-4 text-[#748178]"/><input aria-label="Search Lokli master catalogue" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search product, brand, SKU, barcode or pack size…" className="w-full bg-transparent text-sm outline-none"/></label>
         <div className="flex gap-2 overflow-x-auto">{([{id:"all",label:"All products"},{id:"added",label:"My assortment"},{id:"live",label:"Live in marketplace"}] as const).map(item=><button key={item.id} type="button" onClick={()=>setFilter(item.id)} className={filter===item.id?"shrink-0 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white":"shrink-0 rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-xs font-semibold text-[#315e45]"}>{item.label}</button>)}</div>
       </div>
-      <div className="mt-4 flex items-center justify-between gap-3"><p className="text-xs text-[#718176]">Showing {visible.length} of {rows.length} approved SKUs · Store-specific price and availability</p><button type="button" onClick={()=>setShowMasterNote(v=>!v)} className="text-xs font-semibold text-[#315e45]">Catalogue ownership</button></div>
+      <div className="mt-4 flex items-center justify-between gap-3"><p className="text-xs text-[#718176]">Showing {visible.length} matching SKUs · Search covers the full approved master catalogue</p><button type="button" onClick={()=>setShowMasterNote(v=>!v)} className="text-xs font-semibold text-[#315e45]">Catalogue ownership</button></div>
       {showMasterNote?<p className="mt-2 rounded-xl border border-[#dbe0d7] bg-white p-3 text-xs leading-5 text-[#68736a]">Lokli controls product identity, brand, pack specification, GST/HSN master data and master images. Retailers control only their own assortment, selling price and store availability. To correct a master record, raise a request with Lokli catalogue operations.</p>:null}
       <section className="mt-4 space-y-3">
         {loading?<div className="rounded-2xl border border-[#dbe0d7] bg-white py-16 text-center text-sm text-[#718176]">Loading approved Lokli catalogue…</div>:visible.length===0?<div className="rounded-2xl border border-dashed border-[#cfd9cd] bg-white py-16 text-center"><Boxes className="mx-auto h-8 w-8 text-[#91a18f]"/><p className="mt-3 font-semibold">No matching approved SKUs</p><p className="mt-1 text-xs text-[#718176]">Try another product name, brand, barcode or pack size.</p></div>:visible.map(row=>{
@@ -195,9 +192,10 @@ function CatalogueWorkspace({ storeId, organizationId, storeName }: { storeId: s
           const live=row.offer?.status==="published"&&row.offer.available_for_sale;
           const stock=Number(row.stock?.on_hand_quantity??0)-Number(row.stock?.reserved_quantity??0);
           const busy=savingSku===row.sku.id;
+          const imageUrl = row.product.image_path ? getSupabaseClient().storage.from("product-media").getPublicUrl(row.product.image_path).data.publicUrl : null;
           return <article key={row.sku.id} className="rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#edf4e9] text-[#315e45]"><Tags className="h-6 w-6"/></div>
+              <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#edf4e9] text-[#315e45]">{imageUrl?<img src={imageUrl} alt={row.product.title} className="h-full w-full object-contain"/>:<Tags className="h-6 w-6"/>}</div>
               <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{row.product.title}</h2>{row.product.brand_name?<span className="rounded-full bg-[#f2f4ef] px-2.5 py-1 text-[10px] text-[#637267]">{row.product.brand_name}</span>:null}{live?<span className="rounded-full bg-[#e6f2e3] px-2.5 py-1 text-[10px] font-semibold text-[#315e45]">Live</span>:added?<span className="rounded-full bg-[#eef2fb] px-2.5 py-1 text-[10px] font-semibold text-[#425a83]">In assortment</span>:null}</div>
                 <p className="mt-1 text-xs text-[#718176]">{[row.sku.pack_size_label,row.sku.sku_code,row.sku.barcode?"Barcode "+row.sku.barcode:null].filter(Boolean).join(" · ")}</p>
                 <p className="mt-1 text-[11px] text-[#8a948a]">MRP {inr(Number(row.sku.mrp_paise))} · GST {Number(row.sku.gst_rate)}%{row.sku.hsn_code?" · HSN "+row.sku.hsn_code:""} · Unit {row.sku.quantity_unit}</p>
@@ -214,6 +212,7 @@ function CatalogueWorkspace({ storeId, organizationId, storeName }: { storeId: s
           </article>;
         })}
       </section>
+      {hasMore?<div className="mt-5 text-center"><button type="button" disabled={loading} onClick={()=>void load(true,rows.length)} className="rounded-full border border-[#cbd9c8] bg-white px-5 py-3 text-xs font-semibold text-[#315e45] disabled:opacity-50">{loading?"Loading…":"Load more matching products"}</button></div>:null}
       <div className="mt-6 flex items-start gap-2 rounded-xl border border-[#dbe0d7] bg-[#fbfcf8] p-3 text-[11px] leading-5 text-[#718176]"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4d8b5b]"/>Publishing is store-specific. A product becomes visible to customers only when this store is active, the offer is published, and physical available stock is greater than zero.</div>
       <button type="button" onClick={()=>setLocation("/retailer/inventory")} className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-[#315e45]"><ArrowLeft className="h-3.5 w-3.5"/>Back to inventory</button>
     </main>
