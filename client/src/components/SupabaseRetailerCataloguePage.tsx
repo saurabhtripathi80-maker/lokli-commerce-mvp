@@ -175,6 +175,7 @@ function CatalogueWorkspace({ storeId, organizationId, storeName }: { storeId: s
     <main className="mx-auto max-w-7xl p-4 sm:p-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Retailer catalogue</p><h1 className="mt-2 text-3xl font-semibold tracking-[-.05em]">Build your store assortment.</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#68736a]">{storeName} · Search Lokli’s approved master catalogue, choose the pack sizes you sell, and set your own store price.</p></div>
+        <a href="/retailer/catalogue-request" className="inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white"><PackagePlus className="h-3.5 w-3.5"/>Request missing product</a>
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5"/>{loading ? "Refreshing…" : "Refresh catalogue"}</button>
       </header>
       <section className="mt-6 grid gap-3 sm:grid-cols-3">
