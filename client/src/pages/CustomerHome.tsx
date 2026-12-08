@@ -84,7 +84,7 @@ export default function CustomerHome() {
         </div>
       </section>
 
-      <CustomerHomeHighlights />
+      <CustomerHomeHighlights preferredLocation={deliveryLocation} />
 
       <section className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {shortcuts.map(item => <Link key={item.href} href={item.href} className={`group flex items-center gap-3 overflow-hidden rounded-[22px] border border-[#e5e9f1] bg-gradient-to-br ${item.tone} bg-white p-4 transition duration-200 hover:-translate-y-1 hover:shadow-[0_14px_35px_rgba(30,43,72,.08)]`}>
