@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AdminHub from "@/pages/AdminHub";
+import { buildUnavailableItemsWhatsAppUrl } from "@/components/SupabaseOrderManagement";
 
 const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => createElement("div", { "data-testid": "admin-topbar" }) }));
@@ -125,4 +126,22 @@ describe("Analytics and Customer map controls", () => {
   });
 
 
+});
+
+describe("Retailer unavailable-item WhatsApp handoff", () => {
+  it("creates a reviewable India WhatsApp link only for valid customer numbers and unavailable lines", () => {
+    const url = buildUnavailableItemsWhatsAppUrl("98765 43210", "LK-1001", [
+      { product_title_snapshot: "Aashirvaad Atta 5kg", unavailable_quantity: 1, quantity_unit_snapshot: "pack" },
+      { product_title_snapshot: "Milk 1L", unavailable_quantity: 0, quantity_unit_snapshot: "bottle" },
+    ]);
+    expect(url).toContain("https://wa.me/919876543210?text=");
+    expect(decodeURIComponent(url ?? "")).toContain("Aashirvaad Atta 5kg");
+    expect(decodeURIComponent(url ?? "")).toContain("available items deliver");
+    expect(buildUnavailableItemsWhatsAppUrl("not-a-number", "LK-1001", [
+      { product_title_snapshot: "Milk 1L", unavailable_quantity: 1, quantity_unit_snapshot: "bottle" },
+    ])).toBeNull();
+    expect(buildUnavailableItemsWhatsAppUrl("9876543210", "LK-1001", [
+      { product_title_snapshot: "Milk 1L", unavailable_quantity: 0, quantity_unit_snapshot: "bottle" },
+    ])).toBeNull();
+  });
 });
