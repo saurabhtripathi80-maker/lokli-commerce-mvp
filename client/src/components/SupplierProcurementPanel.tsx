@@ -173,7 +173,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
         })}
       </article>;
     })}</div>}
-  <SupplierInvoiceReconciliation mode={mode} orgs={orgs}/>
-    <SupplierInvoicePayments mode={mode} orgs={orgs}/>
+  <div id="supplier-invoices"><SupplierInvoiceReconciliation mode={mode} orgs={orgs}/></div>
+    <div id="supplier-payments"><SupplierInvoicePayments mode={mode} orgs={orgs}/></div>
   </section>;
 }
