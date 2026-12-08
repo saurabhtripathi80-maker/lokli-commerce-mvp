@@ -35,6 +35,8 @@ function Router() {
     <Route path="/retailer/pos" component={() => <RetailerHub params={{}} initialView="POS / Billing" />} />
     <Route path="/retailer/orders" component={() => <RetailerHub params={{}} initialView="Orders" />} />
     <Route path="/retailer/products" component={SupabaseRetailerCataloguePage} />
+    <Route path="/retailer/catalogue-request" component={SupabaseRetailerProductRequest} />
+    <Route path="/admin/catalogue" component={SupabaseAdminCatalogueReview} />
     <Route path="/retailer/brands" component={() => <RetailerHub params={{}} initialView="Brand Discovery" />} />
     <Route path="/retailer/purchasing" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
     <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Group Buying" />} />
