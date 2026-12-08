@@ -17,13 +17,12 @@ export function comparePackOcr(input: { text: string; brand: string; product: st
     { field: "pack", expected: input.pack, found: tokensFound(input.pack, text), note: "Pack size / variant" },
   ];
   const amount = input.mrpRupees.toFixed(2);
-  const amountDigits = amount.replace(/\.00$/, "");
-  const amountCandidates = text.match(/(?:₹|rs\.?\s*)?\s*\d{1,5}(?:,\d{3})*(?:\.\d{1,2})?/gi) || [];
+  const amountCandidates = text.match(/(?:mrp|m\.r\.p\.|₹|rs\.?)\s*:?\s*\d{1,5}(?:,\d{3})*(?:\.\d{1,2})?/gi) || [];
   const mrpFound = amountCandidates.some(candidate => {
     const value = candidate.replace(/[^0-9.]/g, "");
     const parsed = Number(value.replace(/,/g, ""));
     return Number.isFinite(parsed) && Math.abs(parsed - input.mrpRupees) < 0.011;
-  }) || normalize(text).includes(normalize(amountDigits));
+  });
   checks.push({ field: "mrp", expected: "₹" + amount, found: mrpFound, note: "MRP" });
   if (input.barcode?.trim()) {
     const expectedDigits = input.barcode.replace(/\D/g, "");
