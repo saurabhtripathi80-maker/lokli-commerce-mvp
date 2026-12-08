@@ -1,6 +1,7 @@
 import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { NativeMarketplaceSection } from "@/components/NativeMarketplaceSection";
 import { CustomerMobileNav } from "@/components/CustomerMobileNav";
+import { CustomerInstallPrompt } from "@/components/CustomerInstallPrompt";
 import { Link } from "wouter";
 import { demoProducts } from "@/data/demoCatalog";
 import type { DemoProduct } from "@/data/demoCatalog";
@@ -56,6 +57,7 @@ export default function CustomerHome() {
                 Explore local stores <ArrowUpRight className="h-4 w-4" />
               </a>
               <Link href="/customer/orders" className="rounded-full border border-white/20 bg-white/5 px-5 py-3 text-xs font-bold text-white transition hover:bg-white/10">Track an order</Link>
+              <CustomerInstallPrompt />
             </div>
             <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-[10px] font-medium text-[#aebbd0]">
               <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-[#c8ff83]" /> Local-first shopping</span>
