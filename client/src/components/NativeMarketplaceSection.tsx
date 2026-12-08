@@ -7,7 +7,7 @@ import { getSupabaseClient } from "@/lib/supabase";
 
 type MarketplaceStore = {
   store_id: string; store_name: string; address: string | null;
-  area: string | null; city: string | null; delivery_radius_km: number | null;
+  area: string | null; city: string | null; postal_code: string | null; delivery_radius_km: number | null;
 };
 type MarketplaceProduct = {
   sku_id: string; title: string; brand: string | null; category: string | null;
@@ -36,7 +36,7 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     let active = true;
     async function loadStores() {
       setStoresLoading(true);
-      const { data, error: queryError } = await getSupabaseClient().rpc("get_lokli_marketplace_stores");
+      const { data, error: queryError } = await getSupabaseClient().rpc("get_lokli_marketplace_stores_v2");
       if (!active) return;
       if (queryError) setError(queryError.message);
       else {
@@ -114,14 +114,17 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     if (!preferredLocation) return stores;
     const locality = preferredLocation.locality.trim().toLowerCase();
     const city = preferredLocation.city.trim().toLowerCase();
+    const postalCode = preferredLocation.postalCode.replace(/\D/g, "");
     const score = (store: MarketplaceStore) => {
       const storeLocality = (store.area ?? "").trim().toLowerCase();
       const storeCity = (store.city ?? "").trim().toLowerCase();
-      if (locality && storeLocality === locality) return 0;
-      if (locality && storeLocality && (storeLocality.includes(locality) || locality.includes(storeLocality))) return 1;
-      if (city && storeCity === city) return 2;
-      if (city && storeCity && (storeCity.includes(city) || city.includes(storeCity))) return 3;
-      return 4;
+      const storePostalCode = (store.postal_code ?? "").replace(/\D/g, "");
+      if (postalCode && storePostalCode && storePostalCode === postalCode) return 0;
+      if (locality && storeLocality === locality) return 1;
+      if (locality && storeLocality && (storeLocality.includes(locality) || locality.includes(storeLocality))) return 2;
+      if (city && storeCity === city) return 3;
+      if (city && storeCity && (storeCity.includes(city) || city.includes(storeCity))) return 4;
+      return 5;
     };
     return [...stores].sort((a, b) => score(a) - score(b));
   }, [stores, preferredLocation]);
@@ -129,10 +132,13 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     if (!preferredLocation || !orderedStores.length) return;
     const locality = preferredLocation.locality.trim().toLowerCase();
     const city = preferredLocation.city.trim().toLowerCase();
+    const postalCode = preferredLocation.postalCode.replace(/\D/g, "");
     const matchingStore = orderedStores.find(store => {
       const area = (store.area ?? "").trim().toLowerCase();
       const storeCity = (store.city ?? "").trim().toLowerCase();
-      return (locality && area === locality) || (city && storeCity === city);
+      const storePostalCode = (store.postal_code ?? "").replace(/\D/g, "");
+      return (postalCode && storePostalCode === postalCode) ||
+        (locality && area === locality) || (city && storeCity === city);
     });
     if (matchingStore) setStoreId(current => current === matchingStore.store_id ? current : matchingStore.store_id);
   }, [preferredLocation, orderedStores]);
