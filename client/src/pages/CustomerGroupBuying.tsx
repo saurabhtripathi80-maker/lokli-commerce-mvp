@@ -72,7 +72,7 @@ export default function CustomerGroupBuying() {
     if(rpcError)setError(rpcError.message);else{setQuantities(current=>{const next={...current};for(const line of lines)next[key(line.campaign_item_id,line.sku_id)]="";return next;});await load();}
     setBusy(null);
   };
-  return <div className="min-h-screen bg-[#f5f7fb] text-[#18233d]"><PlatformTopbar role="customer"/><main className="mx-auto max-w-[1080px] px-4 py-7 sm:px-7">
+  return <div className="min-h-screen bg-[#f5f7fb] text-[#18233d]"><PlatformTopbar role="customer"/><main className="mx-auto max-w-[1080px] px-4 py-7 pb-24 sm:px-7 sm:pb-7">
     <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="mono-face text-[10px] uppercase tracking-[.16em] text-[#6d816f]">LOKLI community deals</p><h1 className="display-face mt-2 text-4xl tracking-[-.05em]">Group Buying</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#69766b]">Special offers from nearby marts. Choose multiple products from a mart's deal bucket and book within the offer period.</p></div><Link href="/customer" className="rounded-full border border-[#b8ccb9] px-4 py-2 text-xs font-semibold text-[#6253c1]">Back to shopping</Link></div>
     <div className="mt-5 rounded-2xl border border-[#e8d8b7] bg-[#fff8e9] p-4 text-xs leading-5 text-[#795d2c]">A booking records your requested quantity at the displayed price snapshot. No payment or stock reservation is made here yet. Each deal closes automatically at its expiry with all valid bookings retained—there is no minimum target.</div>
     {error?<p role="alert" className="mt-4 rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{error}</p>:null}
