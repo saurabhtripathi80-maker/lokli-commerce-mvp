@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { MapPin, ChevronDown, Plus, Navigation } from "lucide-react";
+import { toast } from "sonner";
 import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -74,14 +75,21 @@ export function CustomerDeliveryLocation({ onLocationChange }: Props) {
 
   const selected = useMemo(() => addresses.find(address => address.id === selectedId) ?? null, [addresses, selectedId]);
 
-  const changeAddress = (id: string) => {
-    setSelectedId(id);
+  const changeAddress = async (id: string) => {
     const address = addresses.find(item => item.id === id);
-    onLocationChange(address ? {
+    if (!address || !user) return;
+    const { error } = await getSupabaseClient().rpc("set_lokli_customer_default_address", { p_address_id: id });
+    if (error) {
+      toast.error("Delivery address could not be updated. Please try again.");
+      return;
+    }
+    setSelectedId(id);
+    onLocationChange({
       locality: address.locality,
       city: address.city,
       postalCode: address.postal_code,
-    } : null);
+    });
+    toast.success("Delivery address updated.");
   };
 
   return (
