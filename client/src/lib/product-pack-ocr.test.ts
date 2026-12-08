@@ -38,4 +38,26 @@ describe("comparePackOcr", () => {
     });
     expect(result.checks.map(check => check.field)).not.toContain("barcode");
   });
+  it("normalizes whitespace and punctuation before comparing pack text", () => {
+    const result = comparePackOcr({
+      text: "ACME   GOLD | ATTA  5 kg | MRP ₹1,245.00",
+      brand: "Acme Gold",
+      product: "Atta",
+      pack: "5 kg",
+      mrpRupees: 1245,
+    });
+    expect(result.checks.every(check => check.found)).toBe(true);
+  });
+
+  it("checks barcode digits without requiring OCR to preserve spaces", () => {
+    const result = comparePackOcr({
+      text: "Brand Product 500 g MRP 50 8 901234 567890",
+      brand: "Brand",
+      product: "Product",
+      pack: "500 g",
+      mrpRupees: 50,
+      barcode: "8901234567890",
+    });
+    expect(result.checks.find(check => check.field === "barcode")?.found).toBe(true);
+  });
 });
