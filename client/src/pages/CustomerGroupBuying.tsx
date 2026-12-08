@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { PlatformTopbar } from "@/components/PlatformTopbar";
+import { CustomerMobileNav } from "@/components/CustomerMobileNav";
 import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
 import { Clock3, Store, ShoppingBasket, CheckCircle2 } from "lucide-react";
@@ -89,5 +90,5 @@ export default function CustomerGroupBuying() {
       </article>;
     })}</div>}
     <p className="mt-8 flex items-center gap-2 text-xs text-[#7a8179]"><Store className="h-4 w-4"/>Each mart publishes and fulfils its own deal. <CheckCircle2 className="h-4 w-4"/>Campaigns close on their expiry time.</p>
-  </main></div>;
+  </main><CustomerMobileNav active="deals" /></div>;
 }
