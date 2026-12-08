@@ -33,10 +33,10 @@ export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocati
    const campaigns=(campaignResult.data??[]) as Campaign[];
    const locationScore=(row:{locality?:string|null;city?:string|null;postal_code?:string|null})=>{
     if(!preferredLocation)return 0;
-    const pin=preferredLocation.postalCode.replace(/\\D/g,"");
+    const pin=preferredLocation.postalCode.replace(/\D/g,"");
     const area=preferredLocation.locality.trim().toLowerCase();
     const city=preferredLocation.city.trim().toLowerCase();
-    const rowPin=(row.postal_code??"").replace(/\\D/g,"");
+    const rowPin=(row.postal_code??"").replace(/\D/g,"");
     const rowArea=(row.locality??"").trim().toLowerCase();
     const rowCity=(row.city??"").trim().toLowerCase();
     if(pin&&rowPin&&pin===rowPin)return 0;
