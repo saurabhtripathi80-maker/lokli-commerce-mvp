@@ -19,16 +19,16 @@ function parseCsv(input:string):CsvRow[]{
 const pick=(r:CsvRow,...keys:string[])=>{for(const k of keys){if(r[k])return r[k];}return "";};
 export default function SupabaseAdminCatalogueImport(){
  const {user,authorizationLoading}=useOptionalSupabaseAuth();const [,navigate]=useLocation();const db=getSupabaseClient();
- const [allowed,setAllowed]=useState<boolean|null>(null),[checking,setChecking]=useState(true),[source,setSource]=useState(""),[sourceUrl,setSourceUrl]=useState(""),[termsUrl,setTermsUrl]=useState(""),[license,setLicense]=useState(""),[imageLicense,setImageLicense]=useState(""),[attribution,setAttribution]=useState(""),[shareAlike,setShareAlike]=useState(false),[termsReviewed,setTermsReviewed]=useState(false),[file,setFile]=useState<File|null>(null),[busy,setBusy]=useState(false),[result,setResult]=useState<{batchId:string;total:number;valid:number;review:number}|null>(null);
+ const [allowed,setAllowed]=useState<boolean|null>(null),[checking,setChecking]=useState(true),[source,setSource]=useState(""),[sourceUrl,setSourceUrl]=useState(""),[termsUrl,setTermsUrl]=useState(""),[license,setLicense]=useState(""),[imageLicense,setImageLicense]=useState(""),[attribution,setAttribution]=useState(""),[shareAlike,setShareAlike]=useState(false),[termsReviewed,setTermsReviewed]=useState(false),[file,setFile]=useState<File|null>(null),[csvRows,setCsvRows]=useState<CsvRow[]>([]),[parseError,setParseError]=useState(""),[busy,setBusy]=useState(false),[result,setResult]=useState<{batchId:string;total:number;valid:number;review:number}|null>(null);
  useEffect(()=>{let live=true;const check=async()=>{if(!user){if(live){setAllowed(false);setChecking(false);}return;}const {data,error}=await db.rpc("is_lokli_platform_admin");if(live){setAllowed(!error&&data===true);setChecking(false);}};void check();return()=>{live=false;};},[user]);
- const parsed=useMemo(()=>file?parseCsvPreview(file):{rows:[],error:""},[file]);
- const ready=!!user&&allowed===true&&source.trim().length>=2&&/^https?:\/\//i.test(sourceUrl)&&/^https?:\/\//i.test(termsUrl)&&license.trim().length>=2&&attribution.trim().length>=2&&termsReviewed&&!!file&&parsed.rows.length>0&&!parsed.error;
+ 
+ const ready=!!user&&allowed===true&&source.trim().length>=2&&/^https?:\/\//i.test(sourceUrl)&&/^https?:\/\//i.test(termsUrl)&&license.trim().length>=2&&attribution.trim().length>=2&&termsReviewed&&!!file&&csvRows.length>0&&!parseError;
  const importCsv=async()=>{if(!ready||!file||!user)return;setBusy(true);setResult(null);try{
   const rows=parseCsv(await file.text());if(!rows.length)throw new Error("CSV me import karne layak rows nahi mili.");
   if(rows.length>5000)throw new Error("Ek batch me maximum 5,000 rows upload karein.");
   const batch=await db.from("product_catalog_import_batches").insert({source_name:source.trim(),source_url:sourceUrl.trim(),source_terms_url:termsUrl.trim(),data_license:license.trim(),image_license:imageLicense.trim()||null,attribution_text:attribution.trim(),share_alike_required:shareAlike,terms_reviewed_at:new Date().toISOString(),snapshot_date:new Date().toISOString().slice(0,10),status:"reviewing",created_by:user.id}).select("id").single();
   if(batch.error)throw batch.error;
-  const slugs=[...new Set(rows.map(r=>pick(r,"category_slug","category")).filter(Boolean))];
+  const slugs=Array.from(new Set(rows.map(r=>pick(r,"category_slug","category")).filter(Boolean)));
   const cats=slugs.length?await db.from("product_categories").select("id,slug").in("slug",slugs):{data:[],error:null};
   if(cats.error)throw cats.error;const categoryIds=new Map((cats.data??[]).map(c=>[c.slug,c.id]));
   let valid=0,review=0;
