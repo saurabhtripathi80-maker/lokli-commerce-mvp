@@ -1,4 +1,6 @@
+import { useCallback, useState } from "react";
 import { PlatformTopbar } from "@/components/PlatformTopbar";
+import { CustomerDeliveryLocation, type CustomerDeliveryLocationValue } from "@/components/CustomerDeliveryLocation";
 import { NativeMarketplaceSection } from "@/components/NativeMarketplaceSection";
 import { CustomerMobileNav } from "@/components/CustomerMobileNav";
 import { CustomerInstallPrompt } from "@/components/CustomerInstallPrompt";
@@ -34,9 +36,14 @@ const shortcuts = [
 ];
 
 export default function CustomerHome() {
+  const [deliveryLocation, setDeliveryLocation] = useState<CustomerDeliveryLocationValue | null>(null);
+  const handleDeliveryLocationChange = useCallback((value: CustomerDeliveryLocationValue | null) => {
+    setDeliveryLocation(value);
+  }, []);
   return <div className="min-h-screen overflow-x-hidden bg-[#f5f7fb] pb-24 text-[#10182b] sm:pb-10">
     <PlatformTopbar role="customer" />
     <main className="mx-auto max-w-[1240px] px-4 pt-4 sm:px-7 sm:pt-7">
+      <CustomerDeliveryLocation onLocationChange={handleDeliveryLocationChange} />
       <section className="relative isolate overflow-hidden rounded-[30px] bg-[#10182b] px-5 py-8 text-white shadow-[0_24px_70px_rgba(21,31,57,.18)] sm:rounded-[38px] sm:px-9 sm:py-11 lg:px-12">
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full bg-[#a3ef62]/25 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-36 right-[24%] h-72 w-72 rounded-full bg-[#8267f6]/30 blur-3xl" />
@@ -84,7 +91,7 @@ export default function CustomerHome() {
         </Link>)}
       </section>
 
-      <NativeMarketplaceSection />
+      <NativeMarketplaceSection preferredLocation={deliveryLocation} />
 
       <section className="mt-5 overflow-hidden rounded-[26px] border border-[#e4e8f0] bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
