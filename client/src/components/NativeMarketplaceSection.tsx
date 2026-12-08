@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { MapPin, Search, ShoppingBag, Store } from "lucide-react";
+import { ArrowUpRight, MapPin, Package, Search, ShoppingBag, Sparkles, Store } from "lucide-react";
 import { toast } from "sonner";
 import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -89,7 +89,7 @@ export function NativeMarketplaceSection() {
       product.title, product.brand, product.category, product.pack_size, product.sku_code,
     ].some(value => String(value ?? "").toLowerCase().includes(query)));
   }, [products, search]);
-  const selectedStore = stores.find(store => store.store_id === storeId);
+  const selectedStore = stores.find(store => store.store_id === storeId);\n  const categories = useMemo(() => Array.from(new Set(products.map(product => product.category).filter((value): value is string => Boolean(value)))).slice(0, 8), [products]);
 
   const addToCart = async (product: MarketplaceProduct) => {
     if (!user) { toast.error("Sign in to add products to your live cart."); return; }
@@ -109,57 +109,37 @@ export function NativeMarketplaceSection() {
   };
 
   return (
-    <section className="mx-4 mt-6 rounded-3xl border border-[#dce6d7] bg-white p-4 shadow-sm sm:mx-7 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#6d816f]">Lokli live marketplace</p>
-          <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#243b30]">Products from local retailers</h2>
-          <p className="mt-1 text-xs text-[#68756b]">Live store prices and available stock from Lokli's Supabase catalogue.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#eaf4e7] px-3 py-1.5 text-[10px] font-bold text-[#315e45]"><Store className="h-3 w-3" /> Live catalogue</span>
-          {user ? <Link href="/customer/checkout" className="inline-flex items-center gap-1 rounded-full bg-[#1e4938] px-3 py-2 text-[10px] font-bold text-white"><ShoppingBag className="h-3 w-3" /> Cart ({cartCount})</Link> : <Link href="/auth" className="rounded-full border border-[#9eb7a0] px-3 py-2 text-[10px] font-bold text-[#315e45]">Sign in to shop</Link>}
+    <section id="shop-local" className="mt-6 scroll-mt-5 overflow-hidden rounded-[30px] border border-[#e3e8f1] bg-white shadow-[0_16px_50px_rgba(27,42,72,.06)] sm:rounded-[34px]">
+      <div className="relative overflow-hidden bg-[#edf3ff] px-5 py-5 sm:px-7 sm:py-6">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-20 h-48 w-48 rounded-full bg-[#b8a8ff]/35 blur-3xl" />
+        <div className="relative flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-xl"><span className="inline-flex items-center gap-1.5 rounded-full border border-[#d9e0f1] bg-white/80 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[.17em] text-[#596b91]"><Sparkles className="h-3 w-3 text-[#8267db]" /> The neighbourhood edit</span>
+            <h2 className="mt-3 text-2xl font-black tracking-[-.045em] text-[#18233d] sm:text-3xl">Shop local. <span className="text-[#7160d7]">Feel good.</span></h2><p className="mt-1.5 text-xs leading-5 text-[#697895]">Browse real products and prices published by participating local marts.</p></div>
+          <div className="flex items-center gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-[#d7e4d5] bg-white/85 px-3 py-2 text-[9px] font-extrabold text-[#39724c]"><span className="h-1.5 w-1.5 rounded-full bg-[#4ba66a]" /> LIVE OFFERS</span>
+            {user ? <Link href="/customer/checkout" className="inline-flex items-center gap-1.5 rounded-full bg-[#17223a] px-4 py-2.5 text-[10px] font-extrabold text-white shadow-lg transition hover:-translate-y-0.5"><ShoppingBag className="h-3.5 w-3.5" /> Cart · {cartCount}</Link> : <Link href="/auth" className="rounded-full bg-[#17223a] px-4 py-2.5 text-[10px] font-extrabold text-white">Sign in to shop</Link>}</div>
         </div>
       </div>
-
-      {storesLoading ? <p className="py-8 text-sm text-[#68756b]">Loading active Lokli stores…</p> : null}
-      {!storesLoading && error && !storeId ? <p className="py-6 text-sm text-[#9b5142]">{error}</p> : null}
-      {!storesLoading && !error && stores.length === 0 ? (
-        <div className="mt-4 rounded-2xl border border-dashed border-[#c8d7c4] bg-[#f7fbf3] p-4 text-sm text-[#637067]">
-          No active Lokli retailer stores are publishing a catalogue yet. Retailers will appear here after onboarding and store activation.
-        </div>
-      ) : null}
-
-      {stores.length > 0 ? <>
-        <label className="mt-4 block text-xs font-semibold text-[#526b58]" htmlFor="lokli-marketplace-store">Choose a store</label>
-        <select id="lokli-marketplace-store" value={storeId} onChange={event => { setStoreId(event.target.value); setAddedQuantities({}); }} className="mt-2 w-full rounded-xl border border-[#dce6d7] bg-[#fbfdf9] px-3 py-3 text-sm text-[#243b30] outline-none focus:border-[#719477]">
-          {stores.map(store => <option key={store.store_id} value={store.store_id}>{store.store_name} · {[store.area, store.city].filter(Boolean).join(", ")}</option>)}
-        </select>
-        <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#f5f8f2] px-3 py-2 text-[11px] text-[#617164]">
-          <MapPin className="h-3.5 w-3.5 shrink-0" />{selectedStore?.address || [selectedStore?.area, selectedStore?.city].filter(Boolean).join(", ")}
-        </div>
-        <div className="relative mt-4">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#879489]" />
-          <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search this store's products" className="w-full rounded-xl border border-[#e1e8dc] bg-white py-3 pl-9 pr-3 text-sm outline-none focus:border-[#719477]" />
-        </div>
-        {catalogLoading ? <p className="py-8 text-sm text-[#68756b]">Loading store catalogue…</p> : null}
-        {error && storeId ? <p className="py-3 text-sm text-[#9b5142]">{error}</p> : null}
-        {!catalogLoading && !error && visibleProducts.length === 0 ? <p className="mt-4 rounded-xl bg-[#f7fbf3] p-4 text-sm text-[#68756b]">No published, in-stock products found for this store yet.</p> : null}
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {visibleProducts.map(product => <article key={product.sku_id} className="rounded-2xl border border-[#e4eadf] bg-[#fffefa] p-3">
-            <p className="text-[10px] font-medium text-[#718075]">{product.brand || product.category || "Local product"}</p>
-            <h3 className="mt-1 min-h-10 text-sm font-semibold leading-5 text-[#243b30]">{product.title}</h3>
-            <p className="mt-1 text-[10px] text-[#778176]">{product.pack_size || product.sku_code || "Standard pack"}</p>
-            <div className="mt-3 flex items-end justify-between gap-2">
-              <div><p className="text-sm font-bold text-[#315e45]">{money(product.selling_price_paise)}</p>{product.mrp_paise > product.selling_price_paise ? <p className="text-[10px] text-[#858178] line-through">{money(product.mrp_paise)}</p> : null}</div>
-              <span className="rounded-full bg-[#eaf4e7] px-2 py-1 text-[9px] font-bold text-[#356248]">{Number(product.available_quantity)} available</span>
-            </div>
-            <button type="button" onClick={() => void addToCart(product)} disabled={!user || addingSku === product.sku_id || Number(product.available_quantity) < 1} className="mt-3 w-full rounded-lg bg-[#1e4938] px-3 py-2 text-[11px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
-              {!user ? "Sign in to add" : addingSku === product.sku_id ? "Adding…" : addedQuantities[product.sku_id] ? "Add another · " + addedQuantities[product.sku_id] + " in cart" : "Add to cart"}
-            </button>
-          </article>)}
-        </div>
-      </> : null}
+      <div className="p-4 sm:p-6">
+        {storesLoading ? <div className="animate-pulse rounded-2xl bg-[#f2f4f8] p-8 text-sm text-[#73809a]">Finding local stores…</div> : null}
+        {!storesLoading && error && !storeId ? <p role="alert" className="rounded-xl bg-[#fff1ee] p-4 text-sm text-[#a34d45]">{error}</p> : null}
+        {!storesLoading && !error && stores.length === 0 ? <div className="rounded-2xl border border-dashed border-[#d8deeb] bg-[#f8f9fc] p-7 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white text-[#7c70d4] shadow-sm"><Store className="h-5 w-5" /></span><h3 className="mt-3 text-sm font-extrabold text-[#27334e]">Your local shelves are getting ready</h3><p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-[#7c879b]">Participating marts will appear here once their stores are active and products are published.</p></div> : null}
+        {stores.length > 0 ? <>
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><label className="block text-[10px] font-extrabold uppercase tracking-[.13em] text-[#76829a]" htmlFor="lokli-marketplace-store">Choose your local mart
+            <select id="lokli-marketplace-store" value={storeId} onChange={event => { setStoreId(event.target.value); setAddedQuantities({}); }} className="mt-2 w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] px-4 py-3.5 text-sm font-bold normal-case tracking-normal text-[#202c46] outline-none transition focus:border-[#8b7be0] focus:ring-4 focus:ring-[#8b7be0]/10 sm:min-w-[300px]">{stores.map(store => <option key={store.store_id} value={store.store_id}>{store.store_name} · {[store.area, store.city].filter(Boolean).join(", ")}</option>)}</select></label>
+            <div className="inline-flex items-center gap-2 rounded-2xl bg-[#f6f7fb] px-3 py-3 text-[10px] font-semibold text-[#77839a]"><MapPin className="h-3.5 w-3.5 shrink-0 text-[#7c70d4]" /><span>{selectedStore?.address || [selectedStore?.area, selectedStore?.city].filter(Boolean).join(", ") || "Store location not provided"}</span></div></div>
+          <div className="relative mt-4"><Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8994a9]" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search milk, atta, snacks, your favourites…" className="w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] py-3.5 pl-11 pr-4 text-sm text-[#202c46] outline-none transition placeholder:text-[#9aa4b6] focus:border-[#8b7be0] focus:bg-white focus:ring-4 focus:ring-[#8b7be0]/10" /></div>
+          {categories.length ? <div className="mt-3 flex gap-2 overflow-x-auto pb-1">{["All products", ...categories].map(category => <button key={category} type="button" onClick={() => setSearch(category === "All products" ? "" : category)} className={`shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-bold transition ${(category === "All products" ? !search : search === category) ? "border-[#202c46] bg-[#202c46] text-white" : "border-[#e5e8f0] bg-white text-[#68758e] hover:border-[#aaa0e8] hover:text-[#6253c1]"}`}>{category}</button>)}</div> : null}
+          <div className="mt-5 flex items-end justify-between gap-3"><div><p className="text-[9px] font-extrabold uppercase tracking-[.15em] text-[#929bb0]">Fresh from your mart</p><h3 className="mt-1 text-lg font-black tracking-tight text-[#202c46]">The everyday edit</h3></div><span className="text-[10px] font-semibold text-[#8b95a9]">{catalogLoading ? "Updating…" : visibleProducts.length + " products"}</span></div>
+          {catalogLoading ? <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{Array.from({length:4}).map((_,i)=><div key={i} className="h-56 animate-pulse rounded-[22px] bg-[#f1f3f8]" />)}</div> : null}
+          {error && storeId ? <p role="alert" className="mt-3 rounded-xl bg-[#fff1ee] p-3 text-xs text-[#a34d45]">{error}</p> : null}
+          {!catalogLoading && !error && visibleProducts.length === 0 ? <div className="mt-4 rounded-2xl bg-[#f7f8fc] p-6 text-center text-xs text-[#77839a]">No published products match this search. Try another name or category.</div> : null}
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{visibleProducts.map((product,index) => { const saving=Math.max(0,Number(product.mrp_paise)-Number(product.selling_price_paise)); const discount=Number(product.mrp_paise)>0?Math.round(saving/Number(product.mrp_paise)*100):0; return <article key={product.sku_id} className="group flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-[#e8ebf2] bg-white transition duration-200 hover:-translate-y-1 hover:border-[#d3cff0] hover:shadow-[0_15px_35px_rgba(30,42,70,.09)]">
+            <div className={`relative grid h-28 place-items-center overflow-hidden sm:h-32 ${["bg-[#edf5e8]","bg-[#f1edff]","bg-[#eaf4fb]","bg-[#fff1e8]"][index%4]}`}><div aria-hidden="true" className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-white/55 blur-xl" /><Package className="relative h-10 w-10 text-[#647c83] transition duration-300 group-hover:scale-110" strokeWidth={1.25} />{discount>0?<span className="absolute left-2.5 top-2.5 rounded-full bg-[#17223a] px-2 py-1 text-[8px] font-extrabold text-[#d7ff9c]">{discount}% OFF</span>:null}<span className="absolute bottom-2 right-2 rounded-full bg-white/75 px-2 py-1 text-[8px] font-bold text-[#69758c] backdrop-blur">{Number(product.available_quantity)} available</span></div>
+            <div className="flex flex-1 flex-col p-3"><p className="truncate text-[9px] font-bold uppercase tracking-[.12em] text-[#8b95a9]">{product.brand||product.category||"Local pick"}</p><h4 className="mt-1 line-clamp-2 min-h-10 text-[12px] font-extrabold leading-5 text-[#202c46] sm:text-[13px]">{product.title}</h4><p className="mt-0.5 truncate text-[9px] text-[#929bb0]">{product.pack_size||product.sku_code||"Standard pack"}</p>
+              <div className="mt-auto flex items-end justify-between gap-1 pt-3"><div className="min-w-0"><p className="text-sm font-black tracking-tight text-[#26324c]">{money(product.selling_price_paise)}</p>{product.mrp_paise>product.selling_price_paise?<p className="text-[9px] text-[#9ba3b1] line-through">{money(product.mrp_paise)}</p>:null}</div><span className="text-[8px] font-bold text-[#6d8e55]">In store</span></div>
+              <button type="button" onClick={()=>void addToCart(product)} disabled={!user||addingSku===product.sku_id||Number(product.available_quantity)<1} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#202c46] px-2 py-2.5 text-[10px] font-extrabold text-white transition hover:bg-[#4c4d85] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45">{!user?"Sign in to add":addingSku===product.sku_id?"Adding…":addedQuantities[product.sku_id]?"Add another · "+addedQuantities[product.sku_id]+" in cart":"Add to cart"} <ArrowUpRight className="h-3 w-3" /></button></div>
+          </article>;})}</div>
+        </> : null}
+      </div>
     </section>
-  );
-}
+  );}
