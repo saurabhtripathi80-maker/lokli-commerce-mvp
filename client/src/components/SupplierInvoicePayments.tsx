@@ -2,6 +2,7 @@ import React,{useCallback,useEffect,useState} from "react";
 import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {Banknote,CalendarClock,CheckCircle2,History,Bell} from "lucide-react";
+import {SupplierAdjustmentNotes} from "@/components/SupplierAdjustmentNotes";
 
 type Org={id:string;name:string};
 type PO={id:string;po_number:string;supplier_organization_id:string;buyer_organization_id:string;supplier_name_snapshot:string;buyer_name_snapshot:string;payment_mode_snapshot?:string|null;credit_days_snapshot?:number|null;cash_discount_percent_snapshot?:number|null;cash_discount_within_days_snapshot?:number|null;trade_discount_percent_snapshot?:number|null};
@@ -9,6 +10,7 @@ type Invoice={id:string;purchase_order_id:string;invoice_number:string;invoice_d
 type Payment={id:string;invoice_id:string;amount_paise:number;payment_method:string;payment_date:string;reference_number:string|null;note:string|null;created_at:string};
 type Reminder={id:string;invoice_id:string;sender_user_id:string;recipient_user_id:string;title:string;body:string;created_at:string;read_at:string|null};
 type Dispute={id:string;invoice_id:string;status:string;reason:string;supplier_response:string|null;resolution_note:string|null;created_at:string;responded_at:string|null;resolved_at:string|null};
+type AdjustmentNote={id:string;invoice_id:string;total_amount_paise:number;status:string};
 const inr=(p:number)=>"₹"+(Number(p||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
 const addDays=(date:string,days:number)=>{const d=new Date(date+"T00:00:00");d.setDate(d.getDate()+days);return d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});};
@@ -21,6 +23,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [payments,setPayments]=useState<Payment[]>([]);
   const [reminders,setReminders]=useState<Reminder[]>([]);
   const [disputes,setDisputes]=useState<Dispute[]>([]);
+  const [adjustmentNotes,setAdjustmentNotes]=useState<AdjustmentNote[]>([]);
   const [disputeReasons,setDisputeReasons]=useState<Record<string,string>>({});
   const [disputeResponses,setDisputeResponses]=useState<Record<string,string>>({});
   const [disputeResolutions,setDisputeResolutions]=useState<Record<string,string>>({});
@@ -37,35 +40,37 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [notice,setNotice]=useState("");
 
   const load=useCallback(async()=>{
-    if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);return;}
+    if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
     const db=getSupabaseClient();
     const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
     const pr=await db.from("purchase_orders").select("id,po_number,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot,payment_mode_snapshot,credit_days_snapshot,cash_discount_percent_snapshot,cash_discount_within_days_snapshot,trade_discount_percent_snapshot").in(field,orgs.map(x=>x.id));
     if(pr.error){setError(pr.error.message);return;}
     const p=(pr.data??[]) as PO[];setPos(p);
     const ids=p.map(x=>x.id);
-    if(!ids.length){setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);return;}
+    if(!ids.length){setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
     const ir=await db.from("purchase_supplier_invoices").select("id,purchase_order_id,invoice_number,invoice_date,invoice_total_paise,paid_amount_paise,payment_status,reconciliation_status,due_date").in("purchase_order_id",ids).order("invoice_date",{ascending:false});
     if(ir.error){setError(ir.error.message);return;}
     const inv=(ir.data??[]) as Invoice[];setInvoices(inv);
     const iids=inv.map(x=>x.id);
-    if(!iids.length){setPayments([]);setReminders([]);setDisputes([]);return;}
+    if(!iids.length){setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
     const pay=await db.from("purchase_supplier_invoice_payments").select("*").in("invoice_id",iids).order("payment_date",{ascending:false}).order("created_at",{ascending:false});
     if(pay.error){setError(pay.error.message);return;}
     setPayments((pay.data??[]) as Payment[]);
-    const [rr,ds]=await Promise.all([
+    const [rr,ds,ns]=await Promise.all([
       db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false}),
       db.from("supplier_invoice_disputes").select("id,invoice_id,status,reason,supplier_response,resolution_note,created_at,responded_at,resolved_at").in("invoice_id",iids).order("created_at",{ascending:false})
     ]);
     if(rr.error)setError(rr.error.message);else setReminders((rr.data??[]) as Reminder[]);
     if(ds.error)setError(ds.error.message);else setDisputes((ds.data??[]) as Dispute[]);
+    if(ns.error)setError(ns.error.message);else setAdjustmentNotes((ns.data??[]) as AdjustmentNote[]);
   },[user,mode,orgs]);
   useEffect(()=>{void load();},[load]);
 
   const ageBuckets=[{key:"not_due",label:"Not due",amount:0,count:0},{key:"1_7",label:"1–7 days",amount:0,count:0},{key:"8_15",label:"8–15 days",amount:0,count:0},{key:"16_30",label:"16–30 days",amount:0,count:0},{key:"31_60",label:"31–60 days",amount:0,count:0},{key:"over_60",label:"60+ days",amount:0,count:0},{key:"no_due",label:"Due date missing",amount:0,count:0}];
   const partnerBalances=new Map<string,{name:string;amount:number;invoices:number;overdue:number}>();
   for(const inv of invoices){
-    const balance=Math.max(0,Number(inv.invoice_total_paise||0)-Number(inv.paid_amount_paise||0));
+    const appliedAdjustments=adjustmentNotes.filter(n=>n.invoice_id===inv.id).reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
+    const balance=Math.max(0,Number(inv.invoice_total_paise||0)-Number(inv.paid_amount_paise||0)-appliedAdjustments);
     if(balance<=0||!["matched","accepted_with_variance"].includes(inv.reconciliation_status))continue;
     const due=inv.due_date;
     let bucket=ageBuckets[6];
@@ -175,7 +180,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     </div>:null}
     {invoices.length===0?<p className="rounded-xl bg-white p-4 text-sm text-[#68756b]">No supplier invoices available for payment tracking yet.</p>:<div className="space-y-3">{invoices.map(inv=>{
       const po=pos.find(x=>x.id===inv.purchase_order_id);
-      const paid=Number(inv.paid_amount_paise||0),total=Number(inv.invoice_total_paise||0),balance=Math.max(0,total-paid);
+      const paid=Number(inv.paid_amount_paise||0),total=Number(inv.invoice_total_paise||0),appliedAdjustments=adjustmentNotes.filter(n=>n.invoice_id===inv.id).reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0),balance=Math.max(0,total-paid-appliedAdjustments);
       const eligible=["matched","accepted_with_variance"].includes(inv.reconciliation_status);
       const history=payments.filter(x=>x.invoice_id===inv.id);
       const invoiceDisputes=disputes.filter(x=>x.invoice_id===inv.id);
