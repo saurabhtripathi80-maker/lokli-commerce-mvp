@@ -1,5 +1,6 @@
 import { PlatformTopbar } from "@/components/PlatformTopbar";
-import { NativeMarketplaceSection } from "@/components/NativeMarketplaceSection";\nimport { CustomerMobileNav } from "@/components/CustomerMobileNav";
+import { NativeMarketplaceSection } from "@/components/NativeMarketplaceSection";
+import { CustomerMobileNav } from "@/components/CustomerMobileNav";
 import { Link } from "wouter";
 import { ArrowUpRight, BadgePercent, Box, MapPin, PackageCheck, Sparkles, Store, WalletCards } from "lucide-react";
 
