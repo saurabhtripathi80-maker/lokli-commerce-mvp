@@ -68,27 +68,46 @@ export function NativeMarketplaceSection() {
   useEffect(() => {
     let active = true;
     async function loadCartCount() {
-      if (!user) { setCartCount(0); return; }
+      if (!user) { setCartCount(0); setAddedQuantities({}); return; }
       const supabase = getSupabaseClient();
       const { data: cart, error: cartError } = await supabase.from("carts")
         .select("id").eq("customer_id", user.id).eq("status", "active").maybeSingle();
       if (!active) return;
       if (cartError) { setError(cartError.message); return; }
-      if (!cart) { setCartCount(0); return; }
-      const { data, error: itemsError } = await supabase.from("cart_items").select("quantity").eq("cart_id", cart.id);
+      if (!cart) { setCartCount(0); setAddedQuantities({}); return; }
+      const { data, error: itemsError } = await supabase.from("cart_items")
+        .select("sku_id, store_id, quantity").eq("cart_id", cart.id);
       if (!active) return;
       if (itemsError) setError(itemsError.message);
-      else setCartCount((data ?? []).reduce((sum, item) => sum + Number(item.quantity), 0));
+      else {
+        const items = data ?? [];
+        setCartCount(items.reduce((sum, item) => sum + Number(item.quantity), 0));
+        setAddedQuantities(Object.fromEntries(items
+          .filter(item => item.store_id === storeId)
+          .map(item => [item.sku_id, Number(item.quantity)])));
+      }
     }
     void loadCartCount();
     return () => { active = false; };
-  }, [user]);
+  }, [user, storeId]);
 
   const visibleProducts = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return products.filter(product => !query || [
-      product.title, product.brand, product.category, product.pack_size, product.sku_code,
-    ].some(value => String(value ?? "").toLowerCase().includes(query)));
+    const aliases: Record<string, string[]> = {
+      atta: ["aata", "flour"], aata: ["atta", "flour"], flour: ["atta", "aata"],
+      milk: ["doodh"], doodh: ["milk"], bread: ["pav", "bun"],
+      eggs: ["egg", "anda", "ande"], egg: ["eggs", "anda", "ande"],
+      salt: ["namak"], namak: ["salt"], oil: ["tel"], tel: ["oil"],
+      tea: ["chai"], chai: ["tea"], biscuits: ["biscuit"],
+      biscuit: ["biscuits"], noodles: ["noodle"],
+    };
+    const tokens = search.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\\s+/).filter(Boolean);
+    return products.filter(product => {
+      if (!tokens.length) return true;
+      const searchable = [product.title, product.brand, product.category, product.pack_size, product.sku_code]
+        .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g, " ");
+      return tokens.every(token => searchable.includes(token) ||
+        (aliases[token] ?? []).some(alias => searchable.includes(alias)));
+    });
   }, [products, search]);
   const selectedStore = stores.find(store => store.store_id === storeId);
   const categories = useMemo(() => Array.from(new Set(products.map(product => product.category).filter((value): value is string => Boolean(value)))).slice(0, 8), [products]);
@@ -129,7 +148,8 @@ export function NativeMarketplaceSection() {
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><label className="block text-[10px] font-extrabold uppercase tracking-[.13em] text-[#76829a]" htmlFor="lokli-marketplace-store">Choose your local mart
             <select id="lokli-marketplace-store" value={storeId} onChange={event => { setStoreId(event.target.value); setAddedQuantities({}); }} className="mt-2 w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] px-4 py-3.5 text-sm font-bold normal-case tracking-normal text-[#202c46] outline-none transition focus:border-[#8b7be0] focus:ring-4 focus:ring-[#8b7be0]/10 sm:min-w-[300px]">{stores.map(store => <option key={store.store_id} value={store.store_id}>{store.store_name} · {[store.area, store.city].filter(Boolean).join(", ")}</option>)}</select></label>
             <div className="inline-flex items-center gap-2 rounded-2xl bg-[#f6f7fb] px-3 py-3 text-[10px] font-semibold text-[#77839a]"><MapPin className="h-3.5 w-3.5 shrink-0 text-[#7c70d4]" /><span>{selectedStore?.address || [selectedStore?.area, selectedStore?.city].filter(Boolean).join(", ") || "Store location not provided"}</span></div></div>
-          <div className="relative mt-4"><Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8994a9]" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search milk, atta, snacks, your favourites…" className="w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] py-3.5 pl-11 pr-4 text-sm text-[#202c46] outline-none transition placeholder:text-[#9aa4b6] focus:border-[#8b7be0] focus:bg-white focus:ring-4 focus:ring-[#8b7be0]/10" /></div>
+          <div className="relative mt-4"><Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8994a9]" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search milk, atta, doodh, snacks…" aria-label="Search products in selected local mart" className="w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] py-3.5 pl-11 pr-4 text-sm text-[#202c46] outline-none transition placeholder:text-[#9aa4b6] focus:border-[#8b7be0] focus:bg-white focus:ring-4 focus:ring-[#8b7be0]/10" /></div>
+          {!search.trim() ? <div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Popular searches">{["Milk", "Atta", "Doodh", "Bread", "Eggs", "Biscuits"].map(term => <button key={term} type="button" onClick={() => setSearch(term)} className="shrink-0 rounded-full border border-[#e5e8f0] bg-[#fafbfe] px-3 py-2 text-[10px] font-bold text-[#68758e] transition hover:border-[#aaa0e8] hover:bg-[#f3f0ff] hover:text-[#6253c1]">{term}</button>)}</div> : null}
           {categories.length ? <div className="mt-3 flex gap-2 overflow-x-auto pb-1">{["All products", ...categories].map(category => <button key={category} type="button" onClick={() => setSearch(category === "All products" ? "" : category)} className={`shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-bold transition ${(category === "All products" ? !search : search === category) ? "border-[#202c46] bg-[#202c46] text-white" : "border-[#e5e8f0] bg-white text-[#68758e] hover:border-[#aaa0e8] hover:text-[#6253c1]"}`}>{category}</button>)}</div> : null}
           <div className="mt-5 flex items-end justify-between gap-3"><div><p className="text-[9px] font-extrabold uppercase tracking-[.15em] text-[#929bb0]">Fresh from your mart</p><h3 className="mt-1 text-lg font-black tracking-tight text-[#202c46]">The everyday edit</h3></div><span className="text-[10px] font-semibold text-[#8b95a9]">{catalogLoading ? "Updating…" : visibleProducts.length + " products"}</span></div>
           {catalogLoading ? <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{Array.from({length:4}).map((_,i)=><div key={i} className="h-56 animate-pulse rounded-[22px] bg-[#f1f3f8]" />)}</div> : null}
@@ -139,7 +159,7 @@ export function NativeMarketplaceSection() {
             <div className={`relative grid h-28 place-items-center overflow-hidden sm:h-32 ${["bg-[#edf5e8]","bg-[#f1edff]","bg-[#eaf4fb]","bg-[#fff1e8]"][index%4]}`}><div aria-hidden="true" className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-white/55 blur-xl" /><Package className="relative h-10 w-10 text-[#647c83] transition duration-300 group-hover:scale-110" strokeWidth={1.25} />{imageUrl?<img src={imageUrl} alt={product.title} loading="lazy" className="absolute inset-0 h-full w-full object-contain p-3 mix-blend-multiply transition duration-300 group-hover:scale-105" onError={event=>{event.currentTarget.style.display="none";}} />:null}{discount>0?<span className="absolute left-2.5 top-2.5 rounded-full bg-[#17223a] px-2 py-1 text-[8px] font-extrabold text-[#d7ff9c]">{discount}% OFF</span>:null}<span className="absolute bottom-2 right-2 rounded-full bg-white/75 px-2 py-1 text-[8px] font-bold text-[#69758c] backdrop-blur">{Number(product.available_quantity)} available</span></div>
             <div className="flex flex-1 flex-col p-3"><p className="truncate text-[9px] font-bold uppercase tracking-[.12em] text-[#8b95a9]">{product.brand||product.category||"Local pick"}</p><h4 className="mt-1 line-clamp-2 min-h-10 text-[12px] font-extrabold leading-5 text-[#202c46] sm:text-[13px]">{product.title}</h4><p className="mt-0.5 truncate text-[9px] text-[#929bb0]">{product.pack_size||product.sku_code||"Standard pack"}</p>
               <div className="mt-auto flex items-end justify-between gap-1 pt-3"><div className="min-w-0"><p className="text-sm font-black tracking-tight text-[#26324c]">{money(product.selling_price_paise)}</p>{product.mrp_paise>product.selling_price_paise?<p className="text-[9px] text-[#9ba3b1] line-through">{money(product.mrp_paise)}</p>:null}</div><span className="text-[8px] font-bold text-[#6d8e55]">In store</span></div>
-              <button type="button" onClick={()=>void addToCart(product)} disabled={!user||addingSku===product.sku_id||Number(product.available_quantity)<1} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#202c46] px-2 py-2.5 text-[10px] font-extrabold text-white transition hover:bg-[#4c4d85] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45">{!user?"Sign in to add":addingSku===product.sku_id?"Adding…":addedQuantities[product.sku_id]?"Add another · "+addedQuantities[product.sku_id]+" in cart":"Add to cart"} <ArrowUpRight className="h-3 w-3" /></button></div>
+              <button type="button" onClick={()=>void addToCart(product)} disabled={!user||addingSku===product.sku_id||Number(product.available_quantity)<1||(addedQuantities[product.sku_id]??0)>=Number(product.available_quantity)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#202c46] px-2 py-2.5 text-[10px] font-extrabold text-white transition hover:bg-[#4c4d85] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45">{!user?"Sign in to add":addingSku===product.sku_id?"Adding…":(addedQuantities[product.sku_id]??0)>=Number(product.available_quantity)?"Stock limit reached":addedQuantities[product.sku_id]?"Add another · "+addedQuantities[product.sku_id]+" in cart":"Add to cart"} <ArrowUpRight className="h-3 w-3" /></button></div>
           </article>;})}</div>
         </> : null}
       </div>
