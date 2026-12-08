@@ -83,6 +83,14 @@ const trpcClient = trpc.createClient({
   ],
 });
 
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/customer/sw.js", { scope: "/customer" }).catch(error => {
+      console.error("[LOKLI customer PWA] Service worker registration failed", error);
+    });
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <SupabaseAuthProvider>
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
