@@ -38,15 +38,15 @@ export function catalogueTokens(value: string): string[] {
 
 export function extractProductVariantTokens(value: string): string[] {
   const text = normalizeCatalogueText(value);
-  const variantWords = new Set([
+  const variantWords = [
     " elaichi", " cardamom", " masala", " turmeric", " haldi", " jeera",
     " cumin", " chilli", " chili", " tomato", " onion", " garlic", " ginger",
     " lemon", " lime", " orange", " mango", " strawberry", " chocolate",
     " vanilla", " strawberry", " mint", " neem", " aloe", " rose",
     " lavender", " sandal", " sensitive", " baby", " adult", " sugarfree",
     " sugar free", " unscented", " classic", " premium", " strong",
-  ]);
-  const found = [...variantWords].filter((word) => text.includes(word.trim()));
+  ];
+  const found = variantWords.filter((word) => text.includes(word.trim()));
   const numeric = text.match(/\b\d+(?:\.\d+)?\b/g) ?? [];
   const foundNumeric = Array.from(new Set([...found, ...numeric]));
   return foundNumeric.sort();
