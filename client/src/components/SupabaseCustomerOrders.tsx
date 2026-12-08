@@ -8,6 +8,7 @@ type CheckoutGroup = { id: string; checkout_number: string; payment_status: stri
 type StoreOrder = { id: string; checkout_group_id: string; order_number: string; status: string; payment_status: string; billing_status: string; grand_total_paise: number; billed_total_paise: number | null; created_at: string };
 type OrderItem = { id: string; store_order_id: string; product_title_snapshot: string; quantity: number; accepted_quantity: number; unavailable_quantity: number; quantity_unit_snapshot: string };
 type TimelineEvent = { id: string; store_order_id: string; event_type: string; new_status: string; created_at: string };
+type SubstitutionProposal = { id: string; store_order_id: string; source_order_item_id: string; product_title_snapshot: string; brand_name_snapshot: string | null; sku_code_snapshot: string; pack_size_snapshot: string | null; quantity_unit_snapshot: string; quantity: number; unit_price_paise: number; status: string; created_at: string };
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(paise) / 100);
 const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const label = (value: string) => value.replaceAll("_", " ");
@@ -27,12 +28,14 @@ export default function CustomerOrders() {
   const [orders, setOrders] = useState<StoreOrder[]>([]);
   const [items, setItems] = useState<OrderItem[]>([]);
   const [events, setEvents] = useState<TimelineEvent[]>([]);
+  const [proposals, setProposals] = useState<SubstitutionProposal[]>([]);
+  const [decisionBusy, setDecisionBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async (quiet = false) => {
-    if (!user) { setGroups([]); setOrders([]); setItems([]); setEvents([]); setLoading(false); return; }
+    if (!user) { setGroups([]); setOrders([]); setItems([]); setEvents([]); setProposals([]); setLoading(false); return; }
     if (quiet) setRefreshing(true); else setLoading(true);
     setError("");
     try {
@@ -44,7 +47,7 @@ export default function CustomerOrders() {
       const checkoutGroups = (groupRows ?? []) as CheckoutGroup[];
       setGroups(checkoutGroups);
       const groupIds = checkoutGroups.map(group => group.id);
-      if (!groupIds.length) { setOrders([]); setItems([]); setEvents([]); return; }
+      if (!groupIds.length) { setOrders([]); setItems([]); setEvents([]); setProposals([]); return; }
       const { data: orderRows, error: orderError } = await supabase.from("store_orders")
         .select("id,checkout_group_id,order_number,status,payment_status,billing_status,grand_total_paise,billed_total_paise,created_at")
         .eq("customer_id", user.id).in("checkout_group_id", groupIds).order("created_at", { ascending: false });
@@ -52,19 +55,45 @@ export default function CustomerOrders() {
       const storeOrders = (orderRows ?? []) as StoreOrder[];
       setOrders(storeOrders);
       const orderIds = storeOrders.map(order => order.id);
-      if (!orderIds.length) { setItems([]); setEvents([]); return; }
-      const [itemResult, eventResult] = await Promise.all([
+      if (!orderIds.length) { setItems([]); setEvents([]); setProposals([]); return; }
+      const [itemResult, eventResult, proposalResult] = await Promise.all([
         supabase.from("store_order_items").select("id,store_order_id,product_title_snapshot,quantity,accepted_quantity,unavailable_quantity,quantity_unit_snapshot").in("store_order_id", orderIds).order("created_at"),
         supabase.rpc("get_lokli_order_timeline", { p_store_order_ids: orderIds }),
+        supabase.from("store_order_substitution_proposals").select("id,store_order_id,source_order_item_id,product_title_snapshot,brand_name_snapshot,sku_code_snapshot,pack_size_snapshot,quantity_unit_snapshot,quantity,unit_price_paise,status,created_at").in("store_order_id", orderIds).order("created_at", { ascending: false }),
       ]);
       if (itemResult.error) throw itemResult.error;
       if (eventResult.error) throw eventResult.error;
+      if (proposalResult.error) throw proposalResult.error;
       setItems((itemResult.data ?? []) as OrderItem[]);
       setEvents((eventResult.data ?? []) as TimelineEvent[]);
+      setProposals((proposalResult.data ?? []) as SubstitutionProposal[]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Order history could not be loaded.");
     } finally { setLoading(false); setRefreshing(false); }
   }, [user]);
+
+  const respondToSubstitution = async (proposalId: string, decision: "accept" | "reject") => {
+    setDecisionBusy(proposalId);
+    try {
+      const { error: rpcError } = await getSupabaseClient().rpc("respond_lokli_order_substitution", { p_proposal_id: proposalId, p_decision: decision });
+      if (rpcError) throw rpcError;
+      await load(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your response could not be saved.");
+    } finally { setDecisionBusy(null); }
+  };
+
+  const cancelOrder = async (orderId: string) => {
+    if (!window.confirm("Cancel this order? This is available only before the store accepts it.")) return;
+    setDecisionBusy(orderId);
+    try {
+      const { error: rpcError } = await getSupabaseClient().rpc("cancel_lokli_customer_order", { p_store_order_id: orderId, p_reason: "Customer cancelled before store acceptance" });
+      if (rpcError) throw rpcError;
+      await load(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Order could not be cancelled.");
+    } finally { setDecisionBusy(null); }
+  };
 
   useEffect(() => {
     void load();
@@ -94,7 +123,7 @@ export default function CustomerOrders() {
         <div className="mt-4 space-y-4">{groupOrders.map(order => { const orderItems = items.filter(item => item.store_order_id === order.id); const timeline = events.filter(event => event.store_order_id === order.id); const current = progress(order.status); const finalAmount = order.billed_total_paise ?? order.grand_total_paise; return <article key={order.id} className="rounded-xl border border-[#e6ebe3] bg-[#fbfcf9] p-4">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[10px] uppercase tracking-wide text-[#718176]">Local store order</p><h3 className="mt-1 font-semibold">{order.order_number}</h3></div><span className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${current < 0 ? "bg-[#fff0e9] text-[#a14a33]" : "bg-[#eaf3e7] text-[#315e45]"}`}>{label(order.status)}</span></div>
           {current >= 0 ? <div className="mt-4 grid grid-cols-6 gap-1" aria-label={`Order progress: ${label(order.status)}`}>{stages.map((stage,index) => <div key={stage} className="min-w-0"><div className={`h-1.5 rounded-full ${index <= current ? "bg-[#4d8058]" : "bg-[#e1e7de]"}`} /><p className={`mt-2 text-center text-[8px] capitalize leading-3 sm:text-[10px] ${index === current ? "font-bold text-[#315e45]" : "text-[#8a958b]"}`}>{stage === "ready_for_dispatch" ? "Ready" : stage === "out_for_delivery" ? "On way" : stage}</p></div>)}</div> : <p className="mt-3 text-xs text-[#9a4934]">This store could not fulfil this order.</p>}
-          <div className="mt-4 space-y-2">{orderItems.map(item => <div key={item.id} className="flex flex-wrap justify-between gap-2 text-xs"><span>{item.product_title_snapshot} · {Number(item.quantity)} {item.quantity_unit_snapshot}</span><span className="text-[#68736a]">{Number(item.accepted_quantity)} accepted{Number(item.unavailable_quantity) > 0 ? ` · ${Number(item.unavailable_quantity)} unavailable` : ""}</span></div>)}</div>
+          <div className="mt-4 space-y-2">{orderItems.map(item => <div key={item.id} className="flex flex-wrap justify-between gap-2 text-xs"><span>{item.product_title_snapshot} · {Number(item.quantity)} {item.quantity_unit_snapshot}</span><span className="text-[#68736a]">{Number(item.accepted_quantity)} accepted{Number(item.unavailable_quantity) > 0 ? ` · ${Number(item.unavailable_quantity)} unavailable` : ""}</span></div>)}</div>{proposals.filter(proposal=>proposal.store_order_id===order.id).map(proposal=><div key={proposal.id} className="mt-4 rounded-xl border border-[#cbdcc8] bg-[#f2f8ef] p-3"><p className="text-xs font-semibold text-[#315e45]">Store suggested a replacement</p><p className="mt-1 text-sm font-semibold">{proposal.product_title_snapshot} {proposal.pack_size_snapshot ? `· ${proposal.pack_size_snapshot}` : ""}</p><p className="mt-1 text-xs text-[#526b56]">{Number(proposal.quantity)} {proposal.quantity_unit_snapshot} · {money(proposal.unit_price_paise)} per unit</p><p className="mt-1 text-[11px] capitalize text-[#718176]">Status: {label(proposal.status)}</p>{proposal.status==="pending" ? <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={decisionBusy===proposal.id} onClick={()=>void respondToSubstitution(proposal.id,"accept")} className="rounded-full bg-[#1d4837] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">Approve replacement</button><button type="button" disabled={decisionBusy===proposal.id} onClick={()=>void respondToSubstitution(proposal.id,"reject")} className="rounded-full border border-[#cbdcc8] bg-white px-4 py-2 text-xs font-semibold text-[#315e45] disabled:opacity-50">Decline</button></div>:null}</div>)}{order.status==="placed" ? <div className="mt-4"><button type="button" disabled={decisionBusy===order.id} onClick={()=>void cancelOrder(order.id)} className="rounded-full border border-[#e8c7b8] bg-[#fff2eb] px-4 py-2 text-xs font-semibold text-[#934b35] disabled:opacity-50">Cancel before store acceptance</button></div>:null}
           <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-[#e7ece4] pt-3 text-sm"><span className="text-[#68736a]">Order total · {order.billing_status === "billed" ? "Final bill" : "Checkout estimate"}</span><strong>{money(finalAmount)}</strong></div>
           {order.status === "out_for_delivery" ? <div className="mt-4 flex items-start gap-3 rounded-xl border border-[#cbdcc8] bg-[#eff6ec] p-3"><Truck className="mt-0.5 h-5 w-5 shrink-0 text-[#315e45]" /><div><p className="text-sm font-semibold text-[#315e45]">Your order is on the way</p><p className="mt-1 text-xs text-[#55705b]">The store has handed your billed order to its delivery team. This page updates as the store confirms progress.</p></div></div> : null}
           {order.status === "delivered" ? <div className="mt-4 flex items-start gap-3 rounded-xl border border-[#cbdcc8] bg-[#eff6ec] p-3"><Truck className="mt-0.5 h-5 w-5 shrink-0 text-[#315e45]" /><div><p className="text-sm font-semibold text-[#315e45]">Order delivered</p><p className="mt-1 text-xs text-[#55705b]">The store has confirmed delivery.</p></div></div> : null}
