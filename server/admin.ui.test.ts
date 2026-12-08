@@ -134,7 +134,8 @@ describe("Retailer unavailable-item WhatsApp handoff", () => {
       { product_title_snapshot: "Aashirvaad Atta 5kg", unavailable_quantity: 1, quantity_unit_snapshot: "pack" },
       { product_title_snapshot: "Milk 1L", unavailable_quantity: 0, quantity_unit_snapshot: "bottle" },
     ]);
-    expect(url).toContain("https://wa.me/919876543210?text=");
+    expect(url).not.toBeNull();
+    expect(url!).toContain("https://wa.me/919876543210?text=");
     expect(buildUnavailableItemsWhatsAppUrl("09876543210", "LK-1001", [
       { product_title_snapshot: "Milk 1L", unavailable_quantity: 1, quantity_unit_snapshot: "bottle" },
     ])).toContain("https://wa.me/919876543210?text=");
