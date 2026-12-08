@@ -1,0 +1,22 @@
+{
+  "id": "/customer",
+  "name": "LOKLI Customer",
+  "short_name": "LOKLI",
+  "description": "Shop everyday essentials from local marts.",
+  "start_url": "/customer",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#f5f7fb",
+  "theme_color": "#10182b",
+  "categories": ["shopping", "lifestyle"],
+  "icons": [
+    { "src": "/icons/lokli-customer-192.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icons/lokli-customer-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "My orders", "short_name": "Orders", "url": "/customer/orders" },
+    { "name": "Group deals", "short_name": "Deals", "url": "/customer/group-buying" }
+  ]
+}
