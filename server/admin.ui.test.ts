@@ -135,6 +135,9 @@ describe("Retailer unavailable-item WhatsApp handoff", () => {
       { product_title_snapshot: "Milk 1L", unavailable_quantity: 0, quantity_unit_snapshot: "bottle" },
     ]);
     expect(url).toContain("https://wa.me/919876543210?text=");
+    expect(buildUnavailableItemsWhatsAppUrl("09876543210", "LK-1001", [
+      { product_title_snapshot: "Milk 1L", unavailable_quantity: 1, quantity_unit_snapshot: "bottle" },
+    ])).toContain("https://wa.me/919876543210?text=");
     expect(decodeURIComponent(url ?? "")).toContain("Aashirvaad Atta 5kg");
     expect(decodeURIComponent(url ?? "")).toContain("available items deliver");
     expect(buildUnavailableItemsWhatsAppUrl("not-a-number", "LK-1001", [
