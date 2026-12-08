@@ -51,7 +51,7 @@ export default function CustomerLoyalty() {
   const money = (paise: number) => "₹" + (paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
   const storeName = (account: LoyaltyAccount) => Array.isArray(account.stores) ? account.stores[0]?.name ?? "Local store" : account.stores?.name ?? "Local store";
 
-  return <div className="min-h-screen bg-[#f5f7fb] text-[#18233d]"><PlatformTopbar role="customer" /><main className="mx-auto max-w-[1040px] px-4 py-7 sm:px-7">
+  return <div className="min-h-screen bg-[#f5f7fb] text-[#18233d]"><PlatformTopbar role="customer" /><main className="mx-auto max-w-[1040px] px-4 py-7 pb-24 sm:px-7 sm:pb-7">
     <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="mono-face text-[10px] uppercase tracking-[.16em] text-[#6d816f]">LOKLI wallet & loyalty</p><h1 className="display-face mt-2 text-4xl tracking-[-.05em]">Local shopping, lasting rewards.</h1><p className="mt-2 max-w-xl text-sm leading-6 text-[#69766b]">Your promotional credits and store-wise loyalty points, backed by your signed-in account.</p></div><Link href="/customer" className="rounded-full border border-[#b8ccb9] px-4 py-2 text-xs font-semibold text-[#6253c1]">Back to shopping</Link></div>
     {!user ? <div className="mt-6 rounded-2xl border border-[#e3e8f1] bg-white p-5 text-sm text-[#77839a]">Sign in to view your real wallet and loyalty balances. <Link href="/auth" className="ml-1 font-semibold text-[#6253c1] underline">Sign in</Link></div> : null}
     {error ? <p role="alert" className="mt-4 rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{error}</p> : null}
