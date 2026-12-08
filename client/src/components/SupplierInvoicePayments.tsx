@@ -76,6 +76,23 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const totalOverdue=ageBuckets.slice(1,6).reduce((sum,b)=>sum+b.amount,0);
   const partnerRows=Array.from(partnerBalances.values()).sort((a,b)=>b.amount-a.amount);
 
+  const downloadStatement=()=>{
+    const safe=(value:unknown)=>{const raw=String(value??"");const protectedValue=/^[=+@-]/.test(raw)?"'"+raw:raw;return '"'+protectedValue.replace(/"/g,'""')+'"';};
+    const headers=["Counterparty","PO Number","Invoice Number","Invoice Date","Due Date","Reconciliation Status","Payment Status","Invoice Total INR","Paid Total INR","Outstanding INR","Payment History"];
+    const rows:unknown[][]=[];
+    for(const inv of invoices){
+      const po=pos.find(x=>x.id===inv.purchase_order_id);
+      const counterparty=mode==="supplier"?(po?.buyer_name_snapshot||"Retailer"):(po?.supplier_name_snapshot||"Supplier");
+      const history=payments.filter(p=>p.invoice_id===inv.id);
+      const paymentText=history.map(p=>[p.payment_date,p.payment_method.toUpperCase(),(Number(p.amount_paise)/100).toFixed(2),p.reference_number||"",p.note||""].join(" / ")).join(" | ");
+      rows.push([counterparty,po?.po_number||"",inv.invoice_number,inv.invoice_date,inv.due_date||"",inv.reconciliation_status,inv.payment_status,(Number(inv.invoice_total_paise)/100).toFixed(2),(Number(inv.paid_amount_paise)/100).toFixed(2),(Math.max(0,Number(inv.invoice_total_paise)-Number(inv.paid_amount_paise))/100).toFixed(2),paymentText]);
+    }
+    const csv=[headers,...rows].map(row=>row.map(safe).join(",")).join("\r\n");
+    const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download="lokli-supplier-account-statement-"+today()+".csv";link.click();URL.revokeObjectURL(url);
+  };
+
   const sendReminder=async(inv:Invoice)=>{
     setBusy("reminder:"+inv.id);setError("");setNotice("");
     const {error:e}=await getSupabaseClient().rpc("send_lokli_supplier_invoice_reminder",{p_invoice_id:inv.id,p_note:reminderNotes[inv.id]?.trim()||null});
@@ -115,6 +132,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     {error?<p role="alert" className="mb-3 rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{error}</p>:null}
     {notice?<p role="status" className="mb-3 rounded-xl bg-[#edf7ec] p-3 text-xs text-[#315e45]">{notice}</p>:null}
     {invoices.length>0?<div className="mb-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[#68756b]">Account statement · invoices in current organisation access</p><button type="button" onClick={downloadStatement} className="rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold">Download account statement CSV</button></div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Total outstanding</p><p className="mt-1 text-lg font-bold">{inr(totalOutstanding)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Overdue</p><p className="mt-1 text-lg font-bold text-[#a34f37]">{inr(totalOverdue)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Open invoices</p><p className="mt-1 text-lg font-bold">{ageBuckets.reduce((n,b)=>n+b.count,0)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">{mode==="supplier"?"Retailers with balance":"Suppliers with balance"}</p><p className="mt-1 text-lg font-bold">{partnerRows.length}</p></div></div>
       <div className="rounded-2xl border border-[#dbe0d7] bg-white p-3"><h3 className="mb-3 text-xs font-semibold">Credit ageing · Outstanding by due date</h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">{ageBuckets.map(b=><div key={b.key} className="rounded-lg bg-[#f7f8f4] p-2"><p className="text-[10px] text-[#68756b]">{b.label}</p><p className="mt-1 text-sm font-bold">{inr(b.amount)}</p><p className="text-[10px] text-[#68756b]">{b.count} invoice{b.count===1?"":"s"}</p></div>)}</div></div>
       {partnerRows.length>0?<div className="rounded-2xl border border-[#dbe0d7] bg-white p-3"><h3 className="mb-2 text-xs font-semibold">{mode==="supplier"?"Retailer-wise receivables":"Supplier-wise payables"}</h3><div className="space-y-2">{partnerRows.map(p=><div key={p.name} className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf0e9] pt-2 text-xs"><div><p className="font-semibold">{p.name}</p><p className="text-[10px] text-[#68756b]">{p.invoices} open invoice{p.invoices===1?"":"s"} · Overdue {inr(p.overdue)}</p></div><strong>{inr(p.amount)}</strong></div>)}</div></div>:null}
