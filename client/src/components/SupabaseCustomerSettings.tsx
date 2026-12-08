@@ -128,5 +128,6 @@ export default function SupabaseCustomerSettings() {
         </div><div className="mt-3 flex gap-2"><button type="button" onClick={()=>void saveAddress()} disabled={saving} className="rounded-lg bg-[#1e4938] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{saving?"Saving…":"Save address"}</button><button type="button" onClick={()=>{setFormOpen(false);setEditingId(null);setDraft(emptyAddress);}} className="rounded-lg border border-[#9eb7a0] px-4 py-2 text-xs font-semibold text-[#315e45]">Cancel</button></div></div>:null}
       </section>
     </main>
+    <CustomerMobileNav active="account" />
   </div>;
 }
