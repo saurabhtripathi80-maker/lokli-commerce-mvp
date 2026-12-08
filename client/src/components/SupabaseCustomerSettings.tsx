@@ -55,7 +55,7 @@ export default function SupabaseCustomerSettings() {
 
   const saveProfile=async()=>{
     if(!user||profileSaving)return;
-    if(profilePhone.trim()&&!/^[6-9]\\d{9}$/.test(profilePhone.trim())){setError("Enter a valid 10-digit Indian mobile number.");return;}
+    if(profilePhone.trim()&&!/^[6-9]\d{9}$/.test(profilePhone.trim())){setError("Enter a valid 10-digit Indian mobile number.");return;}
     setProfileSaving(true);setError("");
     const {data,error:saveError}=await getSupabaseClient().from("profiles").update({full_name:profileName.trim()||null,phone:profilePhone.trim()||null}).eq("id",user.id).select("id").maybeSingle();
     if(saveError)setError(saveError.message);
@@ -66,7 +66,7 @@ export default function SupabaseCustomerSettings() {
 
   const saveAddress=async()=>{
     if(!user||saving)return;
-    if(!draft.recipient_name.trim()||! /^[6-9]\\d{9}$/.test(draft.phone.trim())||!draft.address_line1.trim()||!draft.locality.trim()||!draft.city.trim()||!draft.state.trim()||! /^\\d{6}$/.test(draft.postal_code.trim())){
+    if(!draft.recipient_name.trim()||! /^[6-9]\d{9}$/.test(draft.phone.trim())||!draft.address_line1.trim()||!draft.locality.trim()||!draft.city.trim()||!draft.state.trim()||! /^\d{6}$/.test(draft.postal_code.trim())){
       setError("Recipient, valid mobile, complete street/locality, city, state and 6-digit PIN are required.");return;
     }
     setSaving(true);setError("");
