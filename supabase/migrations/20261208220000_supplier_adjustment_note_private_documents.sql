@@ -8,7 +8,7 @@ alter table public.supplier_invoice_adjustment_notes
   add constraint supplier_adjustment_note_document_path_format
   check (
     document_path is null
-    or document_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}.(pdf|jpg|jpeg|png|webp)$'
+    or document_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(pdf|jpg|jpeg|png|webp)$'
   );
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -99,7 +99,7 @@ begin
   end if;
 
   if p_document_path is null
-     or p_document_path !~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}.(pdf|jpg|jpeg|png|webp)$' then
+     or p_document_path !~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(pdf|jpg|jpeg|png|webp)$' then
     raise exception 'Invalid adjustment note document path';
   end if;
 
