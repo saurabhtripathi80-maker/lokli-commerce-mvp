@@ -19,7 +19,7 @@ const money = (minor: number) => new Intl.NumberFormat("en-IN", {
   style: "currency", currency: "INR", maximumFractionDigits: 2,
 }).format(Number(minor) / 100);
 
-export function NativeMarketplaceSection() {
+export function NativeMarketplaceSection({ preferredLocation = null }: { preferredLocation?: { locality: string; city: string; postalCode: string } | null }) {
   const { user } = useOptionalSupabaseAuth();
   const [stores, setStores] = useState<MarketplaceStore[]>([]);
   const [storeId, setStoreId] = useState("");
@@ -110,6 +110,21 @@ export function NativeMarketplaceSection() {
     });
   }, [products, search]);
   const selectedStore = stores.find(store => store.store_id === storeId);
+  const orderedStores = useMemo(() => {
+    if (!preferredLocation) return stores;
+    const locality = preferredLocation.locality.trim().toLowerCase();
+    const city = preferredLocation.city.trim().toLowerCase();
+    const score = (store: MarketplaceStore) => {
+      const storeLocality = (store.area ?? "").trim().toLowerCase();
+      const storeCity = (store.city ?? "").trim().toLowerCase();
+      if (locality && storeLocality === locality) return 0;
+      if (locality && storeLocality && (storeLocality.includes(locality) || locality.includes(storeLocality))) return 1;
+      if (city && storeCity === city) return 2;
+      if (city && storeCity && (storeCity.includes(city) || city.includes(storeCity))) return 3;
+      return 4;
+    };
+    return [...stores].sort((a, b) => score(a) - score(b));
+  }, [stores, preferredLocation]);
   const categories = useMemo(() => Array.from(new Set(products.map(product => product.category).filter((value): value is string => Boolean(value)))).slice(0, 8), [products]);
 
   const addToCart = async (product: MarketplaceProduct) => {
@@ -146,8 +161,8 @@ export function NativeMarketplaceSection() {
         {!storesLoading && !error && stores.length === 0 ? <div className="rounded-2xl border border-dashed border-[#d8deeb] bg-[#f8f9fc] p-7 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white text-[#7c70d4] shadow-sm"><Store className="h-5 w-5" /></span><h3 className="mt-3 text-sm font-extrabold text-[#27334e]">Your local shelves are getting ready</h3><p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-[#7c879b]">Participating marts will appear here once their stores are active and products are published.</p></div> : null}
         {stores.length > 0 ? <>
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><label className="block text-[10px] font-extrabold uppercase tracking-[.13em] text-[#76829a]" htmlFor="lokli-marketplace-store">Choose your local mart
-            <select id="lokli-marketplace-store" value={storeId} onChange={event => { setStoreId(event.target.value); setAddedQuantities({}); }} className="mt-2 w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] px-4 py-3.5 text-sm font-bold normal-case tracking-normal text-[#202c46] outline-none transition focus:border-[#8b7be0] focus:ring-4 focus:ring-[#8b7be0]/10 sm:min-w-[300px]">{stores.map(store => <option key={store.store_id} value={store.store_id}>{store.store_name} · {[store.area, store.city].filter(Boolean).join(", ")}</option>)}</select></label>
-            <div className="inline-flex items-center gap-2 rounded-2xl bg-[#f6f7fb] px-3 py-3 text-[10px] font-semibold text-[#77839a]"><MapPin className="h-3.5 w-3.5 shrink-0 text-[#7c70d4]" /><span>{selectedStore?.address || [selectedStore?.area, selectedStore?.city].filter(Boolean).join(", ") || "Store location not provided"}</span></div></div>
+            <select id="lokli-marketplace-store" value={storeId} onChange={event => { setStoreId(event.target.value); setAddedQuantities({}); }} className="mt-2 w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] px-4 py-3.5 text-sm font-bold normal-case tracking-normal text-[#202c46] outline-none transition focus:border-[#8b7be0] focus:ring-4 focus:ring-[#8b7be0]/10 sm:min-w-[300px]">{orderedStores.map(store => <option key={store.store_id} value={store.store_id}>{store.store_name} · {[store.area, store.city].filter(Boolean).join(", ")}</option>)}</select></label>
+            <div className="inline-flex items-center gap-2 rounded-2xl bg-[#f6f7fb] px-3 py-3 text-[10px] font-semibold text-[#77839a]"><MapPin className="h-3.5 w-3.5 shrink-0 text-[#7c70d4]" /><span>{selectedStore?.address || [selectedStore?.area, selectedStore?.city].filter(Boolean).join(", ") || "Store location not provided"}{preferredLocation ? <span className="ml-1 text-[#6253c1]">· Area preference applied</span> : null}</span></div></div>
           <div className="relative mt-4"><Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8994a9]" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search milk, atta, doodh, snacks…" aria-label="Search products in selected local mart" className="w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] py-3.5 pl-11 pr-4 text-sm text-[#202c46] outline-none transition placeholder:text-[#9aa4b6] focus:border-[#8b7be0] focus:bg-white focus:ring-4 focus:ring-[#8b7be0]/10" /></div>
           {!search.trim() ? <div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Popular searches">{["Milk", "Atta", "Doodh", "Bread", "Eggs", "Biscuits"].map(term => <button key={term} type="button" onClick={() => setSearch(term)} className="shrink-0 rounded-full border border-[#e5e8f0] bg-[#fafbfe] px-3 py-2 text-[10px] font-bold text-[#68758e] transition hover:border-[#aaa0e8] hover:bg-[#f3f0ff] hover:text-[#6253c1]">{term}</button>)}</div> : null}
           {categories.length ? <div className="mt-3 flex gap-2 overflow-x-auto pb-1">{["All products", ...categories].map(category => <button key={category} type="button" onClick={() => setSearch(category === "All products" ? "" : category)} className={`shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-bold transition ${(category === "All products" ? !search : search === category) ? "border-[#202c46] bg-[#202c46] text-white" : "border-[#e5e8f0] bg-white text-[#68758e] hover:border-[#aaa0e8] hover:text-[#6253c1]"}`}>{category}</button>)}</div> : null}
