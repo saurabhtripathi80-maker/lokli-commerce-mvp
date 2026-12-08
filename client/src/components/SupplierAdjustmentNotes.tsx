@@ -52,7 +52,8 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
   setBusy(null);
  };
  const canIssue=mode==="supplier"||mode==="retailer";
- const payable=Math.max(0,Number(invoice.invoice_total_paise)-Number(invoice.paid_amount_paise));
+ const appliedAdjustments=notes.filter(n=>n.status==="applied").reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
+ const payable=Math.max(0,Number(invoice.invoice_total_paise)-Number(invoice.paid_amount_paise)-appliedAdjustments);
  return <div className="mt-3 rounded-xl border border-[#e5e8df] bg-[#fbfcf8] p-3">
   <div className="flex items-center gap-2"><FileText className="h-4 w-4 text-[#55725b]"/><div><p className="text-xs font-semibold">Credit note / debit note register</p><p className="text-[10px] text-[#68756b]">Original invoice remains unchanged. Accepted notes create a separate adjustment-ledger entry.</p></div></div>
   {error?<p role="alert" className="mt-2 rounded-lg bg-[#fff1e8] p-2 text-[10px] text-[#9a4934]">{error}</p>:null}
@@ -72,7 +73,7 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
   })}</div>:<p className="mt-2 text-[10px] text-[#68756b]">No adjustment notes recorded for this invoice.</p>}
   {canIssue&&payable>0?<details className="mt-3 rounded-lg border border-[#e5e8df] bg-white p-3">
    <summary className="cursor-pointer text-xs font-semibold">Issue {noteType==="credit_note"?"supplier credit note":"retailer debit note"}</summary>
-   <p className="mt-2 text-[10px] text-[#68756b]">Current invoice amount less payments (before existing accepted adjustments): {money(payable)}. Note is applied only after the counterparty accepts it.</p>
+   <p className="mt-2 text-[10px] text-[#68756b]">Current outstanding after payments and accepted adjustments: {money(payable)}. Note is applied only after the counterparty accepts it.</p>
    <div className="mt-2 grid grid-cols-2 gap-2">
     <label className="text-[10px] font-semibold">Note number<input value={number} onChange={e=>setNumber(e.target.value)} maxLength={80} className="mt-1 w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>
     <label className="text-[10px] font-semibold">Note date<input type="date" max={today()} value={date} onChange={e=>setDate(e.target.value)} className="mt-1 w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>
