@@ -41,6 +41,7 @@ declare
  v_sku public.product_skus%rowtype;
  v_barcode text;
  v_sku_code text;
+ v_match_sku_id uuid;
 begin
  if not private.is_platform_admin() then
   raise exception 'Platform admin access required' using errcode='42501';
@@ -83,7 +84,7 @@ begin
 
  v_barcode := nullif(regexp_replace(coalesce(v_row.barcode,''),'[^0-9]','','g'),'');
  if v_barcode is not null then
-  select ps.*,p.id as parent_product_id into v_sku
+  select ps.* into v_sku
    from public.product_skus ps join public.products p on p.id=ps.product_id
    where regexp_replace(coalesce(ps.barcode,''),'[^0-9]','','g')=v_barcode
    order by ps.created_at limit 1;
@@ -111,14 +112,15 @@ begin
   end if;
  end if;
 
- select p.*,ps.id as matching_sku_id into v_product
+ select p.id,ps.id into v_product.id,v_match_sku_id
  from public.products p join public.product_skus ps on ps.product_id=p.id
  where lower(btrim(p.title))=lower(btrim(v_row.product_title))
    and lower(btrim(coalesce(p.brand_name,'')))=lower(btrim(coalesce(v_row.brand_name,'')))
    and lower(btrim(coalesce(ps.pack_size_label,'')))=lower(btrim(coalesce(v_row.pack_size_label,'')))
  order by p.created_at limit 1;
  if found then
-  select * into v_sku from public.product_skus where id=(to_jsonb(v_product)->>'matching_sku_id')::uuid;
+  select * into v_product from public.products where id=v_product.id;
+  select * into v_sku from public.product_skus where id=v_match_sku_id;
   update public.product_catalog_import_rows set validation_status='approved',approved_product_id=v_product.id,approved_sku_id=v_sku.id,reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where id=p_row_id;
   insert into public.product_catalog_provenance(product_id,sku_id,import_row_id,source_name,source_url,source_terms_url,source_record_key,data_license,attribution_text,share_alike_required,snapshot_date,created_by)
   values(v_product.id,v_sku.id,p_row_id,v_batch.source_name,v_batch.source_url,v_batch.source_terms_url,v_row.source_record_key,v_row.data_license,v_batch.attribution_text,v_batch.share_alike_required,v_batch.snapshot_date,auth.uid());
