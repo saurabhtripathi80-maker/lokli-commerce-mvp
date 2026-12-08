@@ -88,7 +88,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
       rows.push([counterparty,po?.po_number||"",inv.invoice_number,inv.invoice_date,inv.due_date||"",inv.reconciliation_status,inv.payment_status,(Number(inv.invoice_total_paise)/100).toFixed(2),(Number(inv.paid_amount_paise)/100).toFixed(2),(Math.max(0,Number(inv.invoice_total_paise)-Number(inv.paid_amount_paise))/100).toFixed(2),paymentText]);
     }
     const csv=[headers,...rows].map(row=>row.map(safe).join(",")).join("\r\n");
-    const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+    const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
     const url=URL.createObjectURL(blob);const link=document.createElement("a");
     link.href=url;link.download="lokli-supplier-account-statement-"+today()+".csv";link.click();URL.revokeObjectURL(url);
   };
