@@ -125,6 +125,17 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     };
     return [...stores].sort((a, b) => score(a) - score(b));
   }, [stores, preferredLocation]);
+  useEffect(() => {
+    if (!preferredLocation || !orderedStores.length) return;
+    const locality = preferredLocation.locality.trim().toLowerCase();
+    const city = preferredLocation.city.trim().toLowerCase();
+    const matchingStore = orderedStores.find(store => {
+      const area = (store.area ?? "").trim().toLowerCase();
+      const storeCity = (store.city ?? "").trim().toLowerCase();
+      return (locality && area === locality) || (city && storeCity === city);
+    });
+    if (matchingStore) setStoreId(current => current === matchingStore.store_id ? current : matchingStore.store_id);
+  }, [preferredLocation, orderedStores]);
   const categories = useMemo(() => Array.from(new Set(products.map(product => product.category).filter((value): value is string => Boolean(value)))).slice(0, 8), [products]);
 
   const addToCart = async (product: MarketplaceProduct) => {
