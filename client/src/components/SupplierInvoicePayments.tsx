@@ -46,6 +46,30 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   },[user,mode,orgs]);
   useEffect(()=>{void load();},[load]);
 
+  const ageBuckets=[{key:"not_due",label:"Not due",amount:0,count:0},{key:"1_7",label:"1–7 days",amount:0,count:0},{key:"8_15",label:"8–15 days",amount:0,count:0},{key:"16_30",label:"16–30 days",amount:0,count:0},{key:"31_60",label:"31–60 days",amount:0,count:0},{key:"over_60",label:"60+ days",amount:0,count:0},{key:"no_due",label:"Due date missing",amount:0,count:0}];
+  const partnerBalances=new Map<string,{name:string;amount:number;invoices:number;overdue:number}>();
+  for(const inv of invoices){
+    const balance=Math.max(0,Number(inv.invoice_total_paise||0)-Number(inv.paid_amount_paise||0));
+    if(balance<=0||!["matched","accepted_with_variance"].includes(inv.reconciliation_status))continue;
+    const due=inv.due_date;
+    let bucket=ageBuckets[6];
+    if(due){
+      const [y,m,d]=due.split("-").map(Number);
+      const [ty,tm,td]=today().split("-").map(Number);
+      const days=Math.floor((Date.UTC(ty,tm-1,td)-Date.UTC(y,m-1,d))/86400000);
+      bucket=days<=0?ageBuckets[0]:days<=7?ageBuckets[1]:days<=15?ageBuckets[2]:days<=30?ageBuckets[3]:days<=60?ageBuckets[4]:ageBuckets[5];
+    }
+    bucket.amount+=balance;bucket.count+=1;
+    const po=pos.find(x=>x.id===inv.purchase_order_id);
+    const partner=mode==="supplier"?(po?.buyer_name_snapshot||"Retailer"):(po?.supplier_name_snapshot||"Supplier");
+    const current=partnerBalances.get(partner)||{name:partner,amount:0,invoices:0,overdue:0};
+    current.amount+=balance;current.invoices+=1;if(bucket.key!=="not_due"&&bucket.key!=="no_due")current.overdue+=balance;
+    partnerBalances.set(partner,current);
+  }
+  const totalOutstanding=ageBuckets.reduce((sum,b)=>sum+b.amount,0);
+  const totalOverdue=ageBuckets.slice(1,6).reduce((sum,b)=>sum+b.amount,0);
+  const partnerRows=[...partnerBalances.values()].sort((a,b)=>b.amount-a.amount);
+
   const saveDue=async(inv:Invoice)=>{
     const due=dueDates[inv.id]||inv.due_date||"";
     if(!due){setError("Select a payment due date.");return;}
@@ -72,6 +96,11 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     <div className="mb-4 flex items-center gap-2"><Banknote className="h-5 w-5 text-[#55725b]"/><div><h2 className="font-semibold">{mode==="supplier"?"Supplier Payment Ledger":"Supplier Payments & Outstanding"}</h2><p className="text-xs text-[#68756b]">{mode==="supplier"?"Track retailer payments against your accepted tax invoices.":"Record actual payments made to suppliers, including part-payments and UTR references."}</p></div></div>
     {error?<p role="alert" className="mb-3 rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{error}</p>:null}
     {notice?<p role="status" className="mb-3 rounded-xl bg-[#edf7ec] p-3 text-xs text-[#315e45]">{notice}</p>:null}
+    {invoices.length>0?<div className="mb-5 space-y-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Total outstanding</p><p className="mt-1 text-lg font-bold">{inr(totalOutstanding)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Overdue</p><p className="mt-1 text-lg font-bold text-[#a34f37]">{inr(totalOverdue)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Open invoices</p><p className="mt-1 text-lg font-bold">{ageBuckets.reduce((n,b)=>n+b.count,0)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">{mode==="supplier"?"Retailers with balance":"Suppliers with balance"}</p><p className="mt-1 text-lg font-bold">{partnerRows.length}</p></div></div>
+      <div className="rounded-2xl border border-[#dbe0d7] bg-white p-3"><h3 className="mb-3 text-xs font-semibold">Credit ageing · Outstanding by due date</h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">{ageBuckets.map(b=><div key={b.key} className="rounded-lg bg-[#f7f8f4] p-2"><p className="text-[10px] text-[#68756b]">{b.label}</p><p className="mt-1 text-sm font-bold">{inr(b.amount)}</p><p className="text-[10px] text-[#68756b]">{b.count} invoice{b.count===1?"":"s"}</p></div>)}</div></div>
+      {partnerRows.length>0?<div className="rounded-2xl border border-[#dbe0d7] bg-white p-3"><h3 className="mb-2 text-xs font-semibold">{mode==="supplier"?"Retailer-wise receivables":"Supplier-wise payables"}</h3><div className="space-y-2">{partnerRows.map(p=><div key={p.name} className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf0e9] pt-2 text-xs"><div><p className="font-semibold">{p.name}</p><p className="text-[10px] text-[#68756b]">{p.invoices} open invoice{p.invoices===1?"":"s"} · Overdue {inr(p.overdue)}</p></div><strong>{inr(p.amount)}</strong></div>)}</div></div>:null}
+    </div>:null}
     {invoices.length===0?<p className="rounded-xl bg-white p-4 text-sm text-[#68756b]">No supplier invoices available for payment tracking yet.</p>:<div className="space-y-3">{invoices.map(inv=>{
       const po=pos.find(x=>x.id===inv.purchase_order_id);
       const paid=Number(inv.paid_amount_paise||0),total=Number(inv.invoice_total_paise||0),balance=Math.max(0,total-paid);
