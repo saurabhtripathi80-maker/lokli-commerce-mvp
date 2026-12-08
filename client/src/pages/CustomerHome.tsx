@@ -2,7 +2,29 @@ import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { NativeMarketplaceSection } from "@/components/NativeMarketplaceSection";
 import { CustomerMobileNav } from "@/components/CustomerMobileNav";
 import { Link } from "wouter";
+import { demoProducts } from "@/data/demoCatalog";
+import type { DemoProduct } from "@/data/demoCatalog";
 import { ArrowUpRight, BadgePercent, Box, MapPin, PackageCheck, Sparkles, Store, WalletCards } from "lucide-react";
+
+type LocalStore = { name: string; area: string; distance: string; eta: string; minimum: string; closing: string; status: "Open" | "Closed"; trust: string; tag: string; region: string };
+const stores: LocalStore[] = [
+  { name: "Sharma General Store", area: "Golghar", distance: "1.2 km", eta: "15–25 min", minimum: "₹99 minimum", closing: "Closes 10 PM", status: "Open", trust: "Demo listing · not verified", tag: "Local essentials available", region: "Gorakhpur" },
+  { name: "Anand Daily Needs", area: "Civil Lines", distance: "2.1 km", eta: "18–28 min", minimum: "₹149 minimum", closing: "Closes 9:30 PM", status: "Open", trust: "Demo listing · not verified", tag: "Local essentials available", region: "Gorakhpur" },
+  { name: "Fresh Basket Local", area: "Gorakhpur East", distance: "2.8 km", eta: "20–30 min", minimum: "₹199 minimum", closing: "Closes 10 PM", status: "Open", trust: "Demo listing · not verified", tag: "Local essentials available", region: "Gorakhpur" },
+];
+type StoreOffer = { storeName: string; price: number; eta: string; stock: "In stock" | "Low stock" | "Unavailable" };
+const nearbyStoreOffers: Record<string, StoreOffer[]> = {
+  "surf-matic-2kg": [{ storeName: "Sharma General Store", price: 345, eta: "25 min", stock: "In stock" }, { storeName: "Kumar Daily Mart", price: 349, eta: "15 min", stock: "In stock" }, { storeName: "Fresh Basket Local", price: 352, eta: "20 min", stock: "Unavailable" }],
+  "maggi-70g": [{ storeName: "Sharma General Store", price: 12, eta: "15 min", stock: "In stock" }, { storeName: "Anand Daily Needs", price: 12, eta: "18 min", stock: "In stock" }, { storeName: "Fresh Basket Local", price: 13, eta: "20 min", stock: "In stock" }],
+};
+export const getNearbyStoreOffers = (productId: string, price: number): StoreOffer[] => nearbyStoreOffers[productId] ?? stores.map((store, index) => ({ storeName: store.name, price: price + (index === 0 ? 0 : index), eta: store.eta.split("–")[0].trim() + " min", stock: index === 2 ? "Low stock" : "In stock" }));
+export const storeRegions = ["All local", "Gorakhpur", "Lucknow", "Varanasi", "UP", "Bihar"] as const;
+export const rapidSearchTerms = ["Milk", "Bread", "Eggs", "Noodles", "Tea", "Biscuits"];
+const customerSearchAliases: Record<string, string[]> = { atta: ["aata", "ashirwad", "aashirvaad", "flour"], aata: ["atta", "aashirvaad"], milk: ["doodh", "taaza"], doodh: ["milk", "taaza"], salt: ["namak"], biscuits: ["biscuit", "biskit"], noodles: ["noodles", "noodle"], oil: ["tel"], tea: ["chai"], snacks: ["namkeen"] };
+export const normalizeCustomerSearch = (query: string) => query.toLowerCase().trim().replace(/\s+/g, " ").replace(/ashirwad/g, "aashirvaad").replace(/biskit/g, "biscuit");
+export const customerSearchMatch = (product: DemoProduct, query: string) => { const normalized = normalizeCustomerSearch(query); if (!normalized) return true; const searchText = normalizeCustomerSearch(`${product.name} ${product.brand} ${product.category} ${product.pack}`).replace(/[^a-z0-9]+/g, " "); const compactText = searchText.replace(/\s+/g, ""); return normalized.split(" ").filter(Boolean).every(token => { const aliases = customerSearchAliases[token] ?? []; return searchText.includes(token) || compactText.includes(token.replace(/[^a-z0-9]/g, "")) || aliases.some(alias => searchText.includes(alias) || compactText.includes(alias)); }); };
+export const customerSearchSuggestions = (query: string) => query.trim().length < 2 ? [] : demoProducts.filter(product => customerSearchMatch(product, query)).slice(0, 5);
+export const getCustomerQuickReorderProducts = (favorites: string[], recentlyViewed: string[]) => [...favorites, ...recentlyViewed].filter((id, index, list) => list.indexOf(id) === index).map(id => demoProducts.find(product => product.id === id)).filter((product): product is DemoProduct => Boolean(product)).slice(0, 8);
 
 const shortcuts = [
   { href: "/customer/group-buying", label: "Group deals", sub: "Save together", icon: BadgePercent, tone: "from-violet-500/20 to-fuchsia-400/10", iconTone: "text-violet-700" },
