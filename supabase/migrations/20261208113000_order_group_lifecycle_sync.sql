@@ -14,7 +14,7 @@ begin
  end,
  updated_at=now()
  where cg.id=v_group_id;
- return coalesce(new,old);
+ return new;
 end;
 $function$;
 
