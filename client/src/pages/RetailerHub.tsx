@@ -39,7 +39,7 @@ const stats = [
 export default function RetailerHub({ initialView = "Dashboard" }: RouteComponentProps & { initialView?: string }) {
   const [active, setActive] = useState(initialView);
   const [, setLocation] = useLocation();
-  const goBack = () => { if (window.history.length > 1) window.history.back(); else setActive("Dashboard"); };
+  const goBack = () => setActive("Dashboard");
   const [staffRole, setStaffRole] = useState<"Owner" | "Manager" | "Cashier" | "Stock associate">("Owner");
   const { user: supabaseUser, authorization, authorizationLoading } = useOptionalSupabaseAuth();
   const activeStoreMembership = authorization?.storeMemberships.find(m => m.status === "active" && m.store?.[0]?.status === "active");
