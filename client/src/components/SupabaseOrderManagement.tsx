@@ -15,7 +15,7 @@ type OrderItem = {
   line_total_paise: number; accepted_quantity: number; unavailable_quantity: number;
   reserved_quantity: number; fulfilment_status: string;
 };
-type OrderEvent = { id: string; event_type: string; previous_status: string | null; new_status: string; note: string | null; created_at: string };
+type OrderEvent = { id: string; event_type: string; previous_status: string | null; new_status: string; note: string | null; created_at: string };\ntype SubstitutionOption = { sku_id: string; offer_id: string; product_title: string; brand_name: string | null; sku_code: string; barcode: string | null; pack_size: string | null; quantity_unit: string; gst_rate: number; selling_price_paise: number; available_quantity: number };
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(paise) / 100);
 const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const statusLabel = (status: string) => status.replaceAll("_", " ");
@@ -40,7 +40,7 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");\n  const [substitutionSourceId, setSubstitutionSourceId] = useState<string | null>(null);\n  const [substitutionOptions, setSubstitutionOptions] = useState<SubstitutionOption[]>([]);\n  const [replacementSkuId, setReplacementSkuId] = useState("");\n  const [replacementQuantity, setReplacementQuantity] = useState("1");\n  const [substitutionBusy, setSubstitutionBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setErrorMessage("");
@@ -116,6 +116,47 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
     } finally { setBusy(false); }
   };
 
+  const openSubstitution = async (item: OrderItem) => {
+    if (!selected || !canManage || Number(item.unavailable_quantity) <= 0) return;
+    setSubstitutionBusy(true);
+    setSubstitutionSourceId(item.id);
+    setSubstitutionOptions([]);
+    setReplacementSkuId("");
+    setReplacementQuantity(String(item.unavailable_quantity));
+    try {
+      const { data, error } = await getSupabaseClient().rpc("get_lokli_order_substitution_catalog", {
+        p_store_order_id: selected.id, p_source_order_item_id: item.id,
+      });
+      if (error) throw error;
+      const options = (data ?? []) as SubstitutionOption[];
+      setSubstitutionOptions(options);
+      if (options.length) setReplacementSkuId(options[0].sku_id);
+      else toast.info("No published replacement with available stock was found.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Replacement catalogue could not be loaded.");
+      setSubstitutionSourceId(null);
+    } finally { setSubstitutionBusy(false); }
+  };
+
+  const sendSubstitution = async () => {
+    if (!selected || !substitutionSourceId || !replacementSkuId) return;
+    setSubstitutionBusy(true);
+    try {
+      const { error } = await getSupabaseClient().rpc("create_lokli_order_substitution", {
+        p_store_order_id: selected.id,
+        p_source_order_item_id: substitutionSourceId,
+        p_replacement_sku_id: replacementSkuId,
+        p_quantity: Number(replacementQuantity),
+      });
+      if (error) throw error;
+      toast.success("Replacement option sent. It will be billed only if the customer approves.");
+      setSubstitutionSourceId(null); setSubstitutionOptions([]); setReplacementSkuId("");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send replacement option.");
+    } finally { setSubstitutionBusy(false); }
+  };
+
   const counts = orders.reduce((result, order) => { result[order.status] = (result[order.status] ?? 0) + 1; return result; }, {} as Record<string, number>);
   const tabs = ["all", "placed", "accepted", "preparing", "ready_for_dispatch", "out_for_delivery", "delivered", "rejected", "cancelled"];
 
@@ -136,7 +177,7 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
           <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#718176]">Store order</p><h3 className="mt-2 text-2xl font-semibold">{selected.order_number}</h3><p className="mt-1 text-xs text-[#718176]">{when(selected.created_at)}</p></div><span className="rounded-full bg-[#eff6ec] px-3 py-1.5 text-xs font-semibold capitalize text-[#315e45]">{statusLabel(selected.status)}</span></div>
           <div className="mt-5 grid gap-3 rounded-xl bg-[#f7f9f5] p-4 sm:grid-cols-2"><div><p className="text-[10px] font-semibold uppercase tracking-wide text-[#718176]">Customer</p><p className="mt-1 text-sm font-semibold">{address.recipient_name ?? "Customer"}</p><p className="mt-1 text-xs text-[#68736a]">{address.phone ?? "Phone not available"}</p></div><div><p className="text-[10px] font-semibold uppercase tracking-wide text-[#718176]">Delivery address</p><p className="mt-1 text-sm">{[address.address_line1,address.address_line2,address.landmark,address.locality,address.city,address.postal_code].filter(Boolean).join(", ") || "Address not available"}</p></div></div>
           {selected.customer_note ? <p className="mt-3 rounded-xl border border-[#e8ece5] p-3 text-sm"><strong>Customer note:</strong> {selected.customer_note}</p> : null}
-          <div className="mt-5"><h4 className="text-sm font-semibold">Items & stock availability</h4><div className="mt-2 divide-y divide-[#edf0ea]">{selectedItems.map(item => <div key={item.id} className="py-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="text-sm font-semibold">{item.product_title_snapshot}</p><p className="mt-1 text-[10px] text-[#718176]">{item.sku_code_snapshot} · {Number(item.quantity)} {item.quantity_unit_snapshot}</p></div><strong className="text-sm">{money(item.line_total_paise)}</strong></div><div className="mt-2 flex flex-wrap gap-2 text-[11px]"><span className="rounded-full bg-[#eef6ec] px-2 py-1 text-[#315e45]">Available: {Number(item.accepted_quantity)}</span><span className="rounded-full bg-[#fff5e7] px-2 py-1 text-[#8b652b]">Unavailable: {Number(item.unavailable_quantity)}</span><span className="rounded-full bg-[#f1f3ef] px-2 py-1 text-[#68736a]">Reserved: {Number(item.reserved_quantity)}</span></div></div>)}</div></div>
+          <div className="mt-5"><h4 className="text-sm font-semibold">Items & stock availability</h4><div className="mt-2 divide-y divide-[#edf0ea]">{selectedItems.map(item => <div key={item.id} className="py-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="text-sm font-semibold">{item.product_title_snapshot}</p><p className="mt-1 text-[10px] text-[#718176]">{item.sku_code_snapshot} · {Number(item.quantity)} {item.quantity_unit_snapshot}</p></div><strong className="text-sm">{money(item.line_total_paise)}</strong></div><div className="mt-2 flex flex-wrap gap-2 text-[11px]"><span className="rounded-full bg-[#eef6ec] px-2 py-1 text-[#315e45]">Available: {Number(item.accepted_quantity)}</span><span className="rounded-full bg-[#fff5e7] px-2 py-1 text-[#8b652b]">Unavailable: {Number(item.unavailable_quantity)}</span><span className="rounded-full bg-[#f1f3ef] px-2 py-1 text-[#68736a]">Reserved: {Number(item.reserved_quantity)}</span></div>{canManage && Number(item.unavailable_quantity)>0 && ["accepted","preparing"].includes(selected.status) ? <div className="mt-2"><button type="button" disabled={substitutionBusy || selected.billing_status==="billed"} onClick={() => void openSubstitution(item)} className="rounded-full border border-[#cbdcc8] px-3 py-1.5 text-[11px] font-semibold text-[#315e45] disabled:opacity-50">Suggest replacement</button>{substitutionSourceId===item.id ? <div className="mt-3 grid gap-2 rounded-xl bg-[#f7f9f5] p-3"><label className="text-xs font-semibold">Replacement product<select value={replacementSkuId} onChange={event=>setReplacementSkuId(event.target.value)} className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white p-2 text-xs">{substitutionOptions.map(option=><option key={option.sku_id} value={option.sku_id}>{option.product_title} · {option.pack_size ?? option.sku_code} · {money(option.selling_price_paise)} · Stock {Number(option.available_quantity)}</option>)}</select></label><label className="text-xs font-semibold">Quantity<input type="number" min="0.001" max={Number(item.unavailable_quantity)} step="0.001" value={replacementQuantity} onChange={event=>setReplacementQuantity(event.target.value)} className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white p-2 text-xs" /></label><p className="text-[10px] text-[#718176]">Customer approval is mandatory. The replacement stock is reserved only after approval.</p><div className="flex gap-2"><button type="button" disabled={substitutionBusy || !replacementSkuId || Number(replacementQuantity)<=0 || Number(replacementQuantity)>Number(item.unavailable_quantity)} onClick={()=>void sendSubstitution()} className="rounded-full bg-[#1d4837] px-3 py-2 text-[11px] font-semibold text-white disabled:opacity-50">{substitutionBusy?"Sending…":"Send for approval"}</button><button type="button" onClick={()=>setSubstitutionSourceId(null)} className="rounded-full border px-3 py-2 text-[11px]">Close</button></div></div>:null}</div>:null}</div>)}</div></div>
           <div className="mt-4 flex justify-end border-t border-dashed border-[#dbe0d7] pt-4"><div className="w-full max-w-xs space-y-2 text-sm"><div className="flex justify-between"><span className="text-[#718176]">Subtotal</span><span>{money(selected.item_subtotal_paise)}</span></div><div className="flex justify-between"><span className="text-[#718176]">Tax</span><span>{money(selected.tax_total_paise)}</span></div><div className="flex justify-between text-base font-bold"><span>Total</span><span>{money(selected.grand_total_paise)}</span></div></div></div>
           {canManage && actions[selected.status]?.length ? <div className="mt-5 border-t border-[#edf0ea] pt-4"><label className="block text-xs font-semibold text-[#68736a]">Internal order note (optional)<textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={2} placeholder="Add a note for the order history…" className="mt-2 w-full rounded-xl border border-[#dbe0d7] p-3 text-sm outline-none focus:border-[#9fbea0]" /></label><div className="mt-3 flex flex-wrap gap-2">{actions[selected.status].map(action => { const Icon = action.icon; return <button key={action.action} type="button" disabled={busy} onClick={() => void runAction(action.action)} className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold disabled:opacity-50 ${action.style}`}><Icon className="h-3.5 w-3.5" />{busy ? "Updating…" : action.label}</button>; })}</div><p className="mt-3 text-[11px] leading-5 text-[#718176]">Accepting an order checks live store stock and reserves only available quantities. Unavailable quantities are recorded separately; WhatsApp is always sent manually after retailer review.</p>
             {selectedItems.some(item => Number(item.unavailable_quantity) > 0) ? (() => {
