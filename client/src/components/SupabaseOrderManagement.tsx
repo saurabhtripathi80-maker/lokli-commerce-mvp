@@ -26,7 +26,7 @@ export function buildUnavailableItemsWhatsAppUrl(phone: string | null | undefine
   const unavailable = items.filter(item => Number(item.unavailable_quantity) > 0);
   if (!internationalNumber || unavailable.length === 0) return null;
   const itemLines = unavailable.map(item => `• ${item.product_title_snapshot}: ${Number(item.unavailable_quantity)} ${item.quantity_unit_snapshot} unavailable`).join("\n");
-  const message = `Namaste! Lokli order ${orderNumber} ke stock check mein kuch items available nahi mile — ${itemLines} — Kya hum available items deliver kar dein, ya aap substitute suggest karna chahenge? Kripya reply karke confirm karein. Dhanyavaad!`;
+  const message = error instanceof Error ? error.message : "Store orders could not be loaded.";
   return `https://wa.me/${internationalNumber}?text=${encodeURIComponent(message)}`;
 }
 
