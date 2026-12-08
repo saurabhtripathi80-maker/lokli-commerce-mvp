@@ -19,6 +19,8 @@ import RetailerHub from "./pages/RetailerHub";
 import RetailerOnboarding from "./pages/RetailerOnboarding";
 import RoleSelect from "./pages/RoleSelect";
 import { SupabaseRetailerCataloguePage } from "./components/SupabaseRetailerCataloguePage";
+import SupabaseRetailerProductRequest from "./components/SupabaseRetailerProductRequest";
+import SupabaseAdminCatalogueReview from "./components/SupabaseAdminCatalogueReview";
 
 function Router() {
   return <Switch>
