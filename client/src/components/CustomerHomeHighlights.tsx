@@ -31,7 +31,27 @@ export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocati
    if(!active)return;
    if(campaignResult.error||storeResult.error){setFailed(true);}
    const campaigns=(campaignResult.data??[]) as Campaign[];
-   const storeRows=(storeResult.data??[]) as StoreRow[];
+   const locationScore=(row:{locality?:string|null;city?:string|null;postal_code?:string|null})=>{
+    if(!preferredLocation)return 0;
+    const pin=preferredLocation.postalCode.replace(/\\D/g,"");
+    const area=preferredLocation.locality.trim().toLowerCase();
+    const city=preferredLocation.city.trim().toLowerCase();
+    const rowPin=(row.postal_code??"").replace(/\\D/g,"");
+    const rowArea=(row.locality??"").trim().toLowerCase();
+    const rowCity=(row.city??"").trim().toLowerCase();
+    if(pin&&rowPin&&pin===rowPin)return 0;
+    if(area&&rowArea===area)return 1;
+    if(area&&rowArea&&(rowArea.includes(area)||area.includes(rowArea)))return 2;
+    if(city&&rowCity===city)return 3;
+    if(city&&rowCity&&(rowCity.includes(city)||city.includes(rowCity)))return 4;
+    return 5;
+   };
+   const storeRows=((storeResult.data??[]) as StoreRow[]).sort((a,b)=>locationScore({locality:a.area,city:a.city,postal_code:a.postal_code})-locationScore({locality:b.area,city:b.city,postal_code:b.postal_code}));
+   const rankedCampaigns=[...campaigns].sort((a,b)=>{
+    const sa=Array.isArray(a.stores)?a.stores[0]:a.stores;
+    const sb=Array.isArray(b.stores)?b.stores[0]:b.stores;
+    return locationScore(sa??{})-locationScore(sb??{})||new Date(b.created_at).getTime()-new Date(a.created_at).getTime();
+   });
    if(campaigns.length){
     const itemResult=await db.from("market_group_buy_items").select("campaign_id,discount_percent").in("campaign_id",campaigns.map(c=>c.id));
     if(!active)return;
