@@ -10,15 +10,6 @@ import { PlatformRoleProvider } from "./contexts/PlatformRoleContext";
 import { SupabaseAuthProvider } from "./contexts/SupabaseAuthContext";
 import "./index.css";
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js").catch(error => {
-      console.warn("[LOKLI PWA] Service worker registration failed", error);
-    });
-  });
-}
-
-
 const queryClient = new QueryClient();
 
 const redirectToLoginIfUnauthorized = (error: unknown) => {
