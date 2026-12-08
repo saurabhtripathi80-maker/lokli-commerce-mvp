@@ -15,7 +15,8 @@ type OrderItem = {
   line_total_paise: number; accepted_quantity: number; unavailable_quantity: number;
   reserved_quantity: number; fulfilment_status: string;
 };
-type OrderEvent = { id: string; event_type: string; previous_status: string | null; new_status: string; note: string | null; created_at: string };\ntype SubstitutionOption = { sku_id: string; offer_id: string; product_title: string; brand_name: string | null; sku_code: string; barcode: string | null; pack_size: string | null; quantity_unit: string; gst_rate: number; selling_price_paise: number; available_quantity: number };
+type OrderEvent = { id: string; event_type: string; previous_status: string | null; new_status: string; note: string | null; created_at: string };
+type SubstitutionOption = { sku_id: string; offer_id: string; product_title: string; brand_name: string | null; sku_code: string; barcode: string | null; pack_size: string | null; quantity_unit: string; gst_rate: number; selling_price_paise: number; available_quantity: number };
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(paise) / 100);
 const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const statusLabel = (status: string) => status.replaceAll("_", " ");
@@ -40,7 +41,12 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");\n  const [substitutionSourceId, setSubstitutionSourceId] = useState<string | null>(null);\n  const [substitutionOptions, setSubstitutionOptions] = useState<SubstitutionOption[]>([]);\n  const [replacementSkuId, setReplacementSkuId] = useState("");\n  const [replacementQuantity, setReplacementQuantity] = useState("1");\n  const [substitutionBusy, setSubstitutionBusy] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [substitutionSourceId, setSubstitutionSourceId] = useState<string | null>(null);
+  const [substitutionOptions, setSubstitutionOptions] = useState<SubstitutionOption[]>([]);
+  const [replacementSkuId, setReplacementSkuId] = useState("");
+  const [replacementQuantity, setReplacementQuantity] = useState("1");
+  const [substitutionBusy, setSubstitutionBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setErrorMessage("");
