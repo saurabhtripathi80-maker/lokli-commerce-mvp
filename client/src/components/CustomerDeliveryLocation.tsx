@@ -75,21 +75,16 @@ export function CustomerDeliveryLocation({ onLocationChange }: Props) {
 
   const selected = useMemo(() => addresses.find(address => address.id === selectedId) ?? null, [addresses, selectedId]);
 
-  const changeAddress = async (id: string) => {
+  const changeAddress = (id: string) => {
     const address = addresses.find(item => item.id === id);
-    if (!address || !user) return;
-    const { error } = await getSupabaseClient().rpc("set_lokli_customer_default_address", { p_address_id: id });
-    if (error) {
-      toast.error("Delivery address could not be updated. Please try again.");
-      return;
-    }
+    if (!address) return;
     setSelectedId(id);
     onLocationChange({
       locality: address.locality,
       city: address.city,
       postalCode: address.postal_code,
     });
-    toast.success("Delivery address updated.");
+    toast.success("Delivery location updated for this visit.");
   };
 
   return (
