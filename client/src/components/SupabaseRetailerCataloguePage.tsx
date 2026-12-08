@@ -30,6 +30,7 @@ export function SupabaseRetailerCataloguePage() {
 }
 
 function CatalogueWorkspace({ storeId, organizationId, storeName }: { storeId: string; organizationId: string; storeName: string }) {
+  const [, setLocation] = useLocation();
   const [rows, setRows] = useState<Row[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "added" | "live">("all");
