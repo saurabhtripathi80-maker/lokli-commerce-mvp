@@ -90,8 +90,12 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
   };
   const review=async(inv:Invoice,action:"accept"|"dispute")=>{
     setBusy(inv.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("review_lokli_supplier_tax_invoice",{p_invoice_id:inv.id,p_action:action,p_note:notes[inv.id]?.trim()||null});
-    if(e)setError(e.message);else{setNotice(action==="dispute"?"Invoice marked as disputed.":"Invoice reviewed. Any PO/GRN differences remain visible as variance.");await load();}
+    const note=notes[inv.id]?.trim()||"";
+    if(action==="dispute"&&note.length<5){setError("Add a clear dispute reason of at least 5 characters.");setBusy(null);return;}
+    const result=action==="dispute"
+      ?await getSupabaseClient().rpc("open_lokli_supplier_invoice_dispute",{p_invoice_id:inv.id,p_reason:note})
+      :await getSupabaseClient().rpc("review_lokli_supplier_tax_invoice",{p_invoice_id:inv.id,p_action:"accept",p_note:note||null});
+    if(result.error)setError(result.error.message);else{setNotice(action==="dispute"?"Dispute opened. Supplier response and resolution are available in Supplier Payments.":"Invoice reviewed. Any PO/GRN differences remain visible as variance.");await load();}
     setBusy(null);
   };
 
