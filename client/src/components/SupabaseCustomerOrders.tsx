@@ -161,5 +161,5 @@ export default function CustomerOrders() {
       </section>; })}
     </div>}
     <p className="mt-5 flex items-center gap-2 text-[11px] text-[#718176]"><Truck className="h-3.5 w-3.5" /> Each store order is shown independently. Other customers’ or stores’ private operational data is not displayed.</p>
-  </div></main><CustomerMobileNav active="orders" />;
+  </div><CustomerMobileNav active="orders" /></main>;
 }
