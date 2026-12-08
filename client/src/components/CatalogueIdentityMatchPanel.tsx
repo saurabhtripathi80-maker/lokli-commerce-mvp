@@ -36,7 +36,7 @@ export function CatalogueIdentityMatchPanel({ title, brand, pack, barcode, categ
     setError("");
     try {
       const db = getSupabaseClient();
-      const queries = [...new Set([title.trim(), brand.trim(), barcode.trim()].filter(Boolean))].slice(0, 3);
+      const queries = Array.from(new Set([title.trim(), brand.trim(), barcode.trim()].filter(Boolean))).slice(0, 3);
       const responses = await Promise.all(queries.map((query) => db.rpc("search_lokli_master_catalogue", {
         p_query: query,
         p_limit: 100,
@@ -50,7 +50,7 @@ export function CatalogueIdentityMatchPanel({ title, brand, pack, barcode, categ
       }
       const ranked = rankCatalogueCandidates(
         { title, brand, pack, barcode },
-        [...bySku.values()].map((row) => ({
+        Array.from(bySku.values()).map((row) => ({
           ...row,
           brand: row.brand_name ?? "",
           pack: row.pack_size_label ?? "",
