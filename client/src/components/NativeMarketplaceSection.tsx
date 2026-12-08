@@ -89,7 +89,8 @@ export function NativeMarketplaceSection() {
       product.title, product.brand, product.category, product.pack_size, product.sku_code,
     ].some(value => String(value ?? "").toLowerCase().includes(query)));
   }, [products, search]);
-  const selectedStore = stores.find(store => store.store_id === storeId);\n  const categories = useMemo(() => Array.from(new Set(products.map(product => product.category).filter((value): value is string => Boolean(value)))).slice(0, 8), [products]);
+  const selectedStore = stores.find(store => store.store_id === storeId);
+  const categories = useMemo(() => Array.from(new Set(products.map(product => product.category).filter((value): value is string => Boolean(value)))).slice(0, 8), [products]);
 
   const addToCart = async (product: MarketplaceProduct) => {
     if (!user) { toast.error("Sign in to add products to your live cart."); return; }
