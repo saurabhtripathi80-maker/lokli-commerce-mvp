@@ -5,7 +5,8 @@ import { Link, useLocation } from "wouter";
 
 const roles: { role: PlatformRole; title: string; caption: string; icon: typeof Store; tone: string; href: string }[] = [
   { role: "retailer", title: "Retailer / Local Mart", caption: "Create your mart account, register your first store, and then access retailer tools.", icon: Store, tone: "bg-[#e7ead9] text-[#234132]", href: "/retailer/onboarding" },
-  { role: "customer", title: "Customer", caption: "Discover nearby local marts, compare store offers, order, and track delivery.", icon: UsersRound, tone: "bg-[#f1ddc9] text-[#563927]", href: "/customer" },\n  { role: "supplier", title: "Supplier / Distributor", caption: "Manage wholesale catalogue, retailer partnerships, bulk deals, purchase orders and dispatch.", icon: Truck, tone: "bg-[#e4e6ff] text-[#34317c]", href: "/supplier" }
+  { role: "customer", title: "Customer", caption: "Discover nearby local marts, compare store offers, order, and track delivery.", icon: UsersRound, tone: "bg-[#f1ddc9] text-[#563927]", href: "/customer" },
+  { role: "supplier", title: "Supplier / Distributor", caption: "Manage wholesale catalogue, retailer partnerships, bulk deals, purchase orders and dispatch.", icon: Truck, tone: "bg-[#e4e6ff] text-[#34317c]", href: "/supplier" }
 ];
 
 export default function RoleSelect() {
