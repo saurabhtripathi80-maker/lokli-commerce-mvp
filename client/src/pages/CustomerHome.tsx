@@ -61,9 +61,9 @@ export default function CustomerHome() {
               Bring your neighbourhood together, unlock better local deals and shop everyday essentials from nearby marts.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <a href="#shop-local" className="inline-flex items-center gap-2 rounded-full bg-[#c8ff83] px-5 py-3 text-xs font-extrabold text-[#14251c] shadow-[0_8px_25px_rgba(185,255,122,.2)] transition hover:-translate-y-0.5 hover:bg-[#d9ffa6]">
-                Explore local stores <ArrowUpRight className="h-4 w-4" />
-              </a>
+              <Link href="/customer/group-buying" className="inline-flex items-center gap-2 rounded-full bg-[#c8ff3d] px-5 py-3 text-xs font-extrabold text-[#21104f] shadow-[0_8px_25px_rgba(185,255,70,.28)] transition hover:-translate-y-0.5 hover:bg-[#e0ff80]">
+                Explore group deals <ArrowUpRight className="h-4 w-4" />
+              </Link>
               <a href="#shop-local" className="rounded-full border border-white/25 bg-white/10 px-5 py-3 text-xs font-bold text-white transition hover:bg-white/15">Shop local marts</a>
               <CustomerInstallPrompt />
             </div>
