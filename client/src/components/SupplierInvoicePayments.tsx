@@ -8,6 +8,7 @@ type PO={id:string;po_number:string;supplier_organization_id:string;buyer_organi
 type Invoice={id:string;purchase_order_id:string;invoice_number:string;invoice_date:string;invoice_total_paise:number;paid_amount_paise:number;payment_status:string;reconciliation_status:string;due_date:string|null};
 type Payment={id:string;invoice_id:string;amount_paise:number;payment_method:string;payment_date:string;reference_number:string|null;note:string|null;created_at:string};
 type Reminder={id:string;invoice_id:string;sender_user_id:string;recipient_user_id:string;title:string;body:string;created_at:string;read_at:string|null};
+type Dispute={id:string;invoice_id:string;status:string;reason:string;supplier_response:string|null;resolution_note:string|null;created_at:string;responded_at:string|null;resolved_at:string|null};
 const inr=(p:number)=>"₹"+(Number(p||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
 const addDays=(date:string,days:number)=>{const d=new Date(date+"T00:00:00");d.setDate(d.getDate()+days);return d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});};
@@ -19,6 +20,11 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [invoices,setInvoices]=useState<Invoice[]>([]);
   const [payments,setPayments]=useState<Payment[]>([]);
   const [reminders,setReminders]=useState<Reminder[]>([]);
+  const [disputes,setDisputes]=useState<Dispute[]>([]);
+  const [disputeReasons,setDisputeReasons]=useState<Record<string,string>>({});
+  const [disputeResponses,setDisputeResponses]=useState<Record<string,string>>({});
+  const [disputeResolutions,setDisputeResolutions]=useState<Record<string,string>>({});
+  const [disputeOutcomes,setDisputeOutcomes]=useState<Record<string,"payable"|"credit_note_pending">>({});
   const [reminderNotes,setReminderNotes]=useState<Record<string,string>>({});
   const [dueDates,setDueDates]=useState<Record<string,string>>({});
   const [amounts,setAmounts]=useState<Record<string,string>>({});
@@ -31,24 +37,28 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [notice,setNotice]=useState("");
 
   const load=useCallback(async()=>{
-    if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setReminders([]);return;}
+    if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);return;}
     const db=getSupabaseClient();
     const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
     const pr=await db.from("purchase_orders").select("id,po_number,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot,payment_mode_snapshot,credit_days_snapshot,cash_discount_percent_snapshot,cash_discount_within_days_snapshot,trade_discount_percent_snapshot").in(field,orgs.map(x=>x.id));
     if(pr.error){setError(pr.error.message);return;}
     const p=(pr.data??[]) as PO[];setPos(p);
     const ids=p.map(x=>x.id);
-    if(!ids.length){setInvoices([]);setPayments([]);setReminders([]);return;}
+    if(!ids.length){setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);return;}
     const ir=await db.from("purchase_supplier_invoices").select("id,purchase_order_id,invoice_number,invoice_date,invoice_total_paise,paid_amount_paise,payment_status,reconciliation_status,due_date").in("purchase_order_id",ids).order("invoice_date",{ascending:false});
     if(ir.error){setError(ir.error.message);return;}
     const inv=(ir.data??[]) as Invoice[];setInvoices(inv);
     const iids=inv.map(x=>x.id);
-    if(!iids.length){setPayments([]);setReminders([]);return;}
+    if(!iids.length){setPayments([]);setReminders([]);setDisputes([]);return;}
     const pay=await db.from("purchase_supplier_invoice_payments").select("*").in("invoice_id",iids).order("payment_date",{ascending:false}).order("created_at",{ascending:false});
     if(pay.error){setError(pay.error.message);return;}
     setPayments((pay.data??[]) as Payment[]);
-    const rr=await db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false});
+    const [rr,ds]=await Promise.all([
+      db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false}),
+      db.from("supplier_invoice_disputes").select("id,invoice_id,status,reason,supplier_response,resolution_note,created_at,responded_at,resolved_at").in("invoice_id",iids).order("created_at",{ascending:false})
+    ]);
     if(rr.error)setError(rr.error.message);else setReminders((rr.data??[]) as Reminder[]);
+    if(ds.error)setError(ds.error.message);else setDisputes((ds.data??[]) as Dispute[]);
   },[user,mode,orgs]);
   useEffect(()=>{void load();},[load]);
 
@@ -113,6 +123,32 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     if(e)setError(e.message);else{setNotice("Supplier invoice due date saved.");await load();}
     setBusy(null);
   };
+  const openDispute=async(inv:Invoice)=>{
+    const reason=disputeReasons[inv.id]?.trim()||"";
+    if(reason.length<5){setError("Explain the invoice issue in at least 5 characters.");return;}
+    setBusy("dispute:"+inv.id);setError("");setNotice("");
+    const {error:e}=await getSupabaseClient().rpc("open_lokli_supplier_invoice_dispute",{p_invoice_id:inv.id,p_reason:reason});
+    if(e)setError(e.message);else{setNotice("Invoice dispute opened. Supplier can now respond; payment is locked until resolution.");setDisputeReasons(v=>({...v,[inv.id]:""}));await load();}
+    setBusy(null);
+  };
+  const respondDispute=async(d:Dispute)=>{
+    const response=disputeResponses[d.id]?.trim()||"";
+    if(response.length<5){setError("Enter a supplier response of at least 5 characters.");return;}
+    setBusy("respond:"+d.id);setError("");setNotice("");
+    const {error:e}=await getSupabaseClient().rpc("respond_lokli_supplier_invoice_dispute",{p_dispute_id:d.id,p_response:response});
+    if(e)setError(e.message);else{setNotice("Supplier response submitted to the retailer.");setDisputeResponses(v=>({...v,[d.id]:""}));await load();}
+    setBusy(null);
+  };
+  const resolveDispute=async(d:Dispute)=>{
+    const note=disputeResolutions[d.id]?.trim()||"";
+    if(note.length<5){setError("Add a resolution note of at least 5 characters.");return;}
+    const outcome=disputeOutcomes[d.id]||"payable";
+    setBusy("resolve:"+d.id);setError("");setNotice("");
+    const {error:e}=await getSupabaseClient().rpc("resolve_lokli_supplier_invoice_dispute",{p_dispute_id:d.id,p_outcome:outcome,p_note:note});
+    if(e)setError(e.message);else{setNotice(outcome==="payable"?"Dispute resolved. Invoice is now eligible for payment.":"Credit note is pending. Payment remains locked.");setDisputeResolutions(v=>({...v,[d.id]:""}));await load();}
+    setBusy(null);
+  };
+
   const record=async(inv:Invoice)=>{
     const amount=Math.round(Number(amounts[inv.id]||0)*100);
     if(!Number.isFinite(amount)||amount<=0){setError("Enter a payment amount greater than ₹0.");return;}
@@ -142,11 +178,31 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
       const paid=Number(inv.paid_amount_paise||0),total=Number(inv.invoice_total_paise||0),balance=Math.max(0,total-paid);
       const eligible=["matched","accepted_with_variance"].includes(inv.reconciliation_status);
       const history=payments.filter(x=>x.invoice_id===inv.id);
+      const invoiceDisputes=disputes.filter(x=>x.invoice_id===inv.id);
+      const activeDispute=invoiceDisputes.find(x=>["open","supplier_responded","credit_note_pending"].includes(x.status));
       return <article key={inv.id} className="rounded-2xl border border-[#dbe0d7] bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6d836f]">{po?.po_number}</p><h3 className="font-semibold">Invoice {inv.invoice_number}</h3><p className="text-xs text-[#68756b]">{mode==="supplier"?"Buyer: "+(po?.buyer_name_snapshot||"Retailer"):"Supplier: "+(po?.supplier_name_snapshot||"Supplier")} · {new Date(inv.invoice_date).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})}</p></div><span className="rounded-full bg-[#f1f5ed] px-3 py-1.5 text-[10px] font-semibold">{inv.payment_status.replace(/_/g," ")}</span></div>
         <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#f7f8f4] p-3 text-xs"><div>Total<strong className="block">{inr(total)}</strong></div><div>Paid<strong className="block">{inr(paid)}</strong></div><div>Outstanding<strong className="block">{inr(balance)}</strong></div></div>
         <p className="mt-2 flex items-center gap-1 text-[10px] text-[#68756b]"><CalendarClock className="h-3.5 w-3.5"/>Due date: {inv.due_date?new Date(inv.due_date+"T00:00:00").toLocaleDateString("en-IN"):"Not set"}</p>{po?.cash_discount_percent_snapshot&&po.cash_discount_percent_snapshot>0&&po.cash_discount_within_days_snapshot?(()=>{const deadline=new Date(inv.invoice_date+"T00:00:00");deadline.setDate(deadline.getDate()+po.cash_discount_within_days_snapshot!);const eligibleUntil=deadline.toLocaleDateString("en-IN");const amount=Math.round(balance*po.cash_discount_percent_snapshot!/100);return <p className="mt-2 rounded-lg bg-[#f2f8ec] p-2 text-[10px] text-[#315e45]">Early-payment incentive in agreed terms: {po.cash_discount_percent_snapshot}% if paid within {po.cash_discount_within_days_snapshot} days (by {eligibleUntil}). Indicative discount on current outstanding: {inr(amount)}. Confirm against supplier invoice/agreement; not automatically deducted.</p>;})():null}
-        {mode==="retailer"&&eligible&&balance>0?<div className="mt-3 rounded-xl bg-[#f7f8f4] p-3">
+        <div className="mt-3 rounded-xl border border-[#e5e8df] bg-[#fbfcf8] p-3">
+          <p className="text-xs font-semibold">Invoice dispute & resolution</p>
+          {invoiceDisputes.map(d=><div key={d.id} className="mt-2 rounded-lg bg-white p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2"><strong>Dispute · {d.status.replace(/_/g," ")}</strong><span className="text-[10px] text-[#68756b]">{new Date(d.created_at).toLocaleDateString("en-IN")}</span></div>
+            <p className="mt-2"><strong>Retailer issue:</strong> {d.reason}</p>
+            {d.supplier_response?<p className="mt-2"><strong>Supplier response:</strong> {d.supplier_response}</p>:null}
+            {d.resolution_note?<p className="mt-2"><strong>Resolution:</strong> {d.resolution_note}</p>:null}
+            {mode==="supplier"&&d.status==="open"?<div className="mt-2"><textarea value={disputeResponses[d.id]||""} onChange={e=>setDisputeResponses(v=>({...v,[d.id]:e.target.value}))} rows={2} maxLength={2000} placeholder="Explain your response or correction" className="w-full rounded-lg border border-[#d9ddd3] p-2"/><button type="button" disabled={busy==="respond:"+d.id} onClick={()=>void respondDispute(d)} className="mt-2 rounded-full border px-4 py-2 font-semibold disabled:opacity-50">{busy==="respond:"+d.id?"Submitting…":"Submit supplier response"}</button></div>:null}
+            {mode==="retailer"&&["open","supplier_responded"].includes(d.status)?<div className="mt-2 space-y-2">
+              <label className="block text-[10px] font-semibold">Resolution outcome<select value={disputeOutcomes[d.id]||"payable"} onChange={e=>setDisputeOutcomes(v=>({...v,[d.id]:e.target.value as "payable"|"credit_note_pending"}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] bg-white p-2 text-xs"><option value="payable">Agreed amount payable</option><option value="credit_note_pending">Credit note pending — keep payment locked</option></select></label>
+              <textarea value={disputeResolutions[d.id]||""} onChange={e=>setDisputeResolutions(v=>({...v,[d.id]:e.target.value}))} rows={2} maxLength={2000} placeholder="Record agreed resolution and supporting details" className="w-full rounded-lg border border-[#d9ddd3] p-2"/>
+              <button type="button" disabled={busy==="resolve:"+d.id} onClick={()=>void resolveDispute(d)} className="rounded-full px-4 py-2 font-semibold ink-button disabled:opacity-50">{busy==="resolve:"+d.id?"Saving…":"Record resolution"}</button>
+            </div>:null}
+          </div>)}
+          {mode==="retailer"&&!activeDispute&&inv.payment_status!=="paid"?<div className="mt-2"><textarea value={disputeReasons[inv.id]||""} onChange={e=>setDisputeReasons(v=>({...v,[inv.id]:e.target.value}))} rows={2} maxLength={2000} placeholder="Raise a dispute: quantity, rate, GST, damaged goods, short supply…" className="w-full rounded-lg border border-[#d9ddd3] bg-white p-2 text-xs"/><button type="button" disabled={busy==="dispute:"+inv.id} onClick={()=>void openDispute(inv)} className="mt-2 rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold disabled:opacity-50">{busy==="dispute:"+inv.id?"Opening…":"Raise invoice dispute"}</button></div>:null}
+          {activeDispute?<p className="mt-2 text-[10px] font-semibold text-[#9a6a25]">Payment locked: this invoice has an open dispute or pending credit note.</p>:null}
+          {invoiceDisputes.length===0?<p className="mt-1 text-[10px] text-[#68756b]">No dispute history recorded.</p>:null}
+        </div>
+        {mode==="retailer"&&eligible&&balance>0&&!activeDispute?<div className="mt-3 rounded-xl bg-[#f7f8f4] p-3">
           <label className="block text-[10px] font-semibold">Payment due date<input type="date" value={dueDates[inv.id]??inv.due_date??""} onChange={e=>setDueDates(v=>({...v,[inv.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] bg-white px-3 py-2 text-sm font-normal"/></label>
           <button disabled={busy==="due:"+inv.id} onClick={()=>void saveDue(inv)} className="mt-2 rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold disabled:opacity-50">{busy==="due:"+inv.id?"Saving…":"Save due date"}</button>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -163,7 +219,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
         {mode==="supplier"&&eligible&&balance>0&&inv.due_date&&inv.due_date<=addDays(today(),7)?<div className="mt-3 rounded-xl border border-[#e5e8df] bg-[#fbfcf8] p-3"><p className="flex items-center gap-1 text-xs font-semibold"><Bell className="h-4 w-4"/>Send in-app payment reminder</p><input value={reminderNotes[inv.id]??""} onChange={e=>setReminderNotes(v=>({...v,[inv.id]:e.target.value}))} maxLength={250} placeholder="Optional note for retailer" className="mt-2 w-full rounded-lg border border-[#d9ddd3] bg-white px-3 py-2 text-xs"/><button disabled={busy==="reminder:"+inv.id} onClick={()=>void sendReminder(inv)} className="mt-2 rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold disabled:opacity-50">{busy==="reminder:"+inv.id?"Sending…":"Send payment reminder"}</button><p className="mt-1 text-[10px] text-[#68756b]">Only active retailer owners, admins and managers receive this reminder. One reminder per invoice per 24 hours.</p></div>:null}
         {reminders.filter(r=>r.invoice_id===inv.id).length>0?<div className="mt-3 border-t border-[#edf0e9] pt-3"><p className="mb-2 flex items-center gap-1 text-xs font-semibold"><Bell className="h-4 w-4"/>In-app reminder history</p><div className="space-y-2">{reminders.filter(r=>r.invoice_id===inv.id).map(r=><button type="button" key={r.id} onClick={()=>void markReminderRead(r)} className="block w-full rounded-lg bg-[#f7f8f4] p-2 text-left"><div className="flex justify-between gap-2"><strong className="text-[10px]">{r.title}</strong><span className="text-[10px] text-[#68756b]">{new Date(r.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}</span></div><p className="mt-1 text-xs">{r.body}</p>{mode==="retailer"&&!r.read_at?<span className="mt-1 inline-block text-[10px] font-semibold text-[#315e45]">Tap to mark as read</span>:null}</button>)}</div></div>:null}
         {inv.payment_status==="paid"?<p className="mt-3 flex items-center gap-1 text-xs text-[#315e45]"><CheckCircle2 className="h-4 w-4"/>Invoice fully settled</p>:null}
-        {mode==="retailer"&&!eligible?<p className="mt-3 text-[10px] text-[#9a6a25]">Invoice payment is locked until the retailer completes invoice review.</p>:null}
+        {mode==="retailer"&&!eligible&&!activeDispute?<p className="mt-3 text-[10px] text-[#9a6a25]">Invoice payment is locked until the retailer completes invoice review or dispute resolution.</p>:null}
       </article>;
     })}</div>}
   </section>;
