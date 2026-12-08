@@ -72,8 +72,9 @@ export function SupabaseRetailerDelivery({storeId,storeName,canManage}:{storeId:
         const {error:uploadError}=await supabase.storage.from("delivery-proofs").upload(proofPath,proofFile,{contentType:proofFile.type,upsert:false});
         if(uploadError)throw uploadError;
       }
-      const {error}=await supabase.rpc("complete_lokli_delivery_verified",{p_store_order_id:selected.store_order_id,p_otp:deliveryOtp,p_proof_storage_path:proofPath,p_recipient_name:recipientName.trim()||null,p_note:confirmation.trim()||null});
+      const {data,error}=await supabase.rpc("complete_lokli_delivery_verified",{p_store_order_id:selected.store_order_id,p_otp:deliveryOtp,p_proof_storage_path:proofPath,p_recipient_name:recipientName.trim()||null,p_note:confirmation.trim()||null});
       if(error)throw error;
+      if((data as {error?:string}|null)?.error)throw new Error((data as {error:string}).error);
       toast.success("OTP verified. Delivery completed.");setDeliveryOtp("");setRecipientName("");setProofFile(null);await load();
     }
     catch(e){toast.error(e instanceof Error?e.message:"Could not verify and complete delivery.");}finally{setBusy(false);}
