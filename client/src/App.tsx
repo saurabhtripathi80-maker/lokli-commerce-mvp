@@ -47,7 +47,9 @@ function Router() {
     <Route path="/retailer/purchasing" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
     <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Group Buying" />} />
     <Route path="/retailer/supplier-group-buying" component={() => <SupplierGroupBuying mode="retailer" />} />
-    <Route path="/supplier" component={() => <SupplierGroupBuying mode="supplier" />} />\n    <Route path="/supplier/group-buying" component={() => <SupplierGroupBuying mode="supplier" />} />\n    <Route path="/supplier/purchase-orders" component={() => <SupplierGroupBuying mode="supplier" />} />
+    <Route path="/supplier" component={() => <SupplierGroupBuying mode="supplier" />} />
+    <Route path="/supplier/group-buying" component={() => <SupplierGroupBuying mode="supplier" />} />
+    <Route path="/supplier/purchase-orders" component={() => <SupplierGroupBuying mode="supplier" />} />
     <Route path="/retailer/suppliers" component={() => <RetailerHub params={{}} initialView="Suppliers" />} />
     <Route path="/retailer/ledger" component={() => <RetailerHub params={{}} initialView="Khata / Credit" />} />
     <Route path="/retailer/customers" component={() => <RetailerHub params={{}} initialView="Customers" />} />
