@@ -21,11 +21,11 @@ const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "m
 const statusLabel = (status: string) => status.replaceAll("_", " ");
 
 export function buildUnavailableItemsWhatsAppUrl(phone: string | null | undefined, orderNumber: string, items: { product_title_snapshot: string; unavailable_quantity: number; quantity_unit_snapshot: string }[]) {
-  const digits = (phone ?? "").replace(/\\D/g, "");
+  const digits = (phone ?? "").replace(/\D/g, "");
   const internationalNumber = digits.length === 10 ? `91${digits}` : digits.length === 11 && digits.startsWith("0") ? `91${digits.slice(1)}` : digits.length === 12 && digits.startsWith("91") ? digits : digits.length === 14 && digits.startsWith("0091") ? digits.slice(2) : "";
   const unavailable = items.filter(item => Number(item.unavailable_quantity) > 0);
   if (!internationalNumber || unavailable.length === 0) return null;
-  const itemLines = unavailable.map(item => `• ${item.product_title_snapshot}: ${Number(item.unavailable_quantity)} ${item.quantity_unit_snapshot} unavailable`).join("\\n");
+  const itemLines = unavailable.map(item => `• ${item.product_title_snapshot}: ${Number(item.unavailable_quantity)} ${item.quantity_unit_snapshot} unavailable`).join("\n");
   const message = `Namaste! Lokli order ${orderNumber} ke stock check mein kuch items available nahi mile:\\n${itemLines}\\n\\nKya hum available items deliver kar dein, ya aap substitute suggest karna chahenge? Kripya reply karke confirm karein. Dhanyavaad!`;
   return `https://wa.me/${internationalNumber}?text=${encodeURIComponent(message)}`;
 }
