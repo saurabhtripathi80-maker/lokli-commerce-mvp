@@ -48,15 +48,16 @@ export function extractProductVariantTokens(value: string): string[] {
   ]);
   const found = [...variantWords].filter((word) => text.includes(word.trim()));
   const numeric = text.match(/\b\d+(?:\.\d+)?\b/g) ?? [];
-  return [...new Set([...found, ...numeric])].sort();
+  const foundNumeric = Array.from(new Set([...found, ...numeric]));
+  return foundNumeric.sort();
 }
 
 function tokenSimilarity(a: string, b: string): number {
   const left = new Set(catalogueTokens(a));
   const right = new Set(catalogueTokens(b));
   if (!left.size || !right.size) return 0;
-  const intersection = [...left].filter((token) => right.has(token)).length;
-  return intersection / new Set([...left, ...right]).size;
+  const intersection = Array.from(left).filter((token) => right.has(token)).length;
+  return intersection / new Set([...Array.from(left), ...Array.from(right)]).size;
 }
 
 export function scoreCatalogueCandidate(input: CatalogueIdentity, candidate: CatalogueIdentity): { score: number; reasons: string[] } {
