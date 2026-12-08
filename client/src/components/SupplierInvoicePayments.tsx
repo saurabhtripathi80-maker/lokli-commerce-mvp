@@ -1,21 +1,21 @@
 import React,{useCallback,useEffect,useState} from "react";
 import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
-import {Banknote,CalendarClock,CheckCircle2,History} from "lucide-react";
+import {Banknote,CalendarClock,CheckCircle2,History,Bell} from "lucide-react";
 
 type Org={id:string;name:string};
 type PO={id:string;po_number:string;supplier_organization_id:string;buyer_organization_id:string;supplier_name_snapshot:string;buyer_name_snapshot:string;payment_mode_snapshot?:string|null;credit_days_snapshot?:number|null;cash_discount_percent_snapshot?:number|null;cash_discount_within_days_snapshot?:number|null;trade_discount_percent_snapshot?:number|null};
 type Invoice={id:string;purchase_order_id:string;invoice_number:string;invoice_date:string;invoice_total_paise:number;paid_amount_paise:number;payment_status:string;reconciliation_status:string;due_date:string|null};
-type Payment={id:string;invoice_id:string;amount_paise:number;payment_method:string;payment_date:string;reference_number:string|null;note:string|null;created_at:string};
+type Payment={id:string;invoice_id:string;amount_paise:number;payment_method:string;payment_date:string;reference_number:string|null;note:string|null;created_at:string};\ntype Reminder={id:string;invoice_id:string;sender_user_id:string;recipient_user_id:string;title:string;body:string;created_at:string;read_at:string|null};
 const inr=(p:number)=>"₹"+(Number(p||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
-const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});\nconst addDays=(date:string,days:number)=>{const d=new Date(date+"T00:00:00");d.setDate(d.getDate()+days);return d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});};
 const methods=[["upi","UPI"],["neft","NEFT"],["rtgs","RTGS"],["imps","IMPS"],["cheque","Cheque"],["cash","Cash"],["other","Other"]];
 
 export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";orgs:Org[]}) {
   const {user}=useOptionalSupabaseAuth();
   const [pos,setPos]=useState<PO[]>([]);
   const [invoices,setInvoices]=useState<Invoice[]>([]);
-  const [payments,setPayments]=useState<Payment[]>([]);
+  const [payments,setPayments]=useState<Payment[]>([]);\n  const [reminders,setReminders]=useState<Reminder[]>([]);\n  const [reminderNotes,setReminderNotes]=useState<Record<string,string>>({});
   const [dueDates,setDueDates]=useState<Record<string,string>>({});
   const [amounts,setAmounts]=useState<Record<string,string>>({});
   const [paymentMethods,setPaymentMethods]=useState<Record<string,string>>({});
@@ -27,22 +27,22 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [notice,setNotice]=useState("");
 
   const load=useCallback(async()=>{
-    if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);return;}
+    if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setReminders([]);return;}
     const db=getSupabaseClient();
     const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
     const pr=await db.from("purchase_orders").select("id,po_number,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot,payment_mode_snapshot,credit_days_snapshot,cash_discount_percent_snapshot,cash_discount_within_days_snapshot,trade_discount_percent_snapshot").in(field,orgs.map(x=>x.id));
     if(pr.error){setError(pr.error.message);return;}
     const p=(pr.data??[]) as PO[];setPos(p);
     const ids=p.map(x=>x.id);
-    if(!ids.length){setInvoices([]);setPayments([]);return;}
+    if(!ids.length){setInvoices([]);setPayments([]);setReminders([]);return;}
     const ir=await db.from("purchase_supplier_invoices").select("id,purchase_order_id,invoice_number,invoice_date,invoice_total_paise,paid_amount_paise,payment_status,reconciliation_status,due_date").in("purchase_order_id",ids).order("invoice_date",{ascending:false});
     if(ir.error){setError(ir.error.message);return;}
     const inv=(ir.data??[]) as Invoice[];setInvoices(inv);
     const iids=inv.map(x=>x.id);
-    if(!iids.length){setPayments([]);return;}
+    if(!iids.length){setPayments([]);setReminders([]);return;}
     const pay=await db.from("purchase_supplier_invoice_payments").select("*").in("invoice_id",iids).order("payment_date",{ascending:false}).order("created_at",{ascending:false});
     if(pay.error){setError(pay.error.message);return;}
-    setPayments((pay.data??[]) as Payment[]);
+    setPayments((pay.data??[]) as Payment[]);\n    const rr=await db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false});\n    if(rr.error)setError(rr.error.message);else setReminders((rr.data??[]) as Reminder[]);
   },[user,mode,orgs]);
   useEffect(()=>{void load();},[load]);
 
@@ -69,6 +69,18 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const totalOutstanding=ageBuckets.reduce((sum,b)=>sum+b.amount,0);
   const totalOverdue=ageBuckets.slice(1,6).reduce((sum,b)=>sum+b.amount,0);
   const partnerRows=[...partnerBalances.values()].sort((a,b)=>b.amount-a.amount);
+
+  const sendReminder=async(inv:Invoice)=>{
+    setBusy("reminder:"+inv.id);setError("");setNotice("");
+    const {error:e}=await getSupabaseClient().rpc("send_lokli_supplier_invoice_reminder",{p_invoice_id:inv.id,p_note:reminderNotes[inv.id]?.trim()||null});
+    if(e)setError(e.message);else{setNotice("In-app payment reminder sent to active retailer owners/managers. No WhatsApp or SMS was sent.");setReminderNotes(v=>({...v,[inv.id]:""}));await load();}
+    setBusy(null);
+  };
+  const markReminderRead=async(reminder:Reminder)=>{
+    if(reminder.read_at)return;
+    const {error:e}=await getSupabaseClient().from("supplier_invoice_reminders").update({read_at:new Date().toISOString()}).eq("id",reminder.id);
+    if(e)setError(e.message);else setReminders(v=>v.map(x=>x.id===reminder.id?{...x,read_at:new Date().toISOString()}:x));
+  };
 
   const saveDue=async(inv:Invoice)=>{
     const due=dueDates[inv.id]||inv.due_date||"";
@@ -124,6 +136,8 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
           <p className="mt-2 text-[10px] text-[#68756b]">This records a payment already made. Lokli does not initiate UPI or bank transfers.</p>
         </div>:null}
         {history.length>0?<div className="mt-3 border-t border-[#edf0e9] pt-3"><p className="mb-2 flex items-center gap-1 text-xs font-semibold"><History className="h-4 w-4"/>Payment history</p><div className="space-y-2">{history.map(p=><div key={p.id} className="flex flex-wrap justify-between gap-2 text-xs"><span>{new Date(p.payment_date+"T00:00:00").toLocaleDateString("en-IN")} · {p.payment_method.toUpperCase()}{p.reference_number?" · "+p.reference_number:""}{p.note?" · "+p.note:""}</span><strong>{inr(Number(p.amount_paise))}</strong></div>)}</div></div>:null}
+        {mode==="supplier"&&eligible&&balance>0&&inv.due_date&&inv.due_date<=addDays(today(),7)?<div className="mt-3 rounded-xl border border-[#e5e8df] bg-[#fbfcf8] p-3"><p className="flex items-center gap-1 text-xs font-semibold"><Bell className="h-4 w-4"/>Send in-app payment reminder</p><input value={reminderNotes[inv.id]??""} onChange={e=>setReminderNotes(v=>({...v,[inv.id]:e.target.value}))} maxLength={250} placeholder="Optional note for retailer" className="mt-2 w-full rounded-lg border border-[#d9ddd3] bg-white px-3 py-2 text-xs"/><button disabled={busy==="reminder:"+inv.id} onClick={()=>void sendReminder(inv)} className="mt-2 rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold disabled:opacity-50">{busy==="reminder:"+inv.id?"Sending…":"Send payment reminder"}</button><p className="mt-1 text-[10px] text-[#68756b]">Only active retailer owners, admins and managers receive this reminder. One reminder per invoice per 24 hours.</p></div>:null}
+        {reminders.filter(r=>r.invoice_id===inv.id).length>0?<div className="mt-3 border-t border-[#edf0e9] pt-3"><p className="mb-2 flex items-center gap-1 text-xs font-semibold"><Bell className="h-4 w-4"/>In-app reminder history</p><div className="space-y-2">{reminders.filter(r=>r.invoice_id===inv.id).map(r=><button type="button" key={r.id} onClick={()=>void markReminderRead(r)} className="block w-full rounded-lg bg-[#f7f8f4] p-2 text-left"><div className="flex justify-between gap-2"><strong className="text-[10px]">{r.title}</strong><span className="text-[10px] text-[#68756b]">{new Date(r.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}</span></div><p className="mt-1 text-xs">{r.body}</p>{mode==="retailer"&&!r.read_at?<span className="mt-1 inline-block text-[10px] font-semibold text-[#315e45]">Tap to mark as read</span>:null}</button>)}</div></div>:null}
         {inv.payment_status==="paid"?<p className="mt-3 flex items-center gap-1 text-xs text-[#315e45]"><CheckCircle2 className="h-4 w-4"/>Invoice fully settled</p>:null}
         {mode==="retailer"&&!eligible?<p className="mt-3 text-[10px] text-[#9a6a25]">Invoice payment is locked until the retailer completes invoice review.</p>:null}
       </article>;
