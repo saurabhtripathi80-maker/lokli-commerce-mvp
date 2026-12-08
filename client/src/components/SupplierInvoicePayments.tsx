@@ -6,16 +6,20 @@ import {Banknote,CalendarClock,CheckCircle2,History,Bell} from "lucide-react";
 type Org={id:string;name:string};
 type PO={id:string;po_number:string;supplier_organization_id:string;buyer_organization_id:string;supplier_name_snapshot:string;buyer_name_snapshot:string;payment_mode_snapshot?:string|null;credit_days_snapshot?:number|null;cash_discount_percent_snapshot?:number|null;cash_discount_within_days_snapshot?:number|null;trade_discount_percent_snapshot?:number|null};
 type Invoice={id:string;purchase_order_id:string;invoice_number:string;invoice_date:string;invoice_total_paise:number;paid_amount_paise:number;payment_status:string;reconciliation_status:string;due_date:string|null};
-type Payment={id:string;invoice_id:string;amount_paise:number;payment_method:string;payment_date:string;reference_number:string|null;note:string|null;created_at:string};\ntype Reminder={id:string;invoice_id:string;sender_user_id:string;recipient_user_id:string;title:string;body:string;created_at:string;read_at:string|null};
+type Payment={id:string;invoice_id:string;amount_paise:number;payment_method:string;payment_date:string;reference_number:string|null;note:string|null;created_at:string};
+type Reminder={id:string;invoice_id:string;sender_user_id:string;recipient_user_id:string;title:string;body:string;created_at:string;read_at:string|null};
 const inr=(p:number)=>"₹"+(Number(p||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
-const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});\nconst addDays=(date:string,days:number)=>{const d=new Date(date+"T00:00:00");d.setDate(d.getDate()+days);return d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});};
+const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+const addDays=(date:string,days:number)=>{const d=new Date(date+"T00:00:00");d.setDate(d.getDate()+days);return d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});};
 const methods=[["upi","UPI"],["neft","NEFT"],["rtgs","RTGS"],["imps","IMPS"],["cheque","Cheque"],["cash","Cash"],["other","Other"]];
 
 export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";orgs:Org[]}) {
   const {user}=useOptionalSupabaseAuth();
   const [pos,setPos]=useState<PO[]>([]);
   const [invoices,setInvoices]=useState<Invoice[]>([]);
-  const [payments,setPayments]=useState<Payment[]>([]);\n  const [reminders,setReminders]=useState<Reminder[]>([]);\n  const [reminderNotes,setReminderNotes]=useState<Record<string,string>>({});
+  const [payments,setPayments]=useState<Payment[]>([]);
+  const [reminders,setReminders]=useState<Reminder[]>([]);
+  const [reminderNotes,setReminderNotes]=useState<Record<string,string>>({});
   const [dueDates,setDueDates]=useState<Record<string,string>>({});
   const [amounts,setAmounts]=useState<Record<string,string>>({});
   const [paymentMethods,setPaymentMethods]=useState<Record<string,string>>({});
@@ -42,7 +46,9 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     if(!iids.length){setPayments([]);setReminders([]);return;}
     const pay=await db.from("purchase_supplier_invoice_payments").select("*").in("invoice_id",iids).order("payment_date",{ascending:false}).order("created_at",{ascending:false});
     if(pay.error){setError(pay.error.message);return;}
-    setPayments((pay.data??[]) as Payment[]);\n    const rr=await db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false});\n    if(rr.error)setError(rr.error.message);else setReminders((rr.data??[]) as Reminder[]);
+    setPayments((pay.data??[]) as Payment[]);
+    const rr=await db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false});
+    if(rr.error)setError(rr.error.message);else setReminders((rr.data??[]) as Reminder[]);
   },[user,mode,orgs]);
   useEffect(()=>{void load();},[load]);
 
