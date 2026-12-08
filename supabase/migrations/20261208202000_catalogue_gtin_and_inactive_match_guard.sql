@@ -4,7 +4,8 @@ returns boolean language plpgsql immutable strict set search_path=''
 as $$
 declare v_digits text:=regexp_replace(btrim(p_value),'[ -]','','g'); v_sum integer:=0; v_weight integer:=3; v_index integer;
 begin
- if btrim(p_value) !~ '^[0-9 -]+
+ if translate(btrim(p_value),'0123456789 -','') <> '' then return false; end if;
+ if length(v_digits) not in (8,12,13,14) then return false; end if;
  for v_index in reverse length(v_digits)-1..1 loop
   v_sum:=v_sum+substring(v_digits from v_index for 1)::integer*v_weight;
   v_weight:=case when v_weight=3 then 1 else 3 end;
