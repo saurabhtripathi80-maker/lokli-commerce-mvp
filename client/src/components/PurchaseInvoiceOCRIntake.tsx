@@ -40,17 +40,17 @@ function parseHeader(text:string):Header{
  const supplier=lines.find(x=>x.length>2&&!/(tax invoice|invoice|gstin|original|duplicate|date|phone|email)/i.test(x))??"";
  return {supplier_name:supplier.slice(0,160),supplier_gstin:gstin,invoice_number:invoiceNo,invoice_date:parseDate(rawDate),invoice_total_rupees:amount,other_charges_rupees:"0",discount_rupees:"0",round_off_rupees:"0"};
 }
-function suggestLines(text:string,catalogue:SKU[]):Line[]{
- const ignored=/(page\\s+\\d|subtotal|grand total|invoice total|net payable|cgst|sgst|igst|taxable value|hsn code|description|quantity|qty\\s+rate|terms and conditions|bank details)/i;
- const rows=text.split(/\\r?\\n/).map(x=>x.trim()).filter(x=>x.length>5&&!ignored.test(x)).slice(0,60);
+export function suggestLines(text:string,catalogue:SKU[]):Line[]{
+ const ignored=/(page\s+\d|subtotal|grand total|invoice total|net payable|cgst|sgst|igst|taxable value|hsn code|description|quantity|qty\s+rate|terms and conditions|bank details)/i;
+ const rows=text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x.length>5&&!ignored.test(x)).slice(0,60);
  return rows.map(raw=>{
-  const clean=raw.replace(/[₹,]/g,"").replace(/\\s+/g," ").trim();
-  let m=clean.match(/^(.+?)\\s+(\\d+(?:\\.\\d{1,3})?)\\s+(\\d+(?:\\.\\d{1,2})?)\\s+(\\d+(?:\\.\\d{1,2})?)%\\s+(\\d+(?:\\.\\d{1,2})?)$/);
-  if(!m)m=clean.match(/^(.+?)\\s+(\\d+(?:\\.\\d{1,3})?)\\s+(\\d+(?:\\.\\d{1,2})?)\\s+(\\d+(?:\\.\\d{1,2})?)$/);
+  const clean=raw.replace(/[₹,]/g,"").replace(/\s+/g," ").trim();
+  let m=clean.match(/^(.+?)\s+(\d+(?:\.\d{1,3})?)\s+(\d+(?:\.\d{1,2})?)\s+(\d+(?:\.\d{1,2})?)%\s+(\d+(?:\.\d{1,2})?)$/);
+  if(!m)m=clean.match(/^(.+?)\s+(\d+(?:\.\d{1,3})?)\s+(\d+(?:\.\d{1,2})?)\s+(\d+(?:\.\d{1,2})?)$/);
   const desc=m?.[1]?.trim()||raw;const normalized=desc.toLowerCase().replace(/[^a-z0-9]/g,"");
   const sku=catalogue.find(s=>[s.title,s.brand_name||"",s.sku_code,s.barcode||""].some(v=>v&&normalized.includes(v.toLowerCase().replace(/[^a-z0-9]/g,""))));
   return {...emptyLine(),raw_description:raw,sku_id:sku?.id||"",quantity:m?.[2]||"",unit_rate_rupees:m?.[3]||"",gst_rate:m?.[5]?m[4]:""};
- });
+ }); 
 }
 export function PurchaseInvoiceOCRIntake({storeId}:{storeId:string}){
  const {user}=useOptionalSupabaseAuth();
