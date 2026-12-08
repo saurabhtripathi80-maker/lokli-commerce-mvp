@@ -25,11 +25,6 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
  const [date,setDate]=useState(today());
  const [reason,setReason]=useState("");
  const [reference,setReference]=useState("");
- const [taxable,setTaxable]=useState("");
- const [cgst,setCgst]=useState("");
- const [sgst,setSgst]=useState("");
- const [igst,setIgst]=useState("");
- const [cess,setCess]=useState("");
  const [roundOff,setRoundOff]=useState("0");
  const [response,setResponse]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState<string|null>(null);
@@ -71,9 +66,9 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
   if(!number.trim()||reason.trim().length<5||total<=0||linePayload.length===0){setError("Note number, note reason and at least one SKU adjustment line with a positive total are required.");return;}
   if(linePayload.some(x=>!Number.isFinite(x.adjustment_quantity)||x.adjustment_quantity<=0||x.adjustment_quantity>Number(invoiceLines.find(l=>l.id===x.invoice_item_id)?.invoiced_quantity||0)||!x.reason||x.reason.length<3)){setError("Check each selected SKU line: quantity must be positive and within invoiced quantity, and line reason needs at least 3 characters.");return;}
   setBusy("create");setError("");setNotice("");
-  const {data:created,error:e}=await getSupabaseClient().rpc("create_lokli_supplier_adjustment_note",{
+  const {data:created,error:e}=await getSupabaseClient().rpc("create_lokli_supplier_adjustment_note_v2",{
    p_invoice_id:invoice.id,p_note_type:noteType,p_note_number:number.trim(),p_note_date:date,p_reason:reason.trim(),p_document_reference:reference.trim()||null,
-   p_taxable_amount_paise:paise(taxable),p_cgst_paise:paise(cgst),p_sgst_paise:paise(sgst),p_igst_paise:paise(igst),p_cess_paise:paise(cess),p_round_off_paise:paise(roundOff)
+   p_round_off_paise:paise(roundOff),p_items:linePayload
   });
   if(e)setError(e.message);else{
    const noteId=typeof created==="string"?created:(created as {id?:string;note_id?:string}|null)?.id||(created as {note_id?:string}|null)?.note_id;
