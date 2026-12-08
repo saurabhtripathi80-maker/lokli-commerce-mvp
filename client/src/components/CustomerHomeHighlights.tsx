@@ -3,16 +3,16 @@ import { Link } from "wouter";
 import { ArrowRight, Clock3, Flame, Gift, Sparkles, Users } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 
-type StoreRow = { store_id:string; store_name:string };
+type StoreRow = { store_id:string; store_name:string; area?:string|null; city?:string|null; postal_code?:string|null };
 type ProductRow = { sku_id:string; title:string; brand:string|null; pack_size:string|null; selling_price_paise:number; mrp_paise:number; available_quantity:number; image_path:string|null; offer_created_at:string };
-type Campaign = { id:string; store_id:string; title:string; description:string|null; starts_at:string; ends_at:string; created_at:string; stores?:{name?:string}|{name?:string}[] };
+type Campaign = { id:string; store_id:string; title:string; description:string|null; starts_at:string; ends_at:string; created_at:string; stores?:{name?:string;locality?:string|null;city?:string|null;postal_code?:string|null}|{name?:string;locality?:string|null;city?:string|null;postal_code?:string|null}[] };
 type CampaignItem = { campaign_id:string; discount_percent:number };
 type DealCard = Campaign & { storeName:string; maxDiscount:number; itemCount:number };
 
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(paise)/100);
 const imageUrl=(path:string|null)=>path?getSupabaseClient().storage.from("product-media").getPublicUrl(path).data.publicUrl:null;
 
-export function CustomerHomeHighlights(){
+export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocation?:{locality:string;city:string;postalCode:string}|null}){
  const [deals,setDeals]=useState<DealCard[]>([]);
  const [offers,setOffers]=useState<Array<ProductRow&{storeName:string;storeId:string}>>([]);
  const [loading,setLoading]=useState(true);
@@ -26,7 +26,7 @@ export function CustomerHomeHighlights(){
    const now=new Date().toISOString();
    const [storeResult,campaignResult]=await Promise.all([
     db.rpc("get_lokli_marketplace_stores_v2"),
-    db.from("market_group_buy_campaigns").select("id,store_id,title,description,starts_at,ends_at,created_at,stores(name)").eq("status","active").lte("starts_at",now).gt("ends_at",now).order("created_at",{ascending:false}).limit(6)
+    db.from("market_group_buy_campaigns").select("id,store_id,title,description,starts_at,ends_at,created_at,stores(name,locality,city,postal_code)").eq("status","active").lte("starts_at",now).gt("ends_at",now).order("created_at",{ascending:false}).limit(6)
    ]);
    if(!active)return;
    if(campaignResult.error||storeResult.error){setFailed(true);}
@@ -37,7 +37,7 @@ export function CustomerHomeHighlights(){
     if(!active)return;
     const itemMap=new Map<string,{max:number;count:number}>();
     for(const item of (itemResult.data??[]) as CampaignItem[]){const value=itemMap.get(item.campaign_id)??{max:0,count:0};value.max=Math.max(value.max,Number(item.discount_percent));value.count+=1;itemMap.set(item.campaign_id,value);}
-    setDeals(campaigns.filter(c=>itemMap.has(c.id)).map(c=>{const summary=itemMap.get(c.id)!;const name=Array.isArray(c.stores)?c.stores[0]?.name??"Local mart":c.stores?.name??"Local mart";return {...c,storeName:name,maxDiscount:summary.max,itemCount:summary.count};}));
+    setDeals(rankedCampaigns.filter(c=>itemMap.has(c.id)).map(c=>{const summary=itemMap.get(c.id)!;const name=Array.isArray(c.stores)?c.stores[0]?.name??"Local mart":c.stores?.name??"Local mart";return {...c,storeName:name,maxDiscount:summary.max,itemCount:summary.count};}));
    }else setDeals([]);
    const storeSlice=storeRows.slice(0,12);
    const catalogResults=await Promise.all(storeSlice.map(async store=>{
@@ -52,7 +52,7 @@ export function CustomerHomeHighlights(){
   };
   void load().catch(()=>{if(active){setFailed(true);setLoading(false);}});
   return()=>{active=false;};
- },[]);
+ },[preferredLocation?.locality,preferredLocation?.city,preferredLocation?.postalCode]);
 
  const featuredDeal=deals[0];
  const extraDeals=useMemo(()=>deals.slice(1,4),[deals]);
