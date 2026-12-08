@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type StoreOrder = {
-  id: string; order_number: string; status: string; payment_status: string;
+  id: string; order_number: string; status: string; payment_status: string; billing_status: string;
   item_subtotal_paise: number; grand_total_paise: number; tax_total_paise: number;
   delivery_address_snapshot: Record<string, string> | null; customer_note: string | null;
   created_at: string; accepted_at: string | null; delivered_at: string | null;
@@ -53,7 +53,7 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
     try {
       const supabase = getSupabaseClient();
       const { data, error } = await supabase.from("store_orders")
-        .select("id,order_number,status,payment_status,item_subtotal_paise,grand_total_paise,tax_total_paise,delivery_address_snapshot,customer_note,created_at,accepted_at,delivered_at")
+        .select("id,order_number,status,payment_status,billing_status,item_subtotal_paise,grand_total_paise,tax_total_paise,delivery_address_snapshot,customer_note,created_at,accepted_at,delivered_at")
         .eq("store_id", storeId).order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
       const rows = (data ?? []) as StoreOrder[];
