@@ -12,7 +12,9 @@ const paise=(v:string)=>Math.round(Number(v||0)*100);
 
 export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"supplier"|"retailer";invoice:Invoice;orgs:Org[];onUpdated:()=>void}) {
  const {user}=useOptionalSupabaseAuth();
- const [notes,setNotes]=useState<Note[]>([]);\n const [documentUrls,setDocumentUrls]=useState<Record<string,string>>({});\n const [documentFile,setDocumentFile]=useState<File|null>(null);
+ const [notes,setNotes]=useState<Note[]>([]);
+ const [documentUrls,setDocumentUrls]=useState<Record<string,string>>({});
+ const [documentFile,setDocumentFile]=useState<File|null>(null);
  const [number,setNumber]=useState("");
  const [date,setDate]=useState(today());
  const [reason,setReason]=useState("");
@@ -90,7 +92,8 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
    return <div key={n.id} className="rounded-lg border border-[#e5e8df] bg-white p-3 text-xs">
     <div className="flex flex-wrap items-center justify-between gap-2"><strong>{n.note_type==="credit_note"?"Credit note":"Debit note"} · {n.note_number}</strong><span className="rounded-full bg-[#f1f5ed] px-2 py-1 text-[10px] font-semibold">{n.status}</span></div>
     <p className="mt-1 text-[10px] text-[#68756b]">Dated {new Date(n.note_date+"T00:00:00").toLocaleDateString("en-IN")} · {n.reason}</p>
-    {n.document_reference?<p className="mt-1 text-[10px] text-[#68756b]">Document reference: {n.document_reference}</p>:null}\n    {documentUrls[n.id]?<a href={documentUrls[n.id]} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[10px] font-semibold text-[#315e45] underline">View attached document (5-minute secure link)</a>:null}
+    {n.document_reference?<p className="mt-1 text-[10px] text-[#68756b]">Document reference: {n.document_reference}</p>:null}
+    {documentUrls[n.id]?<a href={documentUrls[n.id]} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[10px] font-semibold text-[#315e45] underline">View attached document (5-minute secure link)</a>:null}
     <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4"><span>Taxable: {money(n.taxable_amount_paise)}</span><span>CGST + SGST: {money(Number(n.cgst_paise)+Number(n.sgst_paise))}</span><span>IGST: {money(n.igst_paise)}</span><span>Cess / round-off: {money(Number(n.cess_paise)+Number(n.round_off_paise))}</span></div>
     <p className="mt-2 font-bold">Adjustment: {money(n.total_amount_paise)}</p>
     {n.response_note?<p className="mt-1 text-[10px] text-[#68756b]">Response: {n.response_note}</p>:null}
@@ -105,7 +108,8 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
     <label className="text-[10px] font-semibold">Note number<input value={number} onChange={e=>setNumber(e.target.value)} maxLength={80} className="mt-1 w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>
     <label className="text-[10px] font-semibold">Note date<input type="date" max={today()} value={date} onChange={e=>setDate(e.target.value)} className="mt-1 w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>
     <label className="col-span-2 text-[10px] font-semibold">Reason<input value={reason} onChange={e=>setReason(e.target.value)} maxLength={2000} placeholder="Short supply, damage, expiry, rate / GST correction…" className="mt-1 w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>
-    <label className="col-span-2 text-[10px] font-semibold">Original document / supplier reference (optional)<input value={reference} onChange={e=>setReference(e.target.value)} maxLength={120} className="mt-1 w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>\n    <label className="col-span-2 text-[10px] font-semibold">Attach supporting PDF / image (max 10 MB)<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files?.[0]||null;if(f&&(f.size>10*1024*1024||!["application/pdf","image/jpeg","image/png","image/webp"].includes(f.type))){setError("Choose a PDF, JPG, PNG or WebP file up to 10 MB.");setDocumentFile(null);e.target.value="";return;}setError("");setDocumentFile(f);}} className="mt-1 block w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>
+    <label className="col-span-2 text-[10px] font-semibold">Original document / supplier reference (optional)<input value={reference} onChange={e=>setReference(e.target.value)} maxLength={120} className="mt-1 w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>
+    <label className="col-span-2 text-[10px] font-semibold">Attach supporting PDF / image (max 10 MB)<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files?.[0]||null;if(f&&(f.size>10*1024*1024||!["application/pdf","image/jpeg","image/png","image/webp"].includes(f.type))){setError("Choose a PDF, JPG, PNG or WebP file up to 10 MB.");setDocumentFile(null);e.target.value="";return;}setError("");setDocumentFile(f);}} className="mt-1 block w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>
     {([[taxable,setTaxable,"Taxable ₹"],[cgst,setCgst,"CGST ₹"],[sgst,setSgst,"SGST ₹"],[igst,setIgst,"IGST ₹"],[cess,setCess,"Cess ₹"],[roundOff,setRoundOff,"Round-off ₹"]] as [string,(v:string)=>void,string][]).map(([v,set,label])=><label key={label} className="text-[10px] font-semibold">{label}<input type="number" step="0.01" value={v} onChange={e=>set(e.target.value)} className="mt-1 w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>)}
    </div>
    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#edf0e9] pt-3"><span className="text-xs">Note total <strong>{money(total)}</strong></span><button type="button" disabled={busy==="create"} onClick={()=>void create()} className="rounded-full px-4 py-2 text-xs font-semibold ink-button disabled:opacity-50">{busy==="create"?"Issuing…":"Issue note"}</button></div>
