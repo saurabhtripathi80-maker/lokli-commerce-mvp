@@ -55,6 +55,7 @@ export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocati
    if(campaigns.length){
     const itemResult=await db.from("market_group_buy_items").select("campaign_id,discount_percent").in("campaign_id",campaigns.map(c=>c.id));
     if(!active)return;
+    if(itemResult.error)setFailed(true);
     const itemMap=new Map<string,{max:number;count:number}>();
     for(const item of (itemResult.data??[]) as CampaignItem[]){const value=itemMap.get(item.campaign_id)??{max:0,count:0};value.max=Math.max(value.max,Number(item.discount_percent));value.count+=1;itemMap.set(item.campaign_id,value);}
     setDeals(rankedCampaigns.filter(c=>itemMap.has(c.id)).map(c=>{const summary=itemMap.get(c.id)!;const name=Array.isArray(c.stores)?c.stores[0]?.name??"Local mart":c.stores?.name??"Local mart";return {...c,storeName:name,maxDiscount:summary.max,itemCount:summary.count};}));
