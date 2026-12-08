@@ -58,7 +58,8 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     setPayments((pay.data??[]) as Payment[]);
     const [rr,ds,ns]=await Promise.all([
       db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false}),
-      db.from("supplier_invoice_disputes").select("id,invoice_id,status,reason,supplier_response,resolution_note,created_at,responded_at,resolved_at").in("invoice_id",iids).order("created_at",{ascending:false})
+      db.from("supplier_invoice_disputes").select("id,invoice_id,status,reason,supplier_response,resolution_note,created_at,responded_at,resolved_at").in("invoice_id",iids).order("created_at",{ascending:false}),
+      db.from("supplier_invoice_adjustment_notes").select("id,invoice_id,total_amount_paise,status").in("invoice_id",iids).eq("status","applied")
     ]);
     if(rr.error)setError(rr.error.message);else setReminders((rr.data??[]) as Reminder[]);
     if(ds.error)setError(ds.error.message);else setDisputes((ds.data??[]) as Dispute[]);
@@ -189,6 +190,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
         <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6d836f]">{po?.po_number}</p><h3 className="font-semibold">Invoice {inv.invoice_number}</h3><p className="text-xs text-[#68756b]">{mode==="supplier"?"Buyer: "+(po?.buyer_name_snapshot||"Retailer"):"Supplier: "+(po?.supplier_name_snapshot||"Supplier")} · {new Date(inv.invoice_date).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})}</p></div><span className="rounded-full bg-[#f1f5ed] px-3 py-1.5 text-[10px] font-semibold">{inv.payment_status.replace(/_/g," ")}</span></div>
         <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#f7f8f4] p-3 text-xs"><div>Total<strong className="block">{inr(total)}</strong></div><div>Paid<strong className="block">{inr(paid)}</strong></div><div>Outstanding<strong className="block">{inr(balance)}</strong></div></div>
         <p className="mt-2 flex items-center gap-1 text-[10px] text-[#68756b]"><CalendarClock className="h-3.5 w-3.5"/>Due date: {inv.due_date?new Date(inv.due_date+"T00:00:00").toLocaleDateString("en-IN"):"Not set"}</p>{po?.cash_discount_percent_snapshot&&po.cash_discount_percent_snapshot>0&&po.cash_discount_within_days_snapshot?(()=>{const deadline=new Date(inv.invoice_date+"T00:00:00");deadline.setDate(deadline.getDate()+po.cash_discount_within_days_snapshot!);const eligibleUntil=deadline.toLocaleDateString("en-IN");const amount=Math.round(balance*po.cash_discount_percent_snapshot!/100);return <p className="mt-2 rounded-lg bg-[#f2f8ec] p-2 text-[10px] text-[#315e45]">Early-payment incentive in agreed terms: {po.cash_discount_percent_snapshot}% if paid within {po.cash_discount_within_days_snapshot} days (by {eligibleUntil}). Indicative discount on current outstanding: {inr(amount)}. Confirm against supplier invoice/agreement; not automatically deducted.</p>;})():null}
+        <SupplierAdjustmentNotes mode={mode} invoice={inv} orgs={orgs} onUpdated={()=>void load()}/>
         <div className="mt-3 rounded-xl border border-[#e5e8df] bg-[#fbfcf8] p-3">
           <p className="text-xs font-semibold">Invoice dispute & resolution</p>
           {invoiceDisputes.map(d=><div key={d.id} className="mt-2 rounded-lg bg-white p-3 text-xs">
