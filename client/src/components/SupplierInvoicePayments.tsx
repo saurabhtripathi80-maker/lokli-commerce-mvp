@@ -74,7 +74,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   }
   const totalOutstanding=ageBuckets.reduce((sum,b)=>sum+b.amount,0);
   const totalOverdue=ageBuckets.slice(1,6).reduce((sum,b)=>sum+b.amount,0);
-  const partnerRows=[...partnerBalances.values()].sort((a,b)=>b.amount-a.amount);
+  const partnerRows=Array.from(partnerBalances.values()).sort((a,b)=>b.amount-a.amount);
 
   const sendReminder=async(inv:Invoice)=>{
     setBusy("reminder:"+inv.id);setError("");setNotice("");
