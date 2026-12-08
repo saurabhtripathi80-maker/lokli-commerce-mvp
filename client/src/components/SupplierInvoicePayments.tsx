@@ -4,7 +4,7 @@ import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {Banknote,CalendarClock,CheckCircle2,History} from "lucide-react";
 
 type Org={id:string;name:string};
-type PO={id:string;po_number:string;supplier_organization_id:string;buyer_organization_id:string;supplier_name_snapshot:string;buyer_name_snapshot:string};
+type PO={id:string;po_number:string;supplier_organization_id:string;buyer_organization_id:string;supplier_name_snapshot:string;buyer_name_snapshot:string;payment_mode_snapshot?:string|null;credit_days_snapshot?:number|null;cash_discount_percent_snapshot?:number|null;cash_discount_within_days_snapshot?:number|null;trade_discount_percent_snapshot?:number|null};
 type Invoice={id:string;purchase_order_id:string;invoice_number:string;invoice_date:string;invoice_total_paise:number;paid_amount_paise:number;payment_status:string;reconciliation_status:string;due_date:string|null};
 type Payment={id:string;invoice_id:string;amount_paise:number;payment_method:string;payment_date:string;reference_number:string|null;note:string|null;created_at:string};
 const inr=(p:number)=>"₹"+(Number(p||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -30,7 +30,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);return;}
     const db=getSupabaseClient();
     const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
-    const pr=await db.from("purchase_orders").select("id,po_number,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot").in(field,orgs.map(x=>x.id));
+    const pr=await db.from("purchase_orders").select("id,po_number,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot,payment_mode_snapshot,credit_days_snapshot,cash_discount_percent_snapshot,cash_discount_within_days_snapshot,trade_discount_percent_snapshot").in(field,orgs.map(x=>x.id));
     if(pr.error){setError(pr.error.message);return;}
     const p=(pr.data??[]) as PO[];setPos(p);
     const ids=p.map(x=>x.id);
@@ -80,7 +80,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
       return <article key={inv.id} className="rounded-2xl border border-[#dbe0d7] bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6d836f]">{po?.po_number}</p><h3 className="font-semibold">Invoice {inv.invoice_number}</h3><p className="text-xs text-[#68756b]">{mode==="supplier"?"Buyer: "+(po?.buyer_name_snapshot||"Retailer"):"Supplier: "+(po?.supplier_name_snapshot||"Supplier")} · {new Date(inv.invoice_date).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})}</p></div><span className="rounded-full bg-[#f1f5ed] px-3 py-1.5 text-[10px] font-semibold">{inv.payment_status.replace(/_/g," ")}</span></div>
         <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#f7f8f4] p-3 text-xs"><div>Total<strong className="block">{inr(total)}</strong></div><div>Paid<strong className="block">{inr(paid)}</strong></div><div>Outstanding<strong className="block">{inr(balance)}</strong></div></div>
-        <p className="mt-2 flex items-center gap-1 text-[10px] text-[#68756b]"><CalendarClock className="h-3.5 w-3.5"/>Due date: {inv.due_date?new Date(inv.due_date+"T00:00:00").toLocaleDateString("en-IN"):"Not set"}</p>
+        <p className="mt-2 flex items-center gap-1 text-[10px] text-[#68756b]"><CalendarClock className="h-3.5 w-3.5"/>Due date: {inv.due_date?new Date(inv.due_date+"T00:00:00").toLocaleDateString("en-IN"):"Not set"}</p>{po?.cash_discount_percent_snapshot&&po.cash_discount_percent_snapshot>0&&po.cash_discount_within_days_snapshot?(()=>{const deadline=new Date(inv.invoice_date+"T00:00:00");deadline.setDate(deadline.getDate()+po.cash_discount_within_days_snapshot!);const eligibleUntil=deadline.toLocaleDateString("en-IN");const amount=Math.round(balance*po.cash_discount_percent_snapshot!/100);return <p className="mt-2 rounded-lg bg-[#f2f8ec] p-2 text-[10px] text-[#315e45]">Early-payment incentive in agreed terms: {po.cash_discount_percent_snapshot}% if paid within {po.cash_discount_within_days_snapshot} days (by {eligibleUntil}). Indicative discount on current outstanding: {inr(amount)}. Confirm against supplier invoice/agreement; not automatically deducted.</p>;})():null}
         {mode==="retailer"&&eligible&&balance>0?<div className="mt-3 rounded-xl bg-[#f7f8f4] p-3">
           <label className="block text-[10px] font-semibold">Payment due date<input type="date" value={dueDates[inv.id]??inv.due_date??""} onChange={e=>setDueDates(v=>({...v,[inv.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] bg-white px-3 py-2 text-sm font-normal"/></label>
           <button disabled={busy==="due:"+inv.id} onClick={()=>void saveDue(inv)} className="mt-2 rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold disabled:opacity-50">{busy==="due:"+inv.id?"Saving…":"Save due date"}</button>
