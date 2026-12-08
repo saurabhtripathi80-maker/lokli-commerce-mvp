@@ -49,6 +49,17 @@ describe("comparePackOcr", () => {
     expect(result.checks.every(check => check.found)).toBe(true);
   });
 
+  it("does not mistake a pack quantity for an MRP value", () => {
+    const result = comparePackOcr({
+      text: "Brand Product 500 g",
+      brand: "Brand",
+      product: "Product",
+      pack: "500 g",
+      mrpRupees: 500,
+    });
+    expect(result.checks.find(check => check.field === "mrp")?.found).toBe(false);
+  });
+
   it("checks barcode digits without requiring OCR to preserve spaces", () => {
     const result = comparePackOcr({
       text: "Brand Product 500 g MRP 50 8 901234 567890",
