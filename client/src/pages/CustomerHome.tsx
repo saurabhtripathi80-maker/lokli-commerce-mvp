@@ -42,29 +42,29 @@ export default function CustomerHome() {
     setDeliveryLocation(value);
   }, []);
   return <div className="min-h-screen overflow-x-hidden bg-[#f5f7fb] pb-24 text-[#10182b] sm:pb-10">
-    <PlatformTopbar role="customer" />
+    <PlatformTopbar role="customer" mode="dark" />
     <main className="mx-auto max-w-[1240px] px-4 pt-4 sm:px-7 sm:pt-7">
       <CustomerDeliveryLocation onLocationChange={handleDeliveryLocationChange} />
-      <section className="relative isolate overflow-hidden rounded-[30px] bg-[#10182b] px-5 py-8 text-white shadow-[0_24px_70px_rgba(21,31,57,.18)] sm:rounded-[38px] sm:px-9 sm:py-11 lg:px-12">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full bg-[#a3ef62]/25 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-36 right-[24%] h-72 w-72 rounded-full bg-[#8267f6]/30 blur-3xl" />
+      <section className="relative isolate overflow-hidden rounded-[30px] bg-gradient-to-br from-[#4b13b5] via-[#6816d2] to-[#17105a] px-5 py-8 text-white shadow-[0_24px_70px_rgba(75,19,181,.28)] sm:rounded-[38px] sm:px-9 sm:py-11 lg:px-12">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full bg-[#ff54c8]/35 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-36 right-[24%] h-72 w-72 rounded-full bg-[#b7ff3c]/30 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute right-8 top-8 hidden h-40 w-40 rounded-full border border-white/10 sm:block" />
         <div className="relative grid items-center gap-8 lg:grid-cols-[1.2fr_.8fr]">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-[#c9f99a] backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5" /> Your neighbourhood, upgraded
+              <Sparkles className="h-3.5 w-3.5" /> GROUP BUYING ON LOKLI
             </div>
             <h1 className="mt-5 max-w-xl text-[42px] font-black leading-[.98] tracking-[-.065em] sm:text-6xl lg:text-[68px]">
-              Good things.<br /><span className="bg-gradient-to-r from-[#c7ff82] via-[#a5f1a2] to-[#9fd9ff] bg-clip-text text-transparent">Closer to you.</span>
+              Shop together.<br /><span className="bg-gradient-to-r from-[#d5ff54] via-[#b7ff3c] to-[#f7ff9d] bg-clip-text text-transparent">Save more.</span>
             </h1>
             <p className="mt-5 max-w-lg text-sm leading-6 text-[#c1cadb] sm:text-base sm:leading-7">
-              Shop your trusted local marts, discover better prices and get everyday essentials without the endless scroll.
+              Bring your neighbourhood together, unlock better local deals and shop everyday essentials from nearby marts.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <a href="#shop-local" className="inline-flex items-center gap-2 rounded-full bg-[#c8ff83] px-5 py-3 text-xs font-extrabold text-[#14251c] shadow-[0_8px_25px_rgba(185,255,122,.2)] transition hover:-translate-y-0.5 hover:bg-[#d9ffa6]">
                 Explore local stores <ArrowUpRight className="h-4 w-4" />
               </a>
-              <Link href="/customer/orders" className="rounded-full border border-white/20 bg-white/5 px-5 py-3 text-xs font-bold text-white transition hover:bg-white/10">Track an order</Link>
+              <a href="#shop-local" className="rounded-full border border-white/25 bg-white/10 px-5 py-3 text-xs font-bold text-white transition hover:bg-white/15">Shop local marts</a>
               <CustomerInstallPrompt />
             </div>
             <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-[10px] font-medium text-[#aebbd0]">
@@ -75,7 +75,7 @@ export default function CustomerHome() {
           <div className="relative mx-auto hidden h-[280px] w-full max-w-[390px] lg:block">
             <div className="absolute right-5 top-3 h-56 w-56 rotate-[-9deg] rounded-[36px] border border-white/10 bg-gradient-to-br from-[#a7ed78]/20 via-[#4a91a8]/15 to-[#7866da]/25 shadow-2xl backdrop-blur-sm" />
             <div className="absolute right-12 top-10 grid h-48 w-48 rotate-[7deg] place-items-center rounded-[34px] border border-white/15 bg-gradient-to-br from-[#c9ff89] to-[#80d6b0] text-[#183326] shadow-[0_25px_65px_rgba(0,0,0,.25)]">
-              <div className="text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-white/50"><Box className="h-9 w-9" /></div><p className="mt-4 text-sm font-black tracking-tight">Local finds.</p><p className="text-[10px] font-semibold opacity-70">Everyday wins.</p></div>
+              <div className="text-center"><div className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] bg-white/50"><Box className="h-9 w-9" /></div><p className="mt-4 text-sm font-black tracking-tight">Buy more.</p><p className="text-[10px] font-semibold opacity-70">Save more together.</p></div>
             </div>
             <div className="absolute bottom-2 left-1 rounded-2xl border border-white/15 bg-[#202b43]/90 px-4 py-3 shadow-xl backdrop-blur">
               <p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#c8ff83]">The Lokli way</p><p className="mt-1 text-sm font-bold">Your local. Your choice.</p>
