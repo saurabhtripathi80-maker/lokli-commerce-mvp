@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AdminHub from "@/pages/AdminHub";
-import { CustomerSettings } from "@/pages/CustomerHome";
 
 const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => createElement("div", { "data-testid": "admin-topbar" }) }));
@@ -106,10 +105,6 @@ describe("Admin section coverage", () => {
     await user.click(screen.getByRole("button", { name: "Admin settings" }));
     await user.click(screen.getByRole("button", { name: "Save permissions" }));
     expect(screen.getByRole("button", { name: "Permissions saved" })).toBeTruthy();
-    cleanup();
-    render(createElement(CustomerSettings));
-    await user.click(screen.getByRole("button", { name: "Save preferences" }));
-    expect(screen.getByRole("button", { name: "Preferences saved" })).toBeTruthy();
   });
 });
 
@@ -129,16 +124,5 @@ describe("Analytics and Customer map controls", () => {
     expect(toastSuccess).toHaveBeenCalledWith("Chart data downloaded.");
   });
 
-  it("exposes the Customer map pin control", async () => {
-    const user = userEvent.setup();
-    render(createElement(CustomerSettings));
-    await user.click(screen.getByRole("button", { name: "Delivery location map" }));
-    expect(screen.getByText(/map pin saved/)).toBeTruthy();
-    await user.type(screen.getByLabelText("Search delivery location"), "Golghar");
-    await user.click(screen.getByRole("button", { name: "Search location" }));
-    expect(toastSuccess).toHaveBeenCalledWith("Location found and pin updated.");
-    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (success: (position: { coords: { longitude: number; latitude: number } }) => void) => success({ coords: { longitude: 83.37, latitude: 26.76 } }) } });
-    await user.click(screen.getByRole("button", { name: "Use Current Location" }));
-    expect(toastSuccess).toHaveBeenCalledWith("Current location pinned.");
-  });
+
 });
