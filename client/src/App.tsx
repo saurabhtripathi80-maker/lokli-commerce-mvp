@@ -21,6 +21,7 @@ import RoleSelect from "./pages/RoleSelect";
 import { SupabaseRetailerCataloguePage } from "./components/SupabaseRetailerCataloguePage";
 import SupabaseRetailerProductRequest from "./components/SupabaseRetailerProductRequest";
 import SupabaseAdminCatalogueReview from "./components/SupabaseAdminCatalogueReview";
+import SupabaseAdminCatalogueImport from "./components/SupabaseAdminCatalogueImport";
 
 function Router() {
   return <Switch>
@@ -39,6 +40,7 @@ function Router() {
     <Route path="/retailer/products" component={SupabaseRetailerCataloguePage} />
     <Route path="/retailer/catalogue-request" component={SupabaseRetailerProductRequest} />
     <Route path="/admin/catalogue" component={SupabaseAdminCatalogueReview} />
+    <Route path="/admin/catalogue/import" component={SupabaseAdminCatalogueImport} />
     <Route path="/retailer/brands" component={() => <RetailerHub params={{}} initialView="Brand Discovery" />} />
     <Route path="/retailer/purchasing" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
     <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Group Buying" />} />
