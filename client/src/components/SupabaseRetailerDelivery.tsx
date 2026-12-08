@@ -19,6 +19,9 @@ export function SupabaseRetailerDelivery({storeId,storeName,canManage}:{storeId:
   const [assignee,setAssignee]=useState("");
   const [note,setNote]=useState("");
   const [confirmation,setConfirmation]=useState("");
+  const [deliveryOtp,setDeliveryOtp]=useState("");
+  const [recipientName,setRecipientName]=useState("");
+  const [proofFile,setProofFile]=useState<File|null>(null);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -59,9 +62,21 @@ export function SupabaseRetailerDelivery({storeId,storeName,canManage}:{storeId:
     catch(e){toast.error(e instanceof Error?e.message:"Could not dispatch order.");}finally{setBusy(false);}
   };
   const complete=async()=>{
-    if(!selected)return;setBusy(true);
-    try {const {error}=await getSupabaseClient().rpc("complete_lokli_delivery",{p_store_order_id:selected.store_order_id,p_note:confirmation.trim()||null});if(error)throw error;toast.success("Delivery marked completed.");await load();}
-    catch(e){toast.error(e instanceof Error?e.message:"Could not complete delivery.");}finally{setBusy(false);}
+    if(!selected||!/^\\d{6}$/.test(deliveryOtp))return;setBusy(true);
+    try {
+      const supabase=getSupabaseClient();
+      let proofPath:string|null=null;
+      if(proofFile){
+        const ext=proofFile.type==="image/png"?"png":proofFile.type==="image/webp"?"webp":"jpg";
+        proofPath=storeId+"/"+selected.store_order_id+"/"+crypto.randomUUID()+"."+ext;
+        const {error:uploadError}=await supabase.storage.from("delivery-proofs").upload(proofPath,proofFile,{contentType:proofFile.type,upsert:false});
+        if(uploadError)throw uploadError;
+      }
+      const {error}=await supabase.rpc("complete_lokli_delivery_verified",{p_store_order_id:selected.store_order_id,p_otp:deliveryOtp,p_proof_storage_path:proofPath,p_recipient_name:recipientName.trim()||null,p_note:confirmation.trim()||null});
+      if(error)throw error;
+      toast.success("OTP verified. Delivery completed.");setDeliveryOtp("");setRecipientName("");setProofFile(null);await load();
+    }
+    catch(e){toast.error(e instanceof Error?e.message:"Could not verify and complete delivery.");}finally{setBusy(false);}
   };
 
   const ready=orders.filter(x=>x.status==="ready_for_dispatch");
@@ -98,8 +113,8 @@ export function SupabaseRetailerDelivery({storeId,storeName,canManage}:{storeId:
           <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={()=>void assign()} disabled={busy||!assignee||selected.billing_status!=="billed"} className="rounded-full border border-[#dbe0d7] px-4 py-2.5 text-xs font-semibold disabled:opacity-50"><UserRound className="mr-1 inline h-3.5 w-3.5"/>Assign</button><button type="button" onClick={()=>void dispatch()} disabled={busy||selected.billing_status!=="billed"||!selected.delivery_assignee_user_id} className="rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"><Truck className="mr-1 inline h-3.5 w-3.5"/>Mark out for delivery</button></div>
           {selected.billing_status!=="billed"?<p className="mt-2 text-xs text-[#a14a33]">POS bill complete hone ke baad hi dispatch allowed hai.</p>:null}
         </div>:null}
-        {selected.status==="out_for_delivery"?<div className="mt-5 border-t border-[#edf0ea] pt-4"><p className="text-xs text-[#68736a]">Assigned to: <strong>{selected.delivery_assignee_name??"Not assigned"}</strong>{selected.delivery_assignee_phone?" · "+selected.delivery_assignee_phone:""}</p><label className="mt-3 block text-xs font-semibold text-[#68736a]">Delivery confirmation note (optional)<input value={confirmation} onChange={e=>setConfirmation(e.target.value)} maxLength={300} placeholder="Recipient name / handover confirmation" className="mt-2 w-full rounded-xl border border-[#dbe0d7] p-3 text-sm"/></label><button type="button" onClick={()=>void complete()} disabled={busy} className="mt-3 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5"/>Mark delivered</button><p className="mt-2 text-[11px] text-[#718176]">Assigned delivery member ya store manager delivery complete kar sakta hai.</p></div>:null}
-        <p className="mt-5 border-t border-[#edf0ea] pt-4 text-[11px] leading-5 text-[#718176]">Assignment aur delivery status existing order timeline me record hote hain. Live GPS, OTP/POD photo aur customer SMS/WhatsApp abhi enabled nahi hain.</p>
+        {selected.status==="out_for_delivery"?<div className="mt-5 border-t border-[#edf0ea] pt-4"><p className="text-xs text-[#68736a]">Assigned to: <strong>{selected.delivery_assignee_name??"Not assigned"}</strong>{selected.delivery_assignee_phone?" · "+selected.delivery_assignee_phone:""}</p><label className="mt-3 block text-xs font-semibold text-[#68736a]">Customer delivery OTP<input value={deliveryOtp} onChange={e=>setDeliveryOtp(e.target.value.replace(/\\D/g,"").slice(0,6))} inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="Enter 6-digit customer code" className="mt-2 w-full rounded-xl border border-[#dbe0d7] p-3 text-lg tracking-[.3em]"/></label><label className="mt-3 block text-xs font-semibold text-[#68736a]">Recipient name (optional)<input value={recipientName} onChange={e=>setRecipientName(e.target.value)} maxLength={120} placeholder="Person receiving the order" className="mt-2 w-full rounded-xl border border-[#dbe0d7] p-3 text-sm"/></label><label className="mt-3 block text-xs font-semibold text-[#68736a]">Proof photo (optional, max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setProofFile(e.target.files?.[0]??null)} className="mt-2 block w-full rounded-xl border border-[#dbe0d7] p-3 text-sm"/></label><label className="mt-3 block text-xs font-semibold text-[#68736a]">Delivery note (optional)<input value={confirmation} onChange={e=>setConfirmation(e.target.value)} maxLength={300} placeholder="Handover note" className="mt-2 w-full rounded-xl border border-[#dbe0d7] p-3 text-sm"/></label><button type="button" onClick={()=>void complete()} disabled={busy||deliveryOtp.length!==6||(proofFile!==null&&(!["image/jpeg","image/png","image/webp"].includes(proofFile.type)||proofFile.size>5*1024*1024))} className="mt-3 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5"/>Verify OTP & complete</button><p className="mt-2 text-[11px] text-[#718176]">OTP is single-use, expires in 30 minutes and locks after five incorrect attempts. Photo proof is stored privately.</p></div>:null}
+        <p className="mt-5 border-t border-[#edf0ea] pt-4 text-[11px] leading-5 text-[#718176]">Customer OTP verification is required to complete delivery. GPS route tracking and external SMS/WhatsApp delivery messages are not connected yet.</p>
       </article>:<p className="rounded-2xl border border-dashed border-[#dbe0d7] bg-white p-8 text-center text-sm text-[#718176]">Select a delivery order.</p>}</div>
     </div>
   </section>;
