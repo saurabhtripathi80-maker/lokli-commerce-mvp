@@ -66,3 +66,18 @@ Run migrations on a disposable/test database; typecheck, lint, unit/integration 
 - Do not remove or rename Manufacturer/Brand features.
 - Do not connect paid services or incur new costs without explicit approval.
 - Do not claim completion based only on UI or schema changes.
+
+## Gate 1 implementation record — 9 December 2026
+
+Prepared on `feature/supplier-workspace-foundation`:
+
+- Added `supplier` to the platform profile role and company type enums.
+- Added supplier to network organization roles.
+- Added scoped workspace roles: `supplier_owner`, `supplier_manager`, `supplier_catalog`, `supplier_orders`, and `supplier_finance`.
+- Updated the client platform-role type so it can represent a supplier role.
+- Added Drizzle migration `0024_supplier_workspace_roles.sql`, journal entry 24, and the matching `0024_snapshot.json`.
+- Preserved the prior `0023_snapshot.json` unchanged.
+
+**Deployment status:** migration is committed to the feature branch only. It has not been run against any live or development database. No existing user/company records were changed. No Supplier route or UI entry has been exposed yet; that must wait for authenticated company membership and server-side authorization.
+
+**Next gate:** implement supplier identity onboarding and membership resolution from the authenticated server context, then enforce company ownership before exposing supplier queries or mutations.
