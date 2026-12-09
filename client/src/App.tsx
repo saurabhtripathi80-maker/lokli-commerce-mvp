@@ -18,6 +18,7 @@ import ProductDetail from "./pages/ProductDetail";
 import RetailerHub from "./pages/RetailerHub";
 import RoleSelect from "./pages/RoleSelect";
 import Shop from "./pages/Shop";
+import SupplierHub from "./pages/SupplierHub";
 
 function Router() {
   return <Switch>
@@ -25,6 +26,7 @@ function Router() {
     <Route path="/access" component={RoleSelect} />
     <Route path="/manufacturer/ai-forecasts" component={AiForecastsPage} />
     <Route path="/manufacturer" component={ManufacturerHub} />
+    <Route path="/supplier" component={SupplierHub} />
     <Route path="/retailer/inventory" component={() => <RetailerHub params={{}} initialView="Inventory" />} />
     <Route path="/retailer/transactions" component={() => <RetailerHub params={{}} initialView="Transactions" />} />
     <Route path="/retailer/pos" component={() => <RetailerHub params={{}} initialView="POS / Billing" />} />
