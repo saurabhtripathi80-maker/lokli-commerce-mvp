@@ -30,7 +30,7 @@ describe("Group Buying booking safeguards", () => {
       ?.split("create or replace function private.book_lokli_supplier_group_buy")[0] ?? "";
     expect(booking).toContain("v_item.selection_type='product'");
     expect(booking).toContain("v_item.selection_type='category'");
-    expect(booking).toContain("o.status='published' and o.available_for_sale");
+    expect(booking).toMatch(/from public\.store_product_offers[\s\S]*status='published' and available_for_sale/i);
     expect(booking).toContain("regular_price_paise,deal_price_paise");
     expect(booking).toContain("'payment_required',false");
   });
