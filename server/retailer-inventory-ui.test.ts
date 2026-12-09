@@ -164,22 +164,13 @@ describe("retailer inventory controls", () => {
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
-  it("completes a sale, clears the cart, and deducts sample inventory", async () => {
-    const user = userEvent.setup();
-    saleMutate.mockClear();
+  it("does not expose a demo POS to a retailer without a verified Supabase session", () => {
     render(createElement(RetailerHub, { initialView: "POS / Billing", params: {} }));
 
-    await user.click(screen.getByRole("button", { name: "Cash", exact: true }));
-    await user.click(screen.getByRole("button", { name: "Complete Sale" }));
-    expect(saleMutate).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "Decrease 2-Minute Noodles quantity" })).toBeNull();
-
-    const inventoryButton = screen.getAllByRole("button", { name: "Inventory" })[0];
-    await user.click(inventoryButton);
-    const noodlesRow = screen.getByText("2-Minute Noodles").closest("tr");
-    const saltRow = screen.getByText("Tata Salt").closest("tr");
-    expect(noodlesRow?.textContent).toContain("26");
-    expect(saltRow?.textContent).toContain("33");
+    expect(screen.getByText("Restoring your secure account session…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cash", exact: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Complete Sale" })).toBeNull();
+    expect(screen.queryByText("2-Minute Noodles")).toBeNull();
   });
 
   it("shows payment-confirmed receipt actions after a completed sale", () => {
