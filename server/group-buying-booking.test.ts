@@ -13,6 +13,10 @@ const supplierPage = fs.readFileSync(
   new URL("../client/src/pages/SupplierGroupBuying.tsx", import.meta.url),
   "utf8",
 );
+const conversionMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261209130000_group_buy_booking_order_conversion.sql", import.meta.url),
+  "utf8",
+);
 
 describe("Group Buying booking safeguards", () => {
   it("serializes customer bookings against the campaign row before checking capacity", () => {
@@ -45,5 +49,54 @@ describe("Group Buying booking safeguards", () => {
   it("keeps the customer-facing booking promise explicit: no payment or stock reservation yet", () => {
     expect(customerPage).toContain("No payment or stock reservation is made here yet.");
     expect(customerPage).toContain('rpc("book_lokli_market_group_buy"');
+  });
+});
+
+describe("Group Buying order conversion", () => {
+  it("creates COD checkout and a retailer child order only after campaign expiry", () => {
+    expect(conversionMigration).toContain("v_campaign.ends_at > now()");
+    expect(conversionMigration).toContain("set status = 'completed'");
+    expect(conversionMigration).toContain("status = 'cod_due'");
+    expect(conversionMigration).toContain("payment_method = 'cod'");
+    expect(conversionMigration).toContain("insert into public.store_orders");
+    expect(conversionMigration).toContain("v_item.deal_price_paise");
+    expect(conversionMigration).toContain("stock_reserved', false");
+  });
+
+  it("uses saved deal-price snapshots and defers stock reservation to retailer acceptance", () => {
+    expect(conversionMigration).toContain("bi.regular_price_paise");
+    expect(conversionMigration).toContain("bi.deal_price_paise");
+    expect(conversionMigration).toContain("no stock reservation occurs until the retailer accepts");
+    expect(conversionMigration).not.toContain("record_lokli_inventory_movement(");
+    expect(conversionMigration).not.toContain("manage_lokli_store_order(");
+  });
+
+  it("makes conversion idempotent and blocks conversion of cancelled bookings", () => {
+    expect(conversionMigration).toContain("if v_booking.status = 'converted' then");
+    expect(conversionMigration).toContain("'idempotent_replay', true");
+    expect(conversionMigration).toContain("if v_booking.status <> 'booked' then");
+    expect(conversionMigration).toContain("status = 'converted'");
+    expect(conversionMigration).toContain("unique index if not exists market_group_buy_bookings_store_order_uidx");
+  });
+
+  it("allows customers to cancel a booking before conversion but not an order", () => {
+    expect(conversionMigration).toContain("private.cancel_lokli_market_group_buy_booking");
+    expect(conversionMigration).toContain("if v_booking.status = 'converted' then");
+    expect(conversionMigration).toContain("set status='cancelled',cancelled_at=now()");
+    expect(conversionMigration).toContain("cancellation_reason=nullif(btrim(p_reason),'')");
+  });
+
+  it("exposes only authenticated customer conversion and cancellation RPCs", () => {
+    expect(conversionMigration).toContain("revoke all on function public.convert_lokli_market_group_buy_booking(uuid,uuid,text) from public, anon");
+    expect(conversionMigration).toContain("grant execute on function public.convert_lokli_market_group_buy_booking(uuid,uuid,text) to authenticated");
+    expect(conversionMigration).toContain("revoke all on function public.cancel_lokli_market_group_buy_booking(uuid,text) from public, anon");
+    expect(conversionMigration).toContain("grant execute on function public.cancel_lokli_market_group_buy_booking(uuid,text) to authenticated");
+  });
+
+  it("shows booking conversion and cancellation controls to the customer", () => {
+    expect(customerPage).toContain('rpc("convert_lokli_market_group_buy_booking"');
+    expect(customerPage).toContain('rpc("cancel_lokli_market_group_buy_booking"');
+    expect(customerPage).toContain("Place COD order");
+    expect(customerPage).toContain("Your Group Buying bookings");
   });
 });
