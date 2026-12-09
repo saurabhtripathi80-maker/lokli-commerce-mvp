@@ -130,5 +130,7 @@ describe("Group Buying closed campaign history access", () => {
     expect(retailerOrderManagement).toContain("Group Buying · COD");
     expect(retailerOrderManagement).toContain("Line discounts show the saving against the regular price.");
     expect(retailerOrderManagement).toContain("Best-effort source marker");
+    expect(retailerOrderManagement).toContain("discount_paise,line_total_paise");
+    expect(retailerOrderManagement).toContain("Saved {money(Number(item.discount_paise))}");
   });
 });
