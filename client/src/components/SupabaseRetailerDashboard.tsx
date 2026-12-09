@@ -24,10 +24,14 @@ export function SupabaseRetailerDashboard({storeId,storeName,canViewReports}:{st
   if(!canViewReports){setLoading(false);setSummary(null);return;}
   setLoading(true);setError("");
   try{
-   const {data,error:rpcError}=await getSupabaseClient().rpc("get_lokli_store_reports",{p_store_id:storeId,p_from_date:day(6),p_to_date:day(0)});
-   if(rpcError)throw rpcError;
-   if(!data||typeof data!=="object")throw new Error("Dashboard summary returned an unexpected response.");
-   setSummary(data as ReportSummary);setUpdatedAt(new Date());
+   const client=getSupabaseClient();
+   const [reports,stock]=await Promise.all([
+    client.rpc("get_lokli_store_reports",{p_store_id:storeId,p_from_date:day(6),p_to_date:day(0)}),
+    client.rpc("get_lokli_store_inventory_report",{p_store_id:storeId})
+   ]);
+   if(reports.error)throw reports.error;if(stock.error)throw stock.error;
+   if(!reports.data||typeof reports.data!=="object")throw new Error("Dashboard summary returned an unexpected response.");
+   setSummary({...reports.data,inventory:stock.data} as ReportSummary);setUpdatedAt(new Date());
   }catch(e){setError(e instanceof Error?e.message:"Could not load this store's dashboard.");setSummary(null);}
   finally{setLoading(false);}
  },[storeId,canViewReports]);
