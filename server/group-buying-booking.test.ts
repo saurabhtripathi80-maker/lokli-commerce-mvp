@@ -56,8 +56,8 @@ describe("Group Buying order conversion", () => {
   it("creates COD checkout and a retailer child order only after campaign expiry", () => {
     expect(conversionMigration).toContain("v_campaign.ends_at > now()");
     expect(conversionMigration).toContain("set status = 'completed'");
-    expect(conversionMigration).toContain("status = 'cod_due'");
-    expect(conversionMigration).toContain("payment_method = 'cod'");
+    expect(conversionMigration).toContain("'placed', 'cod_due', 'cod'");
+    expect(conversionMigration).toContain("'payment_method', 'cod'");
     expect(conversionMigration).toContain("insert into public.store_orders");
     expect(conversionMigration).toContain("v_item.deal_price_paise");
     expect(conversionMigration).toContain("stock_reserved', false");
