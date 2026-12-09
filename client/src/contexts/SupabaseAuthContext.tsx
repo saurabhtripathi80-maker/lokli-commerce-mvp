@@ -313,9 +313,14 @@ export function useOptionalSupabaseAuth() {
   const context = useContext(SupabaseAuthContext);
   return context ?? {
     user: null,
+    loading: true,
     authorization: null,
-    authorizationLoading: false,
+    authorizationLoading: true,
     authorizationError: null,
+    signIn: async () => ({ error: new Error("Supabase auth provider is unavailable.") }),
+    signUp: async () => ({ error: new Error("Supabase auth provider is unavailable.") }),
+    signOut: async () => ({ error: new Error("Supabase auth provider is unavailable.") }),
+    refreshAuthorization: async () => { throw new Error("Supabase auth provider is unavailable."); },
   };
 }
 
