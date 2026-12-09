@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+
+const read = (path: string) =>
+  fs.readFileSync(new URL(path, import.meta.url), "utf8");
+
+const procurement = read("../supabase/migrations/20261207000700_supplier_purchase_orders_dispatch_goods_receipts.sql");
+const grnHardening = read("../supabase/migrations/20261207000800_fix_supplier_dispatch_and_grn_idempotency.sql");
+const invoice = read("../supabase/migrations/20261207001300_supplier_tax_invoice_reconciliation.sql");
+const payment = read("../supabase/migrations/20261207001500_supplier_invoice_payment_ledger.sql");
+const paymentDisputeHardening = read("../supabase/migrations/20261208135641_supplier_invoice_dispute_resolution_and_payment_lock.sql");
+const invoiceScopeHardening = read("../supabase/migrations/20261208141413_harden_supplier_invoice_review_dispute_path.sql");
+const multiLot = read("../supabase/migrations/20261207002400_grn_multiple_lot_splits.sql");
+const batchLink = read("../supabase/migrations/20261207003400_link_invoice_grn_items_to_inventory_batches.sql");
+const supplierPanel = read("../client/src/components/SupplierProcurementPanel.tsx");
+const invoicePayments = read("../client/src/components/SupplierInvoicePayments.tsx");
+const reconciliation = read("../client/src/components/SupplierInvoiceReconciliation.tsx");
+
+describe("Supplier-to-retailer procurement security", () => {
+  it("restricts PO, dispatch and GRN reads to the supplier and buying retailer parties", () => {
+    expect(procurement).toContain("private.can_read_lokli_purchase_order");
+    expect(procurement).toContain("private.is_lokli_org_member(v_supplier,'supplier')");
+    expect(procurement).toContain("private.is_lokli_org_member(v_buyer,'retailer')");
+    expect(procurement).toContain("create policy purchase_orders_read_party");
+    expect(procurement).toContain("create policy purchase_goods_receipts_read_party");
+    expect(procurement).toContain("revoke insert,update,delete on public.purchase_orders");
+  });
+
+  it("keeps purchase-order confirmation and dispatch supplier-only", () => {
+    const respond = procurement.split("create or replace function private.respond_lokli_purchase_order")[1]?.split("create or replace function private.dispatch_lokli_purchase_order")[0] ?? "";
+    const dispatch = procurement.split("create or replace function private.dispatch_lokli_purchase_order")[1]?.split("create or replace function private.receive_lokli_purchase_order")[0] ?? "";
+    expect(respond).toContain("private.is_lokli_org_member(v_po.supplier_organization_id,'supplier')");
+    expect(respond).toContain("v_po.status='pending_supplier_confirmation'");
+    expect(respond).toContain("status='confirmed'");
+    expect(respond).toContain("status='rejected'");
+    expect(dispatch).toContain("private.is_lokli_org_member(v_po.supplier_organization_id,'supplier')");
+    expect(dispatch).toContain("v_po.status not in ('confirmed','partially_dispatched')");
+    expect(dispatch).toContain("Dispatch quantity exceeds ordered balance");
+    expect(dispatch).toContain("^[0-9]{12}$");
+  });
+
+  it("limits GRN to the buying retailer's permitted store and dispatched quantities", () => {
+    expect(grnHardening).toContain("private.has_store_permission(p_store_id,'inventory.adjust')");
+    expect(grnHardening).toContain("v_store_org is distinct from v_po.buyer_organization_id");
+    expect(grnHardening).toContain("v_po.status not in ('dispatched','partially_dispatched','partially_received')");
+    expect(grnHardening).toContain("Received quantity exceeds dispatched quantity");
+    expect(grnHardening).toContain("Create one GRN per supplier dispatch");
+    expect(grnHardening).toContain("duplicate_request',true");
+    expect(multiLot).toContain("batch_number");
+    expect(multiLot).toContain("expires_on");
+    expect(batchLink).toContain("purchase_goods_receipt_items");
+  });
+});
+
+describe("Supplier invoice reconciliation and payment controls", () => {
+  it("accepts tax invoices only from the supplier party and prevents duplicate dispatch invoices", () => {
+    expect(invoice).toContain("private.is_lokli_org_member(v_po.supplier_organization_id,'supplier')");
+    expect(invoice).toContain("A tax invoice has already been submitted for this dispatch");
+    expect(invoice).toContain("Supplier GSTIN format is invalid");
+    expect(invoice).toContain("Buyer GSTIN format is invalid");
+    expect(invoice).toContain("purchase_supplier_invoice_total_check");
+    expect(invoice).toContain("purchase_supplier_invoice_tax_mode_check");
+  });
+
+  it("requires the buying retailer to review invoices and flags quantities above accepted GRN", () => {
+    expect(invoice).toContain("private.is_lokli_org_member(v_po.buyer_organization_id,'retailer')");
+    expect(invoice).toContain("v_invoice.reconciliation_status<>'pending_review'");
+    expect(invoice).toContain("v_item.accepted_quantity < v_item.invoiced_quantity");
+    expect(invoice).toContain("invoice_quantity_exceeds_accepted_grn:");
+    expect(invoiceScopeHardening).toContain("private.is_lokli_org_member");
+  });
+
+  it("records only reviewed, in-balance payments with idempotency and dispute locks", () => {
+    expect(paymentDisputeHardening).toContain("Payment is locked while this supplier invoice has an open dispute or pending credit note");
+    expect(paymentDisputeHardening).toContain("Idempotency key has already been used for another invoice");
+    expect(paymentDisputeHardening).toContain("p_payment_date>current_date");
+    expect(paymentDisputeHardening).toContain("Payment exceeds the outstanding invoice balance");
+    expect(paymentDisputeHardening).toContain("payment_status=case when v_new_paid=invoice_total_paise then 'paid' else 'partially_paid' end");
+    expect(payment).toContain("p_payment_method in ('upi','neft','rtgs','imps')");
+    expect(payment).toContain("Add the UPI reference or bank UTR number");
+  });
+});
+
+describe("Supplier procurement workspace integration", () => {
+  it("uses the protected RPCs for supplier confirmation, dispatch and retailer GRN", () => {
+    expect(supplierPanel).toContain('rpc("respond_lokli_purchase_order"');
+    expect(supplierPanel).toContain('rpc("dispatch_lokli_purchase_order"');
+    expect(supplierPanel).toContain('rpc("receive_lokli_purchase_order"');
+    expect(supplierPanel).toContain("crypto.randomUUID()");
+    expect(supplierPanel).toContain("The total quantity across lots must exactly match the accepted quantity");
+  });
+
+  it("keeps invoice review and payment actions on dedicated RPC workflows", () => {
+    expect(reconciliation).toContain('rpc("review_lokli_supplier_tax_invoice"');
+    expect(invoicePayments).toContain('rpc("record_lokli_supplier_invoice_payment"');
+    expect(invoicePayments).toContain('rpc("set_lokli_supplier_invoice_due_date"');
+    expect(invoicePayments).toContain('rpc("open_lokli_supplier_invoice_dispute"');
+    expect(invoicePayments).toContain("No WhatsApp or SMS was sent.");
+  });
+});
