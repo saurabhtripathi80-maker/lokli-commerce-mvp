@@ -98,9 +98,10 @@ export function SupplierPerformanceScorecard({mode,orgs}:{mode:"supplier"|"retai
     const item=partnerMap.get(partnerId);if(!item)continue;
     if(reviewedStatuses.includes(invoice.reconciliation_status)){item.reviewed+=1;if(invoice.reconciliation_status==="matched")item.matched+=1;}
     if(disputes.some(d=>d.invoice_id===invoice.id&&["open","supplier_responded","resolved_payable","resolved_credit_note","credit_note_pending"].includes(d.status)))item.disputed+=1;
-    if(invoice.due_date&&invoice.due_date<=today()){
+    const dueDate=invoice.due_date;
+    if(dueDate&&dueDate<=today()){
       item.dueInvoices+=1;
-      const paidByDue=payments.filter(p=>p.invoice_id===invoice.id&&p.payment_date<=invoice.due_date).reduce((sum,p)=>sum+Number(p.amount_paise||0),0);
+      const paidByDue=payments.filter(p=>p.invoice_id===invoice.id&&p.payment_date<=dueDate).reduce((sum,p)=>sum+Number(p.amount_paise||0),0);
       if(paidByDue>=Number(invoice.invoice_total_paise||0))item.paidOnTime+=1;
     }
   }
