@@ -26,11 +26,11 @@ const actionButton = "inline-flex min-h-10 items-center justify-center gap-2 rou
 
 export default function RetailerDecisionDashboard({ setActive, snapshot, staffRole, setStaffRole, metricRange, setMetricRange, compareStoreId, setCompareStoreId }: { setActive: (value: string) => void; snapshot?: Snapshot; staffRole: "Owner" | "Manager" | "Cashier" | "Stock associate"; setStaffRole: (role: "Owner" | "Manager" | "Cashier" | "Stock associate") => void; metricRange: "today" | "7d" | "30d"; setMetricRange: (range: "today" | "7d" | "30d") => void; compareStoreId?: number; setCompareStoreId: (id: number | undefined) => void }) {
   const live = snapshot ?? { salesMinor: 1846000, orderCount: 42, averageBasketMinor: 43952, lowStockCount: 6, inTransitCount: 12, delayedCount: 2, unpaidMinor: 824000, comparison: null, updatedAt: new Date() };
-  const { data: inventory = [] } = trpc.retailer.inventoryBalances.useQuery({ storeId: 1 }, { refetchInterval: 15000, retry: false });
+  const { data: inventory = [] } = trpc.retailer.inventoryBalances.useQuery(undefined, { refetchInterval: 15000, retry: false });
   const [showAll, setShowAll] = useState(false);
   const generatePurchaseOrder = trpc.retailer.generatePurchaseOrder.useMutation({ onSuccess: result => toast.success(`${result.purchaseOrderNumber} created as a draft.`), onError: error => toast.error(error.message) });
   const recommendations = useMemo(() => buildPurchaseRecommendations(inventory, live.orderCount), [inventory, live.orderCount]);
-  const generateOrderFor = (item: PurchaseRecommendation) => generatePurchaseOrder.mutate({ retailerCompanyId: 1, supplierCompanyId: item.supplierCompanyId, expectedAt: new Date(Date.now() + item.supplierLeadTimeDays * 86400000), lines: [{ productHandle: item.productId, quantity: item.recommendedPurchase, unitPriceMinor: Math.round(item.estimatedCostMinor / item.recommendedPurchase) }] });
+  const generateOrderFor = (item: PurchaseRecommendation) => generatePurchaseOrder.mutate({ supplierCompanyId: item.supplierCompanyId, expectedAt: new Date(Date.now() + item.supplierLeadTimeDays * 86400000), lines: [{ productHandle: item.productId, quantity: item.recommendedPurchase, unitPriceMinor: Math.round(item.estimatedCostMinor / item.recommendedPurchase) }] });
   const rangeLabel = metricRange === "today" ? "Today" : metricRange === "7d" ? "Last 7 days" : "Last 30 days";
   const estimatedProfitMinor = Math.round(live.salesMinor * 0.19);
   const fastMovers = demoProducts.slice(0, 4).map((product, index) => ({ product, sold: Math.max(4, Math.round(live.orderCount * (0.72 - index * 0.12))) }));
