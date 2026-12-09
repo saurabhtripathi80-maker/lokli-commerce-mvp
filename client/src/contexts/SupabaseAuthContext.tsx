@@ -315,6 +315,7 @@ export function useOptionalSupabaseAuth() {
     user: null,
     authorization: null,
     authorizationLoading: false,
+    authorizationError: null,
   };
 }
 
