@@ -151,3 +151,47 @@ describe("Group Buying closed campaign history access", () => {
     expect(customerOrderNotifications).toContain("after update of status on public.store_orders");
   });
 });
+
+
+const cancelledCodPaymentMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261209131000_cancelled_cod_payment_reconciliation.sql", import.meta.url),
+  "utf8",
+);
+
+describe("Cancelled COD payment reconciliation", () => {
+  it("adds a cancelled payment state to store orders and checkout groups", () => {
+    expect(cancelledCodPaymentMigration).toContain("store_orders_payment_status_check");
+    expect(cancelledCodPaymentMigration).toContain("checkout_groups_payment_status_check");
+    expect(cancelledCodPaymentMigration).toContain("'cod_due','cancelled'");
+  });
+
+  it("marks only unpaid, unbilled cancelled or rejected orders as cancelled payment", () => {
+    expect(cancelledCodPaymentMigration).toContain("new.status in ('rejected','cancelled')");
+    expect(cancelledCodPaymentMigration).toContain("new.billing_status = 'not_billed'");
+    expect(cancelledCodPaymentMigration).toContain("new.payment_status in ('cod_due','pending','failed')");
+    expect(cancelledCodPaymentMigration).toContain("set payment_status = 'cancelled'");
+    expect(cancelledCodPaymentMigration).not.toContain("set payment_status = 'cancelled' where payment_status = 'paid'");
+  });
+
+  it("preserves captured or authorised payment states for the refund or void workflow", () => {
+    expect(cancelledCodPaymentMigration).toContain("'authorized','paid','partially_refunded','refunded'");
+    expect(cancelledCodPaymentMigration).toContain("Paid or authorised payments");
+  });
+
+  it("keeps checkout-group COD due when another child order still has COD outstanding", () => {
+    expect(cancelledCodPaymentMigration).toContain("where so.checkout_group_id = v_group_id and so.payment_status = 'cod_due'");
+    expect(cancelledCodPaymentMigration).toContain("when not exists (");
+    expect(cancelledCodPaymentMigration).toContain("so.payment_status <> 'cancelled'");
+  });
+
+  it("marks the checkout group cancelled only when every child payment is cancelled", () => {
+    expect(cancelledCodPaymentMigration).toContain("then 'cancelled'");
+    expect(cancelledCodPaymentMigration).toContain("payment_status = case");
+  });
+
+  it("backfills previously cancelled unbilled COD orders without writing a refund", () => {
+    expect(cancelledCodPaymentMigration).toContain("where status in ('rejected','cancelled')");
+    expect(cancelledCodPaymentMigration).toContain("and payment_status in ('cod_due','pending','failed')");
+    expect(cancelledCodPaymentMigration).not.toContain("insert into public.pos_payment_refunds");
+  });
+});
