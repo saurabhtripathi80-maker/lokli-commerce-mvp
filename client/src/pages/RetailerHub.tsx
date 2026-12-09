@@ -37,13 +37,10 @@ const stats = [
 ];
 
 export default function RetailerHub({ initialView = "Dashboard" }: RouteComponentProps & { initialView?: string }) {
-  const [active, setActive] = useState(initialView);
   const [, setLocation] = useLocation();
-  const goBack = () => setActive("Dashboard");
-  const [staffRole, setStaffRole] = useState<"Owner" | "Manager" | "Cashier" | "Stock associate">("Owner");
   const { user: supabaseUser, loading: authLoading, authorization, authorizationLoading, authorizationError } = useOptionalSupabaseAuth();
-  // A retailer owner must be able to configure a newly-created draft store.
-  // Draft/pending controls marketplace publication, not the owner's workspace access.
+
+  // Draft/pending status controls marketplace publication, not owner workspace access.
   const retailerOrganizationIds = new Set(
     (authorization?.organizationMemberships ?? [])
       .filter(m => m.status === "active" && m.organization?.some(
@@ -61,29 +58,7 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
       && ["owner", "admin"].includes(m.role)
       && m.organization?.some(o => o.organization_type === "retailer" && ["pending", "active"].includes(o.status)),
   ) ?? false;
-  const [metricRange, setMetricRange] = useState<"today" | "7d" | "30d">("today");
-  const [compareStoreId, setCompareStoreId] = useState<number | undefined>(undefined);
 
-  const rangeDates = metricRange === "today" ? { startDate: new Date(new Date().setHours(0, 0, 0, 0)), endDate: new Date() } : { startDate: new Date(Date.now() - (metricRange === "7d" ? 7 : 30) * 86400000), endDate: new Date() };
-  const dashboardSnapshot = trpc.retailer.dashboardSnapshot.useQuery(rangeDates, { enabled: false, refetchInterval: 10000, retry: false });
-  const retailerInventory = trpc.retailer.inventoryBalances.useQuery(undefined, { enabled: false, refetchInterval: 15000, retry: false });
-  const [posSearch, setPosSearch] = useState("");
-  const [cart, setCart] = useState<Record<string, number>>({ "maggi-70g": 2, "tata-salt-1kg": 1 });
-  const [inventoryDeductions, setInventoryDeductions] = useState<Record<string, number>>({});
-  const [selectedPayment, setSelectedPayment] = useState<"cash" | "upi" | "card" | "credit" | "split" | null>(null);
-  const [receipt, setReceipt] = useState<PosReceipt | null>(null);
-  const [looseLines, setLooseLines] = useState<LooseCartLine[]>([]);
-  const looseMetadataRef = useRef<Record<string, { name: string; description: string }>>({});
-  const cartLines = useMemo(() => [...demoProducts.filter(product => cart[product.id]).map(product => ({ product, quantity: cart[product.id] })), ...looseLines], [cart, looseLines]);
-  const total = cartLines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
-  const filtered = searchRetailItems(demoProducts, posSearch, (_, index) => [`SKU-${String(1040 + index)}`, `890100000${String(index + 1).padStart(3, "0")}`]).slice(0, 6);
-  const changeQty = (id: string, delta: number) => { if (id.startsWith("loose-")) { setLooseLines(current => current.map(line => line.product.id === id ? { ...line, quantity: Math.max(0, line.quantity + delta) } : line).filter(line => line.quantity > 0)); return; } setCart(current => ({ ...current, [id]: Math.max(0, (current[id] ?? 0) + delta) })); };
-  const addLooseProduct = (price: number, name = "Loose product", brand = "Manual weigh", pack = "Weighted line") => { const product = { ...demoProducts[0], id: `loose-${Date.now()}`, name, brand, pack, mrp: price, price, stock: "In stock" as const }; looseMetadataRef.current[product.id] = { name: product.name, description: `${product.pack} · ${product.brand}` }; setLooseLines(current => [...current, { product, quantity: 1 }]); toast.success(`Loose product line added at ₹${price.toFixed(2)}.`); };
-  const completePosSale = trpc.retailer.completePosSale.useMutation({ onSuccess: result => { const rawReceipt = result.receipt as PosReceipt | undefined; if (rawReceipt) setReceipt({ ...rawReceipt, lines: rawReceipt.lines.map(line => ({ ...line, ...looseMetadataRef.current[line.productHandle] })) }); toast(result.persisted ? `Bill ${result.orderReference} recorded in the shared ledger.` : "Bill preview completed in demo mode."); }, onError: error => toast.error(error.message) });
-  const refundPosSale = trpc.retailer.refundPosSale.useMutation({ onSuccess: result => { if (result.persisted && receipt) setInventoryDeductions(existing => receipt.lines.reduce((next, line) => ({ ...next, [line.productHandle]: Math.max(0, (next[line.productHandle] ?? 0) - line.quantity) }), { ...existing })); setReceipt(null); toast.success(result.persisted ? "Refund completed and inventory restored." : "Refund preview completed in demo mode."); }, onError: error => toast.error(error.message) });
-  const refundSale = () => { if (!receipt || receipt.transactionId === 0) { toast("Refund preview requires a persisted transaction in the connected database."); return; } refundPosSale.mutate({ transactionId: receipt.transactionId, reason: "Customer return", lines: receipt.lines.map(line => ({ productHandle: line.productHandle, quantity: line.quantity })) }); };
-  const completeSale = (discountMinor = 0, customerId?: number) => { if (!cartLines.length) { toast.error("Add at least one item before completing the sale."); return; } if (!selectedPayment) { toast.error("Choose a payment method before completing the sale."); return; } const saleLines = cartLines.map(line => { const productIndex = demoProducts.findIndex(product => product.id === line.product.id); return { productHandle: line.product.id, displayName: line.product.name, description: `${line.product.pack} · ${line.product.brand}`, quantity: line.quantity, unitPriceMinor: line.product.price * 100, availableQuantityBeforeSale: line.product.stock === "Low stock" ? 6 : 28 + productIndex * 3 }; }); const soldQuantities = cartLines.reduce((next, line) => ({ ...next, [line.product.id]: (next[line.product.id] ?? 0) + line.quantity }), {} as Record<string, number>); completePosSale.mutate({ customerId, paymentMethod: selectedPayment, lines: saleLines, discountMinor, taxMinor: Math.round(Math.max(0, total - discountMinor) * 0.05) }, { onSuccess: () => { setInventoryDeductions(existing => Object.entries(soldQuantities).reduce((next, [id, quantity]) => ({ ...next, [id]: (next[id] ?? 0) + quantity }), { ...existing })); setCart({}); setLooseLines([]); setSelectedPayment(null); } }); };
-  const label = active === "POS / Billing" ? "Fast retail billing" : active === "Cash Register" ? "Cashier shift control" : active === "Transactions" ? "Transaction history" : active === "Inventory" ? "Stock control" : active === "Purchasing" ? "Purchasing desk" : active === "Offers" ? "Offers" : active === "Delivery" ? "Fulfilment desk" : active === "Reports" || active === "Business insights" ? "Retail analytics" : active === "Customers" || active === "Khata / Credit" ? "Customer relationships" : active === "Settings" ? "Store settings" : "Store command center";
   // Retailer routes always require a real Supabase session. Demo workspace is never an entry path.
   useEffect(() => {
     if (!authLoading && !supabaseUser) setLocation("/auth?next=/retailer");
