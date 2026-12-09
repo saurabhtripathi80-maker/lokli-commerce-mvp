@@ -412,8 +412,8 @@ export default function RetailerOnboarding() {
                 <CheckCircle2 className="h-10 w-10 text-[#3e7951]" />
                 <h2 className="mt-4 text-2xl font-semibold">Retailer setup submitted</h2>
                 <p className="mt-3 text-sm leading-6 text-[#66736a]">Your organisation and first store have been saved in Supabase. You are recorded as the owner. The organisation is pending review and the store is in draft status, so it is not yet visible to customers.</p>
-                <p className="mt-5 rounded-2xl bg-[#f4f5ed] p-4 text-sm text-[#66736a]">Your live retailer dashboard is the next integration step. The current dashboard link still opens its sample-data preview.</p>
-                <Link href="/retailer" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Open retailer demo <ArrowRight className="h-4 w-4" /></Link>
+                <p className="mt-5 rounded-2xl bg-[#f4f5ed] p-4 text-sm text-[#66736a]">Your secure retailer workspace is ready for setup. You can configure products, inventory, team access and store operations now. Customer discovery remains disabled until Lokli activates the store.</p>
+                <Link href="/retailer" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Open retailer workspace <ArrowRight className="h-4 w-4" /></Link>
               </div>
             ) : existingRetailer ? (
               <div className="py-4">
