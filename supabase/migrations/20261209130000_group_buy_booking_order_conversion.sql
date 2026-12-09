@@ -300,15 +300,6 @@ begin
     );
   end loop;
 
-  insert into public.store_order_events(
-    store_order_id, store_id, event_type, previous_status, new_status, note, metadata, created_by
-  ) values (
-    v_order_id, v_store.id, 'placed', null, 'placed',
-    'Created from completed Lokli Group Buying booking',
-    pg_catalog.jsonb_build_object('group_buy_booking_id', v_booking.id, 'checkout_group_id', v_checkout_id),
-    v_customer_id
-  );
-
   update public.market_group_buy_bookings
   set status = 'converted',
       checkout_group_id = v_checkout_id,
