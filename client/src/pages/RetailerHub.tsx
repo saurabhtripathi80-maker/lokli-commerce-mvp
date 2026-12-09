@@ -41,9 +41,26 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   const [, setLocation] = useLocation();
   const goBack = () => setActive("Dashboard");
   const [staffRole, setStaffRole] = useState<"Owner" | "Manager" | "Cashier" | "Stock associate">("Owner");
-  const { user: supabaseUser, authorization, authorizationLoading } = useOptionalSupabaseAuth();
-  const activeStoreMembership = authorization?.storeMemberships.find(m => m.status === "active" && m.store?.[0]?.status === "active");
-  const activeOrganizationAdmin = authorization?.organizationMemberships.some(m => m.status === "active" && ["owner", "admin"].includes(m.role) && m.organization?.some(o => o.organization_type === "retailer" && o.status === "active")) ?? false;
+  const { user: supabaseUser, authorization, authorizationLoading, authorizationError } = useOptionalSupabaseAuth();
+  // A retailer owner must be able to configure a newly-created draft store.
+  // Draft/pending controls marketplace publication, not the owner's workspace access.
+  const retailerOrganizationIds = new Set(
+    (authorization?.organizationMemberships ?? [])
+      .filter(m => m.status === "active" && m.organization?.some(
+        o => o.organization_type === "retailer" && ["pending", "active"].includes(o.status),
+      ))
+      .map(m => m.organization_id),
+  );
+  const activeStoreMembership = authorization?.storeMemberships.find(
+    m => m.status === "active"
+      && retailerOrganizationIds.has(m.organization_id)
+      && ["draft", "active"].includes(m.store?.[0]?.status ?? ""),
+  );
+  const activeOrganizationAdmin = authorization?.organizationMemberships.some(
+    m => m.status === "active"
+      && ["owner", "admin"].includes(m.role)
+      && m.organization?.some(o => o.organization_type === "retailer" && ["pending", "active"].includes(o.status)),
+  ) ?? false;
   const [metricRange, setMetricRange] = useState<"today" | "7d" | "30d">("today");
   const [compareStoreId, setCompareStoreId] = useState<number | undefined>(undefined);
 
