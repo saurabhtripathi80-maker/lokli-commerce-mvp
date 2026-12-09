@@ -1,8 +1,8 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "6f2a7d84-0d5b-4c0f-9c7a-24d1e0b8a624",
-  "prevId": "233f52eb-9713-40f8-a5dc-bcb5ca987231",
+  "id": "233f52eb-9713-40f8-a5dc-bcb5ca987231",
+  "prevId": "7b24f943-e2b1-4af4-93c6-6627acfa88a7",
   "tables": {
     "aiForecasts": {
       "name": "aiForecasts",
@@ -663,7 +663,7 @@
         },
         "companyType": {
           "name": "companyType",
-          "type": "enum('manufacturer','brand','retailer','distributor','supplier')",
+          "type": "enum('manufacturer','brand','retailer','distributor')",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -1730,7 +1730,7 @@
         },
         "networkRole": {
           "name": "networkRole",
-          "type": "enum('manufacturer','retailer','supplier')",
+          "type": "enum('manufacturer','retailer')",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -2076,7 +2076,7 @@
         },
         "platformRole": {
           "name": "platformRole",
-          "type": "enum('manufacturer','retailer','customer','admin','supplier')",
+          "type": "enum('manufacturer','retailer','customer','admin')",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -4042,7 +4042,7 @@
         },
         "workspaceRole": {
           "name": "workspaceRole",
-          "type": "enum('manufacturer_manager','retailer_owner','retailer_manager','retailer_cashier','retailer_stock','viewer','supplier_owner','supplier_manager','supplier_catalog','supplier_orders','supplier_finance')",
+          "type": "enum('manufacturer_manager','retailer_owner','retailer_manager','retailer_cashier','retailer_stock','viewer')",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
