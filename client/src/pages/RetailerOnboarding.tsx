@@ -463,12 +463,12 @@ export default function RetailerOnboarding() {
       <div className="container py-6 sm:py-9">
         <header className="flex items-center justify-between gap-3">
           <LokliMark />
-          <div className="flex items-center gap-4"><Link href="/retailer" className="rounded-full border border-[#cfd8cc] bg-white px-4 py-2 text-sm font-semibold text-[#315e45]">Skip for now</Link><Link href="/" className="inline-flex items-center gap-2 text-sm font-medium text-[#627267]"><ArrowLeft className="h-4 w-4" /> Home</Link></div>
+          <div className="flex items-center gap-4"><Link href="/retailer" className="rounded-full border border-[#cfd8cc] bg-white px-4 py-2 text-sm font-semibold text-[#315e45]">{existingRetailer ? "Back to workspace" : "Skip for now"}</Link><Link href="/" className="inline-flex items-center gap-2 text-sm font-medium text-[#627267]"><ArrowLeft className="h-4 w-4" /> Home</Link></div>
         </header>
         <main className="mx-auto max-w-3xl py-10">
-          <p className="mono-face text-[10px] uppercase tracking-[.2em] text-[#66806a]">Retailer onboarding / step 1</p>
-          <h1 className="display-face mt-4 text-4xl leading-tight tracking-[-.05em] sm:text-5xl">Set up your local mart.</h1>
-          <p className="mt-4 max-w-2xl text-sm leading-6 text-[#657067]">Create your retailer organisation and its first store. You will become the owner of both. Your store starts in draft status until Lokli activates it.</p>
+          <p className="mono-face text-[10px] uppercase tracking-[.2em] text-[#66806a]">{existingRetailer ? "Retailer settings · account & locations" : "Retailer onboarding / step 1"}</p>
+          <h1 className="display-face mt-4 text-4xl leading-tight tracking-[-.05em] sm:text-5xl">{existingRetailer ? "Manage your mart and team." : "Set up your local mart."}</h1>
+          <p className="mt-4 max-w-2xl text-sm leading-6 text-[#657067]">{existingRetailer ? "Update mart details, manage locations, and control organisation and store-level team access from one place." : "Create your retailer organisation and its first store. You will become the owner of both. Your store starts in draft status until Lokli activates it."}</p>
           <section className="mt-8 rounded-[28px] border border-[#ded8c8] bg-white/90 p-6 shadow-[0_24px_70px_rgba(32,62,49,.07)] sm:p-8">
             {checking ? (
               <div className="flex min-h-48 items-center justify-center gap-3 text-sm text-[#68756b]"><Loader2 className="h-4 w-4 animate-spin" /> Checking your secure account…</div>
