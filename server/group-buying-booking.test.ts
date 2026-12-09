@@ -21,6 +21,10 @@ const historyRlsMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261209130500_group_buy_booking_history_rls.sql", import.meta.url),
   "utf8",
 );
+const retailerOrderManagement = fs.readFileSync(
+  new URL("../client/src/components/SupabaseOrderManagement.tsx", import.meta.url),
+  "utf8",
+);
 
 describe("Group Buying booking safeguards", () => {
   it("serializes customer bookings against the campaign row before checking capacity", () => {
@@ -118,5 +122,13 @@ describe("Group Buying closed campaign history access", () => {
     expect(historyRlsMigration).toContain("set search_path = ''");
     expect(historyRlsMigration).toContain("revoke all on function private.can_read_lokli_market_group_buy_campaign(uuid) from public, anon");
     expect(historyRlsMigration).toContain("grant execute on function private.can_read_lokli_market_group_buy_campaign(uuid) to authenticated");
+  });
+
+  it("labels converted group-buy orders in the retailer order workspace without blocking regular orders", () => {
+    expect(retailerOrderManagement).toContain('from("market_group_buy_bookings").select("store_order_id")');
+    expect(retailerOrderManagement).toContain('setGroupBuyingOrderIds(new Set');
+    expect(retailerOrderManagement).toContain("Group Buying · COD");
+    expect(retailerOrderManagement).toContain("Line discounts show the saving against the regular price.");
+    expect(retailerOrderManagement).toContain("Best-effort source marker");
   });
 });
