@@ -70,7 +70,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const ageBuckets=[{key:"not_due",label:"Not due",amount:0,count:0},{key:"1_7",label:"1–7 days",amount:0,count:0},{key:"8_15",label:"8–15 days",amount:0,count:0},{key:"16_30",label:"16–30 days",amount:0,count:0},{key:"31_60",label:"31–60 days",amount:0,count:0},{key:"over_60",label:"60+ days",amount:0,count:0},{key:"no_due",label:"Due date missing",amount:0,count:0}];
   const partnerBalances=new Map<string,{name:string;amount:number;invoices:number;overdue:number}>();
   for(const inv of invoices){
-    const appliedAdjustments=adjustmentNotes.filter(n=>n.invoice_id===inv.id).reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
+    const appliedAdjustments=adjustmentNotes.filter(n=>n.invoice_id===inv.id&&n.status==="applied").reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
     const balance=Math.max(0,Number(inv.invoice_total_paise||0)-Number(inv.paid_amount_paise||0)-appliedAdjustments);
     if(balance<=0||!["matched","accepted_with_variance"].includes(inv.reconciliation_status))continue;
     const due=inv.due_date;
