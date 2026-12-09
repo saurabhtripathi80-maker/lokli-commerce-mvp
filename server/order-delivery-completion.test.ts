@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 
+const retailerOrderManagement = fs.readFileSync(
+  new URL("../client/src/components/SupabaseOrderManagement.tsx", import.meta.url),
+  "utf8",
+);
+
 const migration = fs.readFileSync(
   new URL("../supabase/migrations/20261209185425_prevent_incomplete_order_delivery.sql", import.meta.url),
   "utf8",
@@ -30,5 +35,20 @@ describe("online order delivery completion guard", () => {
     expect(migration).toContain("security definer");
     expect(migration).toContain("set search_path = ''");
     expect(migration).toContain("revoke all on function private.guard_lokli_order_delivery_completion() from public, anon, authenticated");
+  });
+});
+
+describe("retailer order delivery controls", () => {
+  it("disables Mark delivered while unavailable quantities remain", () => {
+    expect(retailerOrderManagement).toContain("const hasUnavailableItems = selectedItems.some");
+    expect(retailerOrderManagement).toContain('action.action === "delivered"');
+    expect(retailerOrderManagement).toContain("hasUnavailableItems || hasUnbilledAcceptedItems");
+    expect(retailerOrderManagement).toContain("Delivery completion is locked:");
+    expect(retailerOrderManagement).toContain("Resolve every unavailable item before marking this order delivered.");
+  });
+
+  it("explains the billing requirement before delivery completion", () => {
+    expect(retailerOrderManagement).toContain("const hasUnbilledAcceptedItems = selectedItems.some");
+    expect(retailerOrderManagement).toContain("Delivery completion is locked until every accepted item is billed.");
   });
 });
