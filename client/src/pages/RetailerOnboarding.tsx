@@ -392,9 +392,9 @@ export default function RetailerOnboarding() {
   return (
     <div className="min-h-screen bg-[#f8f7ef] text-[#223c2f]">
       <div className="container py-6 sm:py-9">
-        <header className="flex items-center justify-between">
+        <header className="flex items-center justify-between gap-3">
           <LokliMark />
-          <Link href="/access" className="inline-flex items-center gap-2 text-sm font-medium text-[#627267]"><ArrowLeft className="h-4 w-4" /> Workspaces</Link>
+          <div className="flex items-center gap-4"><Link href="/retailer" className="rounded-full border border-[#cfd8cc] bg-white px-4 py-2 text-sm font-semibold text-[#315e45]">Skip for now</Link><Link href="/" className="inline-flex items-center gap-2 text-sm font-medium text-[#627267]"><ArrowLeft className="h-4 w-4" /> Home</Link></div>
         </header>
         <main className="mx-auto max-w-3xl py-10">
           <p className="mono-face text-[10px] uppercase tracking-[.2em] text-[#66806a]">Retailer onboarding / step 1</p>
