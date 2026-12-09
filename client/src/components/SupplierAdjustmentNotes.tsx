@@ -65,6 +65,18 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
  const create=async()=>{
   if(!number.trim()||reason.trim().length<5||total<=0||linePayload.length===0){setError("Note number, note reason and at least one SKU adjustment line with a positive total are required.");return;}
   if(linePayload.some(x=>!Number.isFinite(x.adjustment_quantity)||x.adjustment_quantity<=0||x.adjustment_quantity>Number(invoiceLines.find(l=>l.id===x.invoice_item_id)?.invoiced_quantity||0)||!x.reason||x.reason.length<3)){setError("Check each selected SKU line: quantity must be positive and within invoiced quantity, and line reason needs at least 3 characters.");return;}
+  if(linePayload.some(x=>{
+   const expectedTax=Math.round(x.taxable_amount_paise*x.gst_rate/100);
+   const expectedCgst=Math.round(expectedTax/2);
+   const taxableOk=Math.abs(x.taxable_amount_paise-Math.round(x.adjustment_quantity*x.unit_rate_paise))<=1;
+   const splitOk=x.igst_paise>0
+    ? x.cgst_paise===0&&x.sgst_paise===0&&Math.abs(x.igst_paise-expectedTax)<=1
+    : x.cgst_paise===0&&x.sgst_paise===0
+     ? expectedTax<=1
+     : x.igst_paise===0&&Math.abs(x.cgst_paise+x.sgst_paise-expectedTax)<=1&&Math.abs(x.cgst_paise-expectedCgst)<=1&&Math.abs(x.sgst_paise-(expectedTax-expectedCgst))<=1;
+   return !taxableOk||!splitOk||[x.unit_rate_paise,x.taxable_amount_paise,x.cgst_paise,x.sgst_paise,x.igst_paise,x.cess_paise].some(v=>!Number.isFinite(v)||v<0);
+  })){setError("SKU value check failed: quantity × rate must match taxable value, and GST must match the rate with a valid CGST/SGST or IGST split (±1 paisa).");return;}
+  if(Math.abs(paise(roundOff))>100){setError("Round-off cannot exceed ₹1.00.");return;}
   setBusy("create");setError("");setNotice("");
   const {data:created,error:e}=await getSupabaseClient().rpc("create_lokli_supplier_adjustment_note_v2",{
    p_invoice_id:invoice.id,p_note_type:noteType,p_note_number:number.trim(),p_note_date:date,p_reason:reason.trim(),p_document_reference:reference.trim()||null,
