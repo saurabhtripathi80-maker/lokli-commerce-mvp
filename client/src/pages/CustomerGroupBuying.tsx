@@ -10,6 +10,7 @@ type Campaign = { id:string; store_id:string; title:string; description:string|n
 type CampaignItem = { id:string; campaign_id:string; selection_type:"product"|"category"; sku_id:string|null; category_id:string|null; discount_percent:number; max_quantity_per_customer:number; max_total_quantity:number|null };
 type Offer = { store_id:string; sku_id:string; selling_price_paise:number; stores?:{name?:string}|{name?:string}[]; product_skus?:{id:string;pack_size_label?:string;quantity_unit?:string;products?:{id:string;title?:string;category_id?:string|null}|{id:string;title?:string;category_id?:string|null}[]}|{id:string;pack_size_label?:string;quantity_unit?:string;products?:{id:string;title?:string;category_id?:string|null}|{id:string;title?:string;category_id?:string|null}[]}[] };
 type Booking = { id:string; campaign_id:string; status:string; booked_at:string; checkout_group_id:string|null; store_order_id:string|null; converted_at:string|null; market_group_buy_campaigns?:{title?:string;ends_at?:string;status?:string;stores?:{name?:string}|{name?:string}[]}|{title?:string;ends_at?:string;status?:string;stores?:{name?:string}|{name?:string}[]}[] };
+type LinkedOrder = { id:string; order_number:string; status:string; billing_status:string; payment_status:string; grand_total_paise:number };
 type BookingItem = { booking_id:string; campaign_item_id:string; sku_id:string; quantity:number; deal_price_paise:number; product_skus?:{sku_code?:string;products?:{title?:string}|{title?:string}[]}|{sku_code?:string;products?:{title?:string}|{title?:string}[]}[] };
 type Address = { id:string; label:string; recipient_name:string; address_line1:string; locality:string; city:string; state:string; postal_code:string; is_default:boolean };
 
@@ -21,6 +22,7 @@ export default function CustomerGroupBuying() {
   const [booked,setBooked]=useState<Record<string,number>>({});
   const [customerBookings,setCustomerBookings]=useState<Booking[]>([]);
   const [customerBookingItems,setCustomerBookingItems]=useState<Record<string,BookingItem[]>>({});
+  const [linkedOrders,setLinkedOrders]=useState<Record<string,LinkedOrder>>({});
   const [addresses,setAddresses]=useState<Address[]>([]);
   const [addressChoice,setAddressChoice]=useState<Record<string,string>>({});
   const [bookingBusy,setBookingBusy]=useState<string|null>(null);
@@ -44,6 +46,14 @@ export default function CustomerGroupBuying() {
     const cs=(campaignResult.data??[]) as Campaign[];setCampaigns(cs);
     const bookings=(bookingResult.data??[]) as Booking[];setCustomerBookings(bookings);
     const savedAddresses=(addressResult.data??[]) as Address[];setAddresses(savedAddresses);
+    const linkedOrderIds=bookings.map(b=>b.store_order_id).filter((id):id is string=>Boolean(id));
+    if(linkedOrderIds.length){
+      const orderResult=await db.from("store_orders").select("id,order_number,status,billing_status,payment_status,grand_total_paise").in("id",linkedOrderIds);
+      if(orderResult.error)setError(orderResult.error.message);
+      const orderMap:Record<string,LinkedOrder>={};
+      for(const order of (orderResult.data??[]) as LinkedOrder[])orderMap[order.id]=order;
+      setLinkedOrders(orderMap);
+    }else setLinkedOrders({});
     setAddressChoice(current=>{
       const next={...current};
       for(const booking of bookings){
@@ -118,6 +128,17 @@ export default function CustomerGroupBuying() {
     else setNotice("Your Group Buying order has been placed with Cash on Delivery.");
     setBookingBusy(null);
   };
+  const cancelConvertedOrder=async(booking:Booking)=>{
+    if(!booking.store_order_id||bookingBusy)return;
+    setBookingBusy("order-cancel:"+booking.id);setError("");setNotice("");
+    const {error:rpcError}=await getSupabaseClient().rpc("cancel_lokli_customer_order",{
+      p_store_order_id:booking.store_order_id,p_reason:"Customer cancelled Group Buying COD order before store acceptance"
+    });
+    await load();
+    if(rpcError)setError(rpcError.message);
+    else setNotice("Your Group Buying COD order has been cancelled. No payment refund was needed because payment had not been collected.");
+    setBookingBusy(null);
+  };
   const cancelBooking=async(booking:Booking)=>{
     if(bookingBusy)return;
     setBookingBusy("cancel:"+booking.id);setError("");setNotice("");
@@ -144,7 +165,12 @@ export default function CustomerGroupBuying() {
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6d816f]">{bookingStoreName(booking)}</p><h3 className="mt-1 font-semibold">{campaign?.title??"Group deal"}</h3><p className="mt-1 text-[11px] text-[#7a8796]">{lines.length} product line(s) · Booked {new Date(booking.booked_at).toLocaleDateString("en-IN")}</p></div>
           <span className={`rounded-full px-3 py-1 text-[10px] font-bold ${booking.status==="converted"?"bg-[#e8f3e6] text-[#477248]":booking.status==="cancelled"||cancelledByMart?"bg-[#fcece7] text-[#9b5142]":"bg-[#fff4dc] text-[#8b682d]"}`}>{booking.status==="converted"?"Order placed":booking.status==="cancelled"?"Cancelled":cancelledByMart?"Deal cancelled by mart":isClosed?"Ready to order":"Booked"}</span></div>
           {lines.length?<div className="mt-3 space-y-1 border-t border-[#e9eee6] pt-2">{lines.map((line,i)=>{const sku=Array.isArray(line.product_skus)?line.product_skus[0]:line.product_skus;const product=Array.isArray(sku?.products)?sku?.products[0]:sku?.products;return <div key={line.booking_id+":"+line.sku_id+":"+i} className="flex justify-between gap-3 text-xs"><span>{product?.title??sku?.sku_code??"Booked product"} × {Number(line.quantity)}</span><strong>{money(Math.round(Number(line.deal_price_paise)))}/unit</strong></div>;})}</div>:null}
-          {booking.status==="converted"?<p className="mt-3 text-xs text-[#477248]">Order created successfully. <Link href="/customer/orders" className="font-semibold underline">Track your order</Link></p>:booking.status==="booked"?<div className="mt-3 flex flex-wrap items-center gap-2">
+          {booking.status==="converted"?<div className="mt-3 rounded-xl border border-[#e5e8ef] bg-white p-3">
+            {linkedOrders[booking.store_order_id??""]?<><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold">Order {linkedOrders[booking.store_order_id??""]?.order_number}</p><span className="rounded-full bg-[#eef2ff] px-2.5 py-1 text-[10px] font-bold capitalize text-[#5551a8]">{linkedOrders[booking.store_order_id??""]?.status.replaceAll("_"," ")}</span></div><p className="mt-1 text-xs text-[#69766b]">COD · {linkedOrders[booking.store_order_id??""]?.payment_status.replaceAll("_"," ")} · {money(Number(linkedOrders[booking.store_order_id??""]?.grand_total_paise??0))}</p>
+            {linkedOrders[booking.store_order_id??""]?.status==="placed"&&linkedOrders[booking.store_order_id??""]?.billing_status==="not_billed"?<button disabled={bookingBusy!==null} onClick={()=>void cancelConvertedOrder(booking)} className="mt-3 rounded-full border border-[#e3c8bd] px-3 py-2 text-xs font-semibold text-[#9b5142] disabled:opacity-50">{bookingBusy==="order-cancel:"+booking.id?"Cancelling…":"Cancel COD order"}</button>:null}
+            </>:<p className="text-xs text-[#9b5142]">Order details are temporarily unavailable. <Link href="/customer/orders" className="font-semibold underline">Open your orders</Link></p>}
+            <p className="mt-2 text-[11px] text-[#477248]"><Link href="/customer/orders" className="font-semibold underline">Track order details</Link></p>
+          </div>:booking.status==="booked"?<div className="mt-3 flex flex-wrap items-center gap-2">
             {cancelledByMart?<p className="text-xs text-[#9b5142]">The mart cancelled this deal. You can clear this booking.</p>:isClosed?<><select aria-label="Delivery address for group-buy order" value={addressChoice[booking.id]??""} onChange={e=>setAddressChoice(v=>({...v,[booking.id]:e.target.value}))} className="min-w-[190px] flex-1 rounded-lg border border-[#d9ddd3] bg-white px-3 py-2 text-xs"><option value="">Choose delivery address</option>{addresses.map(address=><option key={address.id} value={address.id}>{address.label} · {address.locality}, {address.city}</option>)}</select>{addresses.length===0?<Link href="/customer/settings" className="text-xs font-semibold text-[#6253c1] underline">Add address</Link>:<button disabled={bookingBusy!==null} onClick={()=>void placeBookingOrder(booking)} className="rounded-full bg-[#202c46] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{bookingBusy==="convert:"+booking.id?"Placing…":"Place COD order"}</button>}</>:<p className="text-xs text-[#77839a]">Deal closes {campaign?.ends_at?new Date(campaign.ends_at).toLocaleString("en-IN"):"soon"}. You can place the order after it closes.</p>}
             <button disabled={bookingBusy!==null} onClick={()=>void cancelBooking(booking)} className="rounded-full border border-[#e3c8bd] px-3 py-2 text-xs font-semibold text-[#9b5142] disabled:opacity-50">{bookingBusy==="cancel:"+booking.id?"Cancelling…":"Cancel booking"}</button>
           </div>:null}
