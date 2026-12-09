@@ -17,6 +17,10 @@ const conversionMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261209130000_group_buy_booking_order_conversion.sql", import.meta.url),
   "utf8",
 );
+const historyRlsMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261209130500_group_buy_booking_history_rls.sql", import.meta.url),
+  "utf8",
+);
 
 describe("Group Buying booking safeguards", () => {
   it("serializes customer bookings against the campaign row before checking capacity", () => {
@@ -98,5 +102,21 @@ describe("Group Buying order conversion", () => {
     expect(customerPage).toContain('rpc("cancel_lokli_market_group_buy_booking"');
     expect(customerPage).toContain("Place COD order");
     expect(customerPage).toContain("Your Group Buying bookings");
+  });
+});
+
+describe("Group Buying closed campaign history access", () => {
+  it("allows only the customer's own completed or cancelled campaign booking to reveal campaign metadata", () => {
+    expect(historyRlsMigration).toContain("private.can_read_lokli_market_group_buy_campaign");
+    expect(historyRlsMigration).toContain("b.customer_id = (select auth.uid())");
+    expect(historyRlsMigration).toContain("status in ('completed','cancelled')");
+    expect(historyRlsMigration).toContain("drop policy if exists market_group_buy_campaign_read");
+  });
+
+  it("keeps the ownership helper private and unavailable to anonymous users", () => {
+    expect(historyRlsMigration).toContain("security definer");
+    expect(historyRlsMigration).toContain("set search_path = ''");
+    expect(historyRlsMigration).toContain("revoke all on function private.can_read_lokli_market_group_buy_campaign(uuid) from public, anon");
+    expect(historyRlsMigration).toContain("grant execute on function private.can_read_lokli_market_group_buy_campaign(uuid) to authenticated");
   });
 });
