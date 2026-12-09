@@ -100,7 +100,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
       const po=pos.find(x=>x.id===inv.purchase_order_id);
       const counterparty=mode==="supplier"?(po?.buyer_name_snapshot||"Retailer"):(po?.supplier_name_snapshot||"Supplier");
       const history=payments.filter(p=>p.invoice_id===inv.id);
-      const adjustments=adjustmentNotes.filter(n=>n.invoice_id===inv.id).reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
+      const adjustments=adjustmentNotes.filter(n=>n.invoice_id===inv.id&&n.status==="applied").reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);const pendingAdjustments=adjustmentNotes.filter(n=>n.invoice_id===inv.id&&n.status==="issued").reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
       const paymentText=history.map(p=>[p.payment_date,p.payment_method.toUpperCase(),(Number(p.amount_paise)/100).toFixed(2),p.reference_number||"",p.note||""].join(" / ")).join(" | ");
       rows.push([counterparty,po?.po_number||"",inv.invoice_number,inv.invoice_date,inv.due_date||"",inv.reconciliation_status,inv.payment_status,(Number(inv.invoice_total_paise)/100).toFixed(2),(Number(inv.paid_amount_paise)/100).toFixed(2),(adjustments/100).toFixed(2),(pendingAdjustments/100).toFixed(2),(Math.max(0,Number(inv.invoice_total_paise)-Number(inv.paid_amount_paise)-adjustments)/100).toFixed(2),(Math.max(0,Number(inv.invoice_total_paise)-Number(inv.paid_amount_paise)-adjustments-pendingAdjustments)/100).toFixed(2),paymentText]);
     }
