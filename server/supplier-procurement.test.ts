@@ -1,3 +1,4 @@
+// Regression coverage for the existing supplier-to-retailer procurement workflow.
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 
