@@ -285,7 +285,7 @@ export default function RetailerOnboarding() {
     setStoreProfileBusy(true);
     setStoreProfileMessage("");
     try {
-      const { error } = await getSupabaseClient().from("stores").update({
+      const { data, error } = await getSupabaseClient().from("stores").update({
         name: storeProfileDraft.name.trim(),
         address_line1: storeProfileDraft.address_line1.trim() || null,
         address_line2: storeProfileDraft.address_line2.trim() || null,
@@ -295,8 +295,9 @@ export default function RetailerOnboarding() {
         postal_code: storeProfileDraft.postal_code.trim() || null,
         delivery_radius_km: radius,
         updated_at: new Date().toISOString(),
-      }).eq("id", selectedStoreMembership.store_id);
+      }).eq("id", selectedStoreMembership.store_id).select("id").maybeSingle();
       if (error) throw error;
+      if (!data?.id) throw new Error("This mart could not be updated. Check your store permissions and try again.");
       await refreshAuthorization();
       setStoreProfileMessage("Mart settings saved successfully.");
     } catch (error) {
