@@ -27,7 +27,7 @@ import SupabaseAdminCatalogueImportReview from "./components/SupabaseAdminCatalo
 function Router() {
   return <Switch>
     <Route path="/" component={Home} />
-    <Route path="/access" component={RoleSelect} />
+    <Route path="/access" component={() => <Redirect to="/" />} />
     <Route path="/auth" component={AuthPage} />
     <Route path="/retailer/onboarding" component={RetailerOnboarding} />
     {/* Legacy manufacturer URLs now route into the retailer-owned Supplier Network and insights. */}
