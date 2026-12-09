@@ -5,7 +5,8 @@ alter table public.market_group_buy_bookings
   add column if not exists checkout_group_id uuid references public.checkout_groups(id) on delete restrict,
   add column if not exists store_order_id uuid references public.store_orders(id) on delete restrict,
   add column if not exists converted_at timestamptz,
-  add column if not exists cancelled_at timestamptz;
+  add column if not exists cancelled_at timestamptz,
+  add column if not exists cancellation_reason text;
 
 alter table public.market_group_buy_bookings
   drop constraint if exists market_group_buy_bookings_status_check;
@@ -97,9 +98,6 @@ begin
     raise exception 'Group deal not found' using errcode = 'P0002';
   end if;
 
-  if v_campaign.status = 'cancelled' then
-    raise exception 'This group deal was cancelled by the mart' using errcode = '23514';
-  end if;
   if v_campaign.starts_at > now() or v_campaign.ends_at > now() then
     raise exception 'You can place this group order after the deal closes' using errcode = '23514';
   end if;
@@ -132,6 +130,9 @@ begin
   end if;
   if v_booking.status <> 'booked' then
     raise exception 'This booking is no longer active' using errcode = '23514';
+  end if;
+  if v_campaign.status = 'cancelled' then
+    raise exception 'This group deal was cancelled by the mart' using errcode = '23514';
   end if;
 
   select pg_catalog.jsonb_build_object(
@@ -390,7 +391,7 @@ begin
     return pg_catalog.jsonb_build_object('booking_id',v_booking.id,'status','cancelled','idempotent_replay',true);
   end if;
   update public.market_group_buy_bookings
-  set status='cancelled',cancelled_at=now()
+  set status='cancelled',cancelled_at=now(),cancellation_reason=nullif(btrim(p_reason),'')
   where id=v_booking.id and customer_id=v_customer_id and status='booked';
   return pg_catalog.jsonb_build_object('booking_id',v_booking.id,'status','cancelled','idempotent_replay',false);
 end;
