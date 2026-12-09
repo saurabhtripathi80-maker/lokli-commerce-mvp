@@ -96,7 +96,7 @@ export const demandEvents = mysqlTable("demandEvents", {
 export const networkOrganizations = mysqlTable("networkOrganizations", {
   id: int("id").autoincrement().primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
-  networkRole: mysqlEnum("networkRole", ["manufacturer", "retailer"]).notNull(),
+  networkRole: mysqlEnum("networkRole", ["manufacturer", "retailer", "supplier"]).notNull(),
   shopifyLocationId: varchar("shopifyLocationId", { length: 128 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -106,14 +106,14 @@ export const workspaceMemberships = mysqlTable("workspaceMemberships", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),
   organizationId: int("organizationId").notNull(),
-  workspaceRole: mysqlEnum("workspaceRole", ["manufacturer_manager", "retailer_owner", "retailer_manager", "retailer_cashier", "retailer_stock", "viewer"]).notNull(),
+  workspaceRole: mysqlEnum("workspaceRole", ["manufacturer_manager", "retailer_owner", "retailer_manager", "retailer_cashier", "retailer_stock", "viewer", "supplier_owner", "supplier_manager", "supplier_catalog", "supplier_orders", "supplier_finance"]).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
 export const platformProfiles = mysqlTable("platformProfiles", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull().unique(),
-  platformRole: mysqlEnum("platformRole", ["manufacturer", "retailer", "customer", "admin"]).notNull(),
+  platformRole: mysqlEnum("platformRole", ["manufacturer", "retailer", "customer", "admin", "supplier"]).notNull(),
   companyId: int("companyId"),
   storeId: int("storeId"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -123,7 +123,7 @@ export const platformProfiles = mysqlTable("platformProfiles", {
 export const companies = mysqlTable("companies", {
   id: int("id").autoincrement().primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
-  companyType: mysqlEnum("companyType", ["manufacturer", "brand", "retailer", "distributor"]).notNull(),
+  companyType: mysqlEnum("companyType", ["manufacturer", "brand", "retailer", "distributor", "supplier"]).notNull(),
   gstin: varchar("gstin", { length: 32 }),
   phone: varchar("phone", { length: 32 }),
   city: varchar("city", { length: 128 }),
