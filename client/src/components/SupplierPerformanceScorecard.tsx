@@ -58,7 +58,7 @@ export function SupplierPerformanceScorecard({mode,orgs}:{mode:"supplier"|"retai
   },[user,mode,orgs]);
   useEffect(()=>{void load();},[load]);
 
-  const partnerMap=new Map<string,{name:string;orders:PO[];ordered:number;accepted:number;complete:number;onTime:number;reviewed:number;matched:number;disputed:number;dueInvoices:number;paidOnTime:number}>();
+  const partnerMap=new Map<string,{id:string;name:string;orders:PO[];ordered:number;accepted:number;complete:number;onTimeEligible:number;onTime:number;reviewed:number;matched:number;disputed:number;dueInvoices:number;paidOnTime:number}>();
   const receiptById=new Map(receipts.map(r=>[r.id,r]));
   const acceptedByLine=new Map<string,number>();
   const completionDateByLine=new Map<string,string>();
@@ -75,7 +75,7 @@ export function SupplierPerformanceScorecard({mode,orgs}:{mode:"supplier"|"retai
   }
   for(const po of pos){
     const partner=mode==="retailer"?(po.supplier_name_snapshot||"Supplier"):(po.buyer_name_snapshot||"Retailer");
-    const item=partnerMap.get(partner)||{name:partner,orders:[],ordered:0,accepted:0,complete:0,onTime:0,reviewed:0,matched:0,disputed:0,dueInvoices:0,paidOnTime:0};
+    const partnerId=mode==="retailer"?po.supplier_organization_id:po.buyer_organization_id;\n    const item=partnerMap.get(partnerId)||{id:partnerId,name:partner,orders:[],ordered:0,accepted:0,complete:0,onTimeEligible:0,onTime:0,reviewed:0,matched:0,disputed:0,dueInvoices:0,paidOnTime:0};
     const poLines=lines.filter(x=>x.purchase_order_id===po.id);
     let poComplete=poLines.length>0;
     let poCompleteAt=0;
@@ -85,8 +85,8 @@ export function SupplierPerformanceScorecard({mode,orgs}:{mode:"supplier"|"retai
       const completedAt=completionDateByLine.get(line.id);
       if(!completedAt)poComplete=false;else poCompleteAt=Math.max(poCompleteAt,Date.parse(completedAt));
     }
-    if(poComplete){item.complete+=1;if(po.expected_delivery_date&&poCompleteAt){const actualDate=new Date(poCompleteAt).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});if(actualDate<=po.expected_delivery_date)item.onTime+=1;}}
-    item.orders.push(po);partnerMap.set(partner,item);
+    if(poComplete){item.complete+=1;if(po.expected_delivery_date&&poCompleteAt){item.onTimeEligible+=1;const actualDate=new Date(poCompleteAt).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});if(actualDate<=po.expected_delivery_date)item.onTime+=1;}}
+    item.orders.push(po);partnerMap.set(partnerId,item);
   }
   const reviewedStatuses=["matched","accepted_with_variance","disputed"];
   for(const invoice of invoices){
@@ -113,11 +113,11 @@ export function SupplierPerformanceScorecard({mode,orgs}:{mode:"supplier"|"retai
     {loading&&!enoughData?<p className="py-6 text-sm text-[#68756b]">Loading performance records…</p>:null}
     {!loading&&!error&&!enoughData?<div className="rounded-xl bg-[#f7f8f4] p-5 text-sm text-[#68756b]">No purchase-order history yet. Performance metrics will appear after real orders, receipts and invoices are recorded. No demo scores are generated.</div>:null}
     {rows.length>0?<div className="space-y-3">{rows.map(row=>{
-      const delivery=pct(row.onTime,row.complete),fill=pct(row.accepted,row.ordered),accuracy=pct(row.matched,row.reviewed),disputeRate=pct(row.disputed,row.reviewed),payment=pct(row.paidOnTime,row.dueInvoices);
-      return <article key={row.name} className="rounded-xl border border-[#edf0e9] p-3 sm:p-4">
+      const delivery=pct(row.onTime,row.onTimeEligible),fill=pct(row.accepted,row.ordered),accuracy=pct(row.matched,row.reviewed),disputeRate=pct(row.disputed,row.reviewed),payment=pct(row.paidOnTime,row.dueInvoices);
+      return <article key={row.id} className="rounded-xl border border-[#edf0e9] p-3 sm:p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">{row.name}</h3><p className="text-[10px] text-[#68756b]">{row.orders.length} purchase orders · {row.reviewed} reviewed invoices</p></div><span className="rounded-full bg-[#f2f5ef] px-3 py-1 text-[10px] font-semibold text-[#55725b]">{mode==="retailer"?"Supplier partner":"Retailer partner"}</span></div>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-          <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="flex items-center gap-1 text-[10px] text-[#68756b]"><Clock3 className="h-3 w-3"/>On-time completion</p><p className="mt-1 text-lg font-semibold">{metric(delivery)}</p><p className="text-[10px] text-[#68756b]">{row.onTime}/{row.complete} completed POs with due date</p></div>
+          <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="flex items-center gap-1 text-[10px] text-[#68756b]"><Clock3 className="h-3 w-3"/>On-time completion</p><p className="mt-1 text-lg font-semibold">{metric(delivery)}</p><p className="text-[10px] text-[#68756b]">{row.onTime}/{row.onTimeEligible} completed POs with due date</p></div>
           <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="flex items-center gap-1 text-[10px] text-[#68756b]"><PackageCheck className="h-3 w-3"/>Accepted fill rate</p><p className="mt-1 text-lg font-semibold">{metric(fill)}</p><p className="text-[10px] text-[#68756b]">{row.accepted.toLocaleString("en-IN",{maximumFractionDigits:2})}/{row.ordered.toLocaleString("en-IN",{maximumFractionDigits:2})} units</p></div>
           <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="flex items-center gap-1 text-[10px] text-[#68756b]"><ReceiptText className="h-3 w-3"/>Invoice match rate</p><p className="mt-1 text-lg font-semibold">{metric(accuracy)}</p><p className="text-[10px] text-[#68756b]">{row.matched}/{row.reviewed} reviewed invoices matched</p></div>
           <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="flex items-center gap-1 text-[10px] text-[#68756b]"><ShieldAlert className="h-3 w-3"/>Dispute rate</p><p className="mt-1 text-lg font-semibold">{metric(disputeRate)}</p><p className="text-[10px] text-[#68756b]">{row.disputed}/{row.reviewed} reviewed invoices disputed</p></div>
