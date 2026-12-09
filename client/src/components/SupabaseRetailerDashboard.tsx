@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useState} from "react";
 import {getSupabaseClient} from "@/lib/supabase";
-import {AlertTriangle,ArrowUpRight,BarChart3,Boxes,ClipboardList,RefreshCw,ShoppingBag,Wallet} from "lucide-react";
+import {AlertTriangle,ArrowUpRight,BarChart3,Boxes,ClipboardList,RefreshCw,ShoppingBag,Wallet,ReceiptText,ShoppingCart} from "lucide-react";
 
 type ReportSummary={
  sales?:{bill_count?:number;gross_sales_paise?:number;net_after_refunds_paise?:number;refund_paise?:number};
@@ -54,6 +54,22 @@ export function SupabaseRetailerDashboard({storeId,storeName,canViewReports}:{st
    {canViewReports?<>
     <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
      {metrics.map(item=><a key={item.label} href={item.href} className={panel+" transition hover:border-[#a9c5a8] hover:shadow-md"}><div className="flex items-center justify-between"><p className="text-xs font-medium text-[#68736a]">{item.label}</p><item.icon className="h-5 w-5 text-[#66846a]"/></div><p className="mt-4 text-2xl font-semibold tabular-nums">{loading?"…":item.value}</p><p className="mt-1 text-xs text-[#778077]">{loading?"Refreshing live records…":item.detail}</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#315e45]">Open module <ArrowUpRight className="h-3.5 w-3.5"/></span></a>)}
+    </section>
+    <section className="mt-5 rounded-2xl border border-[#dce3d8] bg-white p-5 shadow-sm">
+     <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs uppercase tracking-[.12em] text-[#6d836f]">Quick actions</p><h2 className="mt-1 text-lg font-semibold">Run your store</h2></div><span className="text-xs text-[#778077]">Opens your live store modules</span></div>
+     <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {[{label:"Create a bill",href:"/retailer/pos",icon:ReceiptText},{label:"Manage orders",href:"/retailer/orders",icon:ClipboardList},{label:"Update stock",href:"/retailer/inventory",icon:Boxes},{label:"Create purchase order",href:"/retailer/purchasing",icon:ShoppingCart}].map(action=><a key={action.label} href={action.href} className="flex items-center gap-3 rounded-xl border border-[#e2e8df] bg-[#f8faf6] px-4 py-3 text-sm font-semibold hover:border-[#a9c5a8]"><action.icon className="h-4 w-4 text-[#66846a]"/>{action.label}<ArrowUpRight className="ml-auto h-4 w-4 text-[#778077]"/></a>)}
+     </div>
+    </section>
+    <section className="mt-5 rounded-2xl border border-[#dce3d8] bg-white p-5 shadow-sm">
+     <div className="flex items-center justify-between gap-3"><div><p className="text-xs uppercase tracking-[.12em] text-[#6d836f]">Live operational alerts</p><h2 className="mt-1 text-lg font-semibold">Needs your attention</h2></div><AlertTriangle className="h-5 w-5 text-[#9a7441]"/></div>
+     {loading?<p className="mt-4 text-sm text-[#778077]">Checking store activity…</p>:!summary?<p className="mt-4 text-sm text-[#778077]">Alerts will appear when live store data is available.</p>:<div className="mt-4 space-y-2">
+      {Number(inventory?.low_stock_count??0)>0?<a href="/retailer/inventory" className="flex items-center justify-between gap-3 rounded-xl bg-[#fff8eb] px-4 py-3 text-sm"><span><strong>{inventory?.low_stock_count} low-stock SKUs</strong><span className="block text-xs text-[#806b4c]">Review reorder levels and replenish stock.</span></span><ArrowUpRight className="h-4 w-4 shrink-0"/></a>:null}
+      {Number(orders?.unbilled_count??0)>0?<a href="/retailer/orders" className="flex items-center justify-between gap-3 rounded-xl bg-[#fff8eb] px-4 py-3 text-sm"><span><strong>{orders?.unbilled_count} orders awaiting billing</strong><span className="block text-xs text-[#806b4c]">Check availability and prepare bills.</span></span><ArrowUpRight className="h-4 w-4 shrink-0"/></a>:null}
+      {Number(purchases?.open_count??0)>0?<a href="/retailer/purchasing" className="flex items-center justify-between gap-3 rounded-xl bg-[#f4f7f1] px-4 py-3 text-sm"><span><strong>{purchases?.open_count} open purchase orders</strong><span className="block text-xs text-[#68736a]">Track supplier dispatch and goods receipt.</span></span><ArrowUpRight className="h-4 w-4 shrink-0"/></a>:null}
+      {Number(summary.supplier_invoices?.outstanding_paise??0)>0?<a href="/retailer/suppliers" className="flex items-center justify-between gap-3 rounded-xl bg-[#f4f7f1] px-4 py-3 text-sm"><span><strong>{money(summary.supplier_invoices?.outstanding_paise??0)} supplier invoice outstanding</strong><span className="block text-xs text-[#68736a]">Review invoice due dates and payment status.</span></span><ArrowUpRight className="h-4 w-4 shrink-0"/></a>:null}
+      {Number(inventory?.low_stock_count??0)===0&&Number(orders?.unbilled_count??0)===0&&Number(purchases?.open_count??0)===0&&Number(summary.supplier_invoices?.outstanding_paise??0)===0?<div className="rounded-xl bg-[#f0f7ed] px-4 py-3 text-sm text-[#526b54]">No pending operational alerts from the available live records.</div>:null}
+     </div>}
     </section>
     <section className="mt-5 grid gap-4 lg:grid-cols-2">
      <article className={panel}><div className="flex items-center justify-between gap-3"><div><p className="text-xs uppercase tracking-[.12em] text-[#6d836f]">Sales activity</p><h2 className="mt-1 text-lg font-semibold">Daily billing · 7 days</h2></div><BarChart3 className="h-5 w-5 text-[#66846a]"/></div>
