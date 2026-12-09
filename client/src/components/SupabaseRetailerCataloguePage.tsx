@@ -17,7 +17,7 @@ const moneyToPaise = (value: string) => Math.round(Number(value) * 100);
 
 export function SupabaseRetailerCataloguePage() {
   const { user, authorization, authorizationLoading } = useOptionalSupabaseAuth();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const membership = authorization?.storeMemberships.find(m => m.status === "active" && m.store?.[0]?.status === "active");
   const organizationAdmin = Boolean(membership && authorization?.organizationMemberships.some(m => m.organization_id === membership.organization_id && m.status === "active" && ["owner", "admin"].includes(m.role) && m.organization?.some(o => o.organization_type === "retailer" && o.status === "active")));
   const storeName = membership?.store?.[0]?.name ?? "Your store";
@@ -26,14 +26,14 @@ export function SupabaseRetailerCataloguePage() {
   if (!user) return <div className="min-h-screen bg-[#f4f4ef]"><PlatformTopbar role="retailer"/><div className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-semibold">Sign in to manage your catalogue</h1><a href="/auth" className="mt-4 inline-flex rounded-full bg-[#1d4837] px-4 py-2.5 text-sm font-semibold text-white">Sign in</a></div></div>;
   if (!membership) return <div className="min-h-screen bg-[#f4f4ef]"><PlatformTopbar role="retailer"/><div className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-semibold">No active store found</h1><p className="mt-2 text-sm text-[#68736a]">Complete retailer onboarding and activate a store before setting up its catalogue.</p><button onClick={() => setLocation("/retailer/onboarding")} className="mt-4 rounded-full bg-[#1d4837] px-4 py-2.5 text-sm font-semibold text-white">Store onboarding</button></div></div>;
   if (!canManage) return <div className="min-h-screen bg-[#f4f4ef]"><PlatformTopbar role="retailer"/><div className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-semibold">Catalogue access is restricted</h1><p className="mt-2 text-sm text-[#68736a]">Only store owners, admins, managers and stock managers can change the store assortment or offers.</p></div></div>;
-  return <CatalogueWorkspace storeId={membership.store_id} organizationId={membership.organization_id} storeName={storeName}/>;
+  return <CatalogueWorkspace storeId={membership.store_id} organizationId={membership.organization_id} storeName={storeName} offersOnly={location.startsWith("/retailer/promotions")}/>;
 }
 
-function CatalogueWorkspace({ storeId, organizationId, storeName }: { storeId: string; organizationId: string; storeName: string }) {
+function CatalogueWorkspace({ storeId, organizationId, storeName, offersOnly }: { storeId: string; organizationId: string; storeName: string; offersOnly: boolean }) {
   const [, setLocation] = useLocation();
   const [rows, setRows] = useState<Row[]>([]);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "added" | "live">("all");
+  const [filter, setFilter] = useState<"all" | "added" | "live">(offersOnly ? "live" : "all");
   const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(false);
   const [savingSku, setSavingSku] = useState<string | null>(null);
@@ -171,7 +171,7 @@ function CatalogueWorkspace({ storeId, organizationId, storeName }: { storeId: s
     <PlatformTopbar role="retailer"/>
     <main className="mx-auto max-w-7xl p-4 sm:p-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Retailer catalogue</p><h1 className="mt-2 text-3xl font-semibold tracking-[-.05em]">Build your store assortment.</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#68736a]">{storeName} · Search Lokli’s approved master catalogue, choose the pack sizes you sell, and set your own store price.</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · {offersOnly ? "Store offers" : "Retailer catalogue"}</p><h1 className="mt-2 text-3xl font-semibold tracking-[-.05em]">{offersOnly ? "Manage your live store offers." : "Build your store assortment."}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#68736a]">{storeName} · {offersOnly ? "Review published offers, update selling prices and manage marketplace availability." : "Search Lokli’s approved master catalogue, choose the pack sizes you sell, and set your own store price."}</p></div>
         <a href="/retailer/catalogue-request" className="inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white"><PackagePlus className="h-3.5 w-3.5"/>Request missing product</a>
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5"/>{loading ? "Refreshing…" : "Refresh catalogue"}</button>
       </header>
