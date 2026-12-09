@@ -12,7 +12,6 @@ const payment = read("../supabase/migrations/20261207001500_supplier_invoice_pay
 const paymentDisputeHardening = read("../supabase/migrations/20261208135641_supplier_invoice_dispute_resolution_and_payment_lock.sql");
 const invoiceScopeHardening = read("../supabase/migrations/20261208141413_harden_supplier_invoice_review_dispute_path.sql");
 const multiLot = read("../supabase/migrations/20261207002400_grn_multiple_lot_splits.sql");
-const batchLink = read("../supabase/migrations/20261207003400_link_invoice_grn_items_to_inventory_batches.sql");
 const supplierPanel = read("../client/src/components/SupplierProcurementPanel.tsx");
 const invoicePayments = read("../client/src/components/SupplierInvoicePayments.tsx");
 const reconciliation = read("../client/src/components/SupplierInvoiceReconciliation.tsx");
@@ -49,7 +48,7 @@ describe("Supplier-to-retailer procurement security", () => {
     expect(grnHardening).toContain("duplicate_request',true");
     expect(multiLot).toContain("batch_number");
     expect(multiLot).toContain("expires_on");
-    expect(batchLink).toContain("purchase_goods_receipt_items");
+    expect(multiLot).toContain("insert into public.inventory_batches");
   });
 });
 
