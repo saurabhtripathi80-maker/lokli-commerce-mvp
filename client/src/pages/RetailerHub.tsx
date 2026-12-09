@@ -41,7 +41,7 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   const [, setLocation] = useLocation();
   const goBack = () => setActive("Dashboard");
   const [staffRole, setStaffRole] = useState<"Owner" | "Manager" | "Cashier" | "Stock associate">("Owner");
-  const { user: supabaseUser, authorization, authorizationLoading, authorizationError } = useOptionalSupabaseAuth();
+  const { user: supabaseUser, loading: authLoading, authorization, authorizationLoading, authorizationError } = useOptionalSupabaseAuth();
   // A retailer owner must be able to configure a newly-created draft store.
   // Draft/pending controls marketplace publication, not the owner's workspace access.
   const retailerOrganizationIds = new Set(
@@ -65,8 +65,8 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   const [compareStoreId, setCompareStoreId] = useState<number | undefined>(undefined);
 
   const rangeDates = metricRange === "today" ? { startDate: new Date(new Date().setHours(0, 0, 0, 0)), endDate: new Date() } : { startDate: new Date(Date.now() - (metricRange === "7d" ? 7 : 30) * 86400000), endDate: new Date() };
-  const dashboardSnapshot = trpc.retailer.dashboardSnapshot.useQuery(rangeDates, { enabled: !supabaseUser, refetchInterval: 10000, retry: false });
-  const retailerInventory = trpc.retailer.inventoryBalances.useQuery(undefined, { enabled: !supabaseUser, refetchInterval: 15000, retry: false });
+  const dashboardSnapshot = trpc.retailer.dashboardSnapshot.useQuery(rangeDates, { enabled: false, refetchInterval: 10000, retry: false });
+  const retailerInventory = trpc.retailer.inventoryBalances.useQuery(undefined, { enabled: false, refetchInterval: 15000, retry: false });
   const [posSearch, setPosSearch] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({ "maggi-70g": 2, "tata-salt-1kg": 1 });
   const [inventoryDeductions, setInventoryDeductions] = useState<Record<string, number>>({});
@@ -85,8 +85,11 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   const completeSale = (discountMinor = 0, customerId?: number) => { if (!cartLines.length) { toast.error("Add at least one item before completing the sale."); return; } if (!selectedPayment) { toast.error("Choose a payment method before completing the sale."); return; } const saleLines = cartLines.map(line => { const productIndex = demoProducts.findIndex(product => product.id === line.product.id); return { productHandle: line.product.id, displayName: line.product.name, description: `${line.product.pack} · ${line.product.brand}`, quantity: line.quantity, unitPriceMinor: line.product.price * 100, availableQuantityBeforeSale: line.product.stock === "Low stock" ? 6 : 28 + productIndex * 3 }; }); const soldQuantities = cartLines.reduce((next, line) => ({ ...next, [line.product.id]: (next[line.product.id] ?? 0) + line.quantity }), {} as Record<string, number>); completePosSale.mutate({ customerId, paymentMethod: selectedPayment, lines: saleLines, discountMinor, taxMinor: Math.round(Math.max(0, total - discountMinor) * 0.05) }, { onSuccess: () => { setInventoryDeductions(existing => Object.entries(soldQuantities).reduce((next, [id, quantity]) => ({ ...next, [id]: (next[id] ?? 0) + quantity }), { ...existing })); setCart({}); setLooseLines([]); setSelectedPayment(null); } }); };
   const label = active === "POS / Billing" ? "Fast retail billing" : active === "Cash Register" ? "Cashier shift control" : active === "Transactions" ? "Transaction history" : active === "Inventory" ? "Stock control" : active === "Purchasing" ? "Purchasing desk" : active === "Offers" ? "Offers" : active === "Delivery" ? "Fulfilment desk" : active === "Reports" || active === "Business insights" ? "Retail analytics" : active === "Customers" || active === "Khata / Credit" ? "Customer relationships" : active === "Settings" ? "Store settings" : "Store command center";
   // Retailer routes always require a real Supabase session. Demo workspace is never an entry path.
+  if (authLoading) {
+    return <div className="grid min-h-screen place-items-center bg-[#f4f4ef] text-sm text-[#526258]">Restoring your secure account session…</div>;
+  }
   if (!supabaseUser) {
-    if (!authorizationLoading) {
+    if (!authLoading) {
       setLocation("/auth?next=/retailer");
     }
     return <div className="grid min-h-screen place-items-center bg-[#f4f4ef] text-sm text-[#526258]">Opening your secure retailer account…</div>;
