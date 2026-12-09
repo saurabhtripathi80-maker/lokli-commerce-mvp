@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowLeft, Award, Barcode, Bell, Boxes, CalendarDays, Ch
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { useSupabaseAuth, type LokliStoreMembership } from "@/contexts/SupabaseAuthContext";
+import { useOptionalSupabaseAuth, type LokliStoreMembership } from "@/contexts/SupabaseAuthContext";
 import { SupabasePosWorkspace } from "@/components/SupabasePosWorkspace";
 import { SupabasePosTransactions } from "@/components/SupabasePosTransactions";
 import { SupabaseOrderManagement } from "@/components/SupabaseOrderManagement";
@@ -41,7 +41,7 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   const [, setLocation] = useLocation();
   const goBack = () => setActive("Dashboard");
   const [staffRole, setStaffRole] = useState<"Owner" | "Manager" | "Cashier" | "Stock associate">("Owner");
-  const { user: supabaseUser, loading: authLoading, authorization, authorizationLoading, authorizationError } = useSupabaseAuth();
+  const { user: supabaseUser, loading: authLoading, authorization, authorizationLoading, authorizationError } = useOptionalSupabaseAuth();
   // A retailer owner must be able to configure a newly-created draft store.
   // Draft/pending controls marketplace publication, not the owner's workspace access.
   const retailerOrganizationIds = new Set(
