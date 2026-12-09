@@ -43,7 +43,7 @@ function Router() {
     <Route path="/admin/catalogue" component={SupabaseAdminCatalogueReview} />
     <Route path="/admin/catalogue/import" component={SupabaseAdminCatalogueImport} />
     <Route path="/admin/catalogue/import/review" component={SupabaseAdminCatalogueImportReview} />
-    <Route path="/retailer/brands" component={() => <RetailerHub params={{}} initialView="Brand Discovery" />} />
+    <Route path="/retailer/brands" component={SupabaseRetailerCataloguePage} />
     <Route path="/retailer/purchasing" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
     <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Group Buying" />} />
     <Route path="/retailer/supplier-group-buying" component={() => <SupplierGroupBuying mode="retailer" />} />
@@ -56,9 +56,9 @@ function Router() {
     <Route path="/retailer/reports" component={() => <RetailerHub params={{}} initialView="Reports" />} />
     <Route path="/retailer/payments" component={() => <RetailerHub params={{}} initialView="Payments" />} />
     <Route path="/retailer/delivery" component={() => <RetailerHub params={{}} initialView="Delivery" />} />
-    <Route path="/retailer/analytics" component={() => <RetailerHub params={{}} initialView="Business insights" />} />
+    <Route path="/retailer/analytics" component={() => <RetailerHub params={{}} initialView="Reports" />} />
     <Route path="/retailer/settings" component={RetailerOnboarding} />
-    <Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Offers" />} />
+    <Route path="/retailer/promotions" component={SupabaseRetailerCataloguePage} />
     <Route path="/retailer" component={RetailerHub} />
     <Route path="/customer/settings" component={SupabaseCustomerSettings} />
     <Route path="/customer/loyalty" component={CustomerLoyalty} />
