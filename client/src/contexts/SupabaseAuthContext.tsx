@@ -222,8 +222,8 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
           userId: identity.user.id,
           email: identity.user.email ?? null,
           profileExists: identity.user.profileExists === true,
-          organizationMemberships: (organizationResult.data ?? []) as LokliOrganizationMembership[],
-          storeMemberships: (storeResult.data ?? []) as LokliStoreMembership[],
+          organizationMemberships: normalizeOrganizationMemberships(organizationResult.data),
+          storeMemberships: normalizeStoreMemberships(storeResult.data),
         });
         setAuthorizationError(null);
       } catch (error) {
