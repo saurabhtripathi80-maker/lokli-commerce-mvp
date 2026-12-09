@@ -195,3 +195,18 @@ describe("Cancelled COD payment reconciliation", () => {
     expect(cancelledCodPaymentMigration).not.toContain("insert into public.pos_payment_refunds");
   });
 });
+
+
+describe("Cancelled COD payment status presentation", () => {
+  it("shows a clear no-collection label in the retailer order workspace", () => {
+    expect(retailerOrderManagement).toContain('cancelled: "Cancelled · no collection due"');
+    expect(retailerOrderManagement).toContain("{paymentStatusLabel(order.payment_status)}");
+    expect(retailerOrderManagement).toContain("Payment: {paymentStatusLabel(selected.payment_status)}");
+  });
+
+  it("explains to customers that a cancelled unpaid COD order needs no refund", () => {
+    expect(customerPage).toContain('cancelled:"Cancelled · no collection due"');
+    expect(customerPage).toContain('?.payment_status==="cancelled"');
+    expect(customerPage).toContain("No payment was collected, so no refund is due.");
+  });
+});
