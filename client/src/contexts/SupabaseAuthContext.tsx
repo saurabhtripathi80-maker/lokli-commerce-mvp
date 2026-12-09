@@ -43,6 +43,34 @@ export type LokliStoreMembership = {
   }>;
 };
 
+type OrganizationRelation = LokliOrganizationMembership["organization"][number];
+type StoreRelation = LokliStoreMembership["store"][number];
+
+function normalizeRelation<T>(value: T | T[] | null | undefined): T[] {
+  if (Array.isArray(value)) return value;
+  return value == null ? [] : [value];
+}
+
+function normalizeOrganizationMemberships(rows: unknown): LokliOrganizationMembership[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((row) => {
+    const membership = row as Omit<LokliOrganizationMembership, "organization"> & {
+      organization?: OrganizationRelation | OrganizationRelation[] | null;
+    };
+    return { ...membership, organization: normalizeRelation(membership.organization) };
+  });
+}
+
+function normalizeStoreMemberships(rows: unknown): LokliStoreMembership[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((row) => {
+    const membership = row as Omit<LokliStoreMembership, "store"> & {
+      store?: StoreRelation | StoreRelation[] | null;
+    };
+    return { ...membership, store: normalizeRelation(membership.store) };
+  });
+}
+
 export type LokliAuthorizationContext = {
   userId: string;
   email: string | null;
@@ -124,8 +152,8 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
         userId: identity.user.id,
         email: identity.user.email ?? null,
         profileExists: identity.user.profileExists === true,
-        organizationMemberships: (organizationResult.data ?? []) as LokliOrganizationMembership[],
-        storeMemberships: (storeResult.data ?? []) as LokliStoreMembership[],
+        organizationMemberships: normalizeOrganizationMemberships(organizationResult.data),
+        storeMemberships: normalizeStoreMemberships(storeResult.data),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not load account permissions.";
