@@ -91,6 +91,20 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const totalOutstanding=ageBuckets.reduce((sum,b)=>sum+b.amount,0);
   const totalOverdue=ageBuckets.slice(1,6).reduce((sum,b)=>sum+b.amount,0);
   const partnerRows=Array.from(partnerBalances.values()).sort((a,b)=>b.amount-a.amount);
+  const reconciliation=invoices.reduce((acc,inv)=>{
+    const invoiceTotal=Number(inv.invoice_total_paise||0);
+    const paidSnapshot=Number(inv.paid_amount_paise||0);
+    const recordedPayments=payments.filter(p=>p.invoice_id===inv.id).reduce((sum,p)=>sum+Number(p.amount_paise||0),0);
+    const applied=adjustmentNotes.filter(n=>n.invoice_id===inv.id&&n.status==="applied").reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
+    const pending=adjustmentNotes.filter(n=>n.invoice_id===inv.id&&n.status==="issued").reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
+    acc.invoiceTotal+=invoiceTotal;acc.paidSnapshot+=paidSnapshot;acc.recordedPayments+=recordedPayments;
+    acc.appliedAdjustments+=applied;acc.pendingAdjustments+=pending;
+    acc.snapshotVariance+=paidSnapshot-recordedPayments;
+    acc.closingOutstanding+=Math.max(0,invoiceTotal-paidSnapshot-applied);
+    if(disputes.some(d=>d.invoice_id===inv.id&&["open","supplier_responded","credit_note_pending"].includes(d.status)))acc.disputedInvoices+=1;
+    return acc;
+  },{invoiceTotal:0,paidSnapshot:0,recordedPayments:0,appliedAdjustments:0,pendingAdjustments:0,snapshotVariance:0,closingOutstanding:0,disputedInvoices:0});
+
 
   const downloadStatement=()=>{
     const safe=(value:unknown)=>{const raw=String(value??"");const protectedValue=/^[=+@-]/.test(raw)?"'"+raw:raw;return '"'+protectedValue.replace(/"/g,'""')+'"';};
@@ -176,7 +190,22 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     {notice?<p role="status" className="mb-3 rounded-xl bg-[#edf7ec] p-3 text-xs text-[#315e45]">{notice}</p>:null}
     {invoices.length>0?<div className="mb-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[#68756b]">Account statement · invoices in current organisation access</p><button type="button" onClick={downloadStatement} className="rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold">Download account statement CSV</button></div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Total outstanding</p><p className="mt-1 text-lg font-bold">{inr(totalOutstanding)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Overdue</p><p className="mt-1 text-lg font-bold text-[#a34f37]">{inr(totalOverdue)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Open invoices</p><p className="mt-1 text-lg font-bold">{ageBuckets.reduce((n,b)=>n+b.count,0)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">{mode==="supplier"?"Retailers with balance":"Suppliers with balance"}</p><p className="mt-1 text-lg font-bold">{partnerRows.length}</p></div></div>
+      
+      <div className="rounded-2xl border border-[#dbe0d7] bg-white p-3">
+        <h3 className="mb-3 text-xs font-semibold">Account reconciliation · Current accessible invoices</h3>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="text-[10px] text-[#68756b]">Invoice value</p><strong className="text-sm">{inr(reconciliation.invoiceTotal)}</strong></div>
+          <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="text-[10px] text-[#68756b]">Payments ledger</p><strong className="text-sm">{inr(reconciliation.recordedPayments)}</strong></div>
+          <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="text-[10px] text-[#68756b]">Applied adjustments</p><strong className="text-sm">{inr(reconciliation.appliedAdjustments)}</strong></div>
+          <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="text-[10px] text-[#68756b]">Closing outstanding</p><strong className="text-sm">{inr(reconciliation.closingOutstanding)}</strong></div>
+          <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="text-[10px] text-[#68756b]">Pending adjustment reserve</p><strong className="text-sm">{inr(reconciliation.pendingAdjustments)}</strong></div>
+          <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="text-[10px] text-[#68756b]">Paid snapshot</p><strong className="text-sm">{inr(reconciliation.paidSnapshot)}</strong></div>
+          <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="text-[10px] text-[#68756b]">Payment variance</p><strong className={reconciliation.snapshotVariance===0?"text-sm text-[#315e45]":"text-sm text-[#a34f37]"}>{inr(reconciliation.snapshotVariance)}</strong></div>
+          <div className="rounded-lg bg-[#f7f8f4] p-2"><p className="text-[10px] text-[#68756b]">Invoices in dispute</p><strong className="text-sm">{reconciliation.disputedInvoices}</strong></div>
+        </div>
+        <p className="mt-2 text-[10px] text-[#68756b]">Payment variance compares invoice paid_amount with the sum of payment ledger entries. Non-zero variance needs review. Opening balance is not shown because legacy brought-forward balances are not stored in this invoice ledger.</p>
+      </div>
+<div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Total outstanding</p><p className="mt-1 text-lg font-bold">{inr(totalOutstanding)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Overdue</p><p className="mt-1 text-lg font-bold text-[#a34f37]">{inr(totalOverdue)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">Open invoices</p><p className="mt-1 text-lg font-bold">{ageBuckets.reduce((n,b)=>n+b.count,0)}</p></div><div className="rounded-xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] text-[#68756b]">{mode==="supplier"?"Retailers with balance":"Suppliers with balance"}</p><p className="mt-1 text-lg font-bold">{partnerRows.length}</p></div></div>
       <div className="rounded-2xl border border-[#dbe0d7] bg-white p-3"><h3 className="mb-3 text-xs font-semibold">Credit ageing · Outstanding by due date</h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">{ageBuckets.map(b=><div key={b.key} className="rounded-lg bg-[#f7f8f4] p-2"><p className="text-[10px] text-[#68756b]">{b.label}</p><p className="mt-1 text-sm font-bold">{inr(b.amount)}</p><p className="text-[10px] text-[#68756b]">{b.count} invoice{b.count===1?"":"s"}</p></div>)}</div></div>
       {partnerRows.length>0?<div className="rounded-2xl border border-[#dbe0d7] bg-white p-3"><h3 className="mb-2 text-xs font-semibold">{mode==="supplier"?"Retailer-wise receivables":"Supplier-wise payables"}</h3><div className="space-y-2">{partnerRows.map(p=><div key={p.name} className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf0e9] pt-2 text-xs"><div><p className="font-semibold">{p.name}</p><p className="text-[10px] text-[#68756b]">{p.invoices} open invoice{p.invoices===1?"":"s"} · Overdue {inr(p.overdue)}</p></div><strong>{inr(p.amount)}</strong></div>)}</div></div>:null}
     </div>:null}
