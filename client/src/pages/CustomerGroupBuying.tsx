@@ -113,9 +113,10 @@ export default function CustomerGroupBuying() {
     const {error:rpcError}=await getSupabaseClient().rpc("convert_lokli_market_group_buy_booking",{
       p_booking_id:booking.id,p_address_id:addressId,p_customer_note:null
     });
+    await load();
     if(rpcError)setError(rpcError.message);
     else setNotice("Your Group Buying order has been placed with Cash on Delivery.");
-    await load();setBookingBusy(null);
+    setBookingBusy(null);
   };
   const cancelBooking=async(booking:Booking)=>{
     if(bookingBusy)return;
@@ -123,9 +124,10 @@ export default function CustomerGroupBuying() {
     const {error:rpcError}=await getSupabaseClient().rpc("cancel_lokli_market_group_buy_booking",{
       p_booking_id:booking.id,p_reason:"Customer cancelled the booking"
     });
+    await load();
     if(rpcError)setError(rpcError.message);
     else setNotice("Your group deal booking has been cancelled.");
-    await load();setBookingBusy(null);
+    setBookingBusy(null);
   };
   return <div className="min-h-screen bg-[#f5f7fb] text-[#18233d]"><PlatformTopbar role="customer"/><main className="mx-auto max-w-[1080px] px-4 py-7 pb-24 sm:px-7 sm:pb-7">
     <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="mono-face text-[10px] uppercase tracking-[.16em] text-[#6d816f]">LOKLI community deals</p><h1 className="display-face mt-2 text-4xl tracking-[-.05em]">Group Buying</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#69766b]">Special offers from nearby marts. Choose multiple products from a mart's deal bucket and book within the offer period.</p></div><Link href="/customer" className="rounded-full border border-[#b8ccb9] px-4 py-2 text-xs font-semibold text-[#6253c1]">Back to shopping</Link></div>
