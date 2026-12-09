@@ -4,6 +4,7 @@ import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {CheckCircle2,ClipboardList,PackageCheck,Truck} from "lucide-react";
 import {SupplierInvoiceReconciliation} from "@/components/SupplierInvoiceReconciliation";
 import {SupplierInvoicePayments} from "@/components/SupplierInvoicePayments";
+import {SupplierPerformanceScorecard} from "@/components/SupplierPerformanceScorecard";
 
 type Org={id:string;name:string};
 type PO={id:string;po_number:string;booking_id:string|null;campaign_id:string|null;order_source?:string;expected_delivery_date?:string|null;buyer_note?:string|null;supplier_organization_id:string;buyer_organization_id:string;status:string;supplier_name_snapshot:string;supplier_legal_name_snapshot:string|null;supplier_gstin_snapshot:string|null;buyer_name_snapshot:string;buyer_legal_name_snapshot:string|null;buyer_gstin_snapshot:string|null;subtotal_paise:number;gst_note:string;created_at:string;trade_terms_id?:string|null;payment_mode_snapshot?:string|null;credit_days_snapshot?:number|null;credit_limit_paise_snapshot?:number|null;cash_discount_percent_snapshot?:number|null;cash_discount_within_days_snapshot?:number|null;trade_discount_percent_snapshot?:number|null;minimum_order_value_paise_snapshot?:number|null;freight_terms_snapshot?:string|null;returns_policy_snapshot?:string|null;delivery_store_id:string|null;delivery_store_name_snapshot:string|null;delivery_address_snapshot:string|null;delivery_locality_snapshot:string|null;delivery_city_snapshot:string|null;delivery_state_snapshot:string|null;delivery_postal_code_snapshot:string|null};
@@ -173,6 +174,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
         })}
       </article>;
     })}</div>}
+  <SupplierPerformanceScorecard mode={mode} orgs={orgs}/>
   <div id="supplier-invoices"><SupplierInvoiceReconciliation mode={mode} orgs={orgs}/></div>
     <div id="supplier-payments"><SupplierInvoicePayments mode={mode} orgs={orgs}/></div>
   </section>;
