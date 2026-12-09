@@ -75,7 +75,8 @@ export function SupplierPerformanceScorecard({mode,orgs}:{mode:"supplier"|"retai
   }
   for(const po of pos){
     const partner=mode==="retailer"?(po.supplier_name_snapshot||"Supplier"):(po.buyer_name_snapshot||"Retailer");
-    const partnerId=mode==="retailer"?po.supplier_organization_id:po.buyer_organization_id;\n    const item=partnerMap.get(partnerId)||{id:partnerId,name:partner,orders:[],ordered:0,accepted:0,complete:0,onTimeEligible:0,onTime:0,reviewed:0,matched:0,disputed:0,dueInvoices:0,paidOnTime:0};
+    const partnerId=mode==="retailer"?po.supplier_organization_id:po.buyer_organization_id;
+    const item=partnerMap.get(partnerId)||{id:partnerId,name:partner,orders:[],ordered:0,accepted:0,complete:0,onTimeEligible:0,onTime:0,reviewed:0,matched:0,disputed:0,dueInvoices:0,paidOnTime:0};
     const poLines=lines.filter(x=>x.purchase_order_id===po.id);
     let poComplete=poLines.length>0;
     let poCompleteAt=0;
