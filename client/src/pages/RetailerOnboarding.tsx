@@ -35,6 +35,10 @@ export default function RetailerOnboarding() {
   const [teamLoading, setTeamLoading] = useState(false);
   const [teamMessage, setTeamMessage] = useState("");
   const [manageableStoreId, setManageableStoreId] = useState("");
+  const [storeProfileDraft, setStoreProfileDraft] = useState({ name: "", address_line1: "", address_line2: "", locality: "", city: "", state: "", postal_code: "", delivery_radius_km: "5" });
+  const [storeProfileBusy, setStoreProfileBusy] = useState(false);
+  const [storeProfileLoading, setStoreProfileLoading] = useState(false);
+  const [storeProfileMessage, setStoreProfileMessage] = useState("");
   const [storeTeamMembers, setStoreTeamMembers] = useState<Array<{ membership_id: string; store_id: string; user_id: string; email: string | null; full_name: string | null; role: string; status: string; created_at: string }>>([]);
   const [storeTeamInvitations, setStoreTeamInvitations] = useState<Array<{ invitation_id: string; store_id: string; email: string; role: string; status: string; expires_at: string; created_at: string }>>([]);
   const [storeTeamRoleDrafts, setStoreTeamRoleDrafts] = useState<Record<string, string>>({});
@@ -235,8 +239,72 @@ export default function RetailerOnboarding() {
   }, [manageableStores, manageableStoreId]);
 
   useEffect(() => {
-    if (selectedStoreMembership) void refreshStoreTeam(selectedStoreMembership.store_id);
+    let current = true;
+    async function loadStoreProfile() {
+      if (!selectedStoreMembership) return;
+      setStoreProfileLoading(true);
+      setStoreProfileMessage("");
+      const { data, error } = await getSupabaseClient()
+        .from("stores")
+        .select("name,address_line1,address_line2,locality,city,state,postal_code,delivery_radius_km")
+        .eq("id", selectedStoreMembership.store_id)
+        .maybeSingle();
+      if (!current) return;
+      if (error) {
+        setStoreProfileMessage(error.message);
+      } else if (data) {
+        setStoreProfileDraft({
+          name: data.name ?? "",
+          address_line1: data.address_line1 ?? "",
+          address_line2: data.address_line2 ?? "",
+          locality: data.locality ?? "",
+          city: data.city ?? "",
+          state: data.state ?? "",
+          postal_code: data.postal_code ?? "",
+          delivery_radius_km: data.delivery_radius_km == null ? "5" : String(data.delivery_radius_km),
+        });
+      }
+      setStoreProfileLoading(false);
+    }
+    void loadStoreProfile();
+    return () => { current = false; };
   }, [selectedStoreMembership?.store_id]);
+
+  async function handleStoreProfileSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedStoreMembership) return;
+    if (storeProfileDraft.name.trim().length < 2) {
+      setStoreProfileMessage("Mart name must contain at least 2 characters.");
+      return;
+    }
+    const radius = storeProfileDraft.delivery_radius_km.trim() === "" ? null : Number(storeProfileDraft.delivery_radius_km);
+    if (radius !== null && (!Number.isFinite(radius) || radius < 0 || radius > 100)) {
+      setStoreProfileMessage("Delivery radius must be between 0 and 100 km.");
+      return;
+    }
+    setStoreProfileBusy(true);
+    setStoreProfileMessage("");
+    try {
+      const { error } = await getSupabaseClient().from("stores").update({
+        name: storeProfileDraft.name.trim(),
+        address_line1: storeProfileDraft.address_line1.trim() || null,
+        address_line2: storeProfileDraft.address_line2.trim() || null,
+        locality: storeProfileDraft.locality.trim() || null,
+        city: storeProfileDraft.city.trim() || null,
+        state: storeProfileDraft.state.trim() || null,
+        postal_code: storeProfileDraft.postal_code.trim() || null,
+        delivery_radius_km: radius,
+        updated_at: new Date().toISOString(),
+      }).eq("id", selectedStoreMembership.store_id);
+      if (error) throw error;
+      await refreshAuthorization();
+      setStoreProfileMessage("Mart settings saved successfully.");
+    } catch (error) {
+      setStoreProfileMessage(error instanceof Error ? error.message : "Mart settings could not be saved.");
+    } finally {
+      setStoreProfileBusy(false);
+    }
+  }
 
   async function handleStoreInvite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -509,6 +577,23 @@ export default function RetailerOnboarding() {
                     {selectedStoreMembership ? (
                       <>
                         <p className="mt-3 text-xs text-[#788378]">Your access: <span className="font-semibold capitalize">{selectedStoreMembership.role.replace("_", " ")}</span> · Store status: {selectedStoreMembership.store?.[0]?.status ?? "unknown"}</p>
+                        <form onSubmit={handleStoreProfileSave} className="mt-5 rounded-2xl border border-[#e2e5dc] bg-[#fbfcf8] p-4 sm:p-5">
+                          <div className="mb-4"><h4 className="text-base font-semibold">Mart profile & delivery settings</h4><p className="mt-1 text-xs leading-5 text-[#788378]">Update this location's public name, address and service radius. Store status and activation are controlled separately by Lokli.</p></div>
+                          {storeProfileLoading ? <p className="py-4 text-sm text-[#788378]">Loading mart details…</p> : (
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <label className="block text-sm font-medium text-[#526258] sm:col-span-2">Mart / store name *<input required minLength={2} maxLength={160} value={storeProfileDraft.name} onChange={e => setStoreProfileDraft(v => ({ ...v, name: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
+                              <label className="block text-sm font-medium text-[#526258] sm:col-span-2">Address line 1<input maxLength={240} value={storeProfileDraft.address_line1} onChange={e => setStoreProfileDraft(v => ({ ...v, address_line1: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
+                              <label className="block text-sm font-medium text-[#526258] sm:col-span-2">Address line 2<input maxLength={240} value={storeProfileDraft.address_line2} onChange={e => setStoreProfileDraft(v => ({ ...v, address_line2: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
+                              <label className="block text-sm font-medium text-[#526258]">Locality<input maxLength={120} value={storeProfileDraft.locality} onChange={e => setStoreProfileDraft(v => ({ ...v, locality: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
+                              <label className="block text-sm font-medium text-[#526258]">City<input maxLength={120} value={storeProfileDraft.city} onChange={e => setStoreProfileDraft(v => ({ ...v, city: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
+                              <label className="block text-sm font-medium text-[#526258]">State<input maxLength={120} value={storeProfileDraft.state} onChange={e => setStoreProfileDraft(v => ({ ...v, state: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
+                              <label className="block text-sm font-medium text-[#526258]">PIN code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={storeProfileDraft.postal_code} onChange={e => setStoreProfileDraft(v => ({ ...v, postal_code: e.target.value.replace(/\D/g, "").slice(0, 6) }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
+                              <label className="block text-sm font-medium text-[#526258] sm:col-span-2">Delivery radius (km)<input type="number" min="0" max="100" step="0.5" value={storeProfileDraft.delivery_radius_km} onChange={e => setStoreProfileDraft(v => ({ ...v, delivery_radius_km: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm sm:max-w-xs" /></label>
+                            </div>
+                          )}
+                          {storeProfileMessage ? <p role="status" className="mt-3 rounded-xl bg-[#f0f4eb] p-3 text-sm text-[#526258]">{storeProfileMessage}</p> : null}
+                          <button type="submit" disabled={storeProfileBusy || storeProfileLoading} className="mt-4 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{storeProfileBusy ? "Saving…" : "Save mart settings"}</button>
+                        </form>
                         <form onSubmit={handleStoreInvite} className="mt-5 grid gap-3 sm:grid-cols-[1fr_170px_auto]">
                           <input type="email" required maxLength={254} value={storeInviteEmail} onChange={e => setStoreInviteEmail(e.target.value)} className="w-full rounded-xl border border-[#d9dfd3] px-4 py-3 text-sm outline-none focus:border-[#67866e]" placeholder="Staff email address" />
                           <select value={storeInviteRole} onChange={e => setStoreInviteRole(e.target.value)} className="rounded-xl border border-[#d9dfd3] px-3 py-3 text-sm">
