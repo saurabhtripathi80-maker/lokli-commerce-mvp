@@ -25,6 +25,10 @@ const retailerOrderManagement = fs.readFileSync(
   new URL("../client/src/components/SupabaseOrderManagement.tsx", import.meta.url),
   "utf8",
 );
+const customerOrderNotifications = fs.readFileSync(
+  new URL("../supabase/migrations/20261208143000_customer_order_and_substitution_in_app_notifications.sql", import.meta.url),
+  "utf8",
+);
 
 describe("Group Buying booking safeguards", () => {
   it("serializes customer bookings against the campaign row before checking capacity", () => {
@@ -132,5 +136,18 @@ describe("Group Buying closed campaign history access", () => {
     expect(retailerOrderManagement).toContain("Best-effort source marker");
     expect(retailerOrderManagement).toContain("discount_paise,line_total_paise");
     expect(retailerOrderManagement).toContain("Saved {money(Number(item.discount_paise))}");
+  });
+
+  it("shows linked COD order status and uses the existing pre-acceptance customer cancellation RPC", () => {
+    expect(customerPage).toContain('from("store_orders").select("id,order_number,status,billing_status,payment_status,grand_total_paise")');
+    expect(customerPage).toContain('rpc("cancel_lokli_customer_order"');
+    expect(customerPage).toContain('status==="placed"&&linkedOrders[booking.store_order_id??""]?.billing_status==="not_billed"');
+    expect(customerPage).toContain("No payment refund was needed because payment had not been collected.");
+  });
+
+  it("already sends an in-app customer notification when a retailer or customer cancels an order", () => {
+    expect(customerOrderNotifications).toContain("when 'cancelled' then v_type:='order_cancelled'");
+    expect(customerOrderNotifications).toContain("when 'rejected' then v_type:='order_rejected'");
+    expect(customerOrderNotifications).toContain("after update of status on public.store_orders");
   });
 });
