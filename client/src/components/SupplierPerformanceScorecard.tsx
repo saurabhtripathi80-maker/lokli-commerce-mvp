@@ -93,7 +93,8 @@ export function SupplierPerformanceScorecard({mode,orgs}:{mode:"supplier"|"retai
     const po=pos.find(x=>x.id===invoice.purchase_order_id);
     if(!po)continue;
     const partner=mode==="retailer"?(po.supplier_name_snapshot||"Supplier"):(po.buyer_name_snapshot||"Retailer");
-    const item=partnerMap.get(partner);if(!item)continue;
+    const partnerId=mode==="retailer"?po.supplier_organization_id:po.buyer_organization_id;
+    const item=partnerMap.get(partnerId);if(!item)continue;
     if(reviewedStatuses.includes(invoice.reconciliation_status)){item.reviewed+=1;if(invoice.reconciliation_status==="matched")item.matched+=1;}
     if(disputes.some(d=>d.invoice_id===invoice.id&&["open","supplier_responded","resolved_payable","resolved_credit_note","credit_note_pending"].includes(d.status)))item.disputed+=1;
     if(invoice.due_date&&invoice.due_date<=today()){
