@@ -86,7 +86,7 @@ export default function AuthPage() {
               Your local commerce network starts here.
             </h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-[#657067]">
-              Create an account or sign in to continue. Retailer and customer workspaces remain available as clearly labelled demo previews while live data access is being connected.
+              Create an account or sign in to access your own Lokli workspace. Retailer accounts use real Supabase authentication and store-scoped permissions.
             </p>
             <div className="mt-8 flex items-center gap-3 text-sm text-[#607068]">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-[#e2ece0] text-[#315e45]">
@@ -107,8 +107,8 @@ export default function AuthPage() {
                 <p className="mt-3 text-sm leading-6 text-[#69766d]">
                   This preview is missing its public Supabase connection settings. No password was sent or stored.
                 </p>
-                <Link href="/access" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">
-                  Continue to demo workspaces <ArrowRight className="h-4 w-4" />
+                <Link href="/" className="mt-6 inline-flex items-center gap-2 rounded-full border border-[#d8ddcf] px-5 py-3 text-sm font-semibold text-[#526258]">
+                  Return home <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             ) : user ? (
@@ -117,7 +117,7 @@ export default function AuthPage() {
                 <h2 className="mt-3 text-2xl font-semibold tracking-[-.04em]">Welcome to Lokli</h2>
                 <p className="mt-3 break-all text-sm text-[#66736a]">{user.email}</p>
                 <p className="mt-5 rounded-2xl bg-[#f4f5ed] p-4 text-sm leading-6 text-[#66736a]">
-                  Your Supabase account is active. Retailer and customer workspace data is still demo data until the secure server-side identity bridge and live data integration are completed.
+                  Your Supabase account is active. Continue to your selected workspace; access to store records is limited to your verified memberships.
                 </p>
                 {errorMessage && <p role="alert" className="mt-4 text-sm text-red-700">{errorMessage}</p>}
                 <button onClick={() => setLocation(nextPath)} className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[#203e31] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[#2c513f]">
