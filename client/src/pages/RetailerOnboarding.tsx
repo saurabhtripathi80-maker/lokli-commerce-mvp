@@ -7,6 +7,7 @@ import { getSupabaseClient } from "@/lib/supabase";
 
 export default function RetailerOnboarding() {
   const [, setLocation] = useLocation();
+  const returnPath = window.location.pathname === "/retailer/settings" ? "/retailer/settings" : "/retailer/onboarding";
   const { configured, loading, user, authorization, authorizationLoading, authorizationError, refreshAuthorization } = useSupabaseAuth();
   const [organizationName, setOrganizationName] = useState("");
   const [storeName, setStoreName] = useState("");
@@ -60,7 +61,7 @@ export default function RetailerOnboarding() {
     ?? manageableStores[0];
 
   useEffect(() => {
-    if (!loading && !user) setLocation("/auth?next=/retailer/onboarding");
+    if (!loading && !user) setLocation(`/auth?next=${returnPath}`);
   }, [loading, user, setLocation]);
 
   const existingRetailer = useMemo(() => authorization?.organizationMemberships.find(
@@ -108,7 +109,7 @@ export default function RetailerOnboarding() {
         email: inviteEmail.trim().toLowerCase(),
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: `${window.location.origin}/auth?next=/retailer/onboarding`,
+          emailRedirectTo: `${window.location.origin}/auth?next=${returnPath}`,
         },
       });
       setInviteEmail("");
