@@ -21,6 +21,7 @@ import { SupabaseCashRegister } from "@/components/SupabaseCashRegister";
 import { SupabaseCashRegisterManagerReview } from "@/components/SupabaseCashRegisterManagerReview";
 import { SupabaseRetailerReports } from "@/components/SupabaseRetailerReports";
 import { SupabaseRetailerGrowth } from "@/components/SupabaseRetailerGrowth";
+import { SupabaseRetailerDashboard } from "@/components/SupabaseRetailerDashboard";
 import { useLocation, type RouteComponentProps } from "wouter";
 import { applyInventorySale, filterLowStockRows, getInventoryStatus, isBelowReorderPoint, searchInventoryRows, searchRetailItems, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
 
@@ -103,6 +104,13 @@ function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManag
   };
   const allowed = organizationAdmin || !membership ? permissions.owner : permissions[membership.role];
   const store = membership?.store?.[0];
+  if (initialView === "Dashboard" && membership && store?.status === "active" && allowed.includes("Dashboard")) {
+    return <SupabaseRetailerDashboard
+      storeId={membership.store_id}
+      storeName={store.name ?? "Your store"}
+      canViewReports={organizationAdmin || ["owner", "admin", "manager"].includes(membership.role)}
+    />;
+  }
   if (initialView === "Inventory" && membership && allowed.includes("Inventory")) {
     const canAdjustInventory = organizationAdmin || ["owner", "admin", "manager", "stock_manager"].includes(membership.role);
     return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{store?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><SupabaseRetailerInventory storeId={membership.store_id} storeName={store?.name ?? "Your store"} canAdjust={canAdjustInventory} canViewHistory={canAdjustInventory} /></div></div>;
