@@ -312,14 +312,15 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
 export function useOptionalSupabaseAuth() {
   const context = useContext(SupabaseAuthContext);
   return context ?? {
+    configured: false,
     user: null,
     loading: true,
     authorization: null,
     authorizationLoading: true,
     authorizationError: null,
-    signIn: async () => ({ error: new Error("Supabase auth provider is unavailable.") }),
-    signUp: async () => ({ error: new Error("Supabase auth provider is unavailable.") }),
-    signOut: async () => ({ error: new Error("Supabase auth provider is unavailable.") }),
+    signIn: async () => ({ error: "Supabase auth provider is unavailable." }),
+    signUp: async () => ({ error: "Supabase auth provider is unavailable." }),
+    signOut: async () => ({ error: "Supabase auth provider is unavailable." }),
     refreshAuthorization: async () => { throw new Error("Supabase auth provider is unavailable."); },
   };
 }
