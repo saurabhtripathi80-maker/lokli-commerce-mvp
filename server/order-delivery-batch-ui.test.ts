@@ -42,6 +42,14 @@ describe("split delivery batch UI integration", () => {
     expect(customerPanel).toContain("expires_at");
   });
 
+
+  it("validates and sanitizes six-digit delivery OTPs as numeric digits", () => {
+    expect(retailerManager).toContain("/^\\d{6}$/");
+    expect(retailerManager).toContain(".replace(/\\D/g,");
+    expect(retailerDelivery).toContain("/^\\d{6}$/");
+    expect(retailerDelivery).toContain(".replace(/\\D/g,");
+  });
+
   it("keeps the legacy order-level dispatch and OTP flow only when no batch exists", () => {
     expect(retailerDelivery).toContain("batchCounts[selected.store_order_id]");
     expect(retailerDelivery).toContain("<SupabaseDeliveryBatchManager");
