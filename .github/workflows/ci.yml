@@ -60,8 +60,26 @@ jobs:
 
       - name: Create temporary local Supabase config when absent
         run: |
+          mkdir -p supabase
           if [ ! -f supabase/config.toml ]; then
-            supabase init --force
+            cat > supabase/config.toml <<'TOML'
+          project_id = "lokli-ci"
+          [api]
+          enabled = true
+          port = 54321
+          schemas = ["public", "graphql_public"]
+          extra_search_path = ["public", "extensions"]
+          max_rows = 1000
+          [db]
+          port = 54322
+          shadow_port = 54320
+          major_version = 17
+          [studio]
+          enabled = false
+          [auth]
+          enabled = true
+          site_url = "http://127.0.0.1:3000"
+          TOML
           fi
           # Give each workflow run its own host database ports. This avoids
           # collisions when push and pull_request workflows overlap.
