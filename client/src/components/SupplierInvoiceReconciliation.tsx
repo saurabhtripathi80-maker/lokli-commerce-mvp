@@ -86,8 +86,8 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
       const taxable=paise(v.taxable),cgst=paise(v.cgst),sgst=paise(v.sgst),igst=paise(v.igst),cess=paise(v.cess);
       return {dispatch_item_id:di.id,invoiced_quantity:Number(v.qty),unit_rate_paise:paise(v.rate),taxable_amount_paise:taxable,gst_rate:Number(v.gst||0),cgst_paise:cgst,sgst_paise:sgst,igst_paise:igst,cess_paise:cess,line_total_paise:taxable+cgst+sgst+igst+cess};
     });
-    if(!/^\\d{2}$/.test(header.stateCode.trim())){setError("Enter a valid two-digit GST state code for place of supply.");return;}
-    const gstinPattern=/^\\d{2}[A-Z]{5}\\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/;
+    if(!/^\d{2}$/.test(header.stateCode.trim())){setError("Enter a valid two-digit GST state code for place of supply.");return;}
+    const gstinPattern=/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/;
     if(!gstinPattern.test(header.supplierGstin.trim().toUpperCase())){setError("Enter a valid 15-character supplier GSTIN.");return;}
     if(header.buyerGstin.trim()&&!gstinPattern.test(header.buyerGstin.trim().toUpperCase())){setError("Buyer GSTIN must be a valid 15-character GSTIN, or left blank if unregistered.");return;}
     if(!Number.isFinite(Number(header.roundOff))){setError("Enter a valid invoice round-off amount.");return;}
