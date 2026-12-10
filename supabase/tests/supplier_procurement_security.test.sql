@@ -1,6 +1,6 @@
 begin;
 
-select plan(47);
+select plan(49);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -20,6 +20,23 @@ select has_table('public', 'purchase_goods_receipts', 'goods receipts table exis
 select has_table('public', 'purchase_goods_receipt_items', 'goods receipt items table exists');
 select has_table('public', 'purchase_supplier_invoices', 'supplier invoices table exists');
 select has_table('public', 'purchase_supplier_invoice_payments', 'supplier invoice payments table exists');
+
+select ok(
+  not exists (
+    select 1
+    from pg_constraint c
+    join pg_attribute a on a.attrelid=c.conrelid and a.attnum=any(c.conkey)
+    where c.conrelid='public.inventory_batches'::regclass
+      and c.contype='u'
+      and a.attname='goods_receipt_item_id'
+  ),
+  'one GRN receipt line can be split across multiple inventory batch lots'
+);
+select ok(
+  position('v_line->''lots''' in pg_get_functiondef('private.receive_lokli_purchase_order(uuid,uuid,uuid,jsonb,text)'::regprocedure))>0,
+  'GRN RPC consumes the batch-lot array submitted by the retailer UI'
+);
+
 
 select ok(
   coalesce((select c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname = 'purchase_orders'), false),
