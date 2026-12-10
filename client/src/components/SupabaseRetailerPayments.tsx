@@ -81,7 +81,7 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
    const collected=invoices.reduce((sum,s)=>sum+(paidBySale[s.id]||0),0);
    const refunded=invoices.reduce((sum,s)=>sum+(refundedBySale[s.id]||0),0);
    const netCollected=Math.max(0,collected-refunded);
-   return {orderId,orderNumber:invoices[0]?.source_order_number||orderId,invoices:[...invoices].sort((a,b)=>new Date(a.created_at).getTime()-new Date(b.created_at).getTime()),billed,collected,refunded,netCollected,outstanding:Math.max(0,billed-netCollected)};
+   return {orderId,orderNumber:invoices[0]?.source_order_number||orderId,invoices:[...invoices].sort((a,b)=>new Date(a.created_at).getTime()-new Date(b.created_at).getTime()),billed,collected,refunded,netCollected,outstanding:Math.max(0,billed-collected)};
   }).sort((a,b)=>new Date(b.invoices[b.invoices.length-1]?.created_at||0).getTime()-new Date(a.invoices[a.invoices.length-1]?.created_at||0).getTime());
  },[sales,invoiceHistorySales,invoiceHistoryPayments,invoiceHistoryRefunds]);
  const collections=useMemo<Collection[]>(()=>{
