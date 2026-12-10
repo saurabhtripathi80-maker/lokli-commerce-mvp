@@ -1,6 +1,6 @@
 begin;
 
-select plan(61);
+select plan(63);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -63,6 +63,16 @@ select ok(
  position('v_ledger_paid<>v_invoice.paid_amount_paise' in pg_get_functiondef('public.send_lokli_supplier_invoice_reminder(uuid,text)'::regprocedure))>0,
  'payment reminders fail closed when invoice paid snapshot differs from payment ledger'
 );
+select ok(
+ position('pg_advisory_xact_lock' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment(uuid,bigint,text,date,text,text,uuid)'::regprocedure))>0,
+ 'concurrent supplier payment attempts serialize on the retailer-supplier UTR key'
+);
+select ok(
+ position('This UPI reference or bank UTR is already recorded' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment(uuid,bigint,text,date,text,text,uuid)'::regprocedure))>0
+ and position('regexp_replace' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment(uuid,bigint,text,date,text,text,uuid)'::regprocedure))>0,
+ 'normalized UPI references and bank UTRs cannot be recorded twice within the same trading pair'
+);
+
 
 select ok(
  position('private.has_org_role' in pg_get_functiondef('private.open_lokli_supplier_invoice_dispute(uuid,text)'::regprocedure))>0,
