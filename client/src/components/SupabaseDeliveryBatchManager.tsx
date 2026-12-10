@@ -113,6 +113,24 @@ export function SupabaseDeliveryBatchManager({
     finally { setBusy(false); }
   };
 
+  const cancelBatch = async (batchId: string) => {
+    if (!canManage) return;
+    setBusy(true);
+    try {
+      const { data, error } = await getSupabaseClient().rpc("cancel_lokli_order_delivery_batch", { p_batch_id: batchId });
+      if (error) throw error;
+      const result = data as { status?: string; reallocation_allowed?: boolean };
+      if (result?.status !== "cancelled" || !result?.reallocation_allowed) {
+        throw new Error("Batch cancellation could not be confirmed.");
+      }
+      toast.success("Staged batch cancelled. Its quantities are available for a new batch.");
+      await load();
+      onRefresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Delivery batch could not be cancelled.");
+    } finally { setBusy(false); }
+  };
+
   const selectProof = (batchId: string, file: File | null) => {
     if (!file) {
       setProofFiles(current => ({ ...current, [batchId]: null }));
@@ -182,7 +200,11 @@ export function SupabaseDeliveryBatchManager({
       <div className="mt-2 space-y-1">{(batch.items ?? []).map(item => <div key={item.id} className="flex justify-between gap-2 text-xs"><span>{item.product_title}</span><span className="font-semibold">{Number(item.delivered_quantity)} / {Number(item.quantity)} {item.quantity_unit}</span></div>)}</div>
       {batch.dispatched_at ? <p className="mt-2 text-[10px] text-[#8792a8]">Dispatched {when(batch.dispatched_at)}</p> : null}
       {batch.delivered_at ? <p className="mt-1 text-[10px] text-[#8792a8]">Delivered {when(batch.delivered_at)}</p> : null}
-      {batch.status === "staged" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <button type="button" disabled={busy} onClick={() => void dispatch(batch.id)} className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><Truck className="h-3.5 w-3.5"/>Dispatch this batch</button> : null}
+      {batch.status === "staged" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" disabled={busy} onClick={() => void dispatch(batch.id)} className="inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><Truck className="h-3.5 w-3.5"/>Dispatch this batch</button>
+        {canManage ? <button type="button" disabled={busy} onClick={() => void cancelBatch(batch.id)} className="rounded-full border border-[#d7a49a] px-4 py-2 text-[11px] font-semibold text-[#9a4934] disabled:opacity-50">Cancel staged batch</button> : null}
+      </div> : null}
+      {batch.status === "cancelled" ? <p className="mt-2 rounded-lg bg-[#f3f5f1] p-2 text-[10px] text-[#68736a]">Batch cancelled. Its quantities are released and can be allocated to another delivery batch.</p> : null}
       {batch.status === "out_for_delivery" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <div className="mt-3 space-y-2">
         <div className="flex flex-wrap gap-2"><input aria-label={`OTP for batch ${batch.batch_number}`} value={otp[batch.id] ?? ""} onChange={e => setOtp(current => ({ ...current, [batch.id]: e.target.value.replace(/\D/g,"").slice(0,6) }))} inputMode="numeric" maxLength={6} placeholder="Customer 6-digit OTP" className="min-w-0 flex-1 rounded-lg border border-[#dbe0d7] bg-white px-3 py-2 text-xs tracking-[.2em]"/><button type="button" disabled={busy || (otp[batch.id] ?? "").length !== 6} onClick={() => void complete(batch.id)} className="rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5"/>Verify delivery</button></div>
         <label className="block text-[11px] font-semibold text-[#68736a]">Recipient name (optional)<input value={recipientNames[batch.id] ?? ""} onChange={e => setRecipientNames(current => ({ ...current, [batch.id]: e.target.value.slice(0,120) }))} maxLength={120} placeholder="Who received the order?" className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white p-2.5 text-xs"/></label>
