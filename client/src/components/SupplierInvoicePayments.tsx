@@ -12,7 +12,7 @@ type Payment={id:string;invoice_id:string;amount_paise:number;payment_method:str
 type PaymentReversal={id:string;payment_id:string;invoice_id:string;amount_paise:number;reason:string;reversal_reference_number:string|null;created_at:string};
 type Reminder={id:string;invoice_id:string;sender_user_id:string;recipient_user_id:string;title:string;body:string;created_at:string;read_at:string|null};
 type Dispute={id:string;invoice_id:string;status:string;reason:string;supplier_response:string|null;resolution_note:string|null;created_at:string;responded_at:string|null;resolved_at:string|null};
-type AdjustmentNote={id:string;invoice_id:string;total_amount_paise:number;status:"issued"|"applied"};
+type AdjustmentNote={id:string;invoice_id:string;total_amount_paise:number;status:"issued"|"applied";note_type:"credit_note"|"debit_note";note_number:string;note_date:string;applied_at:string|null};
 const inr=(p:number)=>"₹"+(Number(p||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
 const addDays=(date:string,days:number)=>{const d=new Date(date+"T00:00:00");d.setDate(d.getDate()+days);return d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});};
@@ -45,6 +45,8 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [busy,setBusy]=useState<string|null>(null);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+  const [statementFrom,setStatementFrom]=useState("");
+  const [statementTo,setStatementTo]=useState("");
 
   const load=useCallback(async()=>{
     if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setPaymentReversals([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);setCanManageFinancials(false);return;}
@@ -71,7 +73,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     const [rr,ds,ns]=await Promise.all([
       db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false}),
       db.from("supplier_invoice_disputes").select("id,invoice_id,status,reason,supplier_response,resolution_note,created_at,responded_at,resolved_at").in("invoice_id",iids).order("created_at",{ascending:false}),
-      db.from("supplier_invoice_adjustment_notes").select("id,invoice_id,total_amount_paise,status").in("invoice_id",iids).in("status",["issued","applied"])
+      db.from("supplier_invoice_adjustment_notes").select("id,invoice_id,total_amount_paise,status,note_type,note_number,note_date,applied_at").in("invoice_id",iids).in("status",["issued","applied"])
     ]);
     if(rr.error)setError(rr.error.message);else setReminders((rr.data??[]) as Reminder[]);
     if(ds.error)setError(ds.error.message);else setDisputes((ds.data??[]) as Dispute[]);
@@ -150,6 +152,53 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
     const url=URL.createObjectURL(blob);const link=document.createElement("a");
     link.href=url;link.download="lokli-supplier-account-statement-"+today()+".csv";link.click();URL.revokeObjectURL(url);
+  };
+
+  const downloadDetailedLedger=()=>{
+    const safe=(value:unknown)=>{
+      const raw=String(value??"");
+      const protectedValue=/^[=+@-]/.test(raw)?"'"+raw:raw;
+      return '"'+protectedValue.replace(/"/g,'""')+'"';
+    };
+    if(statementFrom&&statementTo&&statementTo<statementFrom){setError("Statement end date cannot be before start date.");return;}
+    type Event={date:string;kind:string;reference:string;po:string;invoice:string;description:string;impact:number;recordId:string;partner:string};
+    const events:Event[]=[];
+    for(const inv of invoices){
+      const po=pos.find(x=>x.id===inv.purchase_order_id);
+      const partner=mode==="supplier"?(po?.buyer_name_snapshot||"Retailer"):(po?.supplier_name_snapshot||"Supplier");
+      const poNumber=po?.po_number||"";
+      events.push({date:inv.invoice_date,kind:"INVOICE",reference:inv.invoice_number,po:poNumber,invoice:inv.invoice_number,description:"Supplier invoice posted",impact:Number(inv.invoice_total_paise||0),recordId:inv.id,partner});
+      for(const p of payments.filter(x=>x.invoice_id===inv.id)){
+        events.push({date:p.payment_date,kind:"PAYMENT",reference:p.reference_number||p.id,po:poNumber,invoice:inv.invoice_number,description:[p.payment_method.toUpperCase(),p.note||""].filter(Boolean).join(" · "),impact:-Number(p.amount_paise||0),recordId:p.id,partner});
+      }
+      for(const r of paymentReversals.filter(x=>x.invoice_id===inv.id)){
+        events.push({date:r.created_at.slice(0,10),kind:"PAYMENT REVERSAL",reference:r.reversal_reference_number||r.id,po:poNumber,invoice:inv.invoice_number,description:r.reason,impact:Number(r.amount_paise||0),recordId:r.id,partner});
+      }
+      for(const n of adjustmentNotes.filter(x=>x.invoice_id===inv.id&&x.status==="applied")){
+        events.push({date:(n.applied_at||n.note_date||inv.invoice_date).slice(0,10),kind:n.note_type==="credit_note"?"CREDIT NOTE APPLIED":"DEBIT NOTE APPLIED",reference:n.note_number,po:poNumber,invoice:inv.invoice_number,description:"Accepted adjustment note",impact:-Number(n.total_amount_paise||0),recordId:n.id,partner});
+      }
+    }
+    events.sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind)||a.recordId.localeCompare(b.recordId));
+    const opening=new Map<string,number>();
+    const running=new Map<string,number>();
+    for(const event of events){
+      const balance=running.get(event.partner)||0;
+      if(statementFrom&&event.date<statementFrom)opening.set(event.partner,balance+event.impact);
+      running.set(event.partner,balance+event.impact);
+    }
+    const balances=new Map(opening);
+    const filtered=events.filter(e=>(!statementFrom||e.date>=statementFrom)&&(!statementTo||e.date<=statementTo));
+    const headers=["Date","Counterparty","Entry Type","Reference","PO Number","Invoice Number","Description","Outstanding Impact INR (+ increases / - reduces)","Running Outstanding INR","Source Record ID"];
+    const rows=filtered.map(e=>{
+      const balance=(balances.get(e.partner)||0)+e.impact;
+      balances.set(e.partner,balance);
+      return [e.date,e.partner,e.kind,e.reference,e.po,e.invoice,e.description,(e.impact/100).toFixed(2),(balance/100).toFixed(2),e.recordId];
+    });
+    const openingRows=Array.from(opening.entries()).filter(([partner])=>filtered.some(e=>e.partner===partner)).map(([partner,amount])=>["","","OPENING BALANCE","","","","Balance brought forward","",(amount/100).toFixed(2),partner]);
+    const csv=[headers,...openingRows,...rows].map(row=>row.map(safe).join(",")).join("\r\n");
+    const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download="lokli-detailed-ledger-"+(statementFrom||"all")-to-(statementTo||"latest")+".csv";link.click();URL.revokeObjectURL(url);
   };
 
   const sendReminder=async(inv:Invoice)=>{
@@ -237,7 +286,8 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     {notice?<p role="status" className="mb-3 rounded-xl bg-[#edf7ec] p-3 text-xs text-[#315e45]">{notice}</p>:null}
     <SupplierStatementReconciliation mode={mode} orgs={orgs} pos={pos} />
     {invoices.length>0?<div className="mb-5 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[#68756b]">Account statement · invoices in current organisation access</p><button type="button" onClick={downloadStatement} className="rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold">Download account statement CSV</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[#68756b]">Account statement · invoices in current organisation access</p><div className="flex flex-wrap gap-2"><button type="button" onClick={downloadStatement} className="rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold">Invoice summary CSV</button><button type="button" onClick={downloadDetailedLedger} className="rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold">Detailed ledger CSV</button></div></div>
+      <div className="mt-2 flex flex-wrap items-end gap-2"><label className="text-[10px] font-semibold">From date<input type="date" value={statementFrom} onChange={e=>setStatementFrom(e.target.value)} className="mt-1 block rounded-lg border border-[#d9ddd3] bg-white p-2 text-xs"/></label><label className="text-[10px] font-semibold">To date<input type="date" value={statementTo} onChange={e=>setStatementTo(e.target.value)} className="mt-1 block rounded-lg border border-[#d9ddd3] bg-white p-2 text-xs"/></label><span className="pb-2 text-[10px] text-[#68756b]">Detailed ledger includes opening balance and running balance per counterparty.</span></div>
       
       <div className="rounded-2xl border border-[#dbe0d7] bg-white p-3">
         <h3 className="mb-3 text-xs font-semibold">Account reconciliation · Current accessible invoices</h3>
