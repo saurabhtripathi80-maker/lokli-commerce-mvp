@@ -181,12 +181,6 @@ begin
  if p_idempotency_key is null then raise exception 'Idempotency key is required'; end if;
  if p_amount_paise is null or p_amount_paise<=0 then raise exception 'Reversal amount must be greater than zero'; end if;
  if length(btrim(coalesce(p_reason,'')))<5 or length(btrim(p_reason))>500 then raise exception 'Provide a reversal reason between 5 and 500 characters'; end if;
- select id,payment_id into v_existing,v_existing_payment
- from public.purchase_supplier_invoice_payment_reversals where idempotency_key=p_idempotency_key;
- if v_existing is not null then
-  if v_existing_payment is distinct from p_payment_id then raise exception 'Idempotency key has already been used for another payment'; end if;
-  return jsonb_build_object('reversal_id',v_existing,'duplicate_request',true);
- end if;
  select * into v_payment from public.purchase_supplier_invoice_payments where id=p_payment_id for update;
  if not found then raise exception 'Supplier payment not found'; end if;
  select * into v_invoice from public.purchase_supplier_invoices where id=v_payment.invoice_id for update;
@@ -194,6 +188,12 @@ begin
  if not private.is_lokli_org_member(v_po.buyer_organization_id,'retailer')
    or not private.has_org_role(v_po.buyer_organization_id,array['owner','admin']::text[]) then
   raise exception 'Retailer owner or admin role required to reverse a supplier payment' using errcode='42501';
+ end if;
+ select id,payment_id into v_existing,v_existing_payment
+ from public.purchase_supplier_invoice_payment_reversals where idempotency_key=p_idempotency_key;
+ if v_existing is not null then
+  if v_existing_payment is distinct from p_payment_id then raise exception 'Idempotency key has already been used for another payment'; end if;
+  return jsonb_build_object('reversal_id',v_existing,'duplicate_request',true);
  end if;
  select coalesce(sum(p.amount_paise),0)-coalesce((
   select sum(r.amount_paise) from public.purchase_supplier_invoice_payment_reversals r where r.invoice_id=v_invoice.id
