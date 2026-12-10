@@ -2,7 +2,7 @@ name: Lokli CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'feature/**']
   push:
     branches: [main, "feature/**"]
 
@@ -43,3 +43,60 @@ jobs:
 
       - name: Build application
         run: pnpm build
+
+  database:
+    name: Supabase migrations and procurement DB tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        id: setup-cli
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+
+      - name: Create temporary local Supabase config when absent
+        run: |
+          mkdir -p supabase
+          if [ ! -f supabase/config.toml ]; then
+            cat > supabase/config.toml <<'TOML'
+          project_id = "lokli-ci"
+          [api]
+          enabled = true
+          port = 54321
+          schemas = ["public", "graphql_public"]
+          extra_search_path = ["public", "extensions"]
+          max_rows = 1000
+          [db]
+          port = 54322
+          shadow_port = 54320
+          major_version = 17
+          [studio]
+          enabled = false
+          [auth]
+          enabled = true
+          site_url = "http://127.0.0.1:3000"
+          TOML
+          fi
+          # Give each workflow run its own host database ports. This avoids
+          # collisions when push and pull_request workflows overlap.
+          DB_PORT=$((55000 + GITHUB_RUN_ID % 5000))
+          SHADOW_PORT=$((60000 + GITHUB_RUN_ID % 5000))
+          sed -i "s/^port = 54322$/port = ${DB_PORT}/" supabase/config.toml
+          sed -i "s/^shadow_port = 54320$/shadow_port = ${SHADOW_PORT}/" supabase/config.toml
+
+      - name: Start isolated local Supabase
+        run: supabase start -x studio,edge-runtime,logflare,vector
+
+      - name: Replay every migration from an empty database
+        run: supabase db reset
+
+      - name: Run database security regression tests
+        run: supabase test db
+
+      - name: Stop local Supabase
+        if: always() && steps.setup-cli.outcome == 'success'
+        run: supabase stop --no-backup
