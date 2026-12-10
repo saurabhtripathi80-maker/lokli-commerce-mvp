@@ -28,6 +28,15 @@ describe("supplier invoice and GRN reconciliation visibility", () => {
     expect(source).toContain("valid 15-character supplier GSTIN");
   });
 
+  it("compares invoice quantity with dispatched and accepted GRN quantities", () => {
+    const source = readFileSync("client/src/components/SupplierInvoiceReconciliation.tsx", "utf8");
+    expect(source).toContain("const dispatched=Number(dispatchItem?.quantity_dispatched||0)");
+    expect(source).toContain("const invoiceOverAccepted=Math.max(0,Number(line.invoiced_quantity||0)-accepted)");
+    expect(source).toContain("Dispatched");
+    expect(source).toContain("GRN received / accepted");
+    expect(source).toContain("Invoice quantity exceeds accepted GRN quantity by");
+  });
+
   it("does not silently rewrite inventory batch cost when invoice variance is reviewed", () => {
     const source = readFileSync("client/src/components/SupplierInvoiceReconciliation.tsx", "utf8");
     expect(source).toContain('rpc("review_lokli_supplier_tax_invoice"');
