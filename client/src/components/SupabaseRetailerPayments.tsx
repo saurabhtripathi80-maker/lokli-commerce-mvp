@@ -7,6 +7,7 @@ import { SupabasePaymentRefunds } from "@/components/SupabasePaymentRefunds";
 type PosSale = { id:string; sale_number:string; source_order_number:string|null; source_store_order_id:string|null; grand_total_paise:number; created_at:string; status:string };
 type PosPayment = { id:string; sale_id:string; payment_method:string; amount_paise:number; reference_note:string|null; created_at:string };
 type PosRefundSummary = { id:string; sale_id:string; amount_paise:number; created_at:string };
+type PosInvoicePayment = { sale_id:string; amount_paise:number };
 type OrderInvoiceGroup = { orderId:string; orderNumber:string; invoices:PosSale[]; billed:number; collected:number; refunded:number; netCollected:number; outstanding:number };
 type KhataReceipt = { id:string; customer_id:string; amount_paise:number; payment_method:string|null; reference_number:string|null; note:string|null; created_at:string };
 type PendingOrder = { id:string; order_number:string; payment_status:string; grand_total_paise:number; billed_total_paise:number|null; billing_status:string; created_at:string; status:string };
@@ -17,7 +18,7 @@ const dayStart=(days:number)=>{const parts=new Intl.DateTimeFormat("en-CA",{time
 const panel="rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-5";
 
 export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;storeName:string}) {
- const [sales,setSales]=useState<PosSale[]>([]),[posPayments,setPosPayments]=useState<PosPayment[]>([]),[khata,setKhata]=useState<KhataReceipt[]>([]),[orders,setOrders]=useState<PendingOrder[]>([]),[invoiceRefunds,setInvoiceRefunds]=useState<PosRefundSummary[]>([]);
+ const [sales,setSales]=useState<PosSale[]>([]),[posPayments,setPosPayments]=useState<PosPayment[]>([]),[khata,setKhata]=useState<KhataReceipt[]>([]),[orders,setOrders]=useState<PendingOrder[]>([]),[invoiceHistorySales,setInvoiceHistorySales]=useState<PosSale[]>([]),[invoiceHistoryPayments,setInvoiceHistoryPayments]=useState<PosInvoicePayment[]>([]),[invoiceHistoryRefunds,setInvoiceHistoryRefunds]=useState<PosRefundSummary[]>([]);
  const [orderSaleMap,setOrderSaleMap]=useState<Record<string,number>>({});
  const [refundTotal,setRefundTotal]=useState(0);
  const [range,setRange]=useState<7|30|90>(30),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
@@ -35,7 +36,19 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
    ]);
    for(const r of [salesResult,paymentsResult,khataResult,ordersResult,refundsResult]) if(r.error) throw r.error;
    const orderRows=(ordersResult.data||[]) as PendingOrder[];
-   setSales((salesResult.data||[]) as PosSale[]);setPosPayments((paymentsResult.data||[]) as PosPayment[]);setKhata((khataResult.data||[]) as KhataReceipt[]);setOrders(orderRows);setInvoiceRefunds((refundsResult.data||[]) as PosRefundSummary[]);setRefundTotal((refundsResult.data||[]).reduce((s,r)=>s+Number(r.amount_paise),0));
+   const periodSales=(salesResult.data||[]) as PosSale[];
+   const sourceOrderIds=Array.from(new Set(periodSales.map(s=>s.source_store_order_id).filter((id):id is string=>Boolean(id))));
+   const historySalesResult=sourceOrderIds.length?await supabase.from("pos_sales").select("id,sale_number,source_order_number,source_store_order_id,grand_total_paise,created_at,status").eq("store_id",storeId).in("source_store_order_id",sourceOrderIds).order("created_at",{ascending:false}).limit(2000):{data:[],error:null};
+   if(historySalesResult.error)throw historySalesResult.error;
+   const historySales=(historySalesResult.data||[]) as PosSale[];
+   const historySaleIds=historySales.map(s=>s.id);
+   const [historyPaymentsResult,historyRefundsResult]=await Promise.all([
+    historySaleIds.length?supabase.from("pos_payments").select("sale_id,amount_paise").eq("store_id",storeId).in("sale_id",historySaleIds):{data:[],error:null},
+    historySaleIds.length?supabase.from("pos_payment_refunds").select("id,sale_id,amount_paise,created_at").eq("store_id",storeId).in("sale_id",historySaleIds):{data:[],error:null}
+   ]);
+   if(historyPaymentsResult.error)throw historyPaymentsResult.error;if(historyRefundsResult.error)throw historyRefundsResult.error;
+   setInvoiceHistorySales(historySales);setInvoiceHistoryPayments((historyPaymentsResult.data||[]) as PosInvoicePayment[]);setInvoiceHistoryRefunds((historyRefundsResult.data||[]) as PosRefundSummary[]);
+   setSales(periodSales);setPosPayments((paymentsResult.data||[]) as PosPayment[]);setKhata((khataResult.data||[]) as KhataReceipt[]);setOrders(orderRows);setRefundTotal((refundsResult.data||[]).reduce((s,r)=>s+Number(r.amount_paise),0));
    const codIds=orderRows.filter(o=>o.payment_status==="cod_due"&&o.billing_status==="billed").map(o=>o.id);
    if(codIds.length){
     const codSales=await supabase.from("pos_sales").select("id,source_store_order_id").eq("store_id",storeId).in("source_store_order_id",codIds);
@@ -59,9 +72,10 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
  const salesById=useMemo(()=>new Map(sales.map(s=>[s.id,s])),[sales]);
  const orderInvoiceGroups=useMemo<OrderInvoiceGroup[]>(()=>{
   const byOrder=new Map<string,PosSale[]>();
-  for(const sale of sales){if(!sale.source_store_order_id)continue;const group=byOrder.get(sale.source_store_order_id)||[];group.push(sale);byOrder.set(sale.source_store_order_id,group);}
-  const paidBySale=posPayments.reduce<Record<string,number>>((a,p)=>({...a,[p.sale_id]:(a[p.sale_id]||0)+Number(p.amount_paise)}),{});
-  const refundedBySale=invoiceRefunds.reduce<Record<string,number>>((a,r)=>({...a,[r.sale_id]:(a[r.sale_id]||0)+Number(r.amount_paise)}),{});
+  const periodOrderIds=new Set(sales.map(s=>s.source_store_order_id).filter((id):id is string=>Boolean(id)));
+  for(const sale of invoiceHistorySales){if(!sale.source_store_order_id||!periodOrderIds.has(sale.source_store_order_id))continue;const group=byOrder.get(sale.source_store_order_id)||[];group.push(sale);byOrder.set(sale.source_store_order_id,group);}
+  const paidBySale=invoiceHistoryPayments.reduce<Record<string,number>>((a,p)=>({...a,[p.sale_id]:(a[p.sale_id]||0)+Number(p.amount_paise)}),{});
+  const refundedBySale=invoiceHistoryRefunds.reduce<Record<string,number>>((a,r)=>({...a,[r.sale_id]:(a[r.sale_id]||0)+Number(r.amount_paise)}),{});
   return Array.from(byOrder.entries()).map(([orderId,invoices])=>{
    const billed=invoices.reduce((sum,s)=>sum+Number(s.grand_total_paise),0);
    const collected=invoices.reduce((sum,s)=>sum+(paidBySale[s.id]||0),0);
@@ -69,7 +83,7 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
    const netCollected=Math.max(0,collected-refunded);
    return {orderId,orderNumber:invoices[0]?.source_order_number||orderId,invoices:[...invoices].sort((a,b)=>new Date(a.created_at).getTime()-new Date(b.created_at).getTime()),billed,collected,refunded,netCollected,outstanding:Math.max(0,billed-netCollected)};
   }).sort((a,b)=>new Date(b.invoices[b.invoices.length-1]?.created_at||0).getTime()-new Date(a.invoices[a.invoices.length-1]?.created_at||0).getTime());
- },[sales,posPayments,invoiceRefunds]);
+ },[sales,invoiceHistorySales,invoiceHistoryPayments,invoiceHistoryRefunds]);
  const collections=useMemo<Collection[]>(()=>{
   const pos=posPayments.flatMap(p=>{const sale=salesById.get(p.sale_id);return sale?[{id:p.id,source:"POS" as const,reference:sale.source_order_number?sale.sale_number+" · "+sale.source_order_number:sale.sale_number,method:p.payment_method,amount:Number(p.amount_paise),createdAt:p.created_at,note:p.reference_note}]:[];});
   const credit=khata.map(k=>({id:k.id,source:"Khata repayment" as const,reference:"Khata recovery",method:k.payment_method||"other",amount:Number(k.amount_paise),createdAt:k.created_at,note:k.reference_number||k.note}));
