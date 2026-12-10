@@ -1,8 +1,7 @@
 begin;
 
 -- Keep the privileged implementation in the non-exposed private schema.
-alter function public.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)
-  set schema private;
+-- The implementation is created/replaced in private by the preceding migration.
 
 revoke all on function private.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)
   from public, anon;

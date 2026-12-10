@@ -9,7 +9,10 @@ const roundingMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261210074312_cap_partial_cod_invoice_rounding.sql", import.meta.url),
   "utf8",
 );
-
+const wrapperMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261210123000_partial_billing_rpc_security_wrapper.sql", import.meta.url),
+  "utf8",
+);
 const cancellationGuardMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261210084940_prevent_order_cancellation_after_billing.sql", import.meta.url),
   "utf8",
@@ -38,10 +41,12 @@ describe("COD multi-invoice partial billing foundation", () => {
     expect(migration).toContain("v_delivery_fee := v_order.delivery_fee_paise");
   });
 
-  it("limits the new partial invoice workflow to authenticated COD orders", () => {
+  it("limits partial billing to authenticated COD orders", () => {
     expect(migration).toContain("v_order.payment_status <> 'cod_due'");
-    expect(migration).toContain("grant execute on function public.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text) to authenticated");
-    expect(migration).toContain("from public, anon");
+    expect(migration).toContain("create or replace function private.create_lokli_order_pos_partial_sale");
+    expect(wrapperMigration).toContain("grant execute on function private.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)");
+    expect(wrapperMigration).toContain("grant execute on function public.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)");
+    expect(wrapperMigration).toContain("from public, anon");
   });
 
   it("locks the order, order items, and inventory before consuming reserved quantities", () => {
@@ -63,9 +68,11 @@ describe("COD multi-invoice partial billing foundation", () => {
     expect(roundingMigration).toContain("greatest(0, v_expected_tax - v_prior_tax)");
   });
 
-  it("keeps the private function security-definer search path fixed", () => {
-    expect(roundingMigration).toContain("create or replace function private.create_lokli_order_pos_partial_sale");
-    expect(roundingMigration).toContain("security definer");
-    expect(roundingMigration).toContain("set search_path = ''");
+  it("keeps a private security-definer implementation behind a public invoker wrapper", () => {
+    expect(migration).toContain("security definer");
+    expect(migration).toContain("set search_path = ''");
+    expect(wrapperMigration).toContain("security invoker");
+    expect(wrapperMigration).toContain("set search_path = ''");
+    expect(wrapperMigration).not.toContain("alter function public.create_lokli_order_pos_partial_sale");
   });
 });
