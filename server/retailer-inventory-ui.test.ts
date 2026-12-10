@@ -379,10 +379,13 @@ describe("retailer batch-to-stock reconciliation", () => {
     expect(source).toContain("It is not automatically treated as an error.");
   });
 
-  it("warns when the 500-row batch query makes reconciliation totals partial", () => {
+  it("paginates active batches and warns only when the 5,000-row safety cap is reached", () => {
     const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
-    expect(source).toContain("setBatchListTruncated(activeBatches.length>=500)");
-    expect(source).toContain("Reconciliation totals are partial");
+    expect(source).toContain("const batchPageSize=500;const batchSafetyCap=5000");
+    expect(source).toContain(".range(batchOffset,batchOffset+batchPageSize-1)");
+    expect(source).toContain("setBatchListTruncated(activeBatches.length>=batchSafetyCap)");
+    expect(source).toContain("Reconciliation totals are capped and may be partial");
+    expect(source).not.toContain(".limit(500)");
   });
 
   it("summarizes reconciliation by SKU counts, not incomparable mixed units", () => {
