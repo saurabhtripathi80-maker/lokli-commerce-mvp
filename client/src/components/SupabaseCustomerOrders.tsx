@@ -17,10 +17,20 @@ const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "curren
 const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const label = (value: string) => value.replaceAll("_", " ");
 const eventTitle = (event: TimelineEvent) => {
+  const batchEventTitles: Record<string, string> = {
+    delivery_batch_created: "Delivery batch created",
+    delivery_batch_dispatched: "Delivery batch dispatched",
+    delivery_batch_delivered: "Delivery batch delivered",
+    delivery_batch_cancelled: "Staged delivery batch cancelled",
+  };
+  if (batchEventTitles[event.event_type]) return batchEventTitles[event.event_type];
   if (event.event_type === "delivery_assigned") return "Delivery team assigned";
   if (event.event_type === "delivered") return "Order delivered";
   if (event.event_type === "out_for_delivery") return "Order is on the way";
   if (event.event_type === "ready_for_dispatch") return "Order ready for dispatch";
+  if (event.event_type === "substitution_proposed") return "Replacement suggested by store";
+  if (event.event_type === "substitution_accepted") return "Replacement approved";
+  if (event.event_type === "substitution_rejected") return "Replacement declined";
   return label(event.new_status || event.event_type);
 };
 const stages = ["placed", "accepted", "preparing", "ready_for_dispatch", "out_for_delivery", "delivered"];
