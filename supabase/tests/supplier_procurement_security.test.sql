@@ -1,6 +1,6 @@
 begin;
 
-select plan(63);
+select plan(67);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -20,6 +20,22 @@ select has_table('public', 'purchase_goods_receipts', 'goods receipts table exis
 select has_table('public', 'purchase_goods_receipt_items', 'goods receipt items table exists');
 select has_table('public', 'purchase_supplier_invoices', 'supplier invoices table exists');
 select has_table('public', 'purchase_supplier_invoice_payments', 'supplier invoice payments table exists');
+select has_table('public', 'purchase_supplier_invoice_payment_reversals', 'supplier payment reversal ledger table exists');
+select ok(
+ position('private.has_org_role' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment_reversal(uuid,bigint,text,text,uuid)'::regprocedure))>0,
+ 'supplier payment reversal RPC enforces retailer owner/admin role'
+);
+select ok(
+ position('v_payment.amount_paise-v_reversed' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment_reversal(uuid,bigint,text,text,uuid)'::regprocedure))>0
+ and position('Reversal exceeds the unreversed amount' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment_reversal(uuid,bigint,text,text,uuid)'::regprocedure))>0,
+ 'supplier payment reversal cannot exceed the original payment net of prior reversals'
+);
+select ok(
+ position('purchase_supplier_invoice_payment_reversals' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment(uuid,bigint,text,date,text,text,uuid)'::regprocedure))>0
+ and position('purchase_supplier_invoice_payment_reversals' in pg_get_functiondef('public.send_lokli_supplier_invoice_reminder(uuid,text)'::regprocedure))>0,
+ 'payment and reminder ledger integrity guards calculate net payments after reversals'
+);
+
 
 select ok(
   not exists (
