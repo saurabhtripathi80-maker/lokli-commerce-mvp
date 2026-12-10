@@ -1,6 +1,6 @@
 begin;
 
-select plan(42);
+select plan(41);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -103,6 +103,124 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000103',true);
 select is((select count(*)::int from public.purchase_orders),0,'unrelated user cannot read either tenant purchase order');
+reset role;
+
+
+-- Supplier-retailer trade terms: private table access, party-scoped RPCs,
+-- acceptance/rejection/revocation, and immutable purchase-order snapshots.
+select has_table('public', 'supplier_retailer_trade_terms', 'supplier-retailer trade terms table exists');
+select ok(
+  coalesce((select c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname = 'supplier_retailer_trade_terms'), false),
+  'RLS is enabled on supplier-retailer trade terms'
+);
+select ok(not has_table_privilege('anon', 'public.supplier_retailer_trade_terms', 'SELECT'), 'anon cannot read commercial terms directly');
+select ok(not has_table_privilege('authenticated', 'public.supplier_retailer_trade_terms', 'SELECT'), 'authenticated cannot bypass scoped commercial terms RPC');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000103',true);
+select throws_ok(
+  $$select * from public.list_lokli_supplier_trade_terms('00000000-0000-0000-0000-000000000203')$$,
+  '42501', null, 'unrelated user cannot list another retailer commercial terms'
+);
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000102',true);
+select set_config(
+  'test.trade_terms_id',
+  public.propose_lokli_supplier_trade_terms(
+    '00000000-0000-0000-0000-000000000202',
+    '00000000-0000-0000-0000-000000000201',
+    'credit',30,10000000,2.5,7,7.5,500000,'Supplier-paid freight','Returns within 7 days',current_date,null
+  )::text,
+  true
+);
+select ok(current_setting('test.trade_terms_id',true) is not null, 'supplier can submit a scoped credit and discount proposal');
+select throws_ok(
+  $$select public.respond_lokli_supplier_trade_terms(current_setting('test.trade_terms_id')::uuid,'accept')$$,
+  '42501', null, 'supplier cannot accept its own proposal'
+);
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000101',true);
+select lives_ok(
+  $$select public.respond_lokli_supplier_trade_terms(current_setting('test.trade_terms_id')::uuid,'accept')$$,
+  'retailer can accept the supplier proposal'
+);
+select is(
+  (select t.status from public.list_lokli_supplier_trade_terms('00000000-0000-0000-0000-000000000201') t where t.id=current_setting('test.trade_terms_id')::uuid),
+  'accepted',
+  'retailer can see accepted terms through scoped RPC'
+);
+reset role;
+
+insert into public.purchase_orders (
+  id,po_number,booking_id,campaign_id,supplier_organization_id,buyer_organization_id,status,
+  supplier_name_snapshot,buyer_name_snapshot,order_source,created_by,expected_delivery_date,idempotency_key
+) values (
+  '00000000-0000-0000-0000-000000000551','RLS-TERMS-PO',null,null,
+  '00000000-0000-0000-0000-000000000202','00000000-0000-0000-0000-000000000201',
+  'pending_supplier_confirmation','RLS Supplier A','RLS Retailer A','manual_reorder',
+  '00000000-0000-0000-0000-000000000101',current_date,
+  '00000000-0000-0000-0000-000000000651'
+);
+select is(
+  (select trade_terms_id from public.purchase_orders where id='00000000-0000-0000-0000-000000000551'),
+  current_setting('test.trade_terms_id')::uuid,
+  'new purchase order snapshots the accepted terms version'
+);
+select is(
+  (select trade_discount_percent_snapshot from public.purchase_orders where id='00000000-0000-0000-0000-000000000551'),
+  7.5::numeric,
+  'purchase order retains the accepted trade discount snapshot'
+);
+select throws_ok(
+  $$update public.purchase_orders set trade_discount_percent_snapshot=99 where id='00000000-0000-0000-0000-000000000551'$$,
+  '55000', null, 'purchase order trade terms snapshot cannot be edited later'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000102',true);
+select lives_ok(
+  $$select public.revoke_lokli_supplier_trade_terms(current_setting('test.trade_terms_id')::uuid,'Pilot credit review')$$,
+  'supplier party can revoke accepted terms'
+);
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000101',true);
+select is(
+  (select t.status from public.list_lokli_supplier_trade_terms('00000000-0000-0000-0000-000000000201') t where t.id=current_setting('test.trade_terms_id')::uuid),
+  'revoked',
+  'retailer sees the revoked status and retains the terms history'
+);
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000102',true);
+select set_config(
+  'test.trade_terms_id_2',
+  public.propose_lokli_supplier_trade_terms(
+    '00000000-0000-0000-0000-000000000202',
+    '00000000-0000-0000-0000-000000000201',
+    'cash',0,0,0,0,1.5,0,'Retailer-paid freight','Damaged goods only',current_date,null
+  )::text,
+  true
+);
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000101',true);
+select lives_ok(
+  $$select public.respond_lokli_supplier_trade_terms(current_setting('test.trade_terms_id_2')::uuid,'reject')$$,
+  'retailer can reject a pending supplier proposal'
+);
+select is(
+  (select t.status from public.list_lokli_supplier_trade_terms('00000000-0000-0000-0000-000000000201') t where t.id=current_setting('test.trade_terms_id_2')::uuid),
+  'rejected',
+  'rejected proposal remains visible in retailer terms history'
+);
 reset role;
 
 select * from finish();
