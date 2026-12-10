@@ -131,6 +131,34 @@ export function SupabaseDeliveryBatchManager({
     } finally { setBusy(false); }
   };
 
+  const failDeliveryAttempt = async (batchId: string) => {
+    if (!canManage && batches.find(batch => batch.id === batchId)?.delivery_assignee_user_id !== user?.id) return;
+    const reason = window.prompt("Briefly record why this delivery attempt could not be completed (max 500 characters):");
+    if (reason === null) return;
+    const trimmedReason = reason.trim();
+    if (!trimmedReason || trimmedReason.length > 500) {
+      toast.error("Enter a reason of 1–500 characters.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data, error } = await getSupabaseClient().rpc("fail_lokli_order_delivery_batch", {
+        p_batch_id: batchId,
+        p_reason: trimmedReason,
+      });
+      if (error) throw error;
+      const result = data as { delivery_attempt_failed?: boolean; reallocation_allowed?: boolean };
+      if (!result?.delivery_attempt_failed || !result?.reallocation_allowed) {
+        throw new Error("Failed delivery attempt could not be confirmed.");
+      }
+      toast.success("Failed attempt recorded. The quantities are available for a new delivery batch.");
+      await load();
+      onRefresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Delivery attempt could not be recorded.");
+    } finally { setBusy(false); }
+  };
+
   const selectProof = (batchId: string, file: File | null) => {
     if (!file) {
       setProofFiles(current => ({ ...current, [batchId]: null }));
@@ -206,6 +234,7 @@ export function SupabaseDeliveryBatchManager({
       </div> : null}
       {batch.status === "cancelled" ? <p className="mt-2 rounded-lg bg-[#f3f5f1] p-2 text-[10px] text-[#68736a]">Batch cancelled. Its quantities are released and can be allocated to another delivery batch.</p> : null}
       {batch.status === "out_for_delivery" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <div className="mt-3 space-y-2">
+        <button type="button" disabled={busy} onClick={() => void failDeliveryAttempt(batch.id)} className="rounded-full border border-[#d7a49a] px-3 py-2 text-[11px] font-semibold text-[#9a4934] disabled:opacity-50">Record failed delivery attempt</button>
         <div className="flex flex-wrap gap-2"><input aria-label={`OTP for batch ${batch.batch_number}`} value={otp[batch.id] ?? ""} onChange={e => setOtp(current => ({ ...current, [batch.id]: e.target.value.replace(/\D/g,"").slice(0,6) }))} inputMode="numeric" maxLength={6} placeholder="Customer 6-digit OTP" className="min-w-0 flex-1 rounded-lg border border-[#dbe0d7] bg-white px-3 py-2 text-xs tracking-[.2em]"/><button type="button" disabled={busy || (otp[batch.id] ?? "").length !== 6} onClick={() => void complete(batch.id)} className="rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5"/>Verify delivery</button></div>
         <label className="block text-[11px] font-semibold text-[#68736a]">Recipient name (optional)<input value={recipientNames[batch.id] ?? ""} onChange={e => setRecipientNames(current => ({ ...current, [batch.id]: e.target.value.slice(0,120) }))} maxLength={120} placeholder="Who received the order?" className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white p-2.5 text-xs"/></label>
         <label className="block text-[11px] font-semibold text-[#68736a]">Delivery note (optional)<input value={deliveryNotes[batch.id] ?? ""} onChange={e => setDeliveryNotes(current => ({ ...current, [batch.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Handover note" className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white p-2.5 text-xs"/></label>
