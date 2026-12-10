@@ -14,6 +14,7 @@ export function SupplierTradeTermsPanel({mode,orgs}:{mode:"supplier"|"retailer";
  const [counterparties,setCounterparties]=useState<Counterparty[]>([]);
  const [counterpartyId,setCounterpartyId]=useState("");
  const [rows,setRows]=useState<Terms[]>([]);
+ const [canManageFinancials,setCanManageFinancials]=useState(false);
  const [paymentMode,setPaymentMode]=useState("cash");
  const [creditDays,setCreditDays]=useState("7");
  const [creditLimit,setCreditLimit]=useState("");
@@ -31,10 +32,12 @@ export function SupplierTradeTermsPanel({mode,orgs}:{mode:"supplier"|"retailer";
  const load=useCallback(async()=>{
   if(!user||!orgId){setRows([]);setCounterparties([]);return;}
   setLoading(true);
-  const [cp,tr]=await Promise.all([
+  const [cp,tr,membership]=await Promise.all([
    db.rpc("get_lokli_trade_term_counterparties",{p_organization_id:orgId}),
-   db.rpc("list_lokli_supplier_trade_terms",{p_organization_id:orgId})
+   db.rpc("list_lokli_supplier_trade_terms",{p_organization_id:orgId}),
+   db.from("organization_memberships").select("role").eq("organization_id",orgId).eq("user_id",user.id).eq("status","active").maybeSingle()
   ]);
+  setCanManageFinancials(!membership.error&&["owner","admin"].includes(String(membership.data?.role??"")));
   if(cp.error)toast.error(cp.error.message);
   else{
    const list=(cp.data??[]) as Counterparty[];
@@ -99,7 +102,7 @@ export function SupplierTradeTermsPanel({mode,orgs}:{mode:"supplier"|"retailer";
    <label className="text-xs font-semibold">{mode==="supplier"?"Supplier organisation":"Retailer organisation"}<select className={input} value={orgId} onChange={e=>setOrgId(e.target.value)}>{orgs.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
    <label className="text-xs font-semibold">{mode==="supplier"?"Retailer / mart":"Supplier / distributor"}<select className={input} value={counterpartyId} onChange={e=>setCounterpartyId(e.target.value)}>{counterparties.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
   </div>
-  {mode==="supplier"?<details className="mt-4 rounded-xl border border-[#dce4d8] bg-[#f8faf6] p-4"><summary className="cursor-pointer text-sm font-semibold"><FilePenLine className="mr-2 inline h-4 w-4"/>Propose commercial terms</summary>
+  {mode==="supplier"&&canManageFinancials?<details className="mt-4 rounded-xl border border-[#dce4d8] bg-[#f8faf6] p-4"><summary className="cursor-pointer text-sm font-semibold"><FilePenLine className="mr-2 inline h-4 w-4"/>Propose commercial terms</summary>
    <div className="mt-4 grid gap-3 sm:grid-cols-2">
     <label className="text-xs font-semibold">Payment terms<select className={input} value={paymentMode} onChange={e=>setPaymentMode(e.target.value)}><option value="cash">Cash / advance / payment on delivery</option><option value="credit">Credit (approved account)</option></select></label>
     {paymentMode==="credit"?<><label className="text-xs font-semibold">Credit period (days)<input className={input} type="number" min="1" max="365" value={creditDays} onChange={e=>setCreditDays(e.target.value)}/></label><label className="text-xs font-semibold">Credit limit (₹)<input className={input} type="number" min="1" value={creditLimit} onChange={e=>setCreditLimit(e.target.value)}/></label></>:null}
@@ -117,8 +120,8 @@ export function SupplierTradeTermsPanel({mode,orgs}:{mode:"supplier"|"retailer";
   </details>:null}
   <div className="mt-5"><h3 className="text-sm font-semibold">Terms and proposals</h3>
    {loading?<p className="mt-2 text-xs text-[#68756b]">Loading…</p>:rows.length===0?<p className="mt-2 rounded-xl bg-[#f7f8f4] p-3 text-xs text-[#68756b]">No commercial terms agreed yet.</p>:<div className="mt-3 space-y-3">{rows.map(row=>{
-    const canRespond=mode==="retailer"&&row.status==="pending";
-    const canRevoke=["pending","accepted"].includes(row.status);
+    const canRespond=canManageFinancials&&mode==="retailer"&&row.status==="pending";
+    const canRevoke=canManageFinancials&&["pending","accepted"].includes(row.status);
     return <article key={row.id} className="rounded-xl border border-[#e0e5dc] p-4">
      <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-semibold">{counterpartName(row)}</p><p className="mt-1 text-[10px] text-[#68756b]">Created {new Date(row.created_at).toLocaleDateString("en-IN")}</p></div><span className="rounded-full bg-[#f1f5ed] px-3 py-1 text-[10px] font-semibold capitalize">{row.status}</span></div>
      <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3"><p>Payment<strong className="block capitalize">{row.payment_mode}</strong></p>{row.payment_mode==="credit"?<p>Credit<strong className="block">{row.credit_days} days · {money(row.credit_limit_paise)}</strong></p>:null}<p>Cash discount<strong className="block">{row.cash_discount_percent}% in {row.cash_discount_within_days} days</strong></p><p>Trade discount<strong className="block">{row.trade_discount_percent}%</strong></p><p>Minimum order<strong className="block">{money(row.minimum_order_value_paise)}</strong></p><p>Freight<strong className="block">{row.freight_terms||"Not specified"}</strong></p><p>Returns<strong className="block">{row.returns_policy||"Not specified"}</strong></p><p>Validity<strong className="block">{row.valid_from}{row.valid_until?" – "+row.valid_until:" onwards"}</strong></p></div>
@@ -127,6 +130,7 @@ export function SupplierTradeTermsPanel({mode,orgs}:{mode:"supplier"|"retailer";
     </article>;
    })}</div>}
   </div>
+  {!canManageFinancials?<p className="mt-4 text-[10px] text-[#68756b]">Financial terms actions are available to organisation owners and admins. You can still view the terms history.</p>:null}
   <p className="mt-4 flex items-start gap-2 text-[10px] leading-5 text-[#68756b]"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0"/>Terms are proposals until accepted by the retailer. Lokli records agreed terms; it does not automatically reduce invoices or initiate payments.</p>
  </section>;
 }
