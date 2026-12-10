@@ -211,9 +211,9 @@ create or replace function public.create_lokli_supplier_statement_reconciliation
  p_uploader_organization_id uuid,p_counterparty_organization_id uuid,p_period_start date,p_period_end date,p_statement_file_name text,p_rows jsonb
 )
 returns jsonb language sql volatile security invoker set search_path=''
-as $ select private.create_lokli_supplier_statement_reconciliation(
+as $$ select private.create_lokli_supplier_statement_reconciliation(
  p_uploader_organization_id,p_counterparty_organization_id,p_period_start,p_period_end,p_statement_file_name,p_rows
-); $;
+); $$;
 revoke all on function private.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb) from public,anon,authenticated;
 grant execute on function private.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb) to authenticated;
 revoke all on function public.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb) from public,anon;
