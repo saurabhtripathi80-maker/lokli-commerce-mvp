@@ -6,7 +6,7 @@ import {FileText,CheckCircle2} from "lucide-react";
 type Org={id:string;name:string};
 type Invoice={id:string;invoice_number:string;invoice_total_paise:number;paid_amount_paise:number};
 type InvoiceLine={id:string;purchase_order_item_id:string;invoiced_quantity:number;unit_rate_paise:number;taxable_amount_paise:number;gst_rate:number;cgst_paise:number;sgst_paise:number;igst_paise:number;cess_paise:number;product_name_snapshot:string;sku_code_snapshot:string;hsn_code_snapshot:string|null};
-type NoteLine={id:string;adjustment_note_id:string;product_name_snapshot:string;sku_code_snapshot:string;adjustment_quantity:number;unit_rate_paise:number;taxable_amount_paise:number;gst_rate:number;cgst_paise:number;sgst_paise:number;igst_paise:number;cess_paise:number;line_total_paise:number;reason:string};
+type NoteLine={id:string;adjustment_note_id:string;invoice_item_id:string;product_name_snapshot:string;sku_code_snapshot:string;adjustment_quantity:number;unit_rate_paise:number;taxable_amount_paise:number;gst_rate:number;cgst_paise:number;sgst_paise:number;igst_paise:number;cess_paise:number;line_total_paise:number;reason:string};
 type LineDraft={selected:boolean;qty:string;rate:string;taxable:string;gst:string;cgst:string;sgst:string;igst:string;cess:string;reason:string};
 type Note={id:string;document_path:string|null;note_type:"credit_note"|"debit_note";note_number:string;note_date:string;reason:string;document_reference:string|null;taxable_amount_paise:number;cgst_paise:number;sgst_paise:number;igst_paise:number;cess_paise:number;round_off_paise:number;total_amount_paise:number;status:string;response_note:string|null;created_at:string};
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
@@ -38,7 +38,7 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
    const loaded=(data??[]) as Note[];setNotes(loaded);
    const [il,nl]=await Promise.all([
     getSupabaseClient().from("purchase_supplier_invoice_items").select("id,purchase_order_item_id,invoiced_quantity,unit_rate_paise,taxable_amount_paise,gst_rate,cgst_paise,sgst_paise,igst_paise,cess_paise").eq("invoice_id",invoice.id),
-    loaded.length?getSupabaseClient().from("supplier_invoice_adjustment_note_items").select("id,adjustment_note_id,product_name_snapshot,sku_code_snapshot,adjustment_quantity,unit_rate_paise,taxable_amount_paise,gst_rate,cgst_paise,sgst_paise,igst_paise,cess_paise,line_total_paise,reason").in("adjustment_note_id",loaded.map(n=>n.id)):Promise.resolve({data:[],error:null})
+    loaded.length?getSupabaseClient().from("supplier_invoice_adjustment_note_items").select("id,adjustment_note_id,invoice_item_id,product_name_snapshot,sku_code_snapshot,adjustment_quantity,unit_rate_paise,taxable_amount_paise,gst_rate,cgst_paise,sgst_paise,igst_paise,cess_paise,line_total_paise,reason").in("adjustment_note_id",loaded.map(n=>n.id)):Promise.resolve({data:[],error:null})
    ]);
    if(il.error)setError(il.error.message);if(nl.error)setError(nl.error.message);
    const invoiceData=(il.data??[]) as Omit<InvoiceLine,"product_name_snapshot"|"sku_code_snapshot"|"hsn_code_snapshot">[];
@@ -58,13 +58,17 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
   }
  },[user,orgs,invoice.id]);
  useEffect(()=>{void load();},[load]);
+ const noteStatusById=new Map(notes.map(n=>[n.id,n.status]));
+ const reservedAdjustmentQtyByInvoiceItem=new Map<string,number>();
+ for(const line of noteLines){if(noteStatusById.get(line.adjustment_note_id)==="issued"||noteStatusById.get(line.adjustment_note_id)==="applied")reservedAdjustmentQtyByInvoiceItem.set(line.invoice_item_id,(reservedAdjustmentQtyByInvoiceItem.get(line.invoice_item_id)||0)+Number(line.adjustment_quantity||0));}
+ const availableAdjustmentQty=(line:InvoiceLine)=>Math.max(0,Number(line.invoiced_quantity)-Number(reservedAdjustmentQtyByInvoiceItem.get(line.id)||0));
  const selectedLines=invoiceLines.filter(line=>lineDrafts[line.id]?.selected);
  const linePayload=selectedLines.map(line=>{const d=lineDrafts[line.id];return {invoice_item_id:line.id,adjustment_quantity:Number(d.qty),unit_rate_paise:paise(d.rate),taxable_amount_paise:paise(d.taxable),gst_rate:Number(d.gst||0),cgst_paise:paise(d.cgst),sgst_paise:paise(d.sgst),igst_paise:paise(d.igst),cess_paise:paise(d.cess),reason:d.reason.trim()};});
  const linesTotal=linePayload.reduce((sum,x)=>sum+x.taxable_amount_paise+x.cgst_paise+x.sgst_paise+x.igst_paise+x.cess_paise,0);
  const total=linesTotal+paise(roundOff);
  const create=async()=>{
   if(!number.trim()||reason.trim().length<5||total<=0||linePayload.length===0){setError("Note number, note reason and at least one SKU adjustment line with a positive total are required.");return;}
-  if(linePayload.some(x=>!Number.isFinite(x.adjustment_quantity)||x.adjustment_quantity<=0||x.adjustment_quantity>Number(invoiceLines.find(l=>l.id===x.invoice_item_id)?.invoiced_quantity||0)||!x.reason||x.reason.length<3)){setError("Check each selected SKU line: quantity must be positive and within invoiced quantity, and line reason needs at least 3 characters.");return;}
+  if(linePayload.some(x=>!Number.isFinite(x.adjustment_quantity)||x.adjustment_quantity<=0||x.adjustment_quantity>availableAdjustmentQty(invoiceLines.find(l=>l.id===x.invoice_item_id)!)||!x.reason||x.reason.length<3)){setError("Check each selected SKU line: quantity must be positive and within invoiced quantity, and line reason needs at least 3 characters.");return;}
   if(linePayload.some(x=>{
    const expectedTax=Math.round(x.taxable_amount_paise*x.gst_rate/100);
    const expectedCgst=Math.round(expectedTax/2);
@@ -146,9 +150,9 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
    <div className="mt-3 space-y-2">
     <p className="text-[10px] font-semibold uppercase tracking-wide text-[#68756b]">Select affected invoice SKU lines</p>
     {invoiceLines.map(line=>{const d=lineDrafts[line.id]||{selected:false,qty:"",rate:String(Number(line.unit_rate_paise)/100),taxable:"",gst:String(line.gst_rate),cgst:"0",sgst:"0",igst:"0",cess:"0",reason:""};const set=(key:keyof LineDraft,value:string|boolean)=>setLineDrafts(old=>({...old,[line.id]:{...d,[key]:value}}));return <div key={line.id} className="rounded-lg border border-[#e5e8df] p-2">
-     <label className="flex items-start gap-2 text-xs font-semibold"><input type="checkbox" checked={d.selected} onChange={e=>set("selected",e.target.checked)}/><span>{line.product_name_snapshot} · {line.sku_code_snapshot}<small className="block text-[10px] font-normal text-[#68756b]">HSN {line.hsn_code_snapshot||"—"} · Invoice qty {Number(line.invoiced_quantity)} · Invoice rate {money(line.unit_rate_paise)}</small></span></label>
+     <label className="flex items-start gap-2 text-xs font-semibold"><input type="checkbox" checked={d.selected} onChange={e=>set("selected",e.target.checked)}/><span>{line.product_name_snapshot} · {line.sku_code_snapshot}<small className="block text-[10px] font-normal text-[#68756b]">HSN {line.hsn_code_snapshot||"—"} · Invoice qty {Number(line.invoiced_quantity)} · Previously adjusted {Number(reservedAdjustmentQtyByInvoiceItem.get(line.id)||0)} · Remaining eligible {availableAdjustmentQty(line)} · Invoice rate {money(line.unit_rate_paise)}</small></span></label>
      {d.selected?<div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {([[ "qty","Adjustment qty"],["rate","Unit rate ₹"],["taxable","Taxable ₹"],["gst","GST %"],["cgst","CGST ₹"],["sgst","SGST ₹"],["igst","IGST ₹"],["cess","Cess ₹"]] as [keyof LineDraft,string][]).map(([key,label])=><label key={key} className="text-[10px] font-semibold">{label}<input type="number" min="0" step={key==="qty"?"0.001":"0.01"} value={d[key] as string} onChange={e=>set(key,e.target.value)} className="mt-1 w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>)}
+      {([[ "qty","Adjustment qty"],["rate","Unit rate ₹"],["taxable","Taxable ₹"],["gst","GST %"],["cgst","CGST ₹"],["sgst","SGST ₹"],["igst","IGST ₹"],["cess","Cess ₹"]] as [keyof LineDraft,string][]).map(([key,label])=><label key={key} className="text-[10px] font-semibold">{label}<input type="number" min="0" max={key==="qty"?availableAdjustmentQty(line):undefined} step={key==="qty"?"0.001":"0.01"} value={d[key] as string} onChange={e=>set(key,e.target.value)} className="mt-1 w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>)}
       <label className="col-span-2 text-[10px] font-semibold sm:col-span-4">Line reason<input value={d.reason} onChange={e=>set("reason",e.target.value)} maxLength={500} placeholder="Damage, expiry, short supply, rate correction…" className="mt-1 w-full rounded-lg border border-[#d9ddd3] p-2 text-xs"/></label>
      </div>:null}
     </div>;})}
