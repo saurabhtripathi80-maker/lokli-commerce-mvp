@@ -10,8 +10,10 @@ type POItem={id:string;purchase_order_id:string;sku_id:string;product_name_snaps
 type DispatchItem={id:string;dispatch_id:string;purchase_order_item_id:string;quantity_dispatched:number};
 type Invoice={id:string;dispatch_id:string;purchase_order_id:string;invoice_number:string;invoice_date:string;supplier_gstin:string|null;buyer_gstin:string|null;place_of_supply_state_code:string|null;taxable_amount_paise:number;cgst_paise:number;sgst_paise:number;igst_paise:number;cess_paise:number;round_off_paise:number;invoice_total_paise:number;reconciliation_flags:string[];reconciliation_status:string;review_note:string|null;submitted_at:string};
 type InvoiceItem={id:string;invoice_id:string;purchase_order_item_id:string;dispatch_item_id:string;invoiced_quantity:number;unit_rate_paise:number;taxable_amount_paise:number;gst_rate:number;cgst_paise:number;sgst_paise:number;igst_paise:number;cess_paise:number;line_total_paise:number};
+type ReceiptLine={dispatch_item_id:string;quantity_received:number;quantity_accepted:number};
 type Draft={qty:string;rate:string;taxable:string;gst:string;cgst:string;sgst:string;igst:string;cess:string};
 const money=(paise:number)=>"₹"+(Number(paise||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const signedMoney=(paise:number)=>`${paise>0?"+":paise<0?"−":""}${money(Math.abs(paise))}`;
 const paise=(rupees:string)=>Math.round(Math.max(0,Number(rupees||0))*100);
 const stateLabel=(s:string)=>s.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 const flagLabel=(s:string)=>({
@@ -32,6 +34,7 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
   const [dispatchItems,setDispatchItems]=useState<DispatchItem[]>([]);
   const [invoices,setInvoices]=useState<Invoice[]>([]);
   const [invoiceItems,setInvoiceItems]=useState<InvoiceItem[]>([]);
+  const [receiptLines,setReceiptLines]=useState<ReceiptLine[]>([]);
   const [headers,setHeaders]=useState<Record<string,{supplierGstin:string;buyerGstin:string;stateCode:string;roundOff:string}>>({});
   const [drafts,setDrafts]=useState<Record<string,Draft>>({});
   const [notes,setNotes]=useState<Record<string,string>>({});
@@ -40,7 +43,7 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
   const [notice,setNotice]=useState("");
 
   const load=useCallback(async()=>{
-    if(!user||!orgs.length){setPos([]);setDispatches([]);setPoItems([]);setDispatchItems([]);setInvoices([]);setInvoiceItems([]);return;}
+    if(!user||!orgs.length){setPos([]);setDispatches([]);setPoItems([]);setDispatchItems([]);setInvoices([]);setInvoiceItems([]);setReceiptLines([]);return;}
     const db=getSupabaseClient();
     const orgIds=orgs.map(x=>x.id);
     const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
@@ -48,7 +51,7 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
     if(pr.error){setError(pr.error.message);return;}
     const p=(pr.data??[]) as PO[];setPos(p);
     const ids=p.map(x=>x.id);
-    if(!ids.length){setDispatches([]);setPoItems([]);setDispatchItems([]);setInvoices([]);setInvoiceItems([]);return;}
+    if(!ids.length){setDispatches([]);setPoItems([]);setDispatchItems([]);setInvoices([]);setInvoiceItems([]);setReceiptLines([]);return;}
     const [dr,ir,pl]=await Promise.all([
       db.from("purchase_order_dispatches").select("id,purchase_order_id,dispatch_number,supplier_invoice_number,supplier_invoice_date,dispatched_at").in("purchase_order_id",ids).order("dispatched_at",{ascending:false}),
       db.from("purchase_supplier_invoices").select("*").in("purchase_order_id",ids).order("submitted_at",{ascending:false}),
@@ -63,7 +66,13 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
       iids.length?db.from("purchase_supplier_invoice_items").select("*").in("invoice_id",iids):Promise.resolve({data:[],error:null})
     ]);
     if(dil.error||iil.error){setError(dil.error?.message||iil.error?.message||"Could not load invoice lines.");return;}
-    setDispatchItems((dil.data??[]) as DispatchItem[]);setInvoiceItems((iil.data??[]) as InvoiceItem[]);
+    const dispatchItemRows=(dil.data??[]) as DispatchItem[];
+    setDispatchItems(dispatchItemRows);setInvoiceItems((iil.data??[]) as InvoiceItem[]);
+    const dispatchItemIds=dispatchItemRows.map(x=>x.id);
+    if(!dispatchItemIds.length){setReceiptLines([]);return;}
+    const rl=await db.from("purchase_goods_receipt_items").select("dispatch_item_id,quantity_received,quantity_accepted").in("dispatch_item_id",dispatchItemIds);
+    if(rl.error){setError(rl.error.message);return;}
+    setReceiptLines((rl.data??[]) as ReceiptLine[]);
   },[user,mode,orgs]);
   useEffect(()=>{void load();},[load]);
 
@@ -141,7 +150,25 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
       const items=invoiceItems.filter(x=>x.invoice_id===inv.id);
       return <article key={inv.id} className="rounded-2xl border border-[#dbe0d7] bg-white p-4">
         <div className="flex flex-wrap justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#6d836f]">{po?.po_number} · {d?.dispatch_number}</p><h3 className="font-semibold">Invoice {inv.invoice_number}</h3><p className="text-xs text-[#68756b]">{new Date(inv.invoice_date).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})} · Supplier GSTIN {inv.supplier_gstin||"—"} · Buyer GSTIN {inv.buyer_gstin||"—"} · Place of supply {inv.place_of_supply_state_code||"—"}</p></div><span className="rounded-full bg-[#f1f5ed] px-3 py-1.5 text-[10px] font-semibold">{stateLabel(inv.reconciliation_status)}</span></div>
-        <div className="mt-3 space-y-2">{items.map(line=>{const item=poItems.find(x=>x.id===line.purchase_order_item_id);return <div key={line.id} className="flex flex-wrap justify-between gap-2 border-t border-[#edf0e9] pt-2 text-xs"><span>{item?.product_name_snapshot||"Product"} · Qty {Number(line.invoiced_quantity).toLocaleString("en-IN")} · GST {line.gst_rate}%</span><strong>{money(Number(line.line_total_paise))}</strong></div>;})}</div>
+        <div className="mt-3 space-y-3">{items.map(line=>{
+          const item=poItems.find(x=>x.id===line.purchase_order_item_id);
+          const poRate=Number(item?.unit_price_paise||0);
+          const invoiceRate=Number(line.unit_rate_paise||0);
+          const taxableVariance=Number(line.taxable_amount_paise||0)-Math.round(Number(line.invoiced_quantity||0)*poRate);
+          const receipt=receiptLines.filter(x=>x.dispatch_item_id===line.dispatch_item_id);
+          const received=receipt.reduce((sum,x)=>sum+Number(x.quantity_received||0),0);
+          const accepted=receipt.reduce((sum,x)=>sum+Number(x.quantity_accepted||0),0);
+          return <div key={line.id} className="rounded-xl border border-[#edf0e9] p-3">
+            <div className="flex flex-wrap justify-between gap-2 text-xs"><span className="font-semibold">{item?.product_name_snapshot||"Product"} · Invoice qty {Number(line.invoiced_quantity).toLocaleString("en-IN")} · GST {line.gst_rate}%</span><strong>{money(Number(line.line_total_paise))}</strong></div>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+              <div className="rounded-lg bg-[#f7f8f4] p-2">PO rate<strong className="mt-1 block text-xs">{money(poRate)}</strong></div>
+              <div className="rounded-lg bg-[#f7f8f4] p-2">Invoice unit rate<strong className="mt-1 block text-xs">{money(invoiceRate)}</strong></div>
+              <div className="rounded-lg bg-[#f7f8f4] p-2">Rate variance<strong className="mt-1 block text-xs">{signedMoney(invoiceRate-poRate)}</strong></div>
+              <div className="rounded-lg bg-[#f7f8f4] p-2">GRN received / accepted<strong className="mt-1 block text-xs">{Number(received).toLocaleString("en-IN")} / {Number(accepted).toLocaleString("en-IN")}</strong></div>
+            </div>
+            {taxableVariance!==0?<p className="mt-2 text-[10px] text-[#8a6b38]">Taxable value variance against PO rate × invoice quantity: {signedMoney(taxableVariance)}. Check discounts or invoice line adjustments.</p>:null}
+          </div>;
+        })}</div>
         <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#f7f8f4] p-3 text-xs sm:grid-cols-3"><div>Taxable <strong className="block">{money(Number(inv.taxable_amount_paise))}</strong></div><div>CGST + SGST <strong className="block">{money(Number(inv.cgst_paise)+Number(inv.sgst_paise))}</strong></div><div>IGST <strong className="block">{money(Number(inv.igst_paise))}</strong></div><div>Cess <strong className="block">{money(Number(inv.cess_paise))}</strong></div><div>Round-off <strong className="block">{money(Number(inv.round_off_paise))}</strong></div><div>Invoice total <strong className="block">{money(Number(inv.invoice_total_paise))}</strong></div></div>
         {inv.reconciliation_flags.length>0?<div className="mt-3 rounded-xl bg-[#fff4df] p-3"><p className="mb-1 flex items-center gap-1 text-xs font-semibold"><TriangleAlert className="h-4 w-4"/>Differences detected</p><ul className="list-disc pl-5 text-[10px]">{inv.reconciliation_flags.map(f=><li key={f}>{flagLabel(f)}</li>)}</ul></div>:<p className="mt-3 flex items-center gap-1 text-xs text-[#315e45]"><ShieldCheck className="h-4 w-4"/>No PO or GSTIN difference detected.</p>}
         {inv.reconciliation_status==="pending_review"?<div className="mt-3"><label className="block text-[10px] font-semibold">Review note (required when disputing)<textarea value={notes[inv.id]||""} onChange={e=>setNotes(v=>({...v,[inv.id]:e.target.value}))} rows={2} className="mt-1 w-full rounded-lg border border-[#d9ddd3] px-3 py-2 text-sm font-normal"/></label><div className="mt-2 flex flex-wrap gap-2"><button disabled={busy===inv.id} onClick={()=>void review(inv,"dispute")} className="rounded-full border border-[#d9ddd3] px-4 py-2 text-xs font-semibold">Dispute invoice</button><button disabled={busy===inv.id} onClick={()=>void review(inv,"accept")} className="rounded-full px-4 py-2 text-xs font-bold ink-button"><FileCheck2 className="mr-1 inline h-4 w-4"/>Review & accept</button></div></div>:inv.review_note?<p className="mt-2 text-[10px] text-[#68756b]">Review note: {inv.review_note}</p>:null}
