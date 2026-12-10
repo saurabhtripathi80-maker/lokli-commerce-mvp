@@ -8,7 +8,7 @@ const source = fs.readFileSync(
 
 describe("multi-invoice COD outstanding balance", () => {
   it("maps every POS invoice back to its source store order", () => {
-    expect(source).toContain("const orderIdBySaleId=new Map(");
+    expect(source).toContain("const orderIdBySaleId=new Map<string,string>(");
     expect(source).toContain("orderIdBySaleId.get(p.sale_id)");
   });
 
