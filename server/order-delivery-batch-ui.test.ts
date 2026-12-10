@@ -17,6 +17,14 @@ const customerOrders = fs.readFileSync(
   new URL("../client/src/components/SupabaseCustomerOrders.tsx", import.meta.url),
   "utf8",
 );
+const batchCancellationMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261210084316_cancel_staged_delivery_batch.sql", import.meta.url),
+  "utf8",
+);
+const customerProofMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261210084222_customer_delivery_proof_metadata.sql", import.meta.url),
+  "utf8",
+);
 
 describe("split delivery batch UI integration", () => {
   it("loads only authorised batch data through the scoped RPC", () => {
@@ -66,6 +74,24 @@ describe("split delivery batch UI integration", () => {
     expect(customerPanel).toContain("recipient_name");
     expect(customerPanel).toContain("delivery_note");
     expect(customerPanel).toContain('target="_blank" rel="noopener noreferrer"');
+  });
+
+  it("allows managers to cancel only staged batches and releases their allocation", () => {
+    expect(retailerManager).toContain('rpc("cancel_lokli_order_delivery_batch"');
+    expect(retailerManager).toContain('batch.status === "cancelled"');
+    expect(batchCancellationMigration).toContain("private.has_store_permission(v_order.store_id,'orders.manage')");
+    expect(batchCancellationMigration).toContain("if v_batch.status <> 'staged' then");
+    expect(batchCancellationMigration).toContain("set status='cancelled'");
+    expect(batchCancellationMigration).toContain("'reallocation_allowed',true");
+    expect(batchCancellationMigration).toContain("from public,anon");
+  });
+
+  it("returns proof metadata only from the verification row owned by the requesting customer", () => {
+    expect(customerProofMigration).toContain("where id=p_store_order_id and customer_id=v_user");
+    expect(customerProofMigration).toContain("'proof_storage_path',v.proof_storage_path");
+    expect(customerProofMigration).toContain("and v.customer_id=v_user");
+    expect(customerProofMigration).toContain("set search_path = ''");
+    expect(customerProofMigration).toContain("from public,anon");
   });
 
   it("captures optional recipient and handover note within database limits", () => {
