@@ -10,6 +10,14 @@ const migration = fs.readFileSync(
   new URL("../supabase/migrations/20261209185425_prevent_incomplete_order_delivery.sql", import.meta.url),
   "utf8",
 );
+const verifiedDeliveryMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261210188000_require_verified_delivery_completion.sql", import.meta.url),
+  "utf8",
+);
+const legacyOtpMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261208140000_delivery_otp_and_proof_of_delivery.sql", import.meta.url),
+  "utf8",
+);
 
 describe("online order delivery completion guard", () => {
   it("blocks delivery completion when any ordered quantity remains unavailable", () => {
@@ -38,17 +46,37 @@ describe("online order delivery completion guard", () => {
   });
 });
 
-describe("retailer order delivery controls", () => {
-  it("disables Mark delivered while unavailable quantities remain", () => {
-    expect(retailerOrderManagement).toContain("const hasUnavailableItems = selectedItems.some");
-    expect(retailerOrderManagement).toContain('action.action === "delivered"');
-    expect(retailerOrderManagement).toContain("hasUnavailableItems || hasUnbilledAcceptedItems");
-    expect(retailerOrderManagement).toContain("Delivery completion is locked:");
-    expect(retailerOrderManagement).toContain("Resolve every unavailable item before marking this order delivered.");
+describe("OTP-verified delivery database guard", () => {
+  it("requires all accepted quantities to be fulfilled before delivery completion", () => {
+    expect(verifiedDeliveryMigration).toContain("fulfilment_status <> 'fulfilled'");
+    expect(verifiedDeliveryMigration).toContain("new.status = 'delivered'");
   });
 
-  it("explains the billing requirement before delivery completion", () => {
-    expect(retailerOrderManagement).toContain("const hasUnbilledAcceptedItems = selectedItems.some");
-    expect(retailerOrderManagement).toContain("Delivery completion is locked until every accepted item is billed.");
+  it("requires an order-level OTP for legacy delivery", () => {
+    expect(verifiedDeliveryMigration).toContain("store_order_delivery_verifications");
+    expect(verifiedDeliveryMigration).toContain("verified_at is not null");
+    expect(verifiedDeliveryMigration).toContain("Customer OTP verification is required before delivery completion");
+  });
+
+  it("requires verified delivered quantities for batch delivery", () => {
+    expect(verifiedDeliveryMigration).toContain("store_order_delivery_batch_items");
+    expect(verifiedDeliveryMigration).toContain("store_order_delivery_batch_verifications");
+    expect(verifiedDeliveryMigration).toContain("sum(bi.delivered_quantity)");
+    expect(verifiedDeliveryMigration).toContain("Customer OTP verification is required for every delivered batch");
+  });
+
+  it("marks legacy fulfilment complete before updating the order status", () => {
+    const itemUpdate = legacyOtpMigration.indexOf("update public.store_order_items set fulfilment_status=case");
+    const orderUpdate = legacyOtpMigration.indexOf("update public.store_orders set status='delivered'");
+    expect(itemUpdate).toBeGreaterThan(-1);
+    expect(orderUpdate).toBeGreaterThan(itemUpdate);
+  });
+});
+
+describe("retailer order delivery controls", () => {
+  it("does not expose a direct Mark delivered action in order management", () => {
+    expect(retailerOrderManagement).not.toContain('out_for_delivery: [{ action: "delivered"');
+    expect(retailerOrderManagement).not.toContain('action.action === "delivered"');
+    expect(retailerOrderManagement).toContain("Delivery completion must be confirmed in Delivery & dispatch using the customer OTP and delivery proof.");
   });
 });

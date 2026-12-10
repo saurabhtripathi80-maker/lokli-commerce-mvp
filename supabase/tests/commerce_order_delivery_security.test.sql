@@ -1,0 +1,71 @@
+begin;
+select plan(6);
+insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
+values
+ ('00000000-0000-0000-0000-000000000701','authenticated','authenticated','delivery-otp-customer@example.test','',now(),'{}'::jsonb,'{}'::jsonb),
+ ('00000000-0000-0000-0000-000000000702','authenticated','authenticated','delivery-otp-manager@example.test','',now(),'{}'::jsonb,'{}'::jsonb)
+on conflict (id) do nothing;
+insert into public.organizations (id,name,organization_type,status,created_by)
+values ('00000000-0000-0000-0000-000000000711','Delivery OTP Test Mart','retailer','active','00000000-0000-0000-0000-000000000702')
+on conflict (id) do nothing;
+insert into public.stores (id,organization_id,name,city,state,status,created_by)
+values ('00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','Delivery OTP Test Store','Gorakhpur','Uttar Pradesh','active','00000000-0000-0000-0000-000000000702')
+on conflict (id) do nothing;
+insert into public.checkout_groups (id,customer_id,checkout_number,status,payment_status,item_subtotal_paise,grand_total_paise)
+values
+ ('00000000-0000-0000-0000-000000000721','00000000-0000-0000-0000-000000000701','OTP-CHECKOUT-LEGACY','completed','cod_due',1000,1000),
+ ('00000000-0000-0000-0000-000000000722','00000000-0000-0000-0000-000000000701','OTP-CHECKOUT-BATCH','completed','cod_due',1000,1000)
+on conflict (id) do nothing;
+insert into public.store_orders (id,checkout_group_id,store_id,organization_id,customer_id,order_number,status,payment_status,billing_status,grand_total_paise,delivery_address_snapshot)
+values
+ ('00000000-0000-0000-0000-000000000731','00000000-0000-0000-0000-000000000721','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000701','OTP-ORDER-LEGACY','out_for_delivery','cod_due','billed',1000,'{"recipient_name":"Test Customer"}'::jsonb),
+ ('00000000-0000-0000-0000-000000000732','00000000-0000-0000-0000-000000000722','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000701','OTP-ORDER-BATCH','out_for_delivery','cod_due','billed',1000,'{"recipient_name":"Test Customer"}'::jsonb)
+on conflict (id) do nothing;
+insert into public.store_order_items (id,store_order_id,store_id,product_title_snapshot,sku_code_snapshot,quantity_unit_snapshot,quantity,unit_price_paise,line_total_paise,accepted_quantity,unavailable_quantity,reserved_quantity,fulfilment_status,billed_quantity)
+values
+ ('00000000-0000-0000-0000-000000000741','00000000-0000-0000-0000-000000000731','00000000-0000-0000-0000-000000000712','Test Rice','OTP-RICE-1','kg',1,1000,1000,1,0,1,'fulfilled',1),
+ ('00000000-0000-0000-0000-000000000742','00000000-0000-0000-0000-000000000732','00000000-0000-0000-0000-000000000712','Test Rice','OTP-RICE-2','kg',1,1000,1000,1,0,1,'fulfilled',1)
+on conflict (id) do nothing;
+insert into public.store_order_delivery_verifications (id,store_order_id,store_id,customer_id,otp_salt,otp_hash,otp_expires_at)
+values ('00000000-0000-0000-0000-000000000751','00000000-0000-0000-0000-000000000731','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000701',decode(repeat('11',16),'hex'),decode(repeat('22',32),'hex'),now()+interval '30 minutes')
+on conflict (id) do nothing;
+insert into public.store_order_delivery_batches (id,store_order_id,store_id,batch_number,status,created_by,dispatched_at,delivered_at)
+values ('00000000-0000-0000-0000-000000000761','00000000-0000-0000-0000-000000000732','00000000-0000-0000-0000-000000000712',1,'delivered','00000000-0000-0000-0000-000000000702',now(),now())
+on conflict (id) do nothing;
+insert into public.store_order_delivery_batch_items (id,batch_id,store_order_id,store_id,store_order_item_id,quantity,delivered_quantity,status)
+values ('00000000-0000-0000-0000-000000000771','00000000-0000-0000-0000-000000000761','00000000-0000-0000-0000-000000000732','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000742',1,1,'delivered')
+on conflict (id) do nothing;
+insert into public.store_order_delivery_batch_verifications (id,batch_id,store_order_id,store_id,customer_id,otp_salt,otp_hash,otp_expires_at)
+values ('00000000-0000-0000-0000-000000000781','00000000-0000-0000-0000-000000000761','00000000-0000-0000-0000-000000000732','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000701',decode(repeat('33',16),'hex'),decode(repeat('44',32),'hex'),now()+interval '30 minutes')
+on conflict (id) do nothing;
+
+select throws_ok(
+ $$update public.store_orders set status='delivered',delivered_at=now() where id='00000000-0000-0000-0000-000000000731'$$,
+ '23514','Customer OTP verification is required before delivery completion',
+ 'legacy delivery cannot complete without verified customer OTP'
+);
+update public.store_order_delivery_verifications set verified_at=now(),verified_by='00000000-0000-0000-0000-000000000702'
+where store_order_id='00000000-0000-0000-0000-000000000731';
+select lives_ok(
+ $$update public.store_orders set status='delivered',delivered_at=now() where id='00000000-0000-0000-0000-000000000731'$$,
+ 'legacy delivery completes after customer OTP verification'
+);
+select is((select status from public.store_orders where id='00000000-0000-0000-0000-000000000731'),'delivered',
+ 'legacy order status is delivered after verified completion');
+
+select throws_ok(
+ $$update public.store_orders set status='delivered',delivered_at=now() where id='00000000-0000-0000-0000-000000000732'$$,
+ '23514','Customer OTP verification is required for every delivered batch',
+ 'batch delivery cannot complete without verified batch OTP'
+);
+update public.store_order_delivery_batch_verifications set verified_at=now(),verified_by='00000000-0000-0000-0000-000000000702'
+where batch_id='00000000-0000-0000-0000-000000000761';
+select lives_ok(
+ $$update public.store_orders set status='delivered',delivered_at=now() where id='00000000-0000-0000-0000-000000000732'$$,
+ 'batch delivery completes after customer OTP verification'
+);
+select is((select status from public.store_orders where id='00000000-0000-0000-0000-000000000732'),'delivered',
+ 'batch order status is delivered after verified completion');
+
+select * from finish();
+rollback;
