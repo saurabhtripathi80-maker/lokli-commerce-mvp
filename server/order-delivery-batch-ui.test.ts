@@ -121,7 +121,7 @@ describe("split delivery batch UI integration", () => {
     expect(retailerManager).toContain('rpc("fail_lokli_order_delivery_batch"');
     expect(retailerManager).toContain("Record failed delivery attempt");
     expect(failedAttemptMigration).toContain("v_batch.status <> 'out_for_delivery'");
-    expect(failedAttemptMigration).toContain("v_verification");
+    expect(failedAttemptMigration).toContain("from public.store_order_delivery_batch_verifications v");
     expect(failedAttemptMigration).toContain("set status='failed'");
     expect(failedAttemptMigration).toContain("set status='cancelled'");
     expect(failedAttemptMigration).toContain("'reallocation_allowed',true");
