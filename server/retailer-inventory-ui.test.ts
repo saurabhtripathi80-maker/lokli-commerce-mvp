@@ -73,7 +73,7 @@ function PosCartHarness() {
 
 describe("retailer inventory controls", () => {
   it("labels order fulfilment movements and accurately explains batch expiry safeguards", () => {
-    const source = readFileSync(new URL("../client/src/components/SupabaseRetailerInventory.tsx", import.meta.url), "utf8");
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
     expect(source).toContain('fulfilment:"Order fulfilment"');
     expect(source).toContain("Expired quantities in tracked batches are excluded from new reservations and blocked from POS sales and order fulfilment.");
     expect(source).toContain("Historical stock without batch records cannot be checked against batch expiry dates.");
