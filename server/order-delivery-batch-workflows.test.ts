@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 
+const foundation = fs.readFileSync(
+  new URL("../supabase/migrations/20261210024208_order_delivery_batch_foundation.sql", import.meta.url),
+  "utf8",
+);
 const workflow = fs.readFileSync(
   new URL("../supabase/migrations/20261210034356_order_delivery_batch_workflows.sql", import.meta.url),
   "utf8",
 );
 const otpGuard = fs.readFileSync(
-  new URL("../supabase/migrations/20261210034416_delivery_batch_otp_null_guard.sql", import.meta.url),
+  new URL("../supabase/migrations/20261210035941_delivery_batch_otp_null_guard.sql", import.meta.url),
   "utf8",
 );
 
@@ -30,8 +34,8 @@ describe("order delivery batch workflows", () => {
     expect(workflow).toContain("so.customer_id=v_user");
     expect(workflow).toContain("extensions.gen_random_bytes(16)");
     expect(workflow).toContain("extensions.digest(v_salt");
-    expect(workflow).toContain("now()+interval '30 minutes'");
-    expect(workflow).toContain("unique (batch_id)");
+    expect(workflow).toContain("pg_catalog.now()+interval '30 minutes'");
+    expect(foundation).toContain("unique (batch_id)");
   });
   it("limits OTP attempts and only completes the order after all accepted quantities are delivered", () => {
     expect(workflow).toContain("otp_attempt_count >= 5");
