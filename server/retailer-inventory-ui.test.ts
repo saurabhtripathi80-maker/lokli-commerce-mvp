@@ -427,7 +427,7 @@ describe("retailer batch source movement provenance", () => {
     expect(source).toContain("batchCountBySku");
     expect(source).toContain("unlinkedBySku");
     expect(source).toContain("s.unlinkedBatches+=r.unlinkedBatchCount");
-    expect(source).toContain("unlinkedBatchCount:unlinkedBySku.get(r.sku.id)||0");
+    expect(source).toContain("const unlinkedBatchCount=unlinkedBySku.get(r.sku.id)||0");
     expect(source).not.toContain("setOnHandQuantity");
     expect(source).not.toContain("update({on_hand_quantity");
   });
