@@ -52,6 +52,7 @@ begin
    where prior_po.buyer_organization_id=v_po.buyer_organization_id
     and prior_po.supplier_organization_id=v_po.supplier_organization_id
     and p.payment_method in ('upi','neft','rtgs','imps')
+    and p.idempotency_key is distinct from p_idempotency_key
     and pg_catalog.regexp_replace(upper(coalesce(p.reference_number,'')),'[^A-Z0-9]','','g')=v_normalized_reference
   ) then raise exception 'This UPI reference or bank UTR is already recorded for this retailer-supplier account'; end if;
  end if;
