@@ -2,7 +2,7 @@ create table if not exists public.inventory_batches (
  id uuid primary key default gen_random_uuid(),
  store_id uuid not null references public.stores(id) on delete restrict,
  sku_id uuid not null references public.product_skus(id) on delete restrict,
- goods_receipt_item_id uuid not null unique references public.purchase_goods_receipt_items(id) on delete restrict,
+ goods_receipt_item_id uuid not null references public.purchase_goods_receipt_items(id) on delete restrict,
  batch_number text not null,
  manufactured_on date,
  expires_on date,
@@ -12,6 +12,8 @@ create table if not exists public.inventory_batches (
  constraint inventory_batches_dates_check check(manufactured_on is null or expires_on is null or expires_on>=manufactured_on),
  constraint inventory_batches_number_check check(length(btrim(batch_number)) between 1 and 80)
 );
+alter table public.inventory_batches drop constraint if exists inventory_batches_goods_receipt_item_id_key;
+create index if not exists inventory_batches_grn_item_idx on public.inventory_batches(goods_receipt_item_id);
 create index if not exists inventory_batches_store_expiry_idx on public.inventory_batches(store_id,expires_on) where remaining_quantity>0;
 create index if not exists inventory_batches_sku_idx on public.inventory_batches(store_id,sku_id,created_at desc);
 alter table public.inventory_batches enable row level security;
@@ -28,8 +30,9 @@ declare
  v_po public.purchase_orders%rowtype; v_store_org uuid; v_receipt_id uuid; v_receipt_dispatch_id uuid;
  v_dispatch_item public.purchase_order_dispatch_items%rowtype; v_line jsonb;
  v_received numeric(14,3); v_accepted numeric(14,3); v_already numeric(14,3);
- v_count integer:=0; v_grn_item_id uuid; v_batch_number text;
- v_manufactured_on date; v_expires_on date;
+ v_count integer:=0; v_grn_item_id uuid; v_lot jsonb;
+ v_lot_quantity numeric(14,3); v_lot_total numeric(14,3);
+ v_batch_number text; v_manufactured_on date; v_expires_on date;
 begin
  if (select auth.uid()) is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if p_idempotency_key is null then raise exception 'Idempotency key is required'; end if;
@@ -65,17 +68,47 @@ begin
   select v_receipt_id,v_dispatch_item.id,i.id,i.sku_id,v_received,v_accepted,v_received-v_accepted from public.purchase_order_items i
   where i.id=v_dispatch_item.purchase_order_item_id returning id into v_grn_item_id;
   if v_accepted>0 then
-   v_batch_number:=nullif(btrim(v_line->>'batch_number'),'');
-   if v_batch_number is null then raise exception 'Batch number is required for accepted stock'; end if;
-   v_manufactured_on:=nullif(v_line->>'manufactured_on','')::date;
-   v_expires_on:=nullif(v_line->>'expires_on','')::date;
-   if v_manufactured_on is not null and v_expires_on is not null and v_expires_on<v_manufactured_on then raise exception 'Expiry date cannot be earlier than manufacturing date'; end if;
-   insert into public.inventory_batches(store_id,sku_id,goods_receipt_item_id,batch_number,manufactured_on,expires_on,quantity_received,remaining_quantity)
-   select p_store_id,i.sku_id,v_grn_item_id,v_batch_number,v_manufactured_on,v_expires_on,v_accepted,v_accepted
-   from public.purchase_order_items i where i.id=v_dispatch_item.purchase_order_item_id;
+   if coalesce(jsonb_typeof(v_line->'lots'),'')<>'array' then
+    raise exception 'Inventory batch lots must be supplied as an array';
+   end if;
+   if jsonb_array_length(v_line->'lots')=0 then
+    raise exception 'At least one inventory batch lot is required for accepted stock';
+   end if;
+   select coalesce(sum((value->>'quantity')::numeric),0) into v_lot_total
+   from jsonb_array_elements(v_line->'lots');
+   if v_lot_total<>v_accepted then
+    raise exception 'Inventory batch lot quantities must equal the accepted quantity';
+   end if;
+   for v_lot in select value from jsonb_array_elements(v_line->'lots') loop
+    v_lot_quantity:=(v_lot->>'quantity')::numeric;
+    v_batch_number:=nullif(btrim(v_lot->>'batch_number'),'');
+    v_manufactured_on:=nullif(v_lot->>'manufactured_on','')::date;
+    v_expires_on:=nullif(v_lot->>'expires_on','')::date;
+    if v_lot_quantity is null or v_lot_quantity<=0 or v_lot_quantity<>round(v_lot_quantity,3) then
+     raise exception 'Inventory batch lot quantity must be positive and use at most three decimals';
+    end if;
+    if v_batch_number is null or length(v_batch_number)>80 then
+     raise exception 'Each accepted inventory batch needs a batch number of at most 80 characters';
+    end if;
+    if v_manufactured_on is not null and v_expires_on is not null and v_expires_on<v_manufactured_on then
+     raise exception 'Expiry date cannot be earlier than manufacturing date';
+    end if;
+    insert into public.inventory_batches(store_id,sku_id,goods_receipt_item_id,batch_number,manufactured_on,expires_on,quantity_received,remaining_quantity)
+    select p_store_id,i.sku_id,v_grn_item_id,v_batch_number,v_manufactured_on,v_expires_on,v_lot_quantity,v_lot_quantity
+    from public.purchase_order_items i where i.id=v_dispatch_item.purchase_order_item_id;
+   end loop;
    perform public.record_lokli_inventory_movement(p_store_id,(select sku_id from public.purchase_order_items where id=v_dispatch_item.purchase_order_item_id),
     'inward',v_accepted,'supplier_grn',v_receipt_id,
     'Supplier GRN '||(select grn_number from public.purchase_goods_receipts where id=v_receipt_id)||' against PO '||v_po.po_number);
+  else
+   if v_line ? 'lots' then
+    if coalesce(jsonb_typeof(v_line->'lots'),'')<>'array' then
+     raise exception 'Inventory batch lots must be supplied as an array';
+    end if;
+    if jsonb_array_length(v_line->'lots')>0 then
+     raise exception 'Inventory batch lots are not allowed when accepted quantity is zero';
+    end if;
+   end if;
   end if;
   v_count:=v_count+1;
  end loop;
