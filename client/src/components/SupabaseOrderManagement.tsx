@@ -117,7 +117,6 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
     accepted: [{ action: "preparing", label: "Start preparing", icon: PackageCheck, style: "bg-[#1d4837] text-white" }, { action: "cancel", label: "Cancel order", icon: XCircle, style: "border border-[#e5c6bd] bg-[#fff5f1] text-[#a14a33]" }],
     preparing: [{ action: "ready_for_dispatch", label: "Mark ready", icon: PackageCheck, style: "bg-[#1d4837] text-white" }, { action: "cancel", label: "Cancel order", icon: XCircle, style: "border border-[#e5c6bd] bg-[#fff5f1] text-[#a14a33]" }],
     ready_for_dispatch: [{ action: "out_for_delivery", label: "Dispatch order", icon: Truck, style: "bg-[#1d4837] text-white" }, { action: "cancel", label: "Cancel order", icon: XCircle, style: "border border-[#e5c6bd] bg-[#fff5f1] text-[#a14a33]" }],
-    out_for_delivery: [{ action: "delivered", label: "Mark delivered", icon: CheckCircle2, style: "bg-[#1d4837] text-white" }],
   };
 
   const runAction = async (action: string) => {
