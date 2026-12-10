@@ -10,7 +10,7 @@ type POItem={id:string;purchase_order_id:string;sku_id:string;product_name_snaps
 type DispatchItem={id:string;dispatch_id:string;purchase_order_item_id:string;quantity_dispatched:number};
 type Invoice={id:string;dispatch_id:string;purchase_order_id:string;invoice_number:string;invoice_date:string;supplier_gstin:string|null;buyer_gstin:string|null;place_of_supply_state_code:string|null;taxable_amount_paise:number;cgst_paise:number;sgst_paise:number;igst_paise:number;cess_paise:number;round_off_paise:number;invoice_total_paise:number;reconciliation_flags:string[];reconciliation_status:string;review_note:string|null;submitted_at:string};
 type InvoiceItem={id:string;invoice_id:string;purchase_order_item_id:string;dispatch_item_id:string;invoiced_quantity:number;unit_rate_paise:number;taxable_amount_paise:number;gst_rate:number;cgst_paise:number;sgst_paise:number;igst_paise:number;cess_paise:number;line_total_paise:number};
-type ReceiptLine={dispatch_item_id:string;quantity_received:number;quantity_accepted:number};
+type ReceiptLine={dispatch_item_id:string;quantity_received:number;quantity_accepted:number;quantity_damaged:number};
 type Draft={qty:string;rate:string;taxable:string;gst:string;cgst:string;sgst:string;igst:string;cess:string};
 const money=(paise:number)=>"₹"+(Number(paise||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const signedMoney=(paise:number)=>`${paise>0?"+":paise<0?"−":""}${money(Math.abs(paise))}`;
@@ -70,7 +70,7 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
     setDispatchItems(dispatchItemRows);setInvoiceItems((iil.data??[]) as InvoiceItem[]);
     const dispatchItemIds=dispatchItemRows.map(x=>x.id);
     if(!dispatchItemIds.length){setReceiptLines([]);return;}
-    const rl=await db.from("purchase_goods_receipt_items").select("dispatch_item_id,quantity_received,quantity_accepted").in("dispatch_item_id",dispatchItemIds);
+    const rl=await db.from("purchase_goods_receipt_items").select("dispatch_item_id,quantity_received,quantity_accepted,quantity_damaged").in("dispatch_item_id",dispatchItemIds);
     if(rl.error){setError(rl.error.message);return;}
     setReceiptLines((rl.data??[]) as ReceiptLine[]);
   },[user,mode,orgs]);
@@ -112,6 +112,17 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
   };
 
   const pendingDispatches=useMemo(()=>dispatches.filter(d=>!invoices.some(i=>i.dispatch_id===d.id)),[dispatches,invoices]);
+  const receiptSummaryByDispatchItem=useMemo(()=>{
+    const summary=new Map<string,{received:number;accepted:number;damaged:number}>();
+    for(const line of receiptLines){
+      const current=summary.get(line.dispatch_item_id)||{received:0,accepted:0,damaged:0};
+      current.received+=Number(line.quantity_received||0);
+      current.accepted+=Number(line.quantity_accepted||0);
+      current.damaged+=Number(line.quantity_damaged||0);
+      summary.set(line.dispatch_item_id,current);
+    }
+    return summary;
+  },[receiptLines]);
   if(!user||!orgs.length)return null;
   return <section className="mt-8">
     <div className="mb-4 flex items-center gap-2"><ReceiptText className="h-5 w-5 text-[#55725b]"/><div><h2 className="font-semibold">{mode==="supplier"?"GST Tax Invoice":"Invoice Reconciliation"}</h2><p className="text-xs text-[#68756b]">{mode==="supplier"?"Capture the values printed on your tax invoice; Lokli does not calculate or guess GST.":"Match supplier invoice values against the purchase order and goods received."}</p></div></div>
@@ -160,18 +171,21 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
           const taxableVariance=Number(line.taxable_amount_paise||0)-Math.round(Number(line.invoiced_quantity||0)*poRate);
           const dispatchItem=dispatchItems.find(x=>x.id===line.dispatch_item_id);
           const dispatched=Number(dispatchItem?.quantity_dispatched||0);
-          const receipt=receiptLines.filter(x=>x.dispatch_item_id===line.dispatch_item_id);
-          const received=receipt.reduce((sum,x)=>sum+Number(x.quantity_received||0),0);
-          const accepted=receipt.reduce((sum,x)=>sum+Number(x.quantity_accepted||0),0);
+          const receipt=receiptSummaryByDispatchItem.get(line.dispatch_item_id)||{received:0,accepted:0,damaged:0};
+          const received=receipt.received;
+          const accepted=receipt.accepted;
+          const damaged=receipt.damaged;
+          const pendingReceipt=Math.max(0,dispatched-received);
           const invoiceOverAccepted=Math.max(0,Number(line.invoiced_quantity||0)-accepted);
           return <div key={line.id} className="rounded-xl border border-[#edf0e9] p-3">
             <div className="flex flex-wrap justify-between gap-2 text-xs"><span className="font-semibold">{item?.product_name_snapshot||"Product"} · Invoice qty {Number(line.invoiced_quantity).toLocaleString("en-IN")} · GST {line.gst_rate}%</span><strong>{money(Number(line.line_total_paise))}</strong></div>
-            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-5">
+            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-6">
               <div className="rounded-lg bg-[#f7f8f4] p-2">PO rate<strong className="mt-1 block text-xs">{money(poRate)}</strong></div>
               <div className="rounded-lg bg-[#f7f8f4] p-2">Invoice unit rate<strong className="mt-1 block text-xs">{money(invoiceRate)}</strong></div>
               <div className="rounded-lg bg-[#f7f8f4] p-2">Rate variance<strong className="mt-1 block text-xs">{signedMoney(invoiceRate-poRate)}</strong></div>
               <div className="rounded-lg bg-[#f7f8f4] p-2">Dispatched<strong className="mt-1 block text-xs">{dispatched.toLocaleString("en-IN")}</strong></div>
               <div className="rounded-lg bg-[#f7f8f4] p-2">GRN received / accepted<strong className="mt-1 block text-xs">{Number(received).toLocaleString("en-IN")} / {Number(accepted).toLocaleString("en-IN")}</strong></div>
+              <div className="rounded-lg bg-[#f7f8f4] p-2">Damaged / pending receipt<strong className="mt-1 block text-xs">{damaged.toLocaleString("en-IN")} / {pendingReceipt.toLocaleString("en-IN")}</strong></div>
             </div>
             {invoiceOverAccepted>0?<p className="mt-2 rounded-lg bg-[#fff1e8] p-2 text-[10px] text-[#9a4934]">Invoice quantity exceeds accepted GRN quantity by {invoiceOverAccepted.toLocaleString("en-IN")} units. Verify outstanding receipt, shortage or rejected quantity before accepting this invoice.</p>:null}
             {taxableVariance!==0?<p className="mt-2 text-[10px] text-[#8a6b38]">Taxable value variance against PO rate × invoice quantity: {signedMoney(taxableVariance)}. Check discounts or invoice line adjustments.</p>:null}
