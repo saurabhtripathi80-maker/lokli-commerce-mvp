@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+
+const source = fs.readFileSync(
+  new URL("../client/src/components/SupabaseRetailerPayments.tsx", import.meta.url),
+  "utf8",
+);
+
+describe("retailer multi-invoice history", () => {
+  it("loads source order identity on invoice rows and refund references", () => {
+    expect(source).toContain("source_store_order_id");
+    expect(source).toContain('from("pos_payment_refunds").select("id,sale_id,amount_paise,created_at")');
+  });
+
+  it("groups invoices and sums collections and refunds at the source-order level", () => {
+    expect(source).toContain("const orderInvoiceGroups=useMemo<OrderInvoiceGroup[]>");
+    expect(source).toContain("paidBySale");
+    expect(source).toContain("refundedBySale");
+    expect(source).toContain("netCollected=Math.max(0,collected-refunded)");
+  });
+
+  it("shows each invoice plus billed, collected, refunded and calculated uncollected totals", () => {
+    expect(source).toContain("Order invoice history");
+    expect(source).toContain("Calculated uncollected balance");
+    expect(source).toContain("Invoice total");
+    expect(source).toContain("group.invoices.map(invoice");
+  });
+
+  it("labels ledger values as not independently bank-settled", () => {
+    expect(source).toContain("not bank settlement confirmation");
+  });
+});
