@@ -1,6 +1,6 @@
 begin;
 
-select plan(44);
+select plan(47);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -53,7 +53,8 @@ insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,
 values
  ('00000000-0000-0000-0000-000000000101','authenticated','authenticated','lokli-rls-retailer-a@example.test','',now(),'{}'::jsonb,'{}'::jsonb),
  ('00000000-0000-0000-0000-000000000102','authenticated','authenticated','lokli-rls-supplier-a@example.test','',now(),'{}'::jsonb,'{}'::jsonb),
- ('00000000-0000-0000-0000-000000000103','authenticated','authenticated','lokli-rls-outsider@example.test','',now(),'{}'::jsonb,'{}'::jsonb)
+ ('00000000-0000-0000-0000-000000000103','authenticated','authenticated','lokli-rls-outsider@example.test','',now(),'{}'::jsonb,'{}'::jsonb),
+ ('00000000-0000-0000-0000-000000000104','authenticated','authenticated','lokli-rls-staff@example.test','',now(),'{}'::jsonb,'{}'::jsonb)
 on conflict (id) do nothing;
 
 insert into public.organizations (id,name,organization_type,status,created_by)
@@ -67,7 +68,9 @@ on conflict (id) do nothing;
 insert into public.organization_memberships (organization_id,user_id,role,status)
 values
  ('00000000-0000-0000-0000-000000000201','00000000-0000-0000-0000-000000000101','owner','active'),
- ('00000000-0000-0000-0000-000000000202','00000000-0000-0000-0000-000000000102','owner','active')
+ ('00000000-0000-0000-0000-000000000202','00000000-0000-0000-0000-000000000102','owner','active'),
+ ('00000000-0000-0000-0000-000000000201','00000000-0000-0000-0000-000000000104','staff','active'),
+ ('00000000-0000-0000-0000-000000000202','00000000-0000-0000-0000-000000000104','staff','active')
 on conflict (organization_id,user_id) do nothing;
 
 insert into public.supplier_group_buy_campaigns (id,supplier_organization_id,title,supplier_name,starts_at,ends_at,status,created_by)
@@ -85,7 +88,7 @@ on conflict (id) do nothing;
 insert into public.purchase_orders (id,po_number,booking_id,campaign_id,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot)
 values
  ('00000000-0000-0000-0000-000000000501','RLS-PO-A','00000000-0000-0000-0000-000000000401','00000000-0000-0000-0000-000000000301','00000000-0000-0000-0000-000000000202','00000000-0000-0000-0000-000000000201','RLS Supplier A','RLS Retailer A'),
- ('00000000-0000-0000-0000-000000000502','RLS-PO-B','00000000-0000-0000-0000-000000000402','00000000-0000-0000-0000-000000000302','00000000-0000-0000-0000-000000000204','00000000-0000-0000-0000-000000000203','RLS Supplier B','RLS Retailer B')
+ ('00000000-0000-0000-0000-000000000502','RLS-PO-B','00000000-0000-0000-0000-000000000402','00000000-0000-0000-0000-000000000302','00000000-0000-0000-0000-000000000203','00000000-0000-0000-0000-000000000204','RLS Supplier B','RLS Retailer B')
 on conflict (id) do nothing;
 
 set local role authenticated;
@@ -129,6 +132,14 @@ select throws_ok(
 reset role;
 
 set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000104',true);
+select throws_ok(
+  $$select public.propose_lokli_supplier_trade_terms('00000000-0000-0000-0000-000000000202','00000000-0000-0000-0000-000000000201','cash',0,0,0,0,0,0,null,null,current_date,null)$$,
+  '42501', null, 'supplier staff cannot propose financial terms'
+);
+reset role;
+
+set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000102',true);
 select throws_ok(
   $$select public.propose_lokli_supplier_trade_terms(
@@ -156,6 +167,14 @@ select is(
 select throws_ok(
   $$select public.respond_lokli_supplier_trade_terms(current_setting('test.trade_terms_id')::uuid,'accept')$$,
   '42501', null, 'supplier cannot accept its own proposal'
+);
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000104',true);
+select throws_ok(
+  $$select public.respond_lokli_supplier_trade_terms(current_setting('test.trade_terms_id')::uuid,'accept')$$,
+  '42501', null, 'retailer staff cannot accept financial terms'
 );
 reset role;
 
@@ -196,6 +215,14 @@ select throws_ok(
   $$update public.purchase_orders set trade_discount_percent_snapshot=99 where id='00000000-0000-0000-0000-000000000551'$$,
   '55000', null, 'purchase order trade terms snapshot cannot be edited later'
 );
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000104',true);
+select throws_ok(
+  $$select public.revoke_lokli_supplier_trade_terms(current_setting('test.trade_terms_id')::uuid,'Staff should not revoke')$$,
+  '42501', null, 'supplier staff cannot revoke accepted financial terms'
+);
+reset role;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000102',true);
