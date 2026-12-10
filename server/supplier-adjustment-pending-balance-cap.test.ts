@@ -14,7 +14,7 @@ describe("supplier adjustment pending invoice balance reservation", () => {
   });
 
   it("serializes note issuance by locking the supplier invoice row", () => {
-    const normalizedMigration = migration.replace(/\\s+/g, " ").toLowerCase();
+    const normalizedMigration = migration.replace(/\s+/g, " ").toLowerCase();
     expect(normalizedMigration).toContain("from public.purchase_supplier_invoices where id=p_invoice_id for update");
   });
 
