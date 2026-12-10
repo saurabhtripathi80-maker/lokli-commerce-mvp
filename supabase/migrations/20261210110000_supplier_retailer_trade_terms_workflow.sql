@@ -65,7 +65,7 @@ begin
      or p_trade_discount_percent not between 0 and 100
      or p_minimum_order_value_paise < 0
      or p_valid_from is null
-     or (p_valid_until is not null and p_valid_until < p_valid_from) then
+     or (p_valid_until is not null and (p_valid_until < p_valid_from or p_valid_until < current_date)) then
     raise exception 'Invalid commercial terms or validity period' using errcode = '22023';
   end if;
   if p_payment_mode = 'credit' and (p_credit_days <= 0 or p_credit_limit_paise <= 0) then
