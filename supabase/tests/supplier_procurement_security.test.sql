@@ -1,6 +1,6 @@
 begin;
 
-select plan(71);
+select plan(73);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -33,6 +33,18 @@ select ok(
  position('update public.purchase_supplier_invoices' in pg_get_functiondef('private.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb)'::regprocedure))=0,
  'supplier statement reconciliation records differences without silently changing invoice balances'
 );
+select ok(
+ not has_table_privilege('authenticated','public.purchase_supplier_statement_reconciliations','INSERT')
+ and not has_table_privilege('authenticated','public.purchase_supplier_statement_reconciliation_lines','INSERT')
+ and not has_table_privilege('authenticated','public.purchase_supplier_statement_reconciliation_lines','UPDATE')
+ and not has_table_privilege('authenticated','public.purchase_supplier_statement_reconciliation_lines','DELETE'),
+ 'statement reconciliation records are read-only to clients and can only be created through the scoped RPC'
+);
+select ok(
+ has_function_privilege('authenticated','public.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb)','EXECUTE'),
+ 'authenticated users can submit statement reconciliation through the guarded RPC'
+);
+
 
 select ok(
  position('private.has_org_role' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment_reversal(uuid,bigint,text,text,uuid)'::regprocedure))>0,
