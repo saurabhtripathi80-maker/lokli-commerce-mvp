@@ -22,6 +22,7 @@ const eventTitle = (event: TimelineEvent) => {
     delivery_batch_dispatched: "Delivery batch dispatched",
     delivery_batch_delivered: "Delivery batch delivered",
     delivery_batch_cancelled: "Staged delivery batch cancelled",
+    delivery_batch_failed: "Delivery attempt failed; store will arrange another trip",
   };
   if (batchEventTitles[event.event_type]) return batchEventTitles[event.event_type];
   if (event.event_type === "delivery_assigned") return "Delivery team assigned";
