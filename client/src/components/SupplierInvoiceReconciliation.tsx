@@ -86,9 +86,12 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
       const taxable=paise(v.taxable),cgst=paise(v.cgst),sgst=paise(v.sgst),igst=paise(v.igst),cess=paise(v.cess);
       return {dispatch_item_id:di.id,invoiced_quantity:Number(v.qty),unit_rate_paise:paise(v.rate),taxable_amount_paise:taxable,gst_rate:Number(v.gst||0),cgst_paise:cgst,sgst_paise:sgst,igst_paise:igst,cess_paise:cess,line_total_paise:taxable+cgst+sgst+igst+cess};
     });
-    if(!header.stateCode.trim()){setError("Enter the two-digit GST state code for place of supply.");return;}
-    if(!header.supplierGstin.trim()){setError("Supplier GSTIN is required for a GST tax invoice.");return;}
-    if(payload.some(x=>!Number.isFinite(x.invoiced_quantity)||x.invoiced_quantity<=0)){setError("Enter a valid invoiced quantity for every dispatch line.");return;}
+    if(!/^\\d{2}$/.test(header.stateCode.trim())){setError("Enter a valid two-digit GST state code for place of supply.");return;}
+    const gstinPattern=/^\\d{2}[A-Z]{5}\\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/;
+    if(!gstinPattern.test(header.supplierGstin.trim().toUpperCase())){setError("Enter a valid 15-character supplier GSTIN.");return;}
+    if(header.buyerGstin.trim()&&!gstinPattern.test(header.buyerGstin.trim().toUpperCase())){setError("Buyer GSTIN must be a valid 15-character GSTIN, or left blank if unregistered.");return;}
+    if(!Number.isFinite(Number(header.roundOff))){setError("Enter a valid invoice round-off amount.");return;}
+    if(payload.some((x,index)=>{const dispatched=Number(items[index]?.quantity_dispatched||0);return !Number.isFinite(x.invoiced_quantity)||x.invoiced_quantity<=0||x.invoiced_quantity>dispatched||!Number.isFinite(x.unit_rate_paise)||x.unit_rate_paise<0||!Number.isFinite(x.taxable_amount_paise)||x.taxable_amount_paise<0||!Number.isFinite(x.gst_rate)||x.gst_rate<0||x.gst_rate>100||x.cgst_paise<0||x.sgst_paise<0||x.igst_paise<0||x.cess_paise<0||(x.igst_paise>0&&(x.cgst_paise>0||x.sgst_paise>0));})){setError("Check each invoice line: quantity must be positive and no more than dispatched, rates and tax amounts must be valid, and IGST cannot be combined with CGST/SGST.");return;}
     setBusy(d.id);setError("");setNotice("");
     const {error:e,data}=await getSupabaseClient().rpc("submit_lokli_supplier_tax_invoice",{
       p_dispatch_id:d.id,p_supplier_gstin:header.supplierGstin.trim().toUpperCase(),p_buyer_gstin:header.buyerGstin.trim().toUpperCase(),
