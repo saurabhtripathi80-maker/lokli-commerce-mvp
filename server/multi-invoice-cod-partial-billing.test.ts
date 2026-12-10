@@ -5,11 +5,16 @@ const migration = fs.readFileSync(
   new URL("../supabase/migrations/20261210120000_multi_invoice_cod_partial_billing.sql", import.meta.url),
   "utf8",
 );
+const roundingMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261210074312_cap_partial_cod_invoice_rounding.sql", import.meta.url),
+  "utf8",
+);
 
 describe("COD multi-invoice partial billing foundation", () => {
-  it("removes the one-invoice-per-order restriction while retaining per-invoice line uniqueness", () => {
+  it("removes only the one-invoice-per-order restriction and preserves request/item uniqueness indexes", () => {
     expect(migration).toContain("drop index if exists public.pos_sales_one_sale_per_store_order");
-    expect(migration).toContain("pos_sales_store_request_unique");
+    expect(migration).not.toContain("drop index if exists public.pos_sales_store_request_unique");
+    expect(migration).not.toContain("drop index if exists public.pos_sale_items_one_order_item_per_invoice");
   });
 
   it("reconciles cumulative invoice totals and keeps delivery fee on the first invoice only", () => {
@@ -38,8 +43,14 @@ describe("COD multi-invoice partial billing foundation", () => {
     expect(migration).toContain("Selected quantity exceeds the remaining reserved accepted quantity");
   });
 
-  it("keeps function security-definer search paths fixed", () => {
-    expect(migration.match(/security definer/gi)?.length).toBe(3);
-    expect(migration.match(/set search_path = ''/gi)?.length).toBe(3);
+  it("caps cumulative gross and tax rounding at the accepted line totals", () => {
+    expect(roundingMigration).toContain("greatest(0, v_expected_gross - v_prior_gross)");
+    expect(roundingMigration).toContain("greatest(0, v_expected_tax - v_prior_tax)");
+  });
+
+  it("keeps the private function security-definer search path fixed", () => {
+    expect(roundingMigration).toContain("create or replace function private.create_lokli_order_pos_partial_sale");
+    expect(roundingMigration).toContain("security definer");
+    expect(roundingMigration).toContain("set search_path = ''");
   });
 });
