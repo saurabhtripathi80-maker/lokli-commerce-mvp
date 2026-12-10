@@ -21,7 +21,7 @@ describe("supplier invoice and GRN reconciliation visibility", () => {
 
   it("validates GSTIN, state code, dispatched quantity and tax split before invoice submission", () => {
     const source = readFileSync("client/src/components/SupplierInvoiceReconciliation.tsx", "utf8");
-    expect(source).toContain("const gstinPattern=/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/");
+    expect(source).toContain("const gstinPattern=/^\\d{2}[A-Z]{5}\\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/");
     expect(source).toContain("x.invoiced_quantity>dispatched");
     expect(source).toContain("x.gst_rate>100");
     expect(source).toContain("x.igst_paise>0&&(x.cgst_paise>0||x.sgst_paise>0)");
