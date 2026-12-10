@@ -26,6 +26,11 @@ describe("retailer multi-invoice history", () => {
     expect(source).toContain("netCollected=Math.max(0,collected-refunded)");
   });
 
+  it("does not add refunded amounts back to the customer outstanding balance", () => {
+    expect(source).toContain("outstanding:Math.max(0,billed-collected)");
+    expect(source).not.toContain("outstanding:Math.max(0,billed-netCollected)");
+  });
+
   it("shows each invoice plus billed, collected, refunded and calculated uncollected totals", () => {
     expect(source).toContain("Order invoice history");
     expect(source).toContain("Calculated uncollected balance");
