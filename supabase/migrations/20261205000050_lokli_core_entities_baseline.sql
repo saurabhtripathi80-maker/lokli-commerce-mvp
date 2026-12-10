@@ -208,3 +208,65 @@ grant select, insert, update, delete on
   public.product_categories, public.products, public.product_skus, public.store_product_offers
 to authenticated;
 grant select on public.product_categories, public.products, public.product_skus, public.store_product_offers to anon;
+
+-- Legacy retailer assortment entity required by later FK-index hardening.
+-- Recovered from the existing lokli-dev schema; creates no live data changes.
+create table if not exists public.retailer_assortments (
+  id uuid primary key default gen_random_uuid(),
+  retailer_organization_id uuid not null
+    references public.organizations(id) on delete restrict,
+  sku_id uuid not null references public.product_skus(id) on delete restrict,
+  status text not null default 'selected'
+    check (status in ('selected','active','removed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint retailer_assortments_org_sku_unique
+    unique (retailer_organization_id, sku_id)
+);
+
+create index if not exists retailer_assortments_sku_idx
+  on public.retailer_assortments(sku_id);
+
+alter table public.retailer_assortments enable row level security;
+
+create policy retailer_assortments_select_org_members
+  on public.retailer_assortments for select to authenticated
+  using (private.has_org_role(
+    retailer_organization_id,
+    array['owner','admin','manager','staff','viewer']
+  ));
+
+create policy retailer_assortments_insert_org_managers
+  on public.retailer_assortments for insert to authenticated
+  with check (
+    exists (
+      select 1 from public.organizations o
+      where o.id = retailer_assortments.retailer_organization_id
+        and o.organization_type = 'retailer'
+    )
+    and private.has_org_role(
+      retailer_organization_id,
+      array['owner','admin','manager']
+    )
+  );
+
+create policy retailer_assortments_update_org_managers
+  on public.retailer_assortments for update to authenticated
+  using (private.has_org_role(
+    retailer_organization_id,
+    array['owner','admin','manager']
+  ))
+  with check (private.has_org_role(
+    retailer_organization_id,
+    array['owner','admin','manager']
+  ));
+
+create policy retailer_assortments_delete_org_managers
+  on public.retailer_assortments for delete to authenticated
+  using (private.has_org_role(
+    retailer_organization_id,
+    array['owner','admin','manager']
+  ));
+
+grant select, insert, update, delete on public.retailer_assortments to authenticated;
+revoke all on public.retailer_assortments from anon;
