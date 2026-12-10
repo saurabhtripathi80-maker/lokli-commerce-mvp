@@ -25,6 +25,10 @@ const customerProofMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261210084222_customer_delivery_proof_metadata.sql", import.meta.url),
   "utf8",
 );
+const batchTimelineMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261210084535_allow_delivery_batch_timeline_events.sql", import.meta.url),
+  "utf8",
+);
 
 describe("split delivery batch UI integration", () => {
   it("loads only authorised batch data through the scoped RPC", () => {
@@ -92,6 +96,21 @@ describe("split delivery batch UI integration", () => {
     expect(customerProofMigration).toContain("and v.customer_id=v_user");
     expect(customerProofMigration).toContain("set search_path = ''");
     expect(customerProofMigration).toContain("from public,anon");
+  });
+
+  it("allows delivery batch events in the order event ledger and labels them in customer history", () => {
+    for (const eventType of [
+      "delivery_batch_created",
+      "delivery_batch_dispatched",
+      "delivery_batch_delivered",
+      "delivery_batch_cancelled",
+    ]) {
+      expect(batchTimelineMigration).toContain(`'${eventType}'`);
+    }
+    expect(customerOrders).toContain('delivery_batch_created: "Delivery batch created"');
+    expect(customerOrders).toContain('delivery_batch_dispatched: "Delivery batch dispatched"');
+    expect(customerOrders).toContain('delivery_batch_delivered: "Delivery batch delivered"');
+    expect(customerOrders).toContain('delivery_batch_cancelled: "Staged delivery batch cancelled"');
   });
 
   it("captures optional recipient and handover note within database limits", () => {
