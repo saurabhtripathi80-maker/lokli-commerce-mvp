@@ -63,6 +63,12 @@ jobs:
           if [ ! -f supabase/config.toml ]; then
             supabase init --force
           fi
+          # Give each workflow run its own host database ports. This avoids
+          # collisions when push and pull_request workflows overlap.
+          DB_PORT=$((55000 + GITHUB_RUN_ID % 5000))
+          SHADOW_PORT=$((60000 + GITHUB_RUN_ID % 5000))
+          sed -i "s/^port = 54322$/port = ${DB_PORT}/" supabase/config.toml
+          sed -i "s/^shadow_port = 54320$/shadow_port = ${SHADOW_PORT}/" supabase/config.toml
 
       - name: Start isolated local Supabase
         run: supabase start -x studio,edge-runtime,logflare,vector
