@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useState} from "react";
+import React,{useCallback,useEffect,useRef,useState} from "react";
 import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {Banknote,CalendarClock,CheckCircle2,History,Bell} from "lucide-react";
@@ -38,6 +38,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [busy,setBusy]=useState<string|null>(null);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+  const paymentIdempotencyKeys=useRef<Record<string,string>>({});
 
   const load=useCallback(async()=>{
     if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
@@ -185,13 +186,23 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const record=async(inv:Invoice)=>{
     const amount=Math.round(Number(amounts[inv.id]||0)*100);
     if(!Number.isFinite(amount)||amount<=0){setError("Enter a payment amount greater than ₹0.");return;}
+    const storageKey="lokli:supplier-payment-idempotency:"+user?.id+":"+inv.id;
+    const idempotencyKey=paymentIdempotencyKeys.current[inv.id]||sessionStorage.getItem(storageKey)||crypto.randomUUID();
+    paymentIdempotencyKeys.current[inv.id]=idempotencyKey;
+    sessionStorage.setItem(storageKey,idempotencyKey);
     setBusy(inv.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("record_lokli_supplier_invoice_payment",{
+    const {data,error:e}=await getSupabaseClient().rpc("record_lokli_supplier_invoice_payment",{
       p_invoice_id:inv.id,p_amount_paise:amount,p_payment_method:paymentMethods[inv.id]||"upi",
       p_payment_date:paymentDates[inv.id]||today(),p_reference_number:references[inv.id]?.trim()||null,
-      p_note:notes[inv.id]?.trim()||null,p_idempotency_key:crypto.randomUUID()
+      p_note:notes[inv.id]?.trim()||null,p_idempotency_key:idempotencyKey
     });
-    if(e)setError(e.message);else{setNotice("Payment entry recorded in the supplier ledger. No bank transfer was initiated.");setAmounts(v=>({...v,[inv.id]:""}));setReferences(v=>({...v,[inv.id]:""}));setNotes(v=>({...v,[inv.id]:""}));await load();}
+    if(e)setError(e.message);else{
+      delete paymentIdempotencyKeys.current[inv.id];
+      sessionStorage.removeItem(storageKey);
+      const replayed=(data as {duplicate_request?:boolean}|null)?.duplicate_request===true;
+      setNotice(replayed?"This payment was already recorded earlier. The existing ledger entry was recovered; no second entry was created.":"Payment entry recorded in the supplier ledger. No bank transfer was initiated.");
+      setAmounts(v=>({...v,[inv.id]:""}));setReferences(v=>({...v,[inv.id]:""}));setNotes(v=>({...v,[inv.id]:""}));await load();
+    }
     setBusy(null);
   };
 
