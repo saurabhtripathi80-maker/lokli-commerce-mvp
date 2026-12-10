@@ -1,6 +1,6 @@
 begin;
 
-select plan(25);
+select plan(42);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
