@@ -367,7 +367,9 @@ describe("retailer batch-to-stock reconciliation", () => {
   it("compares on-hand stock with remaining tracked batch quantities", () => {
     const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
     expect(source).toContain("Batch-to-stock reconciliation");
-    expect(source).toContain("const tracked=batches.filter");
+    expect(source).toContain("const trackedBySku=new Map<string,number>()");
+    expect(source).toContain("for(const batch of batches)");
+    expect(source).toContain("trackedBySku.get(r.sku.id)||0");
     expect(source).toContain("untracked:onHand-tracked");
     expect(source).toContain("Batch exceeds stock");
   });
