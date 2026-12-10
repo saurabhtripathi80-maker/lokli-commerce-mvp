@@ -158,17 +158,22 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
           const poRate=Number(item?.unit_price_paise||0);
           const invoiceRate=Number(line.unit_rate_paise||0);
           const taxableVariance=Number(line.taxable_amount_paise||0)-Math.round(Number(line.invoiced_quantity||0)*poRate);
+          const dispatchItem=dispatchItems.find(x=>x.id===line.dispatch_item_id);
+          const dispatched=Number(dispatchItem?.quantity_dispatched||0);
           const receipt=receiptLines.filter(x=>x.dispatch_item_id===line.dispatch_item_id);
           const received=receipt.reduce((sum,x)=>sum+Number(x.quantity_received||0),0);
           const accepted=receipt.reduce((sum,x)=>sum+Number(x.quantity_accepted||0),0);
+          const invoiceOverAccepted=Math.max(0,Number(line.invoiced_quantity||0)-accepted);
           return <div key={line.id} className="rounded-xl border border-[#edf0e9] p-3">
             <div className="flex flex-wrap justify-between gap-2 text-xs"><span className="font-semibold">{item?.product_name_snapshot||"Product"} · Invoice qty {Number(line.invoiced_quantity).toLocaleString("en-IN")} · GST {line.gst_rate}%</span><strong>{money(Number(line.line_total_paise))}</strong></div>
-            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-5">
               <div className="rounded-lg bg-[#f7f8f4] p-2">PO rate<strong className="mt-1 block text-xs">{money(poRate)}</strong></div>
               <div className="rounded-lg bg-[#f7f8f4] p-2">Invoice unit rate<strong className="mt-1 block text-xs">{money(invoiceRate)}</strong></div>
               <div className="rounded-lg bg-[#f7f8f4] p-2">Rate variance<strong className="mt-1 block text-xs">{signedMoney(invoiceRate-poRate)}</strong></div>
+              <div className="rounded-lg bg-[#f7f8f4] p-2">Dispatched<strong className="mt-1 block text-xs">{dispatched.toLocaleString("en-IN")}</strong></div>
               <div className="rounded-lg bg-[#f7f8f4] p-2">GRN received / accepted<strong className="mt-1 block text-xs">{Number(received).toLocaleString("en-IN")} / {Number(accepted).toLocaleString("en-IN")}</strong></div>
             </div>
+            {invoiceOverAccepted>0?<p className="mt-2 rounded-lg bg-[#fff1e8] p-2 text-[10px] text-[#9a4934]">Invoice quantity exceeds accepted GRN quantity by {invoiceOverAccepted.toLocaleString("en-IN")} units. Verify outstanding receipt, shortage or rejected quantity before accepting this invoice.</p>:null}
             {taxableVariance!==0?<p className="mt-2 text-[10px] text-[#8a6b38]">Taxable value variance against PO rate × invoice quantity: {signedMoney(taxableVariance)}. Check discounts or invoice line adjustments.</p>:null}
           </div>;
         })}</div>
