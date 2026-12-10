@@ -14,6 +14,10 @@ const cancellationGuardMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261210084940_prevent_order_cancellation_after_billing.sql", import.meta.url),
   "utf8",
 );
+const wrapperMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261210123000_partial_billing_rpc_security_wrapper.sql", import.meta.url),
+  "utf8",
+);
 
 describe("COD multi-invoice partial billing foundation", () => {
   it("blocks standard cancellation once an order has any billed quantity or invoice total", () => {
@@ -38,10 +42,13 @@ describe("COD multi-invoice partial billing foundation", () => {
     expect(migration).toContain("v_delivery_fee := v_order.delivery_fee_paise");
   });
 
-  it("limits the new partial invoice workflow to authenticated COD orders", () => {
+  it("limits partial billing to authenticated COD orders through the invoker wrapper", () => {
     expect(migration).toContain("v_order.payment_status <> 'cod_due'");
-    expect(migration).toContain("grant execute on function public.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text) to authenticated");
-    expect(migration).toContain("from public, anon");
+    expect(migration).toContain("create or replace function private.create_lokli_order_pos_partial_sale(");
+    expect(wrapperMigration).toContain("grant execute on function private.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)");
+    expect(wrapperMigration).toContain("grant execute on function public.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)");
+    expect(wrapperMigration).toContain("from public, anon");
+    expect(wrapperMigration).toContain("security invoker");
   });
 
   it("locks the order, order items, and inventory before consuming reserved quantities", () => {
