@@ -4,10 +4,12 @@ import { describe, expect, it } from "vitest";
 describe("supplier invoice and GRN reconciliation visibility", () => {
   it("loads received and accepted quantities by dispatch item", () => {
     const source = readFileSync("client/src/components/SupplierInvoiceReconciliation.tsx", "utf8");
-    expect(source).toContain('from("purchase_goods_receipt_items").select("dispatch_item_id,quantity_received,quantity_accepted")');
-    expect(source).toContain("x.dispatch_item_id===line.dispatch_item_id");
-    expect(source).toContain("const received=receipt.reduce");
-    expect(source).toContain("const accepted=receipt.reduce");
+    expect(source).toContain('from("purchase_goods_receipt_items").select("dispatch_item_id,quantity_received,quantity_accepted,quantity_damaged")');
+    expect(source).toContain("const receiptSummaryByDispatchItem=useMemo");
+    expect(source).toContain("current.damaged+=Number(line.quantity_damaged||0)");
+    expect(source).toContain("receiptSummaryByDispatchItem.get(line.dispatch_item_id)");
+    expect(source).toContain("const pendingReceipt=Math.max(0,dispatched-received)");
+    expect(source).toContain("Damaged / pending receipt");
   });
 
   it("shows PO rate, invoice unit rate, rate variance and GRN quantities", () => {
