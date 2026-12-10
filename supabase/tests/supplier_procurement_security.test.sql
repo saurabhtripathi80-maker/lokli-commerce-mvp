@@ -1,6 +1,6 @@
 begin;
 
-select plan(56);
+select plan(59);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -68,6 +68,20 @@ select ok(
  and position('for update of i' in lower(pg_get_functiondef('private.resolve_lokli_supplier_invoice_dispute(uuid,text,text)'::regprocedure)))>0,
  'dispute resolution requires retailer owner/admin and locks invoice before dispute'
 );
+
+select ok(
+ position('private.has_org_role' in pg_get_functiondef('private.create_lokli_supplier_adjustment_note(uuid,text,text,date,text,text,bigint,bigint,bigint,bigint,bigint,bigint)'::regprocedure))>0,
+ 'supplier credit and retailer debit note creation requires issuer owner/admin role'
+);
+select ok(
+ position('private.has_org_role' in pg_get_functiondef('private.respond_lokli_supplier_adjustment_note(uuid,boolean,text)'::regprocedure))>0,
+ 'adjustment note acceptance or rejection requires receiving party owner/admin role'
+);
+select ok(
+ position('private.create_lokli_supplier_adjustment_note(' in pg_get_functiondef('private.create_lokli_supplier_adjustment_note_v2(uuid,text,text,date,text,text,bigint,jsonb)'::regprocedure))>0,
+ 'SKU-wise adjustment note creation routes through the guarded financial note creator'
+);
+
 
 
 
