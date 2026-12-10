@@ -388,6 +388,14 @@ describe("retailer batch-to-stock reconciliation", () => {
     expect(source).not.toContain(".limit(500)");
   });
 
+  it("aggregates tracked batch quantities by SKU in one pass", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("const trackedBySku=new Map<string,number>()");
+    expect(source).toContain("for(const batch of batches)");
+    expect(source).toContain("trackedBySku.get(r.sku.id)||0");
+    expect(source).not.toContain("batches.filter(b=>b.sku_id===r.sku.id)");
+  });
+
   it("summarizes reconciliation by SKU counts, not incomparable mixed units", () => {
     const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
     expect(source).toContain("skusWithStock");
