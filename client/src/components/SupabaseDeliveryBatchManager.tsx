@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Package, RefreshCw, Truck } from "lucide-react";
+import { toast } from "sonner";
+import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
+import { getSupabaseClient } from "@/lib/supabase";
+
+type OrderLine = {
+  id: string; product_title_snapshot: string; sku_code_snapshot: string;
+  quantity_unit_snapshot: string; accepted_quantity: number; fulfilment_status: string;
+};
+type BatchLine = {
+  id: string; store_order_item_id: string; product_title: string; sku_code: string;
+  quantity_unit: string; quantity: number; delivered_quantity: number; status: string;
+};
+type DeliveryBatch = {
+  id: string; store_order_id: string; batch_number: number; status: string;
+  delivery_assignee_user_id: string; assignee_name: string; assignee_phone: string | null;
+  note: string | null; dispatched_at: string | null; delivered_at: string | null;
+  items: BatchLine[];
+};
+type DeliveryMember = { user_id: string; full_name: string; phone: string | null; role: string };
+
+const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+
+export function SupabaseDeliveryBatchManager({
+  storeId, orderId, orderStatus, billingStatus, team, canManage, defaultAssignee, onRefresh, onBatchesChange,
+}: {
+  storeId: string; orderId: string; orderStatus: string; billingStatus: string;
+  team: DeliveryMember[]; canManage: boolean; defaultAssignee: string | null;
+  onRefresh: () => void; onBatchesChange: (orderId: string, count: number) => void;
+}) {
+  const { user } = useSupabaseAuth();
+  const [lines, setLines] = useState<OrderLine[]>([]);
+  const [batches, setBatches] = useState<DeliveryBatch[]>([]);
+  const [assignee, setAssignee] = useState(defaultAssignee ?? "");
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [note, setNote] = useState("");
+  const [otp, setOtp] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      const supabase = getSupabaseClient();
+      const [lineResult, batchResult] = await Promise.all([
+        supabase.from("store_order_items")
+          .select("id,product_title_snapshot,sku_code_snapshot,quantity_unit_snapshot,accepted_quantity,fulfilment_status")
+          .eq("store_id", storeId).eq("store_order_id", orderId).order("created_at"),
+        supabase.rpc("get_lokli_order_delivery_batches", { p_store_order_id: orderId }),
+      ]);
+      if (lineResult.error) throw lineResult.error;
+      if (batchResult.error) throw batchResult.error;
+      const batchRows = (batchResult.data ?? []) as DeliveryBatch[];
+      setLines((lineResult.data ?? []) as OrderLine[]);
+      setBatches(batchRows);
+      onBatchesChange(orderId, batchRows.length);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Delivery batches could not be loaded.";
+      setError(message);
+    } finally { setLoading(false); }
+  }, [storeId, orderId, onBatchesChange]);
+
+  useEffect(() => { setAssignee(defaultAssignee ?? ""); void load(); }, [load, defaultAssignee]);
+
+  const allocated = useMemo(() => {
+    const totals: Record<string, number> = {};
+    for (const batch of batches) {
+      if (batch.status === "cancelled") continue;
+      for (const item of batch.items ?? []) totals[item.store_order_item_id] = (totals[item.store_order_item_id] ?? 0) + Number(item.quantity);
+    }
+    return totals;
+  }, [batches]);
+  const remaining = (line: OrderLine) => Math.max(0, Number(line.accepted_quantity) - (allocated[line.id] ?? 0));
+  const canCreate = canManage && billingStatus === "billed" && ["ready_for_dispatch", "out_for_delivery"].includes(orderStatus);
+  const create = async () => {
+    const selected = lines.map(line => ({ store_order_item_id: line.id, quantity: Number(quantities[line.id] ?? 0) }))
+      .filter(line => Number.isFinite(line.quantity) && line.quantity > 0);
+    if (!selected.length || !assignee) { toast.error("Choose at least one quantity and a delivery team member."); return; }
+    const invalid = selected.some(line => {
+      const source = lines.find(item => item.id === line.store_order_item_id);
+      return !source || line.quantity > remaining(source);
+    });
+    if (invalid) { toast.error("A batch quantity exceeds the remaining accepted quantity."); return; }
+    setBusy(true);
+    try {
+      const { error } = await getSupabaseClient().rpc("create_lokli_order_delivery_batch", {
+        p_store_order_id: orderId, p_assignee_user_id: assignee, p_items: selected, p_note: note.trim() || null,
+      });
+      if (error) throw error;
+      toast.success("Delivery batch created.");
+      setQuantities({}); setNote(""); await load(); onRefresh();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Delivery batch could not be created."); }
+    finally { setBusy(false); }
+  };
+
+  const dispatch = async (batchId: string) => {
+    setBusy(true);
+    try {
+      const { error } = await getSupabaseClient().rpc("dispatch_lokli_order_delivery_batch", { p_batch_id: batchId });
+      if (error) throw error;
+      toast.success("Batch dispatched. Customer can now generate its delivery OTP.");
+      await load(); onRefresh();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Batch could not be dispatched."); }
+    finally { setBusy(false); }
+  };
+
+  const complete = async (batchId: string) => {
+    const code = otp[batchId] ?? "";
+    if (!/^\\d{6}$/.test(code)) { toast.error("Enter the customer's six-digit delivery code."); return; }
+    setBusy(true);
+    try {
+      const { data, error } = await getSupabaseClient().rpc("complete_lokli_delivery_batch_verified", {
+        p_batch_id: batchId, p_otp: code, p_proof_storage_path: null, p_recipient_name: null, p_note: null,
+      });
+      if (error) throw error;
+      const result = data as { error?: string; order_fully_delivered?: boolean };
+      if (result?.error) throw new Error(result.error);
+      toast.success(result?.order_fully_delivered ? "All batches delivered. Order completed." : "This delivery batch is verified.");
+      setOtp(current => ({ ...current, [batchId]: "" })); await load(); onRefresh();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Delivery verification failed."); }
+    finally { setBusy(false); }
+  };
+
+  return <section className="mt-5 border-t border-[#edf0ea] pt-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-semibold">Split delivery batches</h4><p className="mt-1 text-[11px] text-[#718176]">Deliver billed and accepted quantities in separate trips. The order closes only after every accepted quantity is delivered.</p></div><button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"><RefreshCw className="h-3 w-3"/>Refresh</button></div>
+    {error ? <p role="alert" className="mt-3 rounded-lg bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{error}</p> : null}
+    {loading ? <p className="mt-3 text-xs text-[#718176]">Loading delivery batches…</p> : batches.length ? <div className="mt-3 space-y-3">{batches.map(batch => <article key={batch.id} className="rounded-xl border border-[#dbe0d7] bg-[#fbfcf9] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Package className="h-4 w-4 text-[#55705b]"/><strong className="text-sm">Batch #{batch.batch_number}</strong></div><span className="rounded-full bg-[#eff6ec] px-2.5 py-1 text-[10px] font-semibold capitalize text-[#315e45]">{batch.status.replaceAll("_"," ")}</span></div>
+      <p className="mt-1 text-[11px] text-[#68736a]">Assigned to {batch.assignee_name}{batch.assignee_phone ? " · "+batch.assignee_phone : ""}</p>
+      <div className="mt-2 space-y-1">{(batch.items ?? []).map(item => <div key={item.id} className="flex justify-between gap-2 text-xs"><span>{item.product_title}</span><span className="font-semibold">{Number(item.delivered_quantity)} / {Number(item.quantity)} {item.quantity_unit}</span></div>)}</div>
+      {batch.dispatched_at ? <p className="mt-2 text-[10px] text-[#8792a8]">Dispatched {when(batch.dispatched_at)}</p> : null}
+      {batch.delivered_at ? <p className="mt-1 text-[10px] text-[#8792a8]">Delivered {when(batch.delivered_at)}</p> : null}
+      {batch.status === "staged" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <button type="button" disabled={busy} onClick={() => void dispatch(batch.id)} className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><Truck className="h-3.5 w-3.5"/>Dispatch this batch</button> : null}
+      {batch.status === "out_for_delivery" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <div className="mt-3 flex flex-wrap gap-2"><input aria-label={`OTP for batch ${batch.batch_number}`} value={otp[batch.id] ?? ""} onChange={e => setOtp(current => ({ ...current, [batch.id]: e.target.value.replace(/\\D/g,"").slice(0,6) }))} inputMode="numeric" maxLength={6} placeholder="Customer 6-digit OTP" className="min-w-0 flex-1 rounded-lg border border-[#dbe0d7] bg-white px-3 py-2 text-xs tracking-[.2em]"/><button type="button" disabled={busy || (otp[batch.id] ?? "").length !== 6} onClick={() => void complete(batch.id)} className="rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5"/>Verify delivery</button></div> : null}
+    </article>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-[#dbe0d7] p-3 text-xs text-[#718176]">No delivery batches yet. Create the first batch after billing to start split delivery.</p>}
+    {canCreate ? <div className="mt-4 rounded-xl border border-[#dbe0d7] bg-white p-3">
+      <h5 className="text-xs font-semibold">Create another delivery batch</h5>
+      <label className="mt-3 block text-xs font-semibold text-[#68736a]">Delivery team member<select value={assignee} onChange={e => setAssignee(e.target.value)} className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white p-2.5 text-xs"><option value="">Select active team member</option>{team.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name} · {member.role}</option>)}</select></label>
+      <div className="mt-3 space-y-2">{lines.map(line => { const left = remaining(line); return <label key={line.id} className="grid grid-cols-[1fr_100px] items-center gap-3 text-xs"><span><strong>{line.product_title_snapshot}</strong><span className="block text-[10px] text-[#718176]">{line.sku_code_snapshot} · Remaining to allocate: {left} {line.quantity_unit_snapshot}</span></span><input type="number" min="0" max={left} step="0.001" value={quantities[line.id] ?? ""} onChange={e => setQuantities(current => ({ ...current, [line.id]: e.target.value }))} disabled={left <= 0} placeholder="Qty" className="w-full rounded-lg border border-[#dbe0d7] p-2 text-xs disabled:bg-[#f3f5f1]"/></label>; })}</div>
+      <label className="mt-3 block text-xs font-semibold text-[#68736a]">Batch note (optional)<input value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="Trip / handover note" className="mt-1 w-full rounded-lg border border-[#dbe0d7] p-2.5 text-xs"/></label>
+      <button type="button" disabled={busy || !assignee || !lines.some(line => Number(quantities[line.id] ?? 0) > 0)} onClick={() => void create()} className="mt-3 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Create delivery batch"}</button>
+      {billingStatus !== "billed" ? <p className="mt-2 text-[10px] text-[#a14a33]">POS bill complete hone ke baad batch create hoga.</p> : null}
+    </div> : null}
+  </section>;
+}
