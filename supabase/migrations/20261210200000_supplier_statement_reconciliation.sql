@@ -29,9 +29,11 @@ create table if not exists public.purchase_supplier_statement_reconciliation_lin
  statement_paid_amount_paise bigint not null check (statement_paid_amount_paise>=0),
  statement_due_date date,
  lokli_invoice_id uuid references public.purchase_supplier_invoices(id) on delete restrict,
+ lokli_invoice_date date,
  lokli_invoice_total_paise bigint,
  lokli_paid_amount_paise bigint,
  lokli_due_date date,
+ invoice_date_matches boolean,
  invoice_total_variance_paise bigint,
  paid_amount_variance_paise bigint,
  due_date_matches boolean,
@@ -70,6 +72,7 @@ grant select on public.purchase_supplier_statement_reconciliations to authentica
 grant select on public.purchase_supplier_statement_reconciliation_lines to authenticated;
 
 create or replace function private.create_lokli_supplier_statement_reconciliation(
+ p_uploader_organization_id uuid,
  p_counterparty_organization_id uuid,
  p_period_start date,
  p_period_end date,
@@ -98,8 +101,9 @@ declare
  v_total_rows integer;
 begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
- if p_counterparty_organization_id is null or p_counterparty_organization_id=any(array[]::uuid[]) then
-  raise exception 'Select a supplier or retailer counterparty';
+ if p_uploader_organization_id is null or p_counterparty_organization_id is null
+   or p_counterparty_organization_id=p_uploader_organization_id then
+  raise exception 'Select the statement-owning organisation and its counterparty';
  end if;
  if p_period_start is null or p_period_end is null or p_period_end<p_period_start then
   raise exception 'Provide a valid statement period';
@@ -107,18 +111,11 @@ begin
  if jsonb_typeof(p_rows)<>'array' then raise exception 'Statement rows must be a JSON array'; end if;
  v_total_rows:=jsonb_array_length(p_rows);
  if v_total_rows<1 or v_total_rows>500 then raise exception 'Upload between 1 and 500 statement rows'; end if;
- select m.organization_id into v_uploader
- from public.organization_memberships m
- where m.user_id=v_user and m.status='active'
-  and m.organization_id in (
-   select po.buyer_organization_id from public.purchase_orders po where po.supplier_organization_id=p_counterparty_organization_id
-   union
-   select po.supplier_organization_id from public.purchase_orders po where po.buyer_organization_id=p_counterparty_organization_id
-  )
-  and private.has_org_role(m.organization_id,array['owner','admin']::text[])
- order by m.created_at
- limit 1;
- if v_uploader is null then raise exception 'An active retailer/supplier owner or admin membership with purchase history is required' using errcode='42501'; end if;
+ v_uploader:=p_uploader_organization_id;
+ if not (
+  (private.is_lokli_org_member(v_uploader,'retailer') or private.is_lokli_org_member(v_uploader,'supplier'))
+  and private.has_org_role(v_uploader,array['owner','admin']::text[])
+ ) then raise exception 'Active owner/admin membership in the statement-owning organisation is required' using errcode='42501'; end if;
  if not (
   (private.is_lokli_org_member(v_uploader,'retailer') and private.is_lokli_org_member(p_counterparty_organization_id,'supplier'))
   or
@@ -175,6 +172,7 @@ begin
     and ((po.buyer_organization_id=v_uploader and po.supplier_organization_id=p_counterparty_organization_id)
       or (po.supplier_organization_id=v_uploader and po.buyer_organization_id=p_counterparty_organization_id))
    limit 1;
+   if nullif(v_row->>'invoice_date','')::date is distinct from v_invoice.invoice_date then v_mismatches:=array_append(v_mismatches,'invoice_date'); end if;
    if v_total<>v_invoice.invoice_total_paise then v_mismatches:=array_append(v_mismatches,'invoice_total'); end if;
    if v_paid<>v_invoice.paid_amount_paise then v_mismatches:=array_append(v_mismatches,'paid_amount'); end if;
    if v_due is distinct from v_invoice.due_date then v_mismatches:=array_append(v_mismatches,'due_date'); end if;
@@ -184,15 +182,17 @@ begin
   insert into public.purchase_supplier_statement_reconciliation_lines(
    reconciliation_id,line_number,statement_invoice_number,statement_invoice_date,
    statement_invoice_total_paise,statement_paid_amount_paise,statement_due_date,
-   lokli_invoice_id,lokli_invoice_total_paise,lokli_paid_amount_paise,lokli_due_date,
-   invoice_total_variance_paise,paid_amount_variance_paise,due_date_matches,mismatch_fields,match_status
+   lokli_invoice_id,lokli_invoice_date,lokli_invoice_total_paise,lokli_paid_amount_paise,lokli_due_date,
+   invoice_date_matches,invoice_total_variance_paise,paid_amount_variance_paise,due_date_matches,mismatch_fields,match_status
   ) values (
    v_run_id,v_line_number,v_invoice_number,nullif(v_row->>'invoice_date','')::date,
    v_total,v_paid,v_due,
    case when v_match_count=1 then v_invoice.id else null end,
+   case when v_match_count=1 then v_invoice.invoice_date else null end,
    case when v_match_count=1 then v_invoice.invoice_total_paise else null end,
    case when v_match_count=1 then v_invoice.paid_amount_paise else null end,
    case when v_match_count=1 then v_invoice.due_date else null end,
+   case when v_match_count=1 then nullif(v_row->>'invoice_date','')::date is not distinct from v_invoice.invoice_date else null end,
    case when v_match_count=1 then v_total-v_invoice.invoice_total_paise else null end,
    case when v_match_count=1 then v_paid-v_invoice.paid_amount_paise else null end,
    case when v_match_count=1 then v_due is not distinct from v_invoice.due_date else null end,
@@ -208,15 +208,15 @@ end;
 $$;
 
 create or replace function public.create_lokli_supplier_statement_reconciliation(
- p_counterparty_organization_id uuid,p_period_start date,p_period_end date,p_statement_file_name text,p_rows jsonb
+ p_uploader_organization_id uuid,p_counterparty_organization_id uuid,p_period_start date,p_period_end date,p_statement_file_name text,p_rows jsonb
 )
 returns jsonb language sql volatile security invoker set search_path=''
-as $$ select private.create_lokli_supplier_statement_reconciliation(
- p_counterparty_organization_id,p_period_start,p_period_end,p_statement_file_name,p_rows
-); $$;
-revoke all on function private.create_lokli_supplier_statement_reconciliation(uuid,date,date,text,jsonb) from public,anon,authenticated;
-grant execute on function private.create_lokli_supplier_statement_reconciliation(uuid,date,date,text,jsonb) to authenticated;
-revoke all on function public.create_lokli_supplier_statement_reconciliation(uuid,date,date,text,jsonb) from public,anon;
-grant execute on function public.create_lokli_supplier_statement_reconciliation(uuid,date,date,text,jsonb) to authenticated;
+as $ select private.create_lokli_supplier_statement_reconciliation(
+ p_uploader_organization_id,p_counterparty_organization_id,p_period_start,p_period_end,p_statement_file_name,p_rows
+); $;
+revoke all on function private.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb) from public,anon,authenticated;
+grant execute on function private.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb) to authenticated;
+revoke all on function public.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb) from public,anon;
+grant execute on function public.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb) to authenticated;
 
 commit;
