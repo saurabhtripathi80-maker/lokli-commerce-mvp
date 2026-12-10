@@ -1,6 +1,6 @@
 begin;
 
-select plan(67);
+select plan(71);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -21,6 +21,19 @@ select has_table('public', 'purchase_goods_receipt_items', 'goods receipt items 
 select has_table('public', 'purchase_supplier_invoices', 'supplier invoices table exists');
 select has_table('public', 'purchase_supplier_invoice_payments', 'supplier invoice payments table exists');
 select has_table('public', 'purchase_supplier_invoice_payment_reversals', 'supplier payment reversal ledger table exists');
+select has_table('public', 'purchase_supplier_statement_reconciliations', 'supplier statement reconciliation runs table exists');
+select has_table('public', 'purchase_supplier_statement_reconciliation_lines', 'supplier statement reconciliation lines table exists');
+select ok(
+ position('private.has_org_role' in pg_get_functiondef('private.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb)'::regprocedure))>0
+ and position('invoice_total' in pg_get_functiondef('private.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb)'::regprocedure))>0
+ and position('invoice_missing' in pg_get_functiondef('private.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb)'::regprocedure))>0,
+ 'supplier statement reconciliation is owner/admin-gated and classifies invoice and amount mismatches'
+);
+select ok(
+ position('update public.purchase_supplier_invoices' in pg_get_functiondef('private.create_lokli_supplier_statement_reconciliation(uuid,uuid,date,date,text,jsonb)'::regprocedure))=0,
+ 'supplier statement reconciliation records differences without silently changing invoice balances'
+);
+
 select ok(
  position('private.has_org_role' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment_reversal(uuid,bigint,text,text,uuid)'::regprocedure))>0,
  'supplier payment reversal RPC enforces retailer owner/admin role'
