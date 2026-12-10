@@ -107,7 +107,7 @@ $function$;
 
 -- COD-only partial invoice RPC. Payment collection remains a separate delivery
 -- reconciliation step after every accepted quantity has been billed.
-create or replace function public.create_lokli_order_pos_partial_sale(
+create or replace function private.create_lokli_order_pos_partial_sale(
   p_store_order_id uuid,
   p_request_id uuid,
   p_items jsonb,
@@ -470,7 +470,7 @@ begin
 end;
 $function$;
 
-revoke all on function public.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text) from public, anon;
-grant execute on function public.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text) to authenticated;
+revoke all on function private.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text) from public, anon;
+grant execute on function private.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text) to authenticated;
 
 commit;

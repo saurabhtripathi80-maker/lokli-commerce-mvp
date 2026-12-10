@@ -1,11 +1,10 @@
 begin;
 
--- Keep the privileged implementation in the non-exposed private schema.
-alter function public.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)
-  set schema private;
-
+-- The privileged implementation is created/replaced directly in the private schema
+-- by 20261210120000. Do not ALTER ... SET SCHEMA: an earlier migration already
+-- created the private function and moving the public version would collide with it.
 revoke all on function private.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)
-  from public, anon;
+  from public, anon, authenticated;
 grant execute on function private.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)
   to authenticated;
 

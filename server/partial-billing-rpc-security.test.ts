@@ -5,11 +5,15 @@ const migration = fs.readFileSync(
   new URL("../supabase/migrations/20261210123000_partial_billing_rpc_security_wrapper.sql", import.meta.url),
   "utf8",
 );
+const implementation = fs.readFileSync(
+  new URL("../supabase/migrations/20261210120000_multi_invoice_cod_partial_billing.sql", import.meta.url),
+  "utf8",
+);
 
 describe("partial billing RPC exposure", () => {
   it("moves the privileged implementation into the private schema", () => {
-    expect(migration).toContain("alter function public.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)");
-    expect(migration).toContain("set schema private");
+    expect(implementation).toContain("create or replace function private.create_lokli_order_pos_partial_sale(");
+    expect(migration).not.toContain("alter function public.create_lokli_order_pos_partial_sale");
     expect(migration).toContain("private.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)");
   });
 
