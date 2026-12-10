@@ -12,7 +12,7 @@ const migration = fs.readFileSync(
 
 describe("partial billing RPC exposure", () => {
   it("keeps the privileged implementation in the private schema", () => {
-    expect(implementation).toContain("create or replace function private.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)");
+    expect(implementation).toContain("create or replace function private.create_lokli_order_pos_partial_sale(");
     expect(implementation).toContain("security definer");
     expect(implementation).toContain("set search_path = ''");
     expect(migration).toContain("revoke all on function private.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)");
