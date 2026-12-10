@@ -1,6 +1,6 @@
 begin;
 
-select plan(18);
+select plan(17);
 
 select has_table('public', 'purchase_orders', 'purchase orders table exists');
 select has_table('public', 'purchase_order_items', 'purchase order items table exists');
@@ -24,7 +24,7 @@ select ok(
   'RLS is enabled on goods receipts'
 );
 select ok(
-  coalesce((select c.relrowsecurity from pg_class c join pg_namespace n on n.oid = n.relnamespace where n.nspname = 'public' and c.relname = 'purchase_supplier_invoices'), false),
+  coalesce((select c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname = 'purchase_supplier_invoices'), false),
   'RLS is enabled on supplier invoices'
 );
 select ok(
