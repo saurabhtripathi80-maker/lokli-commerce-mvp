@@ -1,6 +1,6 @@
 begin;
 
-select plan(49);
+select plan(53);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -36,6 +36,25 @@ select ok(
   position('v_line->''lots''' in pg_get_functiondef('private.receive_lokli_purchase_order(uuid,uuid,uuid,jsonb,text)'::regprocedure))>0,
   'GRN RPC consumes the batch-lot array submitted by the retailer UI'
 );
+
+select ok(
+ position('private.has_org_role' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment(uuid,bigint,text,date,text,text,uuid)'::regprocedure))>0,
+ 'supplier invoice payment RPC enforces retailer owner/admin role'
+);
+select ok(
+ position('private.has_org_role' in pg_get_functiondef('private.set_lokli_supplier_invoice_due_date(uuid,date)'::regprocedure))>0,
+ 'supplier invoice due-date mutation enforces retailer owner/admin role'
+);
+select ok(
+ position('private.has_org_role' in pg_get_functiondef('public.send_lokli_supplier_invoice_reminder(uuid,text)'::regprocedure))>0,
+ 'supplier payment reminder enforces supplier owner/admin role'
+);
+select ok(
+ position('v_reserved_pending' in pg_get_functiondef('public.send_lokli_supplier_invoice_reminder(uuid,text)'::regprocedure))>0
+ and position('v_adjustments' in pg_get_functiondef('public.send_lokli_supplier_invoice_reminder(uuid,text)'::regprocedure))>0,
+ 'supplier reminder amount deducts applied and pending adjustment notes'
+);
+
 
 
 select ok(
