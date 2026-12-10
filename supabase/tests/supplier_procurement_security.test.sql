@@ -1,6 +1,6 @@
 begin;
 
-select plan(59);
+select plan(61);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -53,6 +53,15 @@ select ok(
  position('v_reserved_pending' in pg_get_functiondef('public.send_lokli_supplier_invoice_reminder(uuid,text)'::regprocedure))>0
  and position('v_adjustments' in pg_get_functiondef('public.send_lokli_supplier_invoice_reminder(uuid,text)'::regprocedure))>0,
  'supplier reminder amount deducts applied and pending adjustment notes'
+);
+
+select ok(
+ position('v_ledger_paid<>v_invoice.paid_amount_paise' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment(uuid,bigint,text,date,text,text,uuid)'::regprocedure))>0,
+ 'payment recording fails closed when invoice paid snapshot differs from payment ledger'
+);
+select ok(
+ position('v_ledger_paid<>v_invoice.paid_amount_paise' in pg_get_functiondef('public.send_lokli_supplier_invoice_reminder(uuid,text)'::regprocedure))>0,
+ 'payment reminders fail closed when invoice paid snapshot differs from payment ledger'
 );
 
 select ok(
