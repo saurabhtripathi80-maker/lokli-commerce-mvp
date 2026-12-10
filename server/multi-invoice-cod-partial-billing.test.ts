@@ -10,7 +10,22 @@ const roundingMigration = fs.readFileSync(
   "utf8",
 );
 
+const cancellationGuardMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261210150000_prevent_order_cancellation_after_billing.sql", import.meta.url),
+  "utf8",
+);
+
 describe("COD multi-invoice partial billing foundation", () => {
+  it("blocks standard cancellation once an order has any billed quantity or invoice total", () => {
+    expect(cancellationGuardMigration).toContain("create or replace function private.guard_lokli_order_cancellation_after_billing()");
+    expect(cancellationGuardMigration).toContain("coalesce(old.billing_status, 'not_billed') <> 'not_billed'");
+    expect(cancellationGuardMigration).toContain("coalesce(old.billed_total_paise, 0) > 0");
+    expect(cancellationGuardMigration).toContain("oi.billed_quantity > 0");
+    expect(cancellationGuardMigration).toContain("before update of status on public.store_orders");
+    expect(cancellationGuardMigration).toContain("set search_path = ''");
+    expect(cancellationGuardMigration).toContain("from public, anon, authenticated");
+  });
+
   it("removes only the one-invoice-per-order restriction and preserves request/item uniqueness indexes", () => {
     expect(migration).toContain("drop index if exists public.pos_sales_one_sale_per_store_order");
     expect(migration).not.toContain("drop index if exists public.pos_sales_store_request_unique");
