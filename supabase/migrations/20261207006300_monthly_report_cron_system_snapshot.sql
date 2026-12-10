@@ -69,6 +69,7 @@ begin
   if found then v_count:=v_count+1; end if;
  end loop;
  return v_count;
-end;$function$
+end;
+$function$;
 
 revoke all on function private.generate_lokli_monthly_store_report_packs() from public,anon,authenticated;
