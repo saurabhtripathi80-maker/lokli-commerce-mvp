@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 describe("inventory batch untracked quantity reconciliation", () => {
   const migration = readFileSync(
-    "supabase/migrations/20261210180000_inventory_batch_untracked_reconciliation.sql",
+    "supabase/migrations/20261210181000_inventory_batch_untracked_reconciliation.sql",
     "utf8",
   );
 

@@ -63,6 +63,8 @@ select id,invoice_id into v_existing,v_existing_invoice
  from public.purchase_supplier_invoice_payments where idempotency_key=p_idempotency_key;
  if v_existing is not null then
   if v_existing_invoice is distinct from v_invoice.id then raise exception 'Idempotency key has already been used for another invoice'; end if;
+  return jsonb_build_object('payment_id',v_existing,'duplicate_request',true);
+ end if;
 select
   coalesce((select sum(p.amount_paise) from public.purchase_supplier_invoice_payments p where p.invoice_id=v_invoice.id),0)
   - coalesce((select sum(r.amount_paise) from public.purchase_supplier_invoice_payment_reversals r where r.invoice_id=v_invoice.id),0)
@@ -89,8 +91,6 @@ select
   raise exception 'Payment is locked while this supplier invoice has an open dispute or pending credit note';
  end if;
  
-  return jsonb_build_object('payment_id',v_existing,'duplicate_request',true);
- end if;
  select coalesce(sum(total_amount_paise),0) into v_adjustments
  from public.supplier_invoice_adjustment_notes where invoice_id=v_invoice.id and status='applied';
  select coalesce(sum(total_amount_paise),0) into v_reserved_pending

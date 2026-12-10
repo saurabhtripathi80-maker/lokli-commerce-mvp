@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 
 const migration = fs.readFileSync(
-  new URL("../supabase/migrations/20261210120000_multi_invoice_cod_partial_billing.sql", import.meta.url),
+  new URL("../supabase/migrations/20261210121000_multi_invoice_cod_partial_billing.sql", import.meta.url),
   "utf8",
 );
 const roundingMigration = fs.readFileSync(

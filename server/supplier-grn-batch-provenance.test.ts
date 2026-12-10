@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 describe("supplier GRN batch movement provenance", () => {
   it("links each GRN batch to its matching inward movement", () => {
-    const sql = readFileSync("supabase/migrations/20261210150000_inventory_batch_source_movement_link.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20261210151000_inventory_batch_source_movement_link.sql", "utf8");
     expect(sql).toContain("new.movement_type <> 'inward'");
     expect(sql).toContain("new.reference_type is distinct from 'supplier_grn'");
     expect(sql).toContain("ri.goods_receipt_id = new.reference_id");

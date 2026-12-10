@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 describe("legacy supplier adjustment RPC access", () => {
   const migration = readFileSync(
-    "supabase/migrations/20261210170000_revoke_legacy_supplier_adjustment_note_rpc.sql",
+    "supabase/migrations/20261210165000_revoke_legacy_supplier_adjustment_note_rpc.sql",
     "utf8",
   );
 
