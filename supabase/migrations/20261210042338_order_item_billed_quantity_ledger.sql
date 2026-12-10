@@ -37,6 +37,7 @@ as $$
 declare
   v_order_id uuid;
   v_source_order_id uuid;
+  v_updated integer;
 begin
   if new.source_store_order_item_id is null then
     return new;
