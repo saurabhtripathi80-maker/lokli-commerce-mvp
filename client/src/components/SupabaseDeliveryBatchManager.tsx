@@ -108,7 +108,7 @@ export function SupabaseDeliveryBatchManager({
 
   const complete = async (batchId: string) => {
     const code = otp[batchId] ?? "";
-    if (!/^\\d{6}$/.test(code)) { toast.error("Enter the customer's six-digit delivery code."); return; }
+    if (!/^\d{6}$/.test(code)) { toast.error("Enter the customer's six-digit delivery code."); return; }
     setBusy(true);
     try {
       const { data, error } = await getSupabaseClient().rpc("complete_lokli_delivery_batch_verified", {
@@ -133,7 +133,7 @@ export function SupabaseDeliveryBatchManager({
       {batch.dispatched_at ? <p className="mt-2 text-[10px] text-[#8792a8]">Dispatched {when(batch.dispatched_at)}</p> : null}
       {batch.delivered_at ? <p className="mt-1 text-[10px] text-[#8792a8]">Delivered {when(batch.delivered_at)}</p> : null}
       {batch.status === "staged" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <button type="button" disabled={busy} onClick={() => void dispatch(batch.id)} className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><Truck className="h-3.5 w-3.5"/>Dispatch this batch</button> : null}
-      {batch.status === "out_for_delivery" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <div className="mt-3 flex flex-wrap gap-2"><input aria-label={`OTP for batch ${batch.batch_number}`} value={otp[batch.id] ?? ""} onChange={e => setOtp(current => ({ ...current, [batch.id]: e.target.value.replace(/\\D/g,"").slice(0,6) }))} inputMode="numeric" maxLength={6} placeholder="Customer 6-digit OTP" className="min-w-0 flex-1 rounded-lg border border-[#dbe0d7] bg-white px-3 py-2 text-xs tracking-[.2em]"/><button type="button" disabled={busy || (otp[batch.id] ?? "").length !== 6} onClick={() => void complete(batch.id)} className="rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5"/>Verify delivery</button></div> : null}
+      {batch.status === "out_for_delivery" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <div className="mt-3 flex flex-wrap gap-2"><input aria-label={`OTP for batch ${batch.batch_number}`} value={otp[batch.id] ?? ""} onChange={e => setOtp(current => ({ ...current, [batch.id]: e.target.value.replace(/\D/g,"").slice(0,6) }))} inputMode="numeric" maxLength={6} placeholder="Customer 6-digit OTP" className="min-w-0 flex-1 rounded-lg border border-[#dbe0d7] bg-white px-3 py-2 text-xs tracking-[.2em]"/><button type="button" disabled={busy || (otp[batch.id] ?? "").length !== 6} onClick={() => void complete(batch.id)} className="rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5"/>Verify delivery</button></div> : null}
     </article>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-[#dbe0d7] p-3 text-xs text-[#718176]">No delivery batches yet. Create the first batch after billing to start split delivery.</p>}
     {canCreate ? <div className="mt-4 rounded-xl border border-[#dbe0d7] bg-white p-3">
       <h5 className="text-xs font-semibold">Create another delivery batch</h5>
