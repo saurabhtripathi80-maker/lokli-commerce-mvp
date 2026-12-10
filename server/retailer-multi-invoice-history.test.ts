@@ -12,6 +12,13 @@ describe("retailer multi-invoice history", () => {
     expect(source).toContain('from("pos_payment_refunds").select("id,sale_id,amount_paise,created_at")');
   });
 
+  it("loads every linked invoice and lifetime payment/refund ledger for orders in the selected invoice window", () => {
+    expect(source).toContain("const sourceOrderIds=Array.from(new Set(periodSales.map(s=>s.source_store_order_id)");
+    expect(source).toContain(".in(\"source_store_order_id\",sourceOrderIds)");
+    expect(source).toContain("historyPaymentsResult");
+    expect(source).toContain("historyRefundsResult");
+  });
+
   it("groups invoices and sums collections and refunds at the source-order level", () => {
     expect(source).toContain("const orderInvoiceGroups=useMemo<OrderInvoiceGroup[]>");
     expect(source).toContain("paidBySale");
