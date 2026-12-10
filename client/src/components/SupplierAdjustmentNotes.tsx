@@ -28,12 +28,19 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
  const [roundOff,setRoundOff]=useState("0");
  const [response,setResponse]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState<string|null>(null);
+ const [canManageFinancials,setCanManageFinancials]=useState(false);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const noteType=mode==="supplier"?"credit_note":"debit_note";
  const load=useCallback(async()=>{
-  if(!user||!orgs.length){setNotes([]);return;}
-  const {data,error:e}=await getSupabaseClient().from("supplier_invoice_adjustment_notes").select("id,document_path,note_type,note_number,note_date,reason,document_reference,taxable_amount_paise,cgst_paise,sgst_paise,igst_paise,cess_paise,round_off_paise,total_amount_paise,status,response_note,created_at").eq("invoice_id",invoice.id).order("created_at",{ascending:false});
+  if(!user||!orgs.length){setNotes([]);setCanManageFinancials(false);return;}
+  const db=getSupabaseClient();
+  const [noteResult,membershipResult]=await Promise.all([
+   db.from("supplier_invoice_adjustment_notes").select("id,document_path,note_type,note_number,note_date,reason,document_reference,taxable_amount_paise,cgst_paise,sgst_paise,igst_paise,cess_paise,round_off_paise,total_amount_paise,status,response_note,created_at").eq("invoice_id",invoice.id).order("created_at",{ascending:false}),
+   db.from("organization_memberships").select("role").in("organization_id",orgs.map(x=>x.id)).eq("user_id",user.id).eq("status","active")
+  ]);
+  const {data,error:e}=noteResult;
+  setCanManageFinancials(!membershipResult.error&&(membershipResult.data??[]).some(m=>["owner","admin"].includes(String(m.role??""))));
   if(e)setError(e.message);else {
    const loaded=(data??[]) as Note[];setNotes(loaded);
    const [il,nl]=await Promise.all([
@@ -110,7 +117,7 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
   if(e)setError(e.message);else{setNotice(accept?"Adjustment accepted and applied to the invoice outstanding.":"Adjustment note rejected; invoice balance is unchanged.");await load();onUpdated();}
   setBusy(null);
  };
- const canIssue=mode==="supplier"||mode==="retailer";
+ const canIssue=canManageFinancials;
  const appliedAdjustments=notes.filter(n=>n.status==="applied").reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
  const payable=Math.max(0,Number(invoice.invoice_total_paise)-Number(invoice.paid_amount_paise)-appliedAdjustments);
  return <div className="mt-3 rounded-xl border border-[#e5e8df] bg-[#fbfcf8] p-3">
@@ -118,7 +125,7 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
   {error?<p role="alert" className="mt-2 rounded-lg bg-[#fff1e8] p-2 text-[10px] text-[#9a4934]">{error}</p>:null}
   {notice?<p role="status" className="mt-2 rounded-lg bg-[#edf7ec] p-2 text-[10px] text-[#315e45]">{notice}</p>:null}
   {notes.length>0?<div className="mt-3 space-y-2">{notes.map(n=>{
-   const waitingForCurrent= n.status==="issued" && ((n.note_type==="credit_note"&&mode==="retailer")||(n.note_type==="debit_note"&&mode==="supplier"));
+   const waitingForCurrent=canManageFinancials&&n.status==="issued" && ((n.note_type==="credit_note"&&mode==="retailer")||(n.note_type==="debit_note"&&mode==="supplier"));
    return <div key={n.id} className="rounded-lg border border-[#e5e8df] bg-white p-3 text-xs">
     <div className="flex flex-wrap items-center justify-between gap-2"><strong>{n.note_type==="credit_note"?"Credit note":"Debit note"} · {n.note_number}</strong><span className="rounded-full bg-[#f1f5ed] px-2 py-1 text-[10px] font-semibold">{n.status}</span></div>
     <p className="mt-1 text-[10px] text-[#68756b]">Dated {new Date(n.note_date+"T00:00:00").toLocaleDateString("en-IN")} · {n.reason}</p>
@@ -132,6 +139,7 @@ export function SupplierAdjustmentNotes({mode,invoice,orgs,onUpdated}:{mode:"sup
     {n.status==="applied"?<p className="mt-2 flex items-center gap-1 text-[10px] font-semibold text-[#315e45]"><CheckCircle2 className="h-3.5 w-3.5"/>Applied to supplier invoice outstanding</p>:null}
    </div>;
   })}</div>:<p className="mt-2 text-[10px] text-[#68756b]">No adjustment notes recorded for this invoice.</p>}
+  {!canManageFinancials?<p className="mt-3 text-[10px] text-[#68756b]">Financial adjustment actions are restricted to organisation owners and admins. You can still view the note register.</p>:null}
   {canIssue&&payable>0?<details className="mt-3 rounded-lg border border-[#e5e8df] bg-white p-3">
    <summary className="cursor-pointer text-xs font-semibold">Issue {noteType==="credit_note"?"supplier credit note":"retailer debit note"}</summary>
    <p className="mt-2 text-[10px] text-[#68756b]">Current outstanding after payments and accepted adjustments: {money(payable)}. Note is applied only after the counterparty accepts it.</p>
