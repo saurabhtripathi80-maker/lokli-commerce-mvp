@@ -127,11 +127,11 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000102',true);
 select throws_ok(
-  $select public.propose_lokli_supplier_trade_terms(
+  $$select public.propose_lokli_supplier_trade_terms(
     '00000000-0000-0000-0000-000000000202',
     '00000000-0000-0000-0000-000000000201',
     'cash',0,0,0,0,0,0,null,null,current_date,current_date - 1
-  )$,
+   )$$,
   '22023', null, 'supplier cannot create a proposal that is already expired'
 );
 select set_config(
