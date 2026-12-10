@@ -26,6 +26,12 @@ describe("retailer multi-invoice history", () => {
     expect(source).toContain("netCollected=Math.max(0,collected-refunded)");
   });
 
+  it("supports order-number and invoice-number search in the history panel", () => {
+    expect(source).toContain("invoiceHistorySearch");
+    expect(source).toContain("visibleInvoiceGroups");
+    expect(source).toContain("Search order / invoice");
+  });
+
   it("does not add refunded amounts back to the customer outstanding balance", () => {
     expect(source).toContain("outstanding:Math.max(0,billed-collected)");
     expect(source).not.toContain("outstanding:Math.max(0,billed-netCollected)");
