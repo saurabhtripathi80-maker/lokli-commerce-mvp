@@ -68,7 +68,10 @@ begin
   select v_receipt_id,v_dispatch_item.id,i.id,i.sku_id,v_received,v_accepted,v_received-v_accepted from public.purchase_order_items i
   where i.id=v_dispatch_item.purchase_order_item_id returning id into v_grn_item_id;
   if v_accepted>0 then
-   if coalesce(jsonb_typeof(v_line->'lots'),'')<>'array' or jsonb_array_length(v_line->'lots')=0 then
+   if coalesce(jsonb_typeof(v_line->'lots'),'')<>'array' then
+    raise exception 'Inventory batch lots must be supplied as an array';
+   end if;
+   if jsonb_array_length(v_line->'lots')=0 then
     raise exception 'At least one inventory batch lot is required for accepted stock';
    end if;
    select coalesce(sum((value->>'quantity')::numeric),0) into v_lot_total
@@ -97,8 +100,15 @@ begin
    perform public.record_lokli_inventory_movement(p_store_id,(select sku_id from public.purchase_order_items where id=v_dispatch_item.purchase_order_item_id),
     'inward',v_accepted,'supplier_grn',v_receipt_id,
     'Supplier GRN '||(select grn_number from public.purchase_goods_receipts where id=v_receipt_id)||' against PO '||v_po.po_number);
-  elsif coalesce(jsonb_typeof(v_line->'lots'),'array')<>'array' or jsonb_array_length(coalesce(v_line->'lots','[]'::jsonb))>0 then
-   raise exception 'Inventory batch lots are not allowed when accepted quantity is zero';
+  else
+   if v_line ? 'lots' then
+    if coalesce(jsonb_typeof(v_line->'lots'),'')<>'array' then
+     raise exception 'Inventory batch lots must be supplied as an array';
+    end if;
+    if jsonb_array_length(v_line->'lots')>0 then
+     raise exception 'Inventory batch lots are not allowed when accepted quantity is zero';
+    end if;
+   end if;
   end if;
   v_count:=v_count+1;
  end loop;
