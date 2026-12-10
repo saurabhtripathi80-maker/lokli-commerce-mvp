@@ -40,7 +40,7 @@ describe("order delivery batch workflows", () => {
   it("limits OTP attempts and only completes the order after all accepted quantities are delivered", () => {
     expect(workflow).toContain("otp_attempt_count >= 5");
     expect(workflow).toContain("sum(bi.delivered_quantity)");
-    expect(workflow).toContain("oi.fulfilment_status='fulfilled'");
+    expect(workflow).toContain("set fulfilment_status='fulfilled'");
     expect(workflow).toContain("order_fully_delivered',v_all_delivered");
     expect(otpGuard).toContain("p_otp is null or p_otp !~");
   });
