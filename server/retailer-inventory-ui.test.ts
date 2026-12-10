@@ -408,3 +408,27 @@ describe("retailer batch-to-stock reconciliation", () => {
     expect(source).not.toContain("batchReconciliationSummary.tracked");
   });
 });
+
+
+describe("retailer batch source movement provenance", () => {
+  it("loads source movement links and exposes missing active-batch links", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("source_movement_id:string|null");
+    expect(source).toContain("goods_receipt_item_id,source_movement_id");
+    expect(source).toContain("if(!batch.source_movement_id)");
+    expect(source).toContain("unlinkedBatchCount");
+    expect(source).toContain("Active batches linked to inward movement");
+    expect(source).toContain("Active batches missing movement link");
+    expect(source).toContain("Missing movement links can indicate legacy batch records");
+  });
+
+  it("counts missing links by SKU without changing stock quantities", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("batchCountBySku");
+    expect(source).toContain("unlinkedBySku");
+    expect(source).toContain("s.unlinkedBatches+=r.unlinkedBatchCount");
+    expect(source).toContain("unlinkedBatchCount:unlinkedBySku.get(r.sku.id)||0");
+    expect(source).not.toContain("setOnHandQuantity");
+    expect(source).not.toContain("update({on_hand_quantity");
+  });
+});
