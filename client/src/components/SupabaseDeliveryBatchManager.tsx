@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Package, RefreshCw, Truck } from "lucide-react";
+import { CheckCircle2, Package, RefreshCw, Truck, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -21,6 +21,10 @@ type DeliveryBatch = {
 type DeliveryMember = { user_id: string; full_name: string; phone: string | null; role: string };
 
 const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+const proofMimeExtensions: Record<string, string> = {
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+};
+const proofMaxBytes = 5 * 1024 * 1024;
 
 export function SupabaseDeliveryBatchManager({
   storeId, orderId, orderStatus, billingStatus, team, canManage, defaultAssignee, onRefresh, onBatchesChange,
@@ -36,6 +40,9 @@ export function SupabaseDeliveryBatchManager({
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   const [otp, setOtp] = useState<Record<string, string>>({});
+  const [proofFiles, setProofFiles] = useState<Record<string, File | null>>({});
+  const [recipientNames, setRecipientNames] = useState<Record<string, string>>({});
+  const [deliveryNotes, setDeliveryNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -106,21 +113,64 @@ export function SupabaseDeliveryBatchManager({
     finally { setBusy(false); }
   };
 
+  const selectProof = (batchId: string, file: File | null) => {
+    if (!file) {
+      setProofFiles(current => ({ ...current, [batchId]: null }));
+      return;
+    }
+    if (!proofMimeExtensions[file.type]) {
+      toast.error("Choose a JPG, PNG or WebP photo.");
+      return;
+    }
+    if (file.size > proofMaxBytes) {
+      toast.error("Delivery proof photo must be 5 MB or smaller.");
+      return;
+    }
+    setProofFiles(current => ({ ...current, [batchId]: file }));
+  };
+
   const complete = async (batchId: string) => {
     const code = otp[batchId] ?? "";
     if (!/^\d{6}$/.test(code)) { toast.error("Enter the customer's six-digit delivery code."); return; }
+    const recipient = (recipientNames[batchId] ?? "").trim();
+    const deliveryNote = (deliveryNotes[batchId] ?? "").trim();
+    if (recipient.length > 120 || deliveryNote.length > 500) {
+      toast.error("Recipient name or delivery note is too long.");
+      return;
+    }
     setBusy(true);
+    const supabase = getSupabaseClient();
+    let proofPath: string | null = null;
     try {
-      const { data, error } = await getSupabaseClient().rpc("complete_lokli_delivery_batch_verified", {
-        p_batch_id: batchId, p_otp: code, p_proof_storage_path: null, p_recipient_name: null, p_note: null,
+      const file = proofFiles[batchId];
+      if (file) {
+        const extension = proofMimeExtensions[file.type];
+        proofPath = `${storeId}/${orderId}/${batchId}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await supabase.storage.from("delivery-proofs").upload(proofPath, file, {
+          cacheControl: "3600", contentType: file.type, upsert: false,
+        });
+        if (uploadError) throw uploadError;
+      }
+      const { data, error } = await supabase.rpc("complete_lokli_delivery_batch_verified", {
+        p_batch_id: batchId, p_otp: code, p_proof_storage_path: proofPath,
+        p_recipient_name: recipient || null, p_note: deliveryNote || null,
       });
       if (error) throw error;
       const result = data as { error?: string; order_fully_delivered?: boolean };
       if (result?.error) throw new Error(result.error);
       toast.success(result?.order_fully_delivered ? "All batches delivered. Order completed." : "This delivery batch is verified.");
-      setOtp(current => ({ ...current, [batchId]: "" })); await load(); onRefresh();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Delivery verification failed."); }
-    finally { setBusy(false); }
+      setOtp(current => ({ ...current, [batchId]: "" }));
+      setProofFiles(current => ({ ...current, [batchId]: null }));
+      setRecipientNames(current => ({ ...current, [batchId]: "" }));
+      setDeliveryNotes(current => ({ ...current, [batchId]: "" }));
+      await load(); onRefresh();
+    } catch (e) {
+      if (proofPath) {
+        const { error: cleanupError } = await supabase.storage.from("delivery-proofs").remove([proofPath]);
+        if (cleanupError) console.warn("Unlinked delivery proof cleanup failed.", cleanupError.message);
+      }
+      toast.error(e instanceof Error ? e.message : "Delivery verification failed.");
+    } finally { setBusy(false); }
   };
 
   return <section className="mt-5 border-t border-[#edf0ea] pt-4">
@@ -133,7 +183,16 @@ export function SupabaseDeliveryBatchManager({
       {batch.dispatched_at ? <p className="mt-2 text-[10px] text-[#8792a8]">Dispatched {when(batch.dispatched_at)}</p> : null}
       {batch.delivered_at ? <p className="mt-1 text-[10px] text-[#8792a8]">Delivered {when(batch.delivered_at)}</p> : null}
       {batch.status === "staged" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <button type="button" disabled={busy} onClick={() => void dispatch(batch.id)} className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><Truck className="h-3.5 w-3.5"/>Dispatch this batch</button> : null}
-      {batch.status === "out_for_delivery" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <div className="mt-3 flex flex-wrap gap-2"><input aria-label={`OTP for batch ${batch.batch_number}`} value={otp[batch.id] ?? ""} onChange={e => setOtp(current => ({ ...current, [batch.id]: e.target.value.replace(/\D/g,"").slice(0,6) }))} inputMode="numeric" maxLength={6} placeholder="Customer 6-digit OTP" className="min-w-0 flex-1 rounded-lg border border-[#dbe0d7] bg-white px-3 py-2 text-xs tracking-[.2em]"/><button type="button" disabled={busy || (otp[batch.id] ?? "").length !== 6} onClick={() => void complete(batch.id)} className="rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5"/>Verify delivery</button></div> : null}
+      {batch.status === "out_for_delivery" && (canManage || batch.delivery_assignee_user_id === user?.id) ? <div className="mt-3 space-y-2">
+        <div className="flex flex-wrap gap-2"><input aria-label={`OTP for batch ${batch.batch_number}`} value={otp[batch.id] ?? ""} onChange={e => setOtp(current => ({ ...current, [batch.id]: e.target.value.replace(/\D/g,"").slice(0,6) }))} inputMode="numeric" maxLength={6} placeholder="Customer 6-digit OTP" className="min-w-0 flex-1 rounded-lg border border-[#dbe0d7] bg-white px-3 py-2 text-xs tracking-[.2em]"/><button type="button" disabled={busy || (otp[batch.id] ?? "").length !== 6} onClick={() => void complete(batch.id)} className="rounded-full bg-[#1d4837] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5"/>Verify delivery</button></div>
+        <label className="block text-[11px] font-semibold text-[#68736a]">Recipient name (optional)<input value={recipientNames[batch.id] ?? ""} onChange={e => setRecipientNames(current => ({ ...current, [batch.id]: e.target.value.slice(0,120) }))} maxLength={120} placeholder="Who received the order?" className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white p-2.5 text-xs"/></label>
+        <label className="block text-[11px] font-semibold text-[#68736a]">Delivery note (optional)<input value={deliveryNotes[batch.id] ?? ""} onChange={e => setDeliveryNotes(current => ({ ...current, [batch.id]: e.target.value.slice(0,500) }))} maxLength={500} placeholder="Handover note" className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white p-2.5 text-xs"/></label>
+        <div className="rounded-lg border border-dashed border-[#cbd5c8] bg-white p-3">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#315e45]"><Upload className="h-4 w-4"/>Attach delivery proof photo (optional)<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e => selectProof(batch.id, e.target.files?.[0] ?? null)}/></label>
+          <p className="mt-1 text-[10px] text-[#718176]">JPG, PNG or WebP · up to 5 MB · private to this order and batch.</p>
+          {proofFiles[batch.id] ? <div className="mt-2 flex items-center justify-between gap-2 rounded-md bg-[#f3f6f0] px-2.5 py-2 text-[11px]"><span className="min-w-0 truncate">{proofFiles[batch.id]?.name}</span><button type="button" aria-label="Remove selected proof photo" onClick={() => selectProof(batch.id,null)} className="rounded-full p-1 text-[#718176]"><X className="h-3.5 w-3.5"/></button></div> : null}
+        </div>
+      </div> : null}
     </article>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-[#dbe0d7] p-3 text-xs text-[#718176]">No delivery batches yet. Create the first batch after billing to start split delivery.</p>}
     {canCreate ? <div className="mt-4 rounded-xl border border-[#dbe0d7] bg-white p-3">
       <h5 className="text-xs font-semibold">Create another delivery batch</h5>
