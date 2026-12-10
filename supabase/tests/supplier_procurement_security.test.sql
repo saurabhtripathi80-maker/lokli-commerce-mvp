@@ -1,6 +1,6 @@
 begin;
 
-select plan(42);
+select plan(44);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -122,6 +122,10 @@ select throws_ok(
   $$select * from public.list_lokli_supplier_trade_terms('00000000-0000-0000-0000-000000000203')$$,
   '42501', null, 'unrelated user cannot list another retailer commercial terms'
 );
+select throws_ok(
+  $$select * from public.get_lokli_trade_term_counterparties('00000000-0000-0000-0000-000000000201')$$,
+  '42501', null, 'unrelated user cannot browse retailer counterparties'
+);
 reset role;
 
 set local role authenticated;
@@ -144,6 +148,11 @@ select set_config(
   true
 );
 select ok(current_setting('test.trade_terms_id',true) is not null, 'supplier can submit a scoped credit and discount proposal');
+select is(
+  (select count(*)::int from public.get_lokli_trade_term_counterparties('00000000-0000-0000-0000-000000000202')),
+  2,
+  'supplier member can discover active retailer counterparties'
+);
 select throws_ok(
   $$select public.respond_lokli_supplier_trade_terms(current_setting('test.trade_terms_id')::uuid,'accept')$$,
   '42501', null, 'supplier cannot accept its own proposal'
