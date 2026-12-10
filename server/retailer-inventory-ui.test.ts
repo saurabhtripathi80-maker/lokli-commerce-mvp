@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement, useState } from "react";
 import userEvent from "@testing-library/user-event";
@@ -71,6 +72,13 @@ function PosCartHarness() {
 }
 
 describe("retailer inventory controls", () => {
+  it("labels order fulfilment movements and accurately explains batch expiry safeguards", () => {
+    const source = readFileSync(new URL("../client/src/components/SupabaseRetailerInventory.tsx", import.meta.url), "utf8");
+    expect(source).toContain('fulfilment:"Order fulfilment"');
+    expect(source).toContain("Expired quantities in tracked batches are excluded from new reservations and blocked from POS sales and order fulfilment.");
+    expect(source).toContain("Historical stock without batch records cannot be checked against batch expiry dates.");
+    expect(source).not.toContain("Automatic expiry write-off and expired-batch sale blocking require batch-aware POS/order allocation");
+  });
   it("shows persisted recommendations and lets a retailer open receiving", async () => {
     const user = userEvent.setup();
     render(createElement(PurchasingView));
