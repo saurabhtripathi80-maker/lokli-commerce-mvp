@@ -10,7 +10,7 @@ const workflow = fs.readFileSync(
   "utf8",
 );
 const otpGuard = fs.readFileSync(
-  new URL("../supabase/migrations/20261210035941_delivery_batch_otp_null_guard.sql", import.meta.url),
+  new URL("../supabase/migrations/20261210034416_delivery_batch_otp_null_guard.sql", import.meta.url),
   "utf8",
 );
 
