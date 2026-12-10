@@ -101,7 +101,7 @@ declare
   v_order public.store_orders%rowtype;
   v_existing public.pos_payment_refunds%rowtype;
   v_method text:=lower(btrim(coalesce(p_refund_method,'')));
-  v_reference text:=nullif(btrim(coalesce(p_reference_note,'')));
+  v_reference text:=nullif(btrim(coalesce(p_reference_note,'')),'');
   v_reason text:=btrim(coalesce(p_reason,''));
   v_fingerprint text;
   v_refunded_for_payment bigint;
