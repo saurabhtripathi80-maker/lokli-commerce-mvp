@@ -30,7 +30,7 @@ select ok(
   'RLS is enabled on purchase dispatches'
 );
 select ok(
-  coalesce((select c.relrowsecurity from pg_class c join pg_namespace n on n.oid = n.relnamespace where n.nspname = 'public' and c.relname = 'purchase_goods_receipts'), false),
+  coalesce((select c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname = 'purchase_goods_receipts'), false),
   'RLS is enabled on goods receipts'
 );
 select ok(
