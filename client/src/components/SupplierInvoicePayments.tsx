@@ -3,6 +3,7 @@ import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {Banknote,CalendarClock,CheckCircle2,History,Bell} from "lucide-react";
 import {SupplierAdjustmentNotes} from "@/components/SupplierAdjustmentNotes";
+import {SupplierStatementReconciliation} from "@/components/SupplierStatementReconciliation";
 
 type Org={id:string;name:string};
 type PO={id:string;po_number:string;supplier_organization_id:string;buyer_organization_id:string;supplier_name_snapshot:string;buyer_name_snapshot:string;payment_mode_snapshot?:string|null;credit_days_snapshot?:number|null;cash_discount_percent_snapshot?:number|null;cash_discount_within_days_snapshot?:number|null;trade_discount_percent_snapshot?:number|null};
@@ -234,6 +235,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     <div className="mb-4 flex items-center gap-2"><Banknote className="h-5 w-5 text-[#55725b]"/><div><h2 className="font-semibold">{mode==="supplier"?"Supplier Payment Ledger":"Supplier Payments & Outstanding"}</h2><p className="text-xs text-[#68756b]">{mode==="supplier"?"Track retailer payments against your accepted tax invoices.":"Record actual payments made to suppliers, including part-payments and UTR references."}</p></div></div>
     {error?<p role="alert" className="mb-3 rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{error}</p>:null}
     {notice?<p role="status" className="mb-3 rounded-xl bg-[#edf7ec] p-3 text-xs text-[#315e45]">{notice}</p>:null}
+    <SupplierStatementReconciliation mode={mode} orgs={orgs} pos={pos} />
     {invoices.length>0?<div className="mb-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[#68756b]">Account statement · invoices in current organisation access</p><button type="button" onClick={downloadStatement} className="rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold">Download account statement CSV</button></div>
       
