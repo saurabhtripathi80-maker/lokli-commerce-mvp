@@ -1,0 +1,3 @@
+drop policy if exists store_order_delivery_verifications_read_scoped on public.store_order_delivery_verifications;
+revoke all on public.store_order_delivery_verifications from public,anon,authenticated;
+alter table public.store_order_delivery_verifications enable row level security;

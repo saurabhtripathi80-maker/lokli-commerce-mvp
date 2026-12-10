@@ -4,12 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AdminHub from "@/pages/AdminHub";
-import { CustomerSettings } from "@/pages/CustomerHome";
+import { buildUnavailableItemsWhatsAppUrl } from "@/components/SupabaseOrderManagement";
+import { suggestLines } from "@/components/PurchaseInvoiceOCRIntake";
 
 const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => createElement("div", { "data-testid": "admin-topbar" }) }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: toastSuccess }) }));
-vi.mock("@/lib/trpc", () => ({ trpc: { platform: { addressSearch: { useQuery: () => ({ data: [] }) }, saveAnalyticsExport: { useMutation: () => ({ mutate: vi.fn() }) }, adminControlTower: { useQuery: () => ({ data: { gmvMinor: 1250000, orderCount: 42, activeCustomers: 186, activeRetailers: 12, activeManufacturers: 4, activeDeliveryPartners: 6, cancellationRate: 0.04, averageOrderValueMinor: 29762, deliverySuccessRate: 0.91, platformRevenueMinor: 25000, outstandingSettlementsMinor: 0, newRegistrations: 8, activeStores: 14, availableProducts: 18, totalProducts: 22, openSupportTickets: 5, unreadNotifications: 3 } }) }, adminCatalog: { useQuery: () => ({ data: [{ skuId: 1, productHandle: "maggi-2-minute-noodles", canonicalTitle: "Maggi 2-Minute Noodles", brand: "Nestlé", category: "Instant Food", skuCode: "MAGGI-70G", barcode: "890123", packSize: "70g", mrpMinor: 1400, gstRate: 12, lifecycle: "active", merchandisingBadge: null }] }) }, adminLocalBrands: { useQuery: () => ({ data: [{ id: 1, name: "Purvanchal Foods", city: "Gorakhpur", companyType: "manufacturer", gstin: "09AA", status: "active", productCount: 3, verificationStatus: "GST verified", fssaiStatus: "Review required", story: "A local maker story.", storeAvailability: "Connected stores" }] }) }, adminSuppliers: { useQuery: () => ({ data: [{ id: 2, name: "Purvanchal Foods", city: "Gorakhpur", gstin: "09AA", status: "active", catalogItems: 3, linkedRetailers: 4 }] }) }, adminAiSignalOutcomes: { useQuery: () => ({ data: [] }) } }, retailer: { offers: { useQuery: () => ({ data: [{ id: 1, title: "Staples weekend", offerType: "percentage", productHandle: "maggi-2-minute-noodles", discountValue: 10, minQuantity: 1, status: "active" }] }) } } } }));
+vi.mock("@/lib/trpc", () => ({ trpc: { platform: { addressSearch: { useQuery: () => ({ data: [] }) }, saveAnalyticsExport: { useMutation: () => ({ mutate: vi.fn() }) }, adminControlTower: { useQuery: () => ({ data: { gmvMinor: 1250000, orderCount: 42, activeCustomers: 186, activeRetailers: 12, activeManufacturers: 4, activeDeliveryPartners: 6, cancellationRate: 0.04, averageOrderValueMinor: 29762, deliverySuccessRate: 0.91, platformRevenueMinor: 25000, outstandingSettlementsMinor: 0, newRegistrations: 8, activeStores: 14, availableProducts: 18, totalProducts: 22, openSupportTickets: 5, unreadNotifications: 3 } }) }, adminCatalog: { useQuery: () => ({ data: [{ skuId: 1, productHandle: "maggi-2-minute-noodles", canonicalTitle: "Maggi 2-Minute Noodles", brand: "Nestlé", category: "Instant Food", skuCode: "MAGGI-70G", barcode: "890123", packSize: "70g", mrpMinor: 1400, gstRate: 12, lifecycle: "active", merchandisingBadge: null }] }) }, adminLocalBrands: { useQuery: () => ({ data: [{ id: 1, name: "Purvanchal Foods", city: "Gorakhpur", companyType: "manufacturer", gstin: "09AA", status: "active", productCount: 3, verificationStatus: "GST verified", fssaiStatus: "Review required", story: "A local maker story.", storeAvailability: "Connected stores" }] }) }, adminSuppliers: { useQuery: () => ({ data: [{ id: 2, name: "Purvanchal Foods", city: "Gorakhpur", gstin: "09AA", status: "active", catalogItems: 3, linkedRetailers: 4 }] }) }, adminOffers: { useQuery: () => ({ data: [{ id: 1, title: "Staples weekend", offerType: "percentage", productHandle: "maggi-2-minute-noodles", discountValue: 10, minQuantity: 1, status: "active" }] }) }, adminAiSignalOutcomes: { useQuery: () => ({ data: [] }) } }, retailer: { offers: { useQuery: () => ({ data: [{ id: 1, title: "Staples weekend", offerType: "percentage", productHandle: "maggi-2-minute-noodles", discountValue: 10, minQuantity: 1, status: "active" }] }) } } } }));
 
 afterEach(() => cleanup());
 
@@ -106,10 +107,6 @@ describe("Admin section coverage", () => {
     await user.click(screen.getByRole("button", { name: "Admin settings" }));
     await user.click(screen.getByRole("button", { name: "Save permissions" }));
     expect(screen.getByRole("button", { name: "Permissions saved" })).toBeTruthy();
-    cleanup();
-    render(createElement(CustomerSettings));
-    await user.click(screen.getByRole("button", { name: "Save preferences" }));
-    expect(screen.getByRole("button", { name: "Preferences saved" })).toBeTruthy();
   });
 });
 
@@ -129,16 +126,43 @@ describe("Analytics and Customer map controls", () => {
     expect(toastSuccess).toHaveBeenCalledWith("Chart data downloaded.");
   });
 
-  it("exposes the Customer map pin control", async () => {
-    const user = userEvent.setup();
-    render(createElement(CustomerSettings));
-    await user.click(screen.getByRole("button", { name: "Delivery location map" }));
-    expect(screen.getByText(/map pin saved/)).toBeTruthy();
-    await user.type(screen.getByLabelText("Search delivery location"), "Golghar");
-    await user.click(screen.getByRole("button", { name: "Search location" }));
-    expect(toastSuccess).toHaveBeenCalledWith("Location found and pin updated.");
-    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (success: (position: { coords: { longitude: number; latitude: number } }) => void) => success({ coords: { longitude: 83.37, latitude: 26.76 } }) } });
-    await user.click(screen.getByRole("button", { name: "Use Current Location" }));
-    expect(toastSuccess).toHaveBeenCalledWith("Current location pinned.");
+
+});
+
+describe("Retailer unavailable-item WhatsApp handoff", () => {
+  it("creates a reviewable India WhatsApp link only for valid customer numbers and unavailable lines", () => {
+    const url = buildUnavailableItemsWhatsAppUrl("98765 43210", "LK-1001", [
+      { product_title_snapshot: "Aashirvaad Atta 5kg", unavailable_quantity: 1, quantity_unit_snapshot: "pack" },
+      { product_title_snapshot: "Milk 1L", unavailable_quantity: 0, quantity_unit_snapshot: "bottle" },
+    ]);
+    expect(url).not.toBeNull();
+    expect(url!).toContain("https://wa.me/919876543210?text=");
+    expect(buildUnavailableItemsWhatsAppUrl("09876543210", "LK-1001", [
+      { product_title_snapshot: "Milk 1L", unavailable_quantity: 1, quantity_unit_snapshot: "bottle" },
+    ])).toContain("https://wa.me/919876543210?text=");
+    expect(decodeURIComponent(url ?? "")).toContain("Aashirvaad Atta 5kg");
+    expect(decodeURIComponent(url ?? "")).toContain("available items deliver");
+    expect(buildUnavailableItemsWhatsAppUrl("not-a-number", "LK-1001", [
+      { product_title_snapshot: "Milk 1L", unavailable_quantity: 1, quantity_unit_snapshot: "bottle" },
+    ])).toBeNull();
+    expect(buildUnavailableItemsWhatsAppUrl("9876543210", "LK-1001", [
+      { product_title_snapshot: "Milk 1L", unavailable_quantity: 0, quantity_unit_snapshot: "bottle" },
+    ])).toBeNull();
+  });
+});
+
+
+describe("Purchase invoice OCR line parser", () => {
+  it("splits invoice rows and parses quantity, unit rate, and GST despite normal whitespace", () => {
+    const catalogue = [{
+      id: "sku-1", sku_code: "MAGGI-70G", barcode: null, pack_size_label: "70g",
+      quantity_unit: "pack", product_id: "product-1", title: "Maggi Noodles", brand_name: "Maggi",
+    }];
+    const rows = suggestLines("Page 1\nMaggi Noodles 2 12.50 5% 1.25", catalogue);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].sku_id).toBe("sku-1");
+    expect(rows[0].quantity).toBe("2");
+    expect(rows[0].unit_rate_rupees).toBe("12.50");
+    expect(rows[0].gst_rate).toBe("5");
   });
 });

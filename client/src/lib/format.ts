@@ -1,4 +1,4 @@
-import type { Money } from "@shared/commerce/types";
+type Money = { amount: string; currencyCode: string };
 
 /**
  * Format a Money or raw amount string into a localized currency string.

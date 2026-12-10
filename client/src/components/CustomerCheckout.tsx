@@ -1,0 +1,184 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useLocation } from "wouter";
+import { PlatformTopbar } from "@/components/PlatformTopbar";
+import { ArrowLeft, MapPin, ShoppingBag, ShieldCheck, Truck, Minus, Plus, Trash2 } from "lucide-react";
+import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
+import { getSupabaseClient } from "@/lib/supabase";
+
+type Address = {
+  id: string; label: string; recipient_name: string; phone: string;
+  address_line1: string; address_line2: string | null; landmark: string | null;
+  locality: string; city: string; state: string; postal_code: string;
+  delivery_instructions: string | null; is_default: boolean;
+};
+type CartLine = {
+  id: string; quantity: number; store_id: string;
+  store_product_offers: {
+    selling_price_paise: number;
+    stores: { name: string };
+    product_skus: {
+      sku_code: string; pack_size_label: string | null; quantity_unit: string;
+      products: { title: string; brand_name: string | null };
+    };
+  };
+};
+const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
+const newRequestId = () => globalThis.crypto?.randomUUID?.() ?? "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, character => { const random = Math.floor(Math.random() * 16); return (character === "x" ? random : (random & 0x3) | 0x8).toString(16); });
+
+export default function CustomerCheckout() {
+  const { user, loading: authLoading, configured } = useSupabaseAuth();
+  const [, navigate] = useLocation();
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [lines, setLines] = useState<CartLine[]>([]);
+  const [selectedAddress, setSelectedAddress] = useState("");
+  const [note, setNote] = useState("");
+  const [showAddressForm, setShowAddressForm] = useState(false);
+  const [addressSaving, setAddressSaving] = useState(false);
+  const [newAddress, setNewAddress] = useState({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" });
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [updatingLine, setUpdatingLine] = useState<string | null>(null);
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const [requestId, setRequestId] = useState(() => {
+    try { return sessionStorage.getItem("lokli.checkout.request") || newRequestId(); }
+    catch { return newRequestId(); }
+  });
+
+  const load = useCallback(async () => {
+    if (!user) { setLoading(false); return; }
+    setLoading(true); setError("");
+    const supabase = getSupabaseClient();
+    const [addressResult, cartResult] = await Promise.all([
+      supabase.from("customer_addresses")
+        .select("id,label,recipient_name,phone,address_line1,address_line2,landmark,locality,city,state,postal_code,delivery_instructions,is_default")
+        .eq("user_id", user.id).order("is_default", { ascending: false }).order("created_at", { ascending: false }),
+      supabase.from("carts").select("id").eq("customer_id", user.id).eq("status", "active").maybeSingle(),
+    ]);
+    if (addressResult.error) { setError(addressResult.error.message); setLoading(false); return; }
+    if (cartResult.error) { setError(cartResult.error.message); setLoading(false); return; }
+    const savedAddresses = (addressResult.data ?? []) as Address[];
+    setAddresses(savedAddresses);
+    setSelectedAddress(current => current && savedAddresses.some(item => item.id === current)
+      ? current : (savedAddresses.find(item => item.is_default)?.id ?? savedAddresses[0]?.id ?? ""));
+    if (cartResult.data?.id) {
+      const itemResult = await supabase.from("cart_items")
+        .select("id,quantity,store_id,store_product_offers!inner(selling_price_paise,stores!inner(name),product_skus!inner(sku_code,pack_size_label,quantity_unit,products!inner(title,brand_name)))")
+        .eq("cart_id", cartResult.data.id).order("created_at", { ascending: true });
+      if (itemResult.error) setError(itemResult.error.message);
+      setLines((itemResult.data ?? []) as unknown as CartLine[]);
+    } else setLines([]);
+    setLoading(false);
+  }, [user]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const subtotal = useMemo(() => lines.reduce((sum, line) =>
+    sum + Math.round(Number(line.store_product_offers.selling_price_paise) * Number(line.quantity)), 0), [lines]);
+  const storeCount = useMemo(() => new Set(lines.map(line => line.store_id)).size, [lines]);
+
+  const updateCartLine = async (lineId: string, quantity: number) => {
+    if (updatingLine) return;
+    setUpdatingLine(lineId); setError("");
+    const { error: updateError } = await getSupabaseClient().rpc("update_lokli_cart_item", {
+      p_cart_item_id: lineId, p_quantity: quantity,
+    });
+    if (updateError) setError(updateError.message);
+    setQuantityDrafts(current => { const next = { ...current }; delete next[lineId]; return next; });
+    await load();
+    setUpdatingLine(null);
+  };
+
+  const saveAddress = async () => {
+    if (!user || addressSaving) return;
+    if (!newAddress.recipient_name.trim() || !/^[6-9]\d{9}$/.test(newAddress.phone.trim()) || !newAddress.address_line1.trim() || !newAddress.locality.trim() || !newAddress.city.trim() || !newAddress.state.trim() || !/^\d{6}$/.test(newAddress.postal_code.trim())) {
+      setError("Please enter recipient name, valid 10-digit Indian mobile, full address and 6-digit PIN code."); return;
+    }
+    setAddressSaving(true); setError("");
+    const { data, error: saveError } = await getSupabaseClient().from("customer_addresses").insert({ user_id: user.id, ...newAddress, label: newAddress.label.trim() || "Home", address_line2: newAddress.address_line2.trim() || null, landmark: newAddress.landmark.trim() || null, delivery_instructions: newAddress.delivery_instructions.trim() || null, is_default: addresses.length === 0 }).select("id,label,recipient_name,phone,address_line1,address_line2,landmark,locality,city,state,postal_code,delivery_instructions,is_default").single();
+    if (saveError) setError(saveError.message);
+    else if (data) { setAddresses(current => [...current, data as Address]); setSelectedAddress(data.id); setShowAddressForm(false); setNewAddress({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" }); }
+    setAddressSaving(false);
+  };
+
+  const placeOrder = async () => {
+    if (!user || !selectedAddress || !lines.length || submitting) return;
+    setSubmitting(true); setError("");
+    try {
+      try { sessionStorage.setItem("lokli.checkout.request", requestId); } catch { /* session storage is optional */ }
+      const { error: rpcError } = await getSupabaseClient().rpc("place_lokli_checkout_v2", {
+        p_address_id: selectedAddress,
+        p_customer_note: note.trim() || null,
+        p_payment_method: "cod",
+        p_request_id: requestId,
+      });
+      if (rpcError) throw rpcError;
+      try { sessionStorage.removeItem("lokli.checkout.request"); } catch { /* optional */ }
+      setRequestId(newRequestId());
+      navigate("/customer/orders");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Order could not be placed. Please retry.");
+    } finally { setSubmitting(false); }
+  };
+
+  if (authLoading || loading) return <main className="mx-auto max-w-3xl p-6 text-sm text-[#637067]">Loading secure checkout…</main>;
+  if (!configured || !user) return <main className="mx-auto max-w-3xl p-6"><Link href="/auth" className="text-sm font-semibold text-[#6253c1]">Sign in to continue checkout</Link></main>;
+
+  return <div className="min-h-screen bg-[#f5f7fb] text-[#18233d]"><PlatformTopbar role="customer" />
+    <header className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5">
+      <Link href="/customer" className="rounded-full border border-[#d7e1d5] bg-white p-2"><ArrowLeft className="h-4 w-4" /></Link>
+      <div><p className="text-[10px] uppercase tracking-[.15em] text-[#8792a8]">Lokli checkout</p><h1 className="text-xl font-semibold">Review your order</h1></div>
+    </header>
+    <main className="mx-auto grid max-w-3xl gap-4 px-4 pb-12">
+      {error ? <div role="alert" className="rounded-xl border border-[#e8c7b8] bg-[#fff2eb] p-3 text-sm text-[#934b35]">{error}</div> : null}
+      <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
+        <h2 className="flex items-center gap-2 font-semibold"><ShoppingBag className="h-4 w-4" /> Items from your local marts</h2>
+        {!lines.length ? <p className="mt-3 text-sm text-[#8792a8]">Your live Lokli cart is empty. Demo catalogue items are not treated as live orders.</p> :
+          <div className="mt-3 space-y-3">{lines.map(line => {
+            const offer = line.store_product_offers; const sku = offer.product_skus; const product = sku.products;
+            const amount = Math.round(Number(offer.selling_price_paise) * Number(line.quantity));
+            const draftQuantity = quantityDrafts[line.id] ?? String(line.quantity);
+            return <div key={line.id} className="flex items-center justify-between gap-3 border-b border-[#edf0e9] pb-3 text-sm">
+              <div className="min-w-0 flex-1"><p className="font-semibold">{product.title}</p><p className="mt-0.5 text-xs text-[#8792a8]">{offer.stores.name} · {sku.pack_size_label || sku.sku_code} · {sku.quantity_unit}</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <button type="button" aria-label="Decrease quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, Math.max(0, Number(line.quantity) - 1))} className="grid h-7 w-7 place-items-center rounded-lg border border-[#d7e1d5] disabled:opacity-40"><Minus className="h-3 w-3" /></button>
+                  <input aria-label={product.title + " quantity"} type="number" min="0.001" max="9999" step="0.001" value={draftQuantity} disabled={updatingLine === line.id} onChange={event => setQuantityDrafts(current => ({ ...current, [line.id]: event.target.value }))} onBlur={() => { const next = Number(draftQuantity); if (Number.isFinite(next) && next > 0 && next <= 9999 && Math.round(next * 1000) === next * 1000 && next !== Number(line.quantity)) void updateCartLine(line.id, next); else if (draftQuantity !== String(line.quantity)) setQuantityDrafts(current => { const copy = { ...current }; delete copy[line.id]; return copy; }); }} className="w-16 rounded-md border border-[#d7e1d5] px-1.5 py-1 text-center text-xs" />
+                  <button type="button" aria-label="Increase quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, Number(line.quantity) + 1)} className="grid h-7 w-7 place-items-center rounded-lg border border-[#d7e1d5] disabled:opacity-40"><Plus className="h-3 w-3" /></button>
+                  <button type="button" aria-label="Remove item" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, 0)} className="ml-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#9b5142] disabled:opacity-40"><Trash2 className="h-3 w-3" /> Remove</button>
+                </div>
+              </div>
+              <strong className="shrink-0">{money(amount)}</strong>
+            </div>;
+          })}</div>}
+        {lines.length ? <div className="mt-3 flex justify-between text-sm"><span>Items subtotal · {lines.length} lines / {storeCount} marts</span><strong>{money(subtotal)}</strong></div> : null}
+      </section>
+      <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
+        <h2 className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4" /> Delivery address</h2>
+        {!addresses.length ? <div className="mt-3 text-sm text-[#8792a8]">No saved delivery address. Add one below to continue.</div> :
+          <div className="mt-3 grid gap-2">{addresses.map(address => <label key={address.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${selectedAddress === address.id ? "border-[#7fa384] bg-[#f1f7ee]" : "border-[#e5e9e1]"}`}>
+            <input type="radio" name="delivery-address" checked={selectedAddress === address.id} onChange={() => setSelectedAddress(address.id)} />
+            <span className="text-sm"><strong>{address.label} · {address.recipient_name}</strong><span className="mt-1 block text-xs text-[#8792a8]">{address.address_line1}{address.address_line2 ? ", " + address.address_line2 : ""}, {address.locality}, {address.city}, {address.state} – {address.postal_code}<br />{address.phone}</span></span>
+          </label>)}</div>}
+        <button type="button" onClick={() => setShowAddressForm(value => !value)} className="mt-3 rounded-lg border border-[#d5d0f1] px-3 py-2 text-xs font-semibold text-[#6253c1]">{showAddressForm ? "Close address form" : "+ Add delivery address"}</button>
+        {showAddressForm ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{(["label","recipient_name","phone","address_line1","address_line2","landmark","locality","city","state","postal_code","delivery_instructions"] as const).map(field => <input key={field} aria-label={field.replaceAll("_"," ")} value={newAddress[field]} onChange={event => setNewAddress(current => ({ ...current, [field]: event.target.value }))} placeholder={({label:"Label (Home/Work)",recipient_name:"Recipient name",phone:"10-digit mobile number",address_line1:"House / street / building",address_line2:"Area details (optional)",landmark:"Landmark (optional)",locality:"Locality / area",city:"City",state:"State",postal_code:"6-digit PIN code",delivery_instructions:"Delivery instructions (optional)"} as Record<string,string>)[field]} className="rounded-xl border border-[#d7e1d5] px-3 py-2.5 text-sm" />)}<button type="button" onClick={() => void saveAddress()} disabled={addressSaving} className="rounded-xl bg-[#202c46] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{addressSaving ? "Saving…" : "Save address"}</button></div> : null}
+      </section>
+      <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
+        <h2 className="flex items-center gap-2 font-semibold"><Truck className="h-4 w-4" /> Delivery instructions (optional)</h2>
+        <textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={2} placeholder="Landmark, gate, or delivery instructions" className="mt-3 w-full rounded-xl border border-[#d7e1d5] p-3 text-sm outline-none focus:border-[#8b7be0]" />
+      </section>
+      <section className="rounded-2xl border border-[#d6e4d3] bg-[#f1f7ee] p-4">
+        <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4" /> Payment method</h2>
+        <label className="mt-3 flex items-start gap-3 rounded-xl border border-[#d5d0f1] bg-white p-3">
+          <input type="radio" checked readOnly />
+          <span className="text-sm"><strong>Cash on Delivery (COD)</strong><span className="mt-1 block text-xs text-[#8792a8]">Pay the mart when your order is delivered. Final payable amount is confirmed by the mart after availability and billing review.</span></span>
+        </label>
+        <p className="mt-3 text-xs text-[#77839a]">Online payment is not enabled yet. Delivery fee is not added at checkout until each mart's delivery pricing is configured.</p>
+        <div className="mt-4 flex justify-between border-t border-[#d8e5d3] pt-3 text-base"><span>Current item subtotal</span><strong>{money(subtotal)}</strong></div>
+      </section>
+      <button onClick={() => void placeOrder()} disabled={!lines.length || !selectedAddress || submitting} className="rounded-xl bg-[#202c46] px-5 py-3.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+        {submitting ? "Placing order…" : `Place COD order · ${money(subtotal)}`}
+      </button>
+      <p className="text-center text-[11px] text-[#8792a8]">Secure account-scoped checkout · duplicate retries are protected · each mart receives only its own order</p>
+    </main>
+  </div>;
+}

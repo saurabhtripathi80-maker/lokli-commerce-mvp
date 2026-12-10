@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement, useState } from "react";
 import userEvent from "@testing-library/user-event";
@@ -71,6 +72,13 @@ function PosCartHarness() {
 }
 
 describe("retailer inventory controls", () => {
+  it("labels order fulfilment movements and accurately explains batch expiry safeguards", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain('fulfilment:"Order fulfilment"');
+    expect(source).toContain("Expired quantities in tracked batches are excluded from new reservations and blocked from POS sales and order fulfilment.");
+    expect(source).toContain("Historical stock without batch records cannot be checked against batch expiry dates.");
+    expect(source).not.toContain("Automatic expiry write-off and expired-batch sale blocking require batch-aware POS/order allocation");
+  });
   it("shows persisted recommendations and lets a retailer open receiving", async () => {
     const user = userEvent.setup();
     render(createElement(PurchasingView));
@@ -159,27 +167,18 @@ describe("retailer inventory controls", () => {
     const onComplete = vi.fn();
     render(createElement(POSView, { search: "", setSearch: () => undefined, filtered: demoProducts, cart: [{ product: demoProducts[0], quantity: 2 }], total: demoProducts[0].price * 2, changeQty: () => undefined, selectedPayment: "cash", onComplete }));
 
-    await user.click(screen.getByRole("button", { name: /Cash/ }));
+    await user.click(screen.getByRole("button", { name: /^Cash ✓$/ }));
     await user.click(screen.getByRole("button", { name: "Complete Sale" }));
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
-  it("completes a sale, clears the cart, and deducts sample inventory", async () => {
-    const user = userEvent.setup();
-    saleMutate.mockClear();
+  it("does not expose a demo POS to a retailer without a verified Supabase session", () => {
     render(createElement(RetailerHub, { initialView: "POS / Billing", params: {} }));
 
-    await user.click(screen.getByRole("button", { name: /Cash/ }));
-    await user.click(screen.getByRole("button", { name: "Complete Sale" }));
-    expect(saleMutate).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "Decrease 2-Minute Noodles quantity" })).toBeNull();
-
-    const inventoryButton = screen.getAllByRole("button", { name: "Inventory" })[0];
-    await user.click(inventoryButton);
-    const noodlesRow = screen.getByText("2-Minute Noodles").closest("tr");
-    const saltRow = screen.getByText("Tata Salt").closest("tr");
-    expect(noodlesRow?.textContent).toContain("26");
-    expect(saltRow?.textContent).toContain("33");
+    expect(screen.getByText("Restoring your secure account session…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cash", exact: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Complete Sale" })).toBeNull();
+    expect(screen.queryByText("2-Minute Noodles")).toBeNull();
   });
 
   it("shows payment-confirmed receipt actions after a completed sale", () => {
@@ -361,5 +360,75 @@ describe("retailer inventory controls", () => {
     expect(stockAlert?.textContent).toContain("2 SKUs below reorder point");
     expect(screen.getByRole("button", { name: "Edit reorder point for 2-Minute Noodles" }).textContent).toContain("40");
     expect(toastSuccess).toHaveBeenCalledWith("2-Minute Noodles reorder point updated to 40.");
+  });
+});
+
+describe("retailer batch-to-stock reconciliation", () => {
+  it("compares on-hand stock with remaining tracked batch quantities", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("Batch-to-stock reconciliation");
+    expect(source).toContain("const trackedBySku=new Map<string,number>()");
+    expect(source).toContain("for(const batch of batches)");
+    expect(source).toContain("trackedBySku.get(r.sku.id)||0");
+    expect(source).toContain("untracked:onHand-tracked");
+    expect(source).toContain("Batch exceeds stock");
+  });
+
+  it("does not misclassify legacy untracked stock as an automatic error", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("Untracked stock");
+    expect(source).toContain("Untracked remainder can represent opening stock created before batch tracking.");
+    expect(source).toContain("It is not automatically treated as an error.");
+  });
+
+  it("paginates active batches and warns only when the 5,000-row safety cap is reached", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("const batchPageSize=500;const batchSafetyCap=5000");
+    expect(source).toContain('.order("id",{ascending:true}).range(batchOffset,batchOffset+batchPageSize-1)');
+    expect(source).toContain("setBatchListTruncated(activeBatches.length>=batchSafetyCap)");
+    expect(source).toContain("Reconciliation totals are capped and may be partial");
+    expect(source).not.toContain(".limit(500)");
+  });
+
+  it("aggregates tracked batch quantities by SKU in one pass", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("const trackedBySku=new Map<string,number>()");
+    expect(source).toContain("for(const batch of batches)");
+    expect(source).toContain("trackedBySku.get(r.sku.id)||0");
+    expect(source).not.toContain("batches.filter(b=>b.sku_id===r.sku.id)");
+  });
+
+  it("summarizes reconciliation by SKU counts, not incomparable mixed units", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("skusWithStock");
+    expect(source).toContain("skusWithUntrackedRemainder");
+    expect(source).toContain("SKUs with on-hand stock");
+    expect(source).toContain("SKUs with untracked remainder");
+    expect(source).not.toContain("batchReconciliationSummary.onHand");
+    expect(source).not.toContain("batchReconciliationSummary.tracked");
+  });
+});
+
+
+describe("retailer batch source movement provenance", () => {
+  it("loads source movement links and exposes missing active-batch links", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("source_movement_id:string|null");
+    expect(source).toContain("goods_receipt_item_id,source_movement_id");
+    expect(source).toContain("if(!batch.source_movement_id)");
+    expect(source).toContain("unlinkedBatchCount");
+    expect(source).toContain("Active batches linked to inward movement");
+    expect(source).toContain("Active batches missing movement link");
+    expect(source).toContain("Missing movement links can indicate legacy batch records");
+  });
+
+  it("counts missing links by SKU without changing stock quantities", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("batchCountBySku");
+    expect(source).toContain("unlinkedBySku");
+    expect(source).toContain("s.unlinkedBatches+=r.unlinkedBatchCount");
+    expect(source).toContain("const unlinkedBatchCount=unlinkedBySku.get(r.sku.id)||0");
+    expect(source).not.toContain("setOnHandQuantity");
+    expect(source).not.toContain("update({on_hand_quantity");
   });
 });

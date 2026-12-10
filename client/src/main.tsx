@@ -6,8 +6,8 @@ import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
-import { CartProvider } from "./contexts/CartContext";
 import { PlatformRoleProvider } from "./contexts/PlatformRoleContext";
+import { SupabaseAuthProvider } from "./contexts/SupabaseAuthContext";
 import "./index.css";
 
 const queryClient = new QueryClient();
@@ -74,14 +74,32 @@ const trpcClient = trpc.createClient({
   ],
 });
 
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    if (!import.meta.env.PROD) return;
+    void navigator.serviceWorker.getRegistrations().then(async registrations => {
+      const legacyRootWorkerUrl = new URL("/sw.js", window.location.origin).href;
+      await Promise.all(registrations
+        .filter(registration => registration.scope === new URL("/", window.location.origin).href &&
+          (registration.active?.scriptURL === legacyRootWorkerUrl ||
+            registration.waiting?.scriptURL === legacyRootWorkerUrl ||
+            registration.installing?.scriptURL === legacyRootWorkerUrl))
+        .map(registration => registration.unregister()));
+      await navigator.serviceWorker.register("/customer/sw.js", { scope: "/customer" });
+    }).catch(error => {
+      console.error("[LOKLI customer PWA] Service worker setup failed", error);
+    });
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
-  <trpc.Provider client={trpcClient} queryClient={queryClient}>
-    <QueryClientProvider client={queryClient}>
-      <CartProvider>
+  <SupabaseAuthProvider>
+    <trpc.Provider client={trpcClient} queryClient={queryClient}>
+      <QueryClientProvider client={queryClient}>
         <PlatformRoleProvider>
           <App />
         </PlatformRoleProvider>
-      </CartProvider>
-    </QueryClientProvider>
-  </trpc.Provider>
+      </QueryClientProvider>
+    </trpc.Provider>
+  </SupabaseAuthProvider>
 );
