@@ -107,7 +107,108 @@ create table if not exists public.product_skus (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   hsn_code text,
-  constraint product_skus_hsn_code_check check (hsn_code is null or hsn_code ~ '^[0-9]{4,8}$') not valid
+  constraint product_skus_hsn_code_check check (hsn_code is null or hsn_code ~ '^[0-9]{4,8}
+);
+
+create table if not exists public.store_product_offers (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references public.stores(id) on delete restrict,
+  sku_id uuid not null references public.product_skus(id) on delete restrict,
+  selling_price_paise bigint not null check (selling_price_paise >= 0),
+  status text not null default 'draft' check (status in ('draft','published','paused')),
+  available_for_sale boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (store_id, sku_id)
+);
+
+create index if not exists organization_memberships_user_status_idx
+  on public.organization_memberships(user_id, status);
+create index if not exists stores_organization_status_idx
+  on public.stores(organization_id, status);
+create index if not exists store_memberships_user_status_idx
+  on public.store_memberships(user_id, status);
+create index if not exists products_category_status_idx
+  on public.products(category_id, status);
+create index if not exists product_skus_product_status_idx
+  on public.product_skus(product_id, status);
+create index if not exists store_product_offers_store_status_idx
+  on public.store_product_offers(store_id, status, available_for_sale);
+
+alter table public.organizations enable row level security;
+alter table public.organization_memberships enable row level security;
+alter table public.stores enable row level security;
+alter table public.store_memberships enable row level security;
+alter table public.product_categories enable row level security;
+alter table public.products enable row level security;
+alter table public.product_skus enable row level security;
+alter table public.store_product_offers enable row level security;
+
+create or replace function private.has_org_role(p_organization_id uuid, p_allowed_roles text[])
+returns boolean
+language sql stable security definer set search_path = ''
+as $function$
+  select coalesce(
+    (select auth.uid()) is not null
+    and exists (
+      select 1 from public.organization_memberships m
+      where m.organization_id = p_organization_id
+        and m.user_id = (select auth.uid())
+        and m.status = 'active'
+        and m.role = any(p_allowed_roles)
+    ), false
+  );
+$function$;
+
+create or replace function private.has_store_role(p_store_id uuid, p_allowed_roles text[])
+returns boolean
+language sql stable security definer set search_path = ''
+as $function$
+  select coalesce(
+    (select auth.uid()) is not null
+    and exists (
+      select 1
+      from public.store_memberships sm
+      join public.organization_memberships om
+        on om.organization_id = sm.organization_id and om.user_id = sm.user_id
+      where sm.store_id = p_store_id
+        and sm.user_id = (select auth.uid())
+        and sm.status = 'active'
+        and om.status = 'active'
+        and sm.role = any(p_allowed_roles)
+    ), false
+  );
+$function$;
+
+create or replace function private.is_platform_admin()
+returns boolean
+language sql stable security definer set search_path = ''
+as $function$
+  select coalesce(
+    (select auth.uid()) is not null
+    and exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid())
+        and p.role = 'admin'::public.app_role
+        and p.account_status = 'active'::public.account_status
+    ), false
+  );
+$function$;
+
+revoke all on function private.has_org_role(uuid,text[]) from public, anon;
+revoke all on function private.has_store_role(uuid,text[]) from public, anon;
+revoke all on function private.is_platform_admin() from public, anon;
+grant usage on schema private to authenticated;
+grant execute on function private.has_org_role(uuid,text[]) to authenticated;
+grant execute on function private.has_store_role(uuid,text[]) to authenticated;
+grant execute on function private.is_platform_admin() to authenticated;
+
+grant select, insert, update, delete on
+  public.organizations, public.organization_memberships, public.stores, public.store_memberships,
+  public.product_categories, public.products, public.product_skus, public.store_product_offers
+to authenticated;
+grant select on public.product_categories, public.products, public.product_skus, public.store_product_offers to anon;
+)
 );
 
 create table if not exists public.store_product_offers (
