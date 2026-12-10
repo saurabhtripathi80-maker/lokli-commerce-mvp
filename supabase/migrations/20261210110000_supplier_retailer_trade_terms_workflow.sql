@@ -110,6 +110,21 @@ begin
     raise exception 'Action must be accept or reject' using errcode = '22023';
   end if;
 
+  -- Read the immutable party pair first, then serialize all state changes for
+  -- this supplier-retailer pair BEFORE taking the row lock. This lock order
+  -- avoids two acceptances deadlocking while each tries to update the other's row.
+  select * into v_terms
+  from public.supplier_retailer_trade_terms
+  where id = p_trade_terms_id;
+  if not found then raise exception 'Trade terms not found' using errcode = 'P0002'; end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(
+      v_terms.supplier_organization_id::text || ':' || v_terms.retailer_organization_id::text,
+      0
+    )
+  );
+
   select * into v_terms
   from public.supplier_retailer_trade_terms
   where id = p_trade_terms_id
@@ -178,6 +193,20 @@ begin
   if (select auth.uid()) is null then
     raise exception 'Authentication required' using errcode = '42501';
   end if;
+  -- Share the pair-level lock with acceptance so revocation and acceptance
+  -- cannot race into an ambiguous active-terms state.
+  select * into v_terms
+  from public.supplier_retailer_trade_terms
+  where id = p_trade_terms_id;
+  if not found then raise exception 'Trade terms not found' using errcode = 'P0002'; end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(
+      v_terms.supplier_organization_id::text || ':' || v_terms.retailer_organization_id::text,
+      0
+    )
+  );
+
   select * into v_terms
   from public.supplier_retailer_trade_terms
   where id = p_trade_terms_id
