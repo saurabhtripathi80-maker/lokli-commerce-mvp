@@ -1,6 +1,6 @@
 begin;
 
-select plan(53);
+select plan(56);
 
 select has_table('public', 'profiles', 'identity profiles table exists');
 select ok(
@@ -54,6 +54,21 @@ select ok(
  and position('v_adjustments' in pg_get_functiondef('public.send_lokli_supplier_invoice_reminder(uuid,text)'::regprocedure))>0,
  'supplier reminder amount deducts applied and pending adjustment notes'
 );
+
+select ok(
+ position('private.has_org_role' in pg_get_functiondef('private.open_lokli_supplier_invoice_dispute(uuid,text)'::regprocedure))>0,
+ 'raising a supplier invoice dispute requires retailer owner/admin role'
+);
+select ok(
+ position('private.has_org_role' in pg_get_functiondef('private.respond_lokli_supplier_invoice_dispute(uuid,text)'::regprocedure))>0,
+ 'supplier dispute response requires supplier owner/admin role'
+);
+select ok(
+ position('private.has_org_role' in pg_get_functiondef('private.resolve_lokli_supplier_invoice_dispute(uuid,text,text)'::regprocedure))>0
+ and position('for update of i' in lower(pg_get_functiondef('private.resolve_lokli_supplier_invoice_dispute(uuid,text,text)'::regprocedure)))>0,
+ 'dispute resolution requires retailer owner/admin and locks invoice before dispute'
+);
+
 
 
 
