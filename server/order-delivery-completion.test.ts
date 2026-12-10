@@ -18,6 +18,10 @@ const legacyOtpMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261208140000_delivery_otp_and_proof_of_delivery.sql", import.meta.url),
   "utf8",
 );
+const notificationMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261208143000_customer_order_and_substitution_in_app_notifications.sql", import.meta.url),
+  "utf8",
+);
 
 describe("online order delivery completion guard", () => {
   it("blocks delivery completion when any ordered quantity remains unavailable", () => {
@@ -63,6 +67,16 @@ describe("OTP-verified delivery database guard", () => {
     expect(verifiedDeliveryMigration).toContain("store_order_delivery_batch_verifications");
     expect(verifiedDeliveryMigration).toContain("sum(bi.delivered_quantity)");
     expect(verifiedDeliveryMigration).toContain("Customer OTP verification is required for every delivered batch");
+  });
+
+  it("allows every customer order and substitution notification type used by its triggers", () => {
+    for (const type of [
+      "order_accepted", "order_preparing", "order_ready", "order_out_for_delivery",
+      "order_delivered", "order_cancelled", "order_rejected",
+      "substitution_proposed", "substitution_accepted", "substitution_rejected",
+    ]) {
+      expect(notificationMigration).toContain(`'${type}'`);
+    }
   });
 
   it("marks legacy fulfilment complete before updating the order status", () => {
