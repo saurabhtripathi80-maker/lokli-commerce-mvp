@@ -198,7 +198,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     const csv=[headers,...openingRows,...rows].map(row=>row.map(safe).join(",")).join("\r\n");
     const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
     const url=URL.createObjectURL(blob);const link=document.createElement("a");
-    link.href=url;link.download="lokli-detailed-ledger-"+(statementFrom||"all")-to-(statementTo||"latest")+".csv";link.click();URL.revokeObjectURL(url);
+    link.href=url;link.download="lokli-detailed-ledger-"+(statementFrom||"all")+"-to-"+(statementTo||"latest")+".csv";link.click();URL.revokeObjectURL(url);
   };
 
   const sendReminder=async(inv:Invoice)=>{
