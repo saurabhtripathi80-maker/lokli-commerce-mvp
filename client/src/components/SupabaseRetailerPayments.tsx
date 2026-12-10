@@ -42,7 +42,7 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
     const saleIds=saleRows.map(s=>s.id);
     const codPayments=saleIds.length?await supabase.from("pos_payments").select("sale_id,amount_paise").eq("store_id",storeId).in("sale_id",saleIds):{data:[],error:null};
     if(codPayments.error)throw codPayments.error;
-    const orderIdBySaleId=new Map(saleRows.filter(s=>s.source_store_order_id).map(s=>[s.id,s.source_store_order_id as string]));
+    const orderIdBySaleId=new Map<string,string>(saleRows.filter(s=>s.source_store_order_id).map(s=>[s.id,s.source_store_order_id as string] as const));
     const collectedByOrder=(codPayments.data||[]).reduce<Record<string,number>>((totals,p)=>{
      const orderId=orderIdBySaleId.get(p.sale_id);
      if(orderId)totals[orderId]=(totals[orderId]||0)+Number(p.amount_paise);
