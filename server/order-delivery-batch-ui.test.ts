@@ -50,6 +50,22 @@ describe("split delivery batch UI integration", () => {
     expect(retailerDelivery).toContain(".replace(/\\D/g,");
   });
 
+  it("uploads optional proof photos to the private store/order/batch path before OTP completion", () => {
+    expect(retailerManager).toContain('storage.from("delivery-proofs").upload');
+    expect(retailerManager).toContain('${storeId}/${orderId}/${batchId}/');
+    expect(retailerManager).toContain("proofMaxBytes = 5 * 1024 * 1024");
+    expect(retailerManager).toContain('p_proof_storage_path: proofPath');
+    expect(retailerManager).toContain('accept="image/jpeg,image/png,image/webp"');
+    expect(retailerManager).toContain('storage.from("delivery-proofs").remove');
+  });
+
+  it("captures optional recipient and handover note within database limits", () => {
+    expect(retailerManager).toContain("recipient.length > 120");
+    expect(retailerManager).toContain("deliveryNote.length > 500");
+    expect(retailerManager).toContain("p_recipient_name: recipient || null");
+    expect(retailerManager).toContain("p_note: deliveryNote || null");
+  });
+
   it("keeps the legacy order-level dispatch and OTP flow only when no batch exists", () => {
     expect(retailerDelivery).toContain("batchCounts[selected.store_order_id]");
     expect(retailerDelivery).toContain("<SupabaseDeliveryBatchManager");
