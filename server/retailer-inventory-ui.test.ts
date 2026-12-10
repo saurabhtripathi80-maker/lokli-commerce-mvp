@@ -384,4 +384,14 @@ describe("retailer batch-to-stock reconciliation", () => {
     expect(source).toContain("setBatchListTruncated(activeBatches.length>=500)");
     expect(source).toContain("Reconciliation totals are partial");
   });
+
+  it("summarizes reconciliation by SKU counts, not incomparable mixed units", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("skusWithStock");
+    expect(source).toContain("skusWithUntrackedRemainder");
+    expect(source).toContain("SKUs with on-hand stock");
+    expect(source).toContain("SKUs with untracked remainder");
+    expect(source).not.toContain("batchReconciliationSummary.onHand");
+    expect(source).not.toContain("batchReconciliationSummary.tracked");
+  });
 });
