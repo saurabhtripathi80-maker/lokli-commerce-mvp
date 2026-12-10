@@ -38,7 +38,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [busy,setBusy]=useState<string|null>(null);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
-  const paymentIdempotencyKeys=useRef<Record<string,string>>({});
+  const paymentIdempotencyKeys=useRef<Record<string,{key:string;amount:string;method:string;date:string;reference:string;note:string}>>({});
 
   const load=useCallback(async()=>{
     if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
@@ -184,17 +184,41 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   };
 
   const record=async(inv:Invoice)=>{
-    const amount=Math.round(Number(amounts[inv.id]||0)*100);
-    if(!Number.isFinite(amount)||amount<=0){setError("Enter a payment amount greater than ₹0.");return;}
     const storageKey="lokli:supplier-payment-idempotency:"+user?.id+":"+inv.id;
-    const idempotencyKey=paymentIdempotencyKeys.current[inv.id]||sessionStorage.getItem(storageKey)||crypto.randomUUID();
-    paymentIdempotencyKeys.current[inv.id]=idempotencyKey;
-    sessionStorage.setItem(storageKey,idempotencyKey);
+    let intent=paymentIdempotencyKeys.current[inv.id];
+    if(!intent){
+      try{
+        const saved=sessionStorage.getItem(storageKey);
+        if(saved)intent=JSON.parse(saved) as {key:string;amount:string;method:string;date:string;reference:string;note:string};
+      }catch{sessionStorage.removeItem(storageKey);}
+    }
+    if(!intent){
+      intent={
+        key:crypto.randomUUID(),
+        amount:amounts[inv.id]||"",
+        method:paymentMethods[inv.id]||"upi",
+        date:paymentDates[inv.id]||today(),
+        reference:references[inv.id]?.trim()||"",
+        note:notes[inv.id]?.trim()||""
+      };
+      const amount=Math.round(Number(intent.amount||0)*100);
+      if(!Number.isFinite(amount)||amount<=0){setError("Enter a payment amount greater than ₹0.");return;}
+      paymentIdempotencyKeys.current[inv.id]=intent;
+      sessionStorage.setItem(storageKey,JSON.stringify(intent));
+    }else{
+      setAmounts(v=>({...v,[inv.id]:intent!.amount}));
+      setPaymentMethods(v=>({...v,[inv.id]:intent!.method}));
+      setPaymentDates(v=>({...v,[inv.id]:intent!.date}));
+      setReferences(v=>({...v,[inv.id]:intent!.reference}));
+      setNotes(v=>({...v,[inv.id]:intent!.note}));
+    }
+    const amount=Math.round(Number(intent.amount||0)*100);
+    if(!Number.isFinite(amount)||amount<=0){setError("The saved payment attempt has an invalid amount. Review the attempt before retrying.");return;}
     setBusy(inv.id);setError("");setNotice("");
     const {data,error:e}=await getSupabaseClient().rpc("record_lokli_supplier_invoice_payment",{
-      p_invoice_id:inv.id,p_amount_paise:amount,p_payment_method:paymentMethods[inv.id]||"upi",
-      p_payment_date:paymentDates[inv.id]||today(),p_reference_number:references[inv.id]?.trim()||null,
-      p_note:notes[inv.id]?.trim()||null,p_idempotency_key:idempotencyKey
+      p_invoice_id:inv.id,p_amount_paise:amount,p_payment_method:intent.method,
+      p_payment_date:intent.date,p_reference_number:intent.reference||null,
+      p_note:intent.note||null,p_idempotency_key:intent.key
     });
     if(e)setError(e.message);else{
       delete paymentIdempotencyKeys.current[inv.id];
