@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 describe("supplier adjustment pending invoice balance reservation", () => {
   const migration = readFileSync(
-    "supabase/migrations/20261210120000_supplier_adjustment_pending_balance_cap.sql",
+    "supabase/migrations/20261210120100_supplier_adjustment_pending_balance_cap.sql",
     "utf8",
   );
 
