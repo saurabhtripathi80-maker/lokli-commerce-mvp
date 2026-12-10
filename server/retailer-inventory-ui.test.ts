@@ -382,7 +382,7 @@ describe("retailer batch-to-stock reconciliation", () => {
   it("paginates active batches and warns only when the 5,000-row safety cap is reached", () => {
     const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
     expect(source).toContain("const batchPageSize=500;const batchSafetyCap=5000");
-    expect(source).toContain(".range(batchOffset,batchOffset+batchPageSize-1)");
+    expect(source).toContain('.order("id",{ascending:true}).range(batchOffset,batchOffset+batchPageSize-1)');
     expect(source).toContain("setBatchListTruncated(activeBatches.length>=batchSafetyCap)");
     expect(source).toContain("Reconciliation totals are capped and may be partial");
     expect(source).not.toContain(".limit(500)");
