@@ -22,7 +22,7 @@ describe("order item billed quantity ledger foundation", () => {
 
   it("tracks invoice line quantities atomically and rejects overbilling or cross-order links", () => {
     expect(migration).toContain("after insert on public.pos_sale_items");
-    expect(migration).toContain("ps.source_order_id");
+    expect(migration).toContain("ps.source_store_order_id");
     expect(migration).toContain("oi.store_order_id = v_source_order_id");
     expect(migration).toContain("oi.billed_quantity + new.quantity <= oi.accepted_quantity");
     expect(migration).toContain("Invoice quantity exceeds the remaining accepted order quantity");
