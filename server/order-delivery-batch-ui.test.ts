@@ -59,6 +59,15 @@ describe("split delivery batch UI integration", () => {
     expect(retailerManager).toContain('storage.from("delivery-proofs").remove');
   });
 
+  it("shows customer-owned delivery proof using short-lived private signed URLs", () => {
+    expect(customerPanel).toContain('createSignedUrl(batch.proof_storage_path as string, 300)');
+    expect(customerPanel).toContain("proof_storage_path");
+    expect(customerPanel).toContain("View delivery proof photo");
+    expect(customerPanel).toContain("recipient_name");
+    expect(customerPanel).toContain("delivery_note");
+    expect(customerPanel).toContain('target="_blank" rel="noopener noreferrer"');
+  });
+
   it("captures optional recipient and handover note within database limits", () => {
     expect(retailerManager).toContain("recipient.length > 120");
     expect(retailerManager).toContain("deliveryNote.length > 500");
