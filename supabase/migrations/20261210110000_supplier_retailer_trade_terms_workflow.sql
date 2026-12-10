@@ -3,6 +3,9 @@ begin;
 -- Versioned, party-scoped supplier-retailer commercial terms.
 -- Direct table access stays revoked; all reads/writes go through narrow RPCs.
 alter table public.supplier_retailer_trade_terms
+  add column if not exists response_note text;
+
+alter table public.supplier_retailer_trade_terms
   drop constraint if exists supplier_retailer_trade_terms_status_check;
 alter table public.supplier_retailer_trade_terms
   add constraint supplier_retailer_trade_terms_status_check
@@ -193,10 +196,7 @@ begin
 
   update public.supplier_retailer_trade_terms
   set status = 'revoked',
-      returns_policy = case
-        when nullif(btrim(coalesce(p_reason,'')),'') is null then returns_policy
-        else left(coalesce(returns_policy || E'\n','') || 'Revocation note: ' || btrim(p_reason),1000)
-      end,
+      response_note = nullif(left(btrim(coalesce(p_reason,'')),500),''),
       responded_at = now(),
       updated_at = now()
   where id = v_terms.id;
@@ -224,6 +224,7 @@ returns table (
   valid_from date,
   valid_until date,
   responded_at timestamptz,
+  response_note text,
   created_at timestamptz,
   updated_at timestamptz
 )
@@ -251,7 +252,7 @@ begin
       t.payment_mode,t.credit_days,t.credit_limit_paise,t.cash_discount_percent,
       t.cash_discount_within_days,t.trade_discount_percent,t.minimum_order_value_paise,
       t.freight_terms,t.returns_policy,t.valid_from,t.valid_until,t.responded_at,
-      t.created_at,t.updated_at
+      t.response_note,t.created_at,t.updated_at
     from public.supplier_retailer_trade_terms t
     where (v_type = 'supplier' and t.supplier_organization_id = p_organization_id)
        or (v_type = 'retailer' and t.retailer_organization_id = p_organization_id)
