@@ -70,10 +70,10 @@ values
  ('00000000-0000-0000-0000-000000000202','00000000-0000-0000-0000-000000000102','owner','active')
 on conflict (organization_id,user_id) do nothing;
 
-insert into public.supplier_group_buy_campaigns (id,supplier_organization_id,title,starts_at,ends_at,status,created_by)
+insert into public.supplier_group_buy_campaigns (id,supplier_organization_id,title,supplier_name,starts_at,ends_at,status,created_by)
 values
- ('00000000-0000-0000-0000-000000000301','00000000-0000-0000-0000-000000000202','RLS campaign A',now(),now()+interval '1 day','draft','00000000-0000-0000-0000-000000000102'),
- ('00000000-0000-0000-0000-000000000302','00000000-0000-0000-0000-000000000204','RLS campaign B',now(),now()+interval '1 day','draft','00000000-0000-0000-0000-000000000103')
+ ('00000000-0000-0000-0000-000000000301','00000000-0000-0000-0000-000000000202','RLS campaign A','RLS Supplier A',now(),now()+interval '1 day','draft','00000000-0000-0000-0000-000000000102'),
+ ('00000000-0000-0000-0000-000000000302','00000000-0000-0000-0000-000000000204','RLS campaign B','RLS Supplier B',now(),now()+interval '1 day','draft','00000000-0000-0000-0000-000000000103')
 on conflict (id) do nothing;
 
 insert into public.supplier_group_buy_bookings (id,campaign_id,retailer_organization_id,booked_by)
