@@ -6,7 +6,7 @@ describe("supplier payment idempotency replay ordering", () => {
     "supabase/migrations/20261210153000_supplier_payment_idempotency_replay_order.sql",
     "utf8",
   );
-  const normalized = migration.replace(/\\s+/g, " ").toLowerCase();
+  const normalized = migration.replace(/\s+/g, " ").toLowerCase();
 
   it("checks the original payment key before mutable invoice eligibility and dispute state", () => {
     const existingLookup = normalized.indexOf("from public.purchase_supplier_invoice_payments where idempotency_key=p_idempotency_key");
