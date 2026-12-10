@@ -54,8 +54,17 @@ drop policy if exists purchase_supplier_statement_reconciliations_read_party on 
 create policy purchase_supplier_statement_reconciliations_read_party
  on public.purchase_supplier_statement_reconciliations for select to authenticated
  using (
-  (private.is_lokli_org_member(uploader_organization_id,'retailer') or private.is_lokli_org_member(uploader_organization_id,'supplier'))
-  and (private.is_lokli_org_member(counterparty_organization_id,'retailer') or private.is_lokli_org_member(counterparty_organization_id,'supplier'))
+  (
+   private.is_lokli_org_member(uploader_organization_id,'retailer')
+   or private.is_lokli_org_member(uploader_organization_id,'supplier')
+   or private.is_lokli_org_member(counterparty_organization_id,'retailer')
+   or private.is_lokli_org_member(counterparty_organization_id,'supplier')
+  )
+  and exists(
+   select 1 from public.purchase_orders po
+   where (po.buyer_organization_id=uploader_organization_id and po.supplier_organization_id=counterparty_organization_id)
+      or (po.supplier_organization_id=uploader_organization_id and po.buyer_organization_id=counterparty_organization_id)
+  )
  );
 drop policy if exists purchase_supplier_statement_reconciliation_lines_read_party on public.purchase_supplier_statement_reconciliation_lines;
 create policy purchase_supplier_statement_reconciliation_lines_read_party
@@ -63,8 +72,17 @@ create policy purchase_supplier_statement_reconciliation_lines_read_party
  using (exists(
   select 1 from public.purchase_supplier_statement_reconciliations r
   where r.id=reconciliation_id
-   and (private.is_lokli_org_member(r.uploader_organization_id,'retailer') or private.is_lokli_org_member(r.uploader_organization_id,'supplier'))
-   and (private.is_lokli_org_member(r.counterparty_organization_id,'retailer') or private.is_lokli_org_member(r.counterparty_organization_id,'supplier'))
+   and (
+    private.is_lokli_org_member(r.uploader_organization_id,'retailer')
+    or private.is_lokli_org_member(r.uploader_organization_id,'supplier')
+    or private.is_lokli_org_member(r.counterparty_organization_id,'retailer')
+    or private.is_lokli_org_member(r.counterparty_organization_id,'supplier')
+   )
+   and exists(
+    select 1 from public.purchase_orders po
+    where (po.buyer_organization_id=r.uploader_organization_id and po.supplier_organization_id=r.counterparty_organization_id)
+       or (po.supplier_organization_id=r.uploader_organization_id and po.buyer_organization_id=r.counterparty_organization_id)
+   )
  ));
 revoke all on public.purchase_supplier_statement_reconciliations from public,anon,authenticated;
 revoke all on public.purchase_supplier_statement_reconciliation_lines from public,anon,authenticated;
