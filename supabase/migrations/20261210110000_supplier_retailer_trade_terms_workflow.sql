@@ -289,6 +289,45 @@ begin
 end;
 $function$;
 
+
+-- Minimal active-organisation directory for starting supplier-retailer terms.
+-- Only active counterparties' public business identity fields are returned.
+create or replace function public.get_lokli_trade_term_counterparties(
+  p_organization_id uuid
+)
+returns table (id uuid, name text, organization_type text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  v_type text;
+  v_counterparty_type text;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  select o.organization_type into v_type
+  from public.organizations o
+  where o.id = p_organization_id and o.status = 'active';
+  if v_type not in ('supplier','retailer')
+     or not private.is_lokli_org_member(p_organization_id, v_type) then
+    raise exception 'Active party organisation membership required' using errcode = '42501';
+  end if;
+  v_counterparty_type := case when v_type = 'supplier' then 'retailer' else 'supplier' end;
+  return query
+    select o.id,o.name,o.organization_type
+    from public.organizations o
+    where o.organization_type = v_counterparty_type
+      and o.status = 'active'
+    order by o.name;
+end;
+$function$;
+
+revoke all on function public.get_lokli_trade_term_counterparties(uuid) from public, anon;
+grant execute on function public.get_lokli_trade_term_counterparties(uuid) to authenticated;
+
 -- Apply the currently accepted and effective terms to every newly created PO,
 -- regardless of whether it came from manual reorder or a supplier group-buy flow.
 create or replace function private.snapshot_lokli_trade_terms_on_po_insert()
