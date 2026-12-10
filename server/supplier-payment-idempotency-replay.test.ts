@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 describe("supplier payment idempotency replay ordering", () => {
   const migration = readFileSync(
-    "supabase/migrations/20261210153000_supplier_payment_idempotency_replay_order.sql",
+    "supabase/migrations/20261210190000_supplier_invoice_payment_reversal_ledger.sql",
     "utf8",
   );
   const normalized = migration.replace(/\s+/g, " ").toLowerCase();
@@ -23,7 +23,8 @@ describe("supplier payment idempotency replay ordering", () => {
     expect(normalized).toContain("idempotency key has already been used for another invoice");
   });
 
-  it("retains payment reservation, dispute lock, and hardened execution", () => {
+  it("retains payment ledger integrity, reservation, dispute lock, and hardened execution", () => {
+    expect(normalized).toContain("payment ledger mismatch: reconcile recorded payments before adding another payment");
     expect(normalized).toContain("status='applied'");
     expect(normalized).toContain("status='issued'");
     expect(normalized).toContain("payment is locked while this supplier invoice has an open dispute or pending credit note");
