@@ -11,7 +11,7 @@ const roundingMigration = fs.readFileSync(
 );
 
 const cancellationGuardMigration = fs.readFileSync(
-  new URL("../supabase/migrations/20261210150000_prevent_order_cancellation_after_billing.sql", import.meta.url),
+  new URL("../supabase/migrations/20261210084940_prevent_order_cancellation_after_billing.sql", import.meta.url),
   "utf8",
 );
 
