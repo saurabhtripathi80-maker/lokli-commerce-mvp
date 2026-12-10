@@ -33,6 +33,10 @@ const failedAttemptMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261210084621_delivery_batch_failed_attempt_recovery.sql", import.meta.url),
   "utf8",
 );
+const failedAttemptRefreshMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261210084705_refresh_customer_order_after_delivery_failure.sql", import.meta.url),
+  "utf8",
+);
 
 describe("split delivery batch UI integration", () => {
   it("loads only authorised batch data through the scoped RPC", () => {
@@ -127,6 +131,13 @@ describe("split delivery batch UI integration", () => {
     expect(failedAttemptMigration).toContain("'reallocation_allowed',true");
     expect(failedAttemptMigration).toContain("from public,anon");
     expect(customerOrders).toContain('delivery_batch_failed: "Delivery attempt failed; store will arrange another trip"');
+  });
+
+  it("refreshes the customer order subscription after a failed delivery event", () => {
+    expect(failedAttemptRefreshMigration).toContain("update public.store_orders");
+    expect(failedAttemptRefreshMigration).toContain("set updated_at=pg_catalog.now()");
+    expect(failedAttemptRefreshMigration).toContain("where id=v_order.id and store_id=v_order.store_id");
+    expect(failedAttemptRefreshMigration).toContain("delivery_batch_failed");
   });
 
   it("captures optional recipient and handover note within database limits", () => {
