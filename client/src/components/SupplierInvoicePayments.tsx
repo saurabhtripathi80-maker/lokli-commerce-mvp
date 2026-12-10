@@ -8,6 +8,7 @@ type Org={id:string;name:string};
 type PO={id:string;po_number:string;supplier_organization_id:string;buyer_organization_id:string;supplier_name_snapshot:string;buyer_name_snapshot:string;payment_mode_snapshot?:string|null;credit_days_snapshot?:number|null;cash_discount_percent_snapshot?:number|null;cash_discount_within_days_snapshot?:number|null;trade_discount_percent_snapshot?:number|null};
 type Invoice={id:string;purchase_order_id:string;invoice_number:string;invoice_date:string;invoice_total_paise:number;paid_amount_paise:number;payment_status:string;reconciliation_status:string;due_date:string|null};
 type Payment={id:string;invoice_id:string;amount_paise:number;payment_method:string;payment_date:string;reference_number:string|null;note:string|null;created_at:string};
+type PaymentReversal={id:string;payment_id:string;invoice_id:string;amount_paise:number;reason:string;reversal_reference_number:string|null;created_at:string};
 type Reminder={id:string;invoice_id:string;sender_user_id:string;recipient_user_id:string;title:string;body:string;created_at:string;read_at:string|null};
 type Dispute={id:string;invoice_id:string;status:string;reason:string;supplier_response:string|null;resolution_note:string|null;created_at:string;responded_at:string|null;resolved_at:string|null};
 type AdjustmentNote={id:string;invoice_id:string;total_amount_paise:number;status:"issued"|"applied"};
@@ -21,6 +22,10 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [pos,setPos]=useState<PO[]>([]);
   const [invoices,setInvoices]=useState<Invoice[]>([]);
   const [payments,setPayments]=useState<Payment[]>([]);
+  const [paymentReversals,setPaymentReversals]=useState<PaymentReversal[]>([]);
+  const [reversalAmounts,setReversalAmounts]=useState<Record<string,string>>({});
+  const [reversalReasons,setReversalReasons]=useState<Record<string,string>>({});
+  const [reversalReferences,setReversalReferences]=useState<Record<string,string>>({});
   const [reminders,setReminders]=useState<Reminder[]>([]);
   const [disputes,setDisputes]=useState<Dispute[]>([]);
   const [canManageFinancials,setCanManageFinancials]=useState(false);
@@ -41,7 +46,7 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [notice,setNotice]=useState("");
 
   const load=useCallback(async()=>{
-    if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);setCanManageFinancials(false);return;}
+    if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setPaymentReversals([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);setCanManageFinancials(false);return;}
     const db=getSupabaseClient();
     const membership=await db.from("organization_memberships").select("role").in("organization_id",orgs.map(x=>x.id)).eq("user_id",user.id).eq("status","active");
     setCanManageFinancials(!membership.error&&(membership.data??[]).some(m=>["owner","admin"].includes(String(m.role??""))));
@@ -50,15 +55,18 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     if(pr.error){setError(pr.error.message);return;}
     const p=(pr.data??[]) as PO[];setPos(p);
     const ids=p.map(x=>x.id);
-    if(!ids.length){setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
+    if(!ids.length){setInvoices([]);setPayments([]);setPaymentReversals([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
     const ir=await db.from("purchase_supplier_invoices").select("id,purchase_order_id,invoice_number,invoice_date,invoice_total_paise,paid_amount_paise,payment_status,reconciliation_status,due_date").in("purchase_order_id",ids).order("invoice_date",{ascending:false});
     if(ir.error){setError(ir.error.message);return;}
     const inv=(ir.data??[]) as Invoice[];setInvoices(inv);
     const iids=inv.map(x=>x.id);
-    if(!iids.length){setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
+    if(!iids.length){setPayments([]);setPaymentReversals([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
     const pay=await db.from("purchase_supplier_invoice_payments").select("*").in("invoice_id",iids).order("payment_date",{ascending:false}).order("created_at",{ascending:false});
     if(pay.error){setError(pay.error.message);return;}
     setPayments((pay.data??[]) as Payment[]);
+    const reversalResult=await db.from("purchase_supplier_invoice_payment_reversals").select("id,payment_id,invoice_id,amount_paise,reason,reversal_reference_number,created_at").in("invoice_id",iids).order("created_at",{ascending:false});
+    if(reversalResult.error){setError(reversalResult.error.message);return;}
+    setPaymentReversals((reversalResult.data??[]) as PaymentReversal[]);
     const [rr,ds,ns]=await Promise.all([
       db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false}),
       db.from("supplier_invoice_disputes").select("id,invoice_id,status,reason,supplier_response,resolution_note,created_at,responded_at,resolved_at").in("invoice_id",iids).order("created_at",{ascending:false}),
@@ -104,7 +112,9 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const reconciliation=invoices.reduce((acc,inv)=>{
     const invoiceTotal=Number(inv.invoice_total_paise||0);
     const paidSnapshot=Number(inv.paid_amount_paise||0);
-    const recordedPayments=payments.filter(p=>p.invoice_id===inv.id).reduce((sum,p)=>sum+Number(p.amount_paise||0),0);
+    const grossPayments=payments.filter(p=>p.invoice_id===inv.id).reduce((sum,p)=>sum+Number(p.amount_paise||0),0);
+    const reversedPayments=paymentReversals.filter(r=>r.invoice_id===inv.id).reduce((sum,r)=>sum+Number(r.amount_paise||0),0);
+    const recordedPayments=grossPayments-reversedPayments;
     const applied=adjustmentNotes.filter(n=>n.invoice_id===inv.id&&n.status==="applied").reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
     const pending=adjustmentNotes.filter(n=>n.invoice_id===inv.id&&n.status==="issued").reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
     acc.invoiceTotal+=invoiceTotal;acc.paidSnapshot+=paidSnapshot;acc.recordedPayments+=recordedPayments;
@@ -125,7 +135,10 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
       const counterparty=mode==="supplier"?(po?.buyer_name_snapshot||"Retailer"):(po?.supplier_name_snapshot||"Supplier");
       const history=payments.filter(p=>p.invoice_id===inv.id);
       const adjustments=adjustmentNotes.filter(n=>n.invoice_id===inv.id&&n.status==="applied").reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);const pendingAdjustments=adjustmentNotes.filter(n=>n.invoice_id===inv.id&&n.status==="issued").reduce((sum,n)=>sum+Number(n.total_amount_paise||0),0);
-      const paymentText=history.map(p=>[p.payment_date,p.payment_method.toUpperCase(),(Number(p.amount_paise)/100).toFixed(2),p.reference_number||"",p.note||""].join(" / ")).join(" | ");
+      const paymentText=[
+        ...history.map(p=>[p.payment_date,p.payment_method.toUpperCase(),(Number(p.amount_paise)/100).toFixed(2),p.reference_number||"",p.note||""].join(" / ")),
+        ...paymentReversals.filter(r=>r.invoice_id===inv.id).map(r=>["REVERSAL",new Date(r.created_at).toLocaleDateString("en-IN"),(Number(r.amount_paise)/100).toFixed(2),r.reason,r.reversal_reference_number||""].join(" / "))
+      ].join(" | ");
       const invoiceDisputes=disputes.filter(d=>d.invoice_id===inv.id).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
       const latestDispute=invoiceDisputes[0];
       const disputeAgeDays=latestDispute?disputeAge(latestDispute.created_at):"";
@@ -181,6 +194,25 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     setBusy("resolve:"+d.id);setError("");setNotice("");
     const {error:e}=await getSupabaseClient().rpc("resolve_lokli_supplier_invoice_dispute",{p_dispute_id:d.id,p_outcome:outcome,p_note:note});
     if(e)setError(e.message);else{setNotice(outcome==="payable"?"Dispute resolved. Invoice is now eligible for payment.":"Credit note is pending. Payment remains locked.");setDisputeResolutions(v=>({...v,[d.id]:""}));await load();}
+    setBusy(null);
+  };
+
+  const reversePayment=async(payment:Payment)=>{
+    const amount=Math.round(Number(reversalAmounts[payment.id]||0)*100);
+    const reason=reversalReasons[payment.id]?.trim()||"";
+    if(!Number.isFinite(amount)||amount<=0){setError("Enter a reversal amount greater than ₹0.");return;}
+    if(reason.length<5){setError("Enter a reversal reason in at least 5 characters.");return;}
+    setBusy("reverse:"+payment.id);setError("");setNotice("");
+    const {error:e}=await getSupabaseClient().rpc("record_lokli_supplier_invoice_payment_reversal",{
+      p_payment_id:payment.id,p_amount_paise:amount,p_reason:reason,
+      p_reversal_reference_number:reversalReferences[payment.id]?.trim()||null,
+      p_idempotency_key:crypto.randomUUID()
+    });
+    if(e)setError(e.message);else{
+      setNotice("Payment reversal recorded in the append-only audit ledger. No bank refund was initiated.");
+      setReversalAmounts(v=>({...v,[payment.id]:""}));setReversalReasons(v=>({...v,[payment.id]:""}));setReversalReferences(v=>({...v,[payment.id]:""}));
+      await load();
+    }
     setBusy(null);
   };
 
@@ -268,7 +300,22 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
           <button disabled={busy===inv.id||availableForPayment<=0} onClick={()=>void record(inv)} className="mt-3 rounded-full px-4 py-2.5 text-xs font-bold ink-button disabled:opacity-50">{busy===inv.id?"Recording…":"Record payment"}</button>
           <p className="mt-2 text-[10px] text-[#68756b]">This records a payment already made. Lokli does not initiate UPI or bank transfers.</p>
         </div>:null}
-        {history.length>0?<div className="mt-3 border-t border-[#edf0e9] pt-3"><p className="mb-2 flex items-center gap-1 text-xs font-semibold"><History className="h-4 w-4"/>Payment history</p><div className="space-y-2">{history.map(p=><div key={p.id} className="flex flex-wrap justify-between gap-2 text-xs"><span>{new Date(p.payment_date+"T00:00:00").toLocaleDateString("en-IN")} · {p.payment_method.toUpperCase()}{p.reference_number?" · "+p.reference_number:""}{p.note?" · "+p.note:""}</span><strong>{inr(Number(p.amount_paise))}</strong></div>)}</div></div>:null}
+        {history.length>0?<div className="mt-3 border-t border-[#edf0e9] pt-3"><p className="mb-2 flex items-center gap-1 text-xs font-semibold"><History className="h-4 w-4"/>Payment & reversal history</p><div className="space-y-3">{history.map(p=>{
+          const reversed=paymentReversals.filter(r=>r.payment_id===p.id).reduce((sum,r)=>sum+Number(r.amount_paise||0),0);
+          const remaining=Math.max(0,Number(p.amount_paise)-reversed);
+          return <div key={p.id} className="rounded-lg bg-[#f7f8f4] p-2 text-xs">
+            <div className="flex flex-wrap justify-between gap-2"><span>{new Date(p.payment_date+"T00:00:00").toLocaleDateString("en-IN")} · {p.payment_method.toUpperCase()}{p.reference_number?" · "+p.reference_number:""}{p.note?" · "+p.note:""}</span><strong>{inr(Number(p.amount_paise))}</strong></div>
+            {reversed>0?<p className="mt-1 text-[10px] text-[#9a5a35]">Reversed: {inr(reversed)} · Net payment: {inr(remaining)}</p>:null}
+            {paymentReversals.filter(r=>r.payment_id===p.id).map(r=><p key={r.id} className="mt-1 text-[10px] text-[#9a5a35]">Reversal · {inr(Number(r.amount_paise))} · {r.reason}{r.reversal_reference_number?" · Ref: "+r.reversal_reference_number:""}</p>)}
+            {mode==="retailer"&&canManageFinancials&&remaining>0?<div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <label className="text-[10px] font-semibold">Reverse amount ₹<input type="number" min="0.01" max={(remaining/100).toFixed(2)} step="0.01" value={reversalAmounts[p.id]??""} onChange={e=>setReversalAmounts(v=>({...v,[p.id]:e.target.value}))} placeholder={"Max "+(remaining/100).toFixed(2)} className="mt-1 w-full rounded-lg border border-[#d9ddd3] bg-white px-3 py-2 text-xs font-normal"/></label>
+              <label className="text-[10px] font-semibold">Reversal reference (optional)<input value={reversalReferences[p.id]??""} onChange={e=>setReversalReferences(v=>({...v,[p.id]:e.target.value}))} className="mt-1 w-full rounded-lg border border-[#d9ddd3] bg-white px-3 py-2 text-xs font-normal"/></label>
+              <label className="text-[10px] font-semibold sm:col-span-2">Reason<textarea value={reversalReasons[p.id]??""} onChange={e=>setReversalReasons(v=>({...v,[p.id]:e.target.value}))} rows={2} maxLength={500} placeholder="Explain why this payment entry must be reversed" className="mt-1 w-full rounded-lg border border-[#d9ddd3] bg-white p-2 text-xs font-normal"/></label>
+              <button type="button" disabled={busy==="reverse:"+p.id} onClick={()=>void reversePayment(p)} className="rounded-full border border-[#d7b9a7] bg-white px-3 py-2 text-[10px] font-semibold text-[#8d4f31] disabled:opacity-50 sm:col-span-2">{busy==="reverse:"+p.id?"Recording reversal…":"Record payment reversal"}</button>
+            </div>:null}
+          </div>;
+        })}</div></div>:null}
+        {paymentReversals.some(r=>r.invoice_id===inv.id)&&history.length===0?<div className="mt-3 text-[10px] text-[#9a5a35]">Reversal entries exist for this invoice; review the reversal ledger.</div>:null}
         {mode==="supplier"&&canManageFinancials&&eligible&&availableForPayment>0&&inv.due_date&&inv.due_date<=addDays(today(),7)?<div className="mt-3 rounded-xl border border-[#e5e8df] bg-[#fbfcf8] p-3"><p className="flex items-center gap-1 text-xs font-semibold"><Bell className="h-4 w-4"/>Send in-app payment reminder</p><input value={reminderNotes[inv.id]??""} onChange={e=>setReminderNotes(v=>({...v,[inv.id]:e.target.value}))} maxLength={250} placeholder="Optional note for retailer" className="mt-2 w-full rounded-lg border border-[#d9ddd3] bg-white px-3 py-2 text-xs"/><button disabled={busy==="reminder:"+inv.id} onClick={()=>void sendReminder(inv)} className="mt-2 rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold disabled:opacity-50">{busy==="reminder:"+inv.id?"Sending…":"Send payment reminder"}</button><p className="mt-1 text-[10px] text-[#68756b]">Only active retailer owners, admins and managers receive this reminder. One reminder per invoice per 24 hours.</p></div>:null}
         {reminders.filter(r=>r.invoice_id===inv.id).length>0?<div className="mt-3 border-t border-[#edf0e9] pt-3"><p className="mb-2 flex items-center gap-1 text-xs font-semibold"><Bell className="h-4 w-4"/>In-app reminder history</p><div className="space-y-2">{reminders.filter(r=>r.invoice_id===inv.id).map(r=><button type="button" key={r.id} onClick={()=>void markReminderRead(r)} className="block w-full rounded-lg bg-[#f7f8f4] p-2 text-left"><div className="flex justify-between gap-2"><strong className="text-[10px]">{r.title}</strong><span className="text-[10px] text-[#68756b]">{new Date(r.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}</span></div><p className="mt-1 text-xs">{r.body}</p>{mode==="retailer"&&!r.read_at?<span className="mt-1 inline-block text-[10px] font-semibold text-[#315e45]">Tap to mark as read</span>:null}</button>)}</div></div>:null}
         {inv.payment_status==="paid"?<p className="mt-3 flex items-center gap-1 text-xs text-[#315e45]"><CheckCircle2 className="h-4 w-4"/>Invoice fully settled</p>:null}
