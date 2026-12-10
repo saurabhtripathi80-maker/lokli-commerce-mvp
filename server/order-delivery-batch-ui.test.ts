@@ -29,6 +29,10 @@ const batchTimelineMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261210084535_allow_delivery_batch_timeline_events.sql", import.meta.url),
   "utf8",
 );
+const failedAttemptMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261210084621_delivery_batch_failed_attempt_recovery.sql", import.meta.url),
+  "utf8",
+);
 
 describe("split delivery batch UI integration", () => {
   it("loads only authorised batch data through the scoped RPC", () => {
@@ -111,6 +115,18 @@ describe("split delivery batch UI integration", () => {
     expect(customerOrders).toContain('delivery_batch_dispatched: "Delivery batch dispatched"');
     expect(customerOrders).toContain('delivery_batch_delivered: "Delivery batch delivered"');
     expect(customerOrders).toContain('delivery_batch_cancelled: "Staged delivery batch cancelled"');
+  });
+
+  it("records failed dispatched attempts and releases unfulfilled quantities for reallocation", () => {
+    expect(retailerManager).toContain('rpc("fail_lokli_order_delivery_batch"');
+    expect(retailerManager).toContain("Record failed delivery attempt");
+    expect(failedAttemptMigration).toContain("v_batch.status <> 'out_for_delivery'");
+    expect(failedAttemptMigration).toContain("v_verification");
+    expect(failedAttemptMigration).toContain("set status='failed'");
+    expect(failedAttemptMigration).toContain("set status='cancelled'");
+    expect(failedAttemptMigration).toContain("'reallocation_allowed',true");
+    expect(failedAttemptMigration).toContain("from public,anon");
+    expect(customerOrders).toContain('delivery_batch_failed: "Delivery attempt failed; store will arrange another trip"');
   });
 
   it("captures optional recipient and handover note within database limits", () => {
