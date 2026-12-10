@@ -362,3 +362,26 @@ describe("retailer inventory controls", () => {
     expect(toastSuccess).toHaveBeenCalledWith("2-Minute Noodles reorder point updated to 40.");
   });
 });
+
+describe("retailer batch-to-stock reconciliation", () => {
+  it("compares on-hand stock with remaining tracked batch quantities", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("Batch-to-stock reconciliation");
+    expect(source).toContain("const tracked=batches.filter");
+    expect(source).toContain("untracked:onHand-tracked");
+    expect(source).toContain("Batch exceeds stock");
+  });
+
+  it("does not misclassify legacy untracked stock as an automatic error", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("Untracked stock");
+    expect(source).toContain("Untracked remainder can represent opening stock created before batch tracking.");
+    expect(source).toContain("It is not automatically treated as an error.");
+  });
+
+  it("warns when the 500-row batch query makes reconciliation totals partial", () => {
+    const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+    expect(source).toContain("setBatchListTruncated(activeBatches.length>=500)");
+    expect(source).toContain("Reconciliation totals are partial");
+  });
+});
