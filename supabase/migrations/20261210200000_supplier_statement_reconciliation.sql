@@ -108,7 +108,7 @@ begin
  if p_period_start is null or p_period_end is null or p_period_end<p_period_start then
   raise exception 'Provide a valid statement period';
  end if;
- if jsonb_typeof(p_rows)<>'array' then raise exception 'Statement rows must be a JSON array'; end if;
+ if p_rows is null or jsonb_typeof(p_rows) is distinct from 'array' then raise exception 'Statement rows must be a JSON array'; end if;
  v_total_rows:=jsonb_array_length(p_rows);
  if v_total_rows<1 or v_total_rows>500 then raise exception 'Upload between 1 and 500 statement rows'; end if;
  v_uploader:=p_uploader_organization_id;
@@ -160,7 +160,7 @@ begin
       or (po.supplier_organization_id=v_uploader and po.buyer_organization_id=p_counterparty_organization_id));
   end if;
   if v_match_count=0 then
-   v_status:='invoice_missing'; v_missing:=v_missing+1;
+   v_status:='invoice_missing'; v_missing:=v_missing+1; v_mismatches:=array_append(v_mismatches,'invoice_missing');
   elsif v_match_count>1 then
    v_status:='multiple_matches'; v_variance:=v_variance+1;
    v_mismatches:=array_append(v_mismatches,'multiple_matches');
