@@ -1255,3 +1255,16 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Live-only original SQL recovered in this pass: **0/39**. No migrations were synthesized or replayed.
 - PR #43 AUTH-03 addendum CI: run `48768050751` completed successfully.
 - DB-01 remains a hard release blocker. Next action: identify the exact feature branch/PR ancestry for moved migration sources, then continue source recovery from trusted Git objects and deployment artifacts.
+
+
+### DB-01 branch-trace follow-up — 11 Dec 2026
+- Located surviving source branch: `feature/supplier-procurement-regression-tests`.
+- Verified exact Git blob equality for the three historical inventory migration candidates against their deletion commits:
+  - `20261207001800_retailer_inventory_batches_and_grn_expiry_tracking.sql`: `24396203d119a630124dab9cf48ee7dfe0ae3f5b`.
+  - `20261207001900_inventory_batch_fifo_and_expiry_guards.sql`: `8cd426f1c59188ae6f98cc64090feada794f6cdf`.
+  - `20261207002000_manual_inventory_inward_batch_tracking.sql`: `0972595a1a7dae85faec06564b987c8460473c1d`.
+- All three are recovered repository-side SQL sources, byte-identical at the Git blob level. The first two deletion commits and third deletion commit are linked to their respective source blobs; no SQL reconstruction was needed.
+- This does **not** recover any of the 39 live-only migration originals. Live-only recovery remains **0/39**. The 3 files are repository candidates and must not be misreported as live-only recovery.
+- Updated PR #9 audit document with branch, commit and blob evidence. Audit branch commit: `c3d2ae34ca0100fd9b9d1b84e73f0f27af162199`.
+- No migration files recreated, renamed, cherry-picked, replayed or applied. No live DB writes or deployment changes.
+- Next DB-01 step: inspect the full `feature/supplier-procurement-regression-tests` migration directory and its PR ancestry for additional SQL candidates, then resume targeted source recovery for the exact 39 live-only identifiers. Semantic reconciliation and live repair remain blocked.
