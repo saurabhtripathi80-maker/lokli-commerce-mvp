@@ -431,9 +431,24 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - The live receipt function's duplicate-key branch selects an existing receipt by `purchase_order_id + idempotency_key` and returns its ID without verifying that its `store_id` matches the current `p_store_id`.
 - Because one buyer organisation can have multiple stores, a user authorized for Store B may replay a key previously used for Store A on the same PO and receive Store A's GRN identifier. The call does not mutate data, but this is an avoidable cross-store reference disclosure and violates store-scoped idempotency.
 - No replay was attempted and no live data was changed. The repository's original procurement migration also contains this unscoped return path; the live function has later lot-tracking additions, so remediation must preserve the current complete function body.
-- Remediation is not yet committed. Next patch must select existing receipt `store_id`, reject mismatches before returning the ID, add regression coverage, and run full clean migration replay.
+- Remediation is committed in draft PR #17: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/17
+- New migration preserves the current live receipt function body, including batch/lot tracking, but selects the existing receipt `store_id` and rejects cross-store idempotency reuse with SQLSTATE `22023` before returning the GRN ID.
+- Adds three pgTAP source-contract assertions for reading the original store, same-store binding, and mismatch rejection.
+- PR #17 head: `5e78c5f08bc5158b9cef5f42dc33e66b560d9732`. GitHub Actions run has not appeared yet. Both Vercel status checks are failing due the existing build-rate limit; they are not application/database test results.
+- Keep PR draft/unmerged until GitHub Actions clean migration replay, database tests, and staging/UAT validation pass.
 
 ### SEC-INV-02 status
 - Dispatch and inventory batch transitions: reviewed statically; no additional confirmed authorization defect in the examined paths.
-- Receipt idempotency store binding: confirmed defect; remediation pending.
+- Receipt idempotency store binding: confirmed defect; remediation committed in PR #17, CI pending.
 - No production/live migration applied; no PR merged.
+
+
+## PR #17 — store-scoped purchase receipt idempotency — 2026-12-11
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/17
+- Branch: `security/receipt-idempotency-store-scope-2026-12-11`
+- Head: `5e78c5f08bc5158b9cef5f42dc33e66b560d9732`
+- Draft/open/unmerged. Two files: migration and pgTAP source-contract test.
+- Migration is based on the current live function definition, not the older baseline migration, preserving lot tracking, expiry validation, and inventory posting.
+- It checks the original receipt store on duplicate-key retry and rejects mismatched store IDs before returning a receipt reference.
+- Workflow configuration includes pull_request targeting integration branches; no GitHub Actions run was returned at the first post-creation check. Recheck before treating CI as failed or passed.
+- Vercel checks remain build-rate-limit failures; no plan upgrade or settings change.
