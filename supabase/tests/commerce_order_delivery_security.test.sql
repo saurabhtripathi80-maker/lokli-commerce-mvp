@@ -8,6 +8,9 @@ on conflict (id) do nothing;
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
 values ('00000000-0000-0000-0000-000000000703','authenticated','authenticated','delivery-otp-outsider@example.test','',now(),'{}'::jsonb,'{}'::jsonb)
 on conflict (id) do nothing;
+insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000704','authenticated','authenticated','delivery-otp-assignee@example.test','',now(),'{}'::jsonb,'{}'::jsonb)
+on conflict (id) do nothing;
 insert into public.organizations (id,name,organization_type,status,created_by)
 values ('00000000-0000-0000-0000-000000000711','Delivery OTP Test Mart','retailer','active','00000000-0000-0000-0000-000000000702')
 on conflict (id) do nothing;
