@@ -997,3 +997,25 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Exact retry now requires matching payment, invoice, amount, normalized reason, reference and actor; changed payload with reused key is rejected.
 - Existing owner/admin permission, ledger reconciliation and unreversed payment cap retained.
 - Additive function replacement and database assertions only; no existing payment/reversal rows changed and no live migration/deployment.
+
+
+### PR #35 CI result
+- Initial run `48753739080` failed six source assertions because the test's whitespace-normalization regex was incorrectly escaped; application type-check/tests/build and clean migration replay passed.
+- Corrected test normalization to PostgreSQL POSIX whitespace class `[[:space:]]+`.
+- Rerun `48754092958` fully passed: application type-check/tests/build, isolated Supabase startup, complete empty-database migration replay and database security regression tests.
+- PR remains draft/open/unmerged.
+
+### PR #36 — purchase invoice GST component reconciliation
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/36
+- Branch: `fix/purchase-invoice-gst-split-validation-2026-12-11`
+- Head: `2be46fdd4d12c69826193991780e2d302bd8e208`
+- Draft/open/unmerged; CI run `48754370373` queued at last check.
+- Approval and GRN conversion now require CGST + SGST + IGST to reconcile with GST calculated from the line rate (within ₹0.01); the previous all-zero component bypass is removed.
+- OCR review UI now flags missing GST split on taxable lines.
+- Adds four pgTAP assertions. No historical invoice, GRN, batch, stock or tax rows changed; no live migration/deployment.
+
+### Invoice intake review notes
+- Browser-side OCR is Tesseract.js (English + Hindi) and is explicitly a suggestion; retailer manually matches SKU, quantity, rate, GST and batch before approval.
+- Intake duplicate index scopes by store + supplier GSTIN + normalized invoice number and excludes rejected intakes. The exact whitespace normalization expression needs a focused PostgreSQL behavior test before relying on it as a duplicate-proof control.
+- Free quantity is received into inventory (`quantity + free_quantity`) while taxable value is calculated from billed quantity only. This is a reasonable invoice arithmetic model, but inventory valuation treatment of free units is not yet evidenced by the inspected paths; do not assume cost-of-goods valuation is correct until the downstream batch/valuation consumers are traced.
+- GST component split was previously optional in both UI and SQL even where calculated GST was positive; PR #36 addresses this.
