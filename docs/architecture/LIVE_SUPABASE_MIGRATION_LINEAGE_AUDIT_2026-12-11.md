@@ -1,0 +1,91 @@
+# Live Supabase Migration Lineage Audit — 2026-12-11
+
+## Scope and safety
+
+This is a read-only comparison between the applied migration version identifiers reported by the connected Supabase project `lokli-dev` (`bfjbotflpnpaxqdobjwv`) and SQL migration filenames tracked at integration commit `0628e649a7d98c3e9b6dedeb5c4c1cbaf7a9bb28`.
+
+No database writes, migrations, repairs, resets, or data changes were performed. This audit compares version identifiers only; it does not establish whether two differently named migrations contain equivalent SQL or whether the live schema matches the repository schema.
+
+## Exact comparison
+
+| Measure | Count |
+|---|---:|
+| Applied versions reported by live Supabase | 209 |
+| SQL migration files in integration commit | 203 |
+| Version identifiers present in both | 31 |
+| Live applied versions with no matching repository filename | 178 |
+| Repository migration versions not recorded as applied live | 172 |
+
+The two sets are substantially divergent. Do not run `supabase db push`, reset the project, delete migration history rows, or attempt to replay this repository's migration folder against the live project until the lineage has been reconciled.
+
+## Shared version identifiers
+
+```text
+20261205184532
+20261205184552
+20261205195403
+20261207124704
+20261207124730
+20261207125043
+20261208135641
+20261208135647
+20261208141413
+20261208165043
+20261208165112
+20261208172126
+20261208174350
+20261208174419
+20261208174732
+20261208174925
+20261209185425
+20261210024208
+20261210034356
+20261210034416
+20261210035444
+20261210042338
+20261210050750
+20261210074312
+20261210082017
+20261210084222
+20261210084316
+20261210084535
+20261210084621
+20261210084705
+20261210084940
+```
+
+## Interpretation
+
+A missing filename match is not proof that a migration's schema change is missing from the live database. It may reflect:
+- migration files that were applied from another branch and later renamed or removed;
+- equivalent changes represented by different migration versions;
+- migrations applied manually or through another deployment path;
+- repository history that does not contain the exact live migration source.
+
+Likewise, a repository version absent from the live history is not automatically safe to apply. Its effects may already exist under another migration, may conflict with live objects, or may depend on earlier schema changes not represented in this candidate branch.
+
+## Required reconciliation workflow
+
+1. Obtain a fresh schema-only snapshot of the live project, including tables, columns, constraints, indexes, triggers, functions, grants, RLS policies, and storage policies.
+2. Export the full live migration history with both version and name/metadata fields, and preserve the output as an immutable audit artifact.
+3. Retrieve the original SQL source for every live-only migration version from its originating branch, deployment artifact, or backup. Do not reconstruct SQL from names.
+4. Compare each migration's intended effect against the live schema and the candidate repository schema. Classify it as equivalent, missing, partially applied, superseded, or conflicting.
+5. Build a reviewed mapping from live version to canonical repository migration (or an explicit record that no equivalent exists).
+6. Create a clean staging project from the proposed canonical migration history and replay it from zero.
+7. Validate schema parity and run the complete database security, procurement, POS, inventory, checkout, payment, and delivery test suites.
+8. Prepare a verified backup/restore and rollback plan before any live history or schema change.
+9. Obtain explicit approval before any production migration-history reconciliation or schema write.
+
+## Acceptance criteria before live repair
+
+- Every one of the 209 live version identifiers is accounted for.
+- Every repository-only migration is classified by effect, dependency, and whether it is already represented live.
+- No migration is replayed solely because its version is absent.
+- A staging replay from an empty database succeeds.
+- Schema parity and critical RLS/tenant-isolation tests pass.
+- Backup restoration is demonstrated, not merely documented.
+- Production change plan and rollback are approved.
+
+## Current decision
+
+**BLOCKED — read-only audit only.** The 178 live-only and 172 repository-only version identifiers require semantic reconciliation. No production database change is authorized by this audit.
