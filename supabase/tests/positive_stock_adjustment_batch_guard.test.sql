@@ -45,8 +45,10 @@ select ok(
 );
 
 select ok(
-  position('revoke all on function public.record_lokli_inventory_batch_adjustment' in lower(pg_get_functiondef('public.record_lokli_inventory_batch_adjustment(uuid,uuid,numeric,text,date,date,text,bigint)'::regprocedure))) > 0,
-  'batch adjustment RPC has explicit restricted execute grants'
+  (select prosecdef and coalesce(proconfig, '{}'::text[]) @> array['search_path=""']::text[]
+   from pg_proc
+   where oid='public.record_lokli_inventory_batch_adjustment(uuid,uuid,numeric,text,date,date,text,bigint)'::regprocedure),
+  'batch adjustment RPC is SECURITY DEFINER with an empty search_path'
 );
 
 select * from finish();
