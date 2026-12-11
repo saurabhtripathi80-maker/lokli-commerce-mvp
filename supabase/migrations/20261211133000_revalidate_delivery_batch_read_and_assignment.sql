@@ -23,9 +23,14 @@ begin
          on sm.store_id=b.store_id and sm.user_id=b.delivery_assignee_user_id
        join public.organization_memberships om
          on om.organization_id=sm.organization_id and om.user_id=sm.user_id
+       join public.stores s
+         on s.id=b.store_id and s.organization_id=sm.organization_id
+       join public.organizations o
+         on o.id=s.organization_id and o.organization_type='retailer'
        where b.store_order_id=v_order.id and b.store_id=v_order.store_id
          and b.delivery_assignee_user_id=v_user
          and sm.status='active' and sm.role <> 'viewer' and om.status='active'
+         and s.status <> 'suspended' and o.status <> 'suspended'
      ) then
     raise exception 'Delivery batch access denied' using errcode='42501';
   end if;
@@ -90,9 +95,14 @@ begin
   from public.store_memberships sm
   join public.organization_memberships om
     on om.organization_id=sm.organization_id and om.user_id=sm.user_id
+  join public.stores s
+    on s.id=sm.store_id and s.organization_id=sm.organization_id
+  join public.organizations o
+    on o.id=s.organization_id and o.organization_type='retailer'
   left join public.profiles p on p.id=sm.user_id
   where sm.store_id=v_order.store_id and sm.user_id=p_assignee_user_id
-    and sm.status='active' and sm.role <> 'viewer' and om.status='active';
+    and sm.status='active' and sm.role <> 'viewer' and om.status='active'
+    and s.status <> 'suspended' and o.status <> 'suspended';
   if not found then
     raise exception 'Select an active delivery team member from this store' using errcode = '23514';
   end if;
