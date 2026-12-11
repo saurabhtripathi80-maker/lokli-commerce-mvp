@@ -935,3 +935,17 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 3. Continue supplier returns, supplier invoice/PO consistency and stock-ledger accounting reconciliation.
 4. Design customer return workflow implementation only after owner approval of return window, category rules, inspection/disposition policy and refund rules.
 5. Continue DB-01 trusted-source recovery and staging/deployment blockers; do not merge or apply live migrations without explicit approval.
+
+
+### PR #31 CI result
+- GitHub Actions run `48752455306` completed successfully: application type-check/tests/build, isolated Supabase startup, complete clean migration replay and database security regression tests passed.
+- PR #31 remains draft/open/unmerged; no live return, stock, refund, schema or deployment changes.
+
+### PR #32 — supplier return/stock-credit reconciliation audit
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/32
+- Branch: `audit/supplier-return-stock-credit-reconciliation-2026-12-11`
+- Head: `3a5ff3a2be12009ac1dabc23c47e451489009b24`
+- Draft/open/unmerged; documentation-only; CI run `48752742736` queued at last check.
+- Records current PO/dispatch/GRN, supplier invoice, adjustment-note, payment/reversal and statement-reconciliation controls.
+- Identifies the missing physical supplier-return workflow in the inspected paths; separates batch-level physical return from supplier credit-note and payment settlement.
+- No stock, supplier credit, invoice, payment, reversal, schema or deployment changes.
