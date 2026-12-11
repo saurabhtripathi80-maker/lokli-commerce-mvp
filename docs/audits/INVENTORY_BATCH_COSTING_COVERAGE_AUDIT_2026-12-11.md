@@ -102,3 +102,9 @@ A second calculation weakness exists in the summary: when recorded known-cost qu
 - Added pgTAP source-contract assertions and a two-partial-invoice legacy-attribution fixture.
 - CI status is pending/not yet evidenced. Vercel checks fail only due the known free daily deployment-rate limit; they are not database test results.
 - No historical movement backfill, live migration, stock, payment/refund, deployment or production change.
+
+
+#### COST-08 implementation follow-up — 11 Dec 2026
+- PR #42 latest head `6dd3e6fd33082f9044c941acc2918f7d261d3d90`; added explicit regression assertions that over-consumed quantity contributes zero trusted COGS and is reported as excess units.
+- Read-only preflight against the current dev function definitions confirmed each guarded source fragment exists at the expected location: partial RPC reference fragment count = 1; profitability movement predicate count = 1; summary and result-payload fragments both found. No function was replaced or invoked for mutation.
+- GitHub Actions run has not appeared for this head. Vercel deployment checks remain blocked by the free daily rate limit and are not SQL test evidence.
