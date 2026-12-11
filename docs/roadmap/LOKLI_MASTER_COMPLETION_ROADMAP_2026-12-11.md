@@ -1150,3 +1150,10 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Corrected result-payload fragment construction to explicit `chr(39)` concatenation in latest PR #42 head `468f4ea196c8bc1f9a27ef77747bb3426a332d04`. No CI run is yet visible for this latest head. Do not mark COST-08 complete until clean Supabase start, full migration replay and database security tests pass.
 - Read-only constraint check confirms inventory_movements.reference_type accepts arbitrary values up to 40 characters (no enum/check restriction blocking `pos_sale`); no rows were queried or changed.
 - Overall release gate remains blocked: no verified staging environment, no staging E2E or UAT sign-off, DB-01 live migration semantic reconciliation incomplete, Vercel preview rate-limited, and all remediation PRs remain unmerged.
+
+
+### COST-08 latest migration correction — 11 Dec 2026
+- PR #42 head now `f1314168cae51da3be7650c4ab5fb053498dad3b`.
+- CI run `48760191298` failed in the migration job due to a mismatched dollar-quote delimiter in the cost projection fragment. Type-check, application tests and build passed.
+- Corrected the delimiter and aligned the summary-fragment whitespace to the live function definition. Read-only preflight now reports exactly one match for the summary aggregation fragment and finds the result-payload fragment. No live function or data was changed.
+- New CI run `48760501363` is pending for the latest head. Keep COST-08 unverified until the full migration replay and database security tests pass.
