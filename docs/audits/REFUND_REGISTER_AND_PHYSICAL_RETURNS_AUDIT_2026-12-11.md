@@ -84,3 +84,10 @@ A read-only catalog query against the connected development project found:
 Before physical-return code is started, obtain explicit owner decisions on return window, category exceptions, proof, partial quantities, inspection/disposition permissions, refund/credit timing, valuation of returned units, and credit-note/reversal behavior. Build isolated fixtures for duplicate requests, changed-payload retries, partial returns, multi-invoice orders, mixed refund methods, damaged/quarantined items, multiple original FIFO batches and quantity mismatches. Preserve original sale and FIFO consumption records; use append-only return and cost-adjustment records.
 
 **No implementation or mutation in this follow-up:** no schema, RPC, UI, transaction, stock, refund, live database, staging or deployment changes. Catalog/function definitions only were inspected read-only.
+
+
+## CI verification — follow-up commit
+- Documentation follow-up commit `aa813c65cc51159d27d2a7af370fb30695f60322` completed GitHub Actions run `48765222471`.
+- TypeScript/type-check, application tests and production build passed.
+- Isolated Supabase startup, full repository migration replay from an empty database and database security regression tests passed.
+- This is clean-CI validation of the repository migration set and documentation change, not proof of parity with the divergent live project and not staging/UAT.
