@@ -92,3 +92,13 @@ A second calculation weakness exists in the summary: when recorded known-cost qu
 5. Add a regression fixture for legacy order-scoped movement notes and verify no cross-sale attribution.
 
 **Verification boundary:** live catalog/function definitions were read only. No live POS, order, inventory, batch-consumption, payment or refund rows were queried or changed. No migration or deployment was applied. This is a confirmed code-path attribution risk, not a measured live financial loss.
+
+
+### COST-08 implementation PR — #42 (draft, unmerged)
+- Draft implementation PR: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/42
+- Branch: `fix/partial-invoice-fifo-attribution-2026-12-11`; head `2c5aeef7c01f979624dc9248728c9fcba5692b88`.
+- Migration `20261211170000_fix_partial_invoice_fifo_profitability_attribution.sql` uses guarded, transactional source-fragment replacement: it aborts unless each expected function fragment occurs exactly once. New partial invoice fulfilment movements point to the exact POS sale. Profitability matching maps legacy partial-bill notes to the matching sale and restricts older generic order-level movements to orders with a single completed sale.
+- Over-consumed sale/SKU groups are excluded from trusted cost coverage and gross-profit totals; excess units and reconciliation-required line counts are returned separately.
+- Added pgTAP source-contract assertions and a two-partial-invoice legacy-attribution fixture.
+- CI status is pending/not yet evidenced. Vercel checks fail only due the known free daily deployment-rate limit; they are not database test results.
+- No historical movement backfill, live migration, stock, payment/refund, deployment or production change.
