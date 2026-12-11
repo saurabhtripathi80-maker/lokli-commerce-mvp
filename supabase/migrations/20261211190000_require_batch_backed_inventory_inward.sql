@@ -1,5 +1,5 @@
 -- Require every new inward stock posting to be backed by a matching, unconsumed batch.
--- Preserve the existing public RPC contract for all non-inward movement types.
+-- Preserve reductions and other non-stock-increasing movement types; positive stock changes must use batch inward.
 CREATE OR REPLACE FUNCTION public.record_lokli_inventory_movement(
   p_store_id uuid,
   p_sku_id uuid,
@@ -76,6 +76,12 @@ begin
 
   if p_movement_type not in ('inward','sale','return','damage','expiry','adjustment','reservation','release') then
     raise exception 'Unsupported inventory movement type' using errcode = '22023';
+  end if;
+
+  -- Positive physical-count adjustments also increase saleable stock. Require
+  -- the dedicated batch-inward workflow instead of allowing an untracked increase.
+  if p_movement_type = 'adjustment' and p_quantity > 0 then
+    raise exception 'Positive stock corrections must use the batch-backed stock inward workflow' using errcode = '22023';
   end if;
 
   -- Public callers cannot manufacture saleable stock by posting an arbitrary
