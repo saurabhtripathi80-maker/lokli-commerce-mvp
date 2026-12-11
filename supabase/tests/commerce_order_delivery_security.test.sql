@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(18);
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
 values
  ('00000000-0000-0000-0000-000000000701','authenticated','authenticated','delivery-otp-customer@example.test','',now(),'{}'::jsonb,'{}'::jsonb),
@@ -120,11 +120,38 @@ where store_id='00000000-0000-0000-0000-000000000712'
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000704',true);
 select throws_ok(
- $$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
+ $select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$,
  '42501','Delivery batch access denied',
  'suspended former assignee cannot read historical delivery batch details'
 );
 reset role;
+update public.store_memberships set status='active'
+where store_id='00000000-0000-0000-0000-000000000712'
+  and user_id='00000000-0000-0000-0000-000000000704';
+update public.organizations set status='suspended'
+where id='00000000-0000-0000-0000-000000000711';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000704',true);
+select throws_ok(
+ $select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$,
+ '42501','Delivery batch access denied',
+ 'assignee cannot read delivery batch while retailer organization is suspended'
+);
+reset role;
+update public.organizations set status='active'
+where id='00000000-0000-0000-0000-000000000711';
+update public.stores set status='suspended'
+where id='00000000-0000-0000-0000-000000000712';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000704',true);
+select throws_ok(
+ $select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$,
+ '42501','Delivery batch access denied',
+ 'assignee cannot read delivery batch while store is suspended'
+);
+reset role;
+update public.stores set status='active'
+where id='00000000-0000-0000-0000-000000000712';
 select throws_ok(
  $$select public.get_lokli_customer_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
  'P0002','Store order not found',
