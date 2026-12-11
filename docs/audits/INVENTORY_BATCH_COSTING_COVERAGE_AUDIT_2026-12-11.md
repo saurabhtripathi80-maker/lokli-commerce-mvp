@@ -54,3 +54,9 @@ No costing code change is proposed in this audit. The free-quantity allocation i
 
 ## Verification boundary
 Source-level review only. No live data was sampled, no actual invoice examples were reconciled, and no GST/accounting compliance conclusion is made.
+
+
+### COST-05 — FIFO gross-profit RPC does not net refunds
+The profitability RPC aggregates completed POS sale lines and FIFO batch consumptions, but does not join `pos_payment_refunds` or subtract refunds from revenue. The refund workflow records financial refunds separately and leaves POS sale status completed. Therefore the displayed gross-profit estimate is a pre-refund sales margin, not net margin after refunds. It also does not model physical returned-goods restock/COGS reversal.
+
+**Mitigation:** PR #39 adds a clear UI caveat that refunds are not deducted and directs users to the refund ledger separately. A future refund-aware profitability report requires a documented policy linking financial refund allocation to physical return/restock and COGS reversal; do not infer restocked inventory from a payment refund alone.
