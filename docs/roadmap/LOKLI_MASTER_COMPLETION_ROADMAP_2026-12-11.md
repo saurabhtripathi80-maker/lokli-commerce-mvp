@@ -1112,3 +1112,10 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Recommendation: auditable variance adjustment linked invoice line → dispatch item → GRN item → batch, with remaining vs already-consumed quantities treated separately. Do not overwrite historical cost/COGS without approved accounting policy.
 - COST-07 adds need for DB integration fixtures proving direct POS and online fulfilment movement costs reconcile once per sale/SKU.
 - PR #38 follow-up CI run `48756805928` queued at last check; earlier source-audit CI run `48755681847` passed for the prior head.
+
+
+### CI verification refresh — 2026-12-11 15:17 IST
+- PR #38 inventory batch costing/profitability audit latest head `4e55aa711104f08424a31868c1a385069fe15773`: CI run `48756805928` completed successfully. Type-check, application tests, production build, isolated Supabase startup, complete clean migration replay and database security regression tests all passed. PR remains documentation-only, draft/open/unmerged.
+- Master roadmap branch commit `cc85c3601d2e17fd30d507d5689240cd2027528c`: CI run `48756866734` completed successfully.
+- COST-07 remains unverified at database integration level: no evidenced fixture yet proves direct POS and online-order fulfilment movement aggregation exactly once across split/partial movements and known/unknown-cost batches. No production-accounting claim is permitted from source trace or clean-replay CI alone.
+- No PR merged, live migration/data/ledger/stock changed, deployment executed or paid service enabled.
