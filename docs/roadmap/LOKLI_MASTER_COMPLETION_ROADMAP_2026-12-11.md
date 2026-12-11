@@ -852,3 +852,23 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Staging E2E: not run / no evidence.
 - UAT sign-off: none recorded.
 - Production release: blocked by migration-lineage reconciliation, staging deployment/API verification, identity/deployment topology and end-to-end financial reconciliation.
+
+
+## SEC-POS-07 — payment/refund consumer compatibility matrix — 2026-12-11
+
+- PR #28: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/28
+- Branch: `audit/payment-refund-consumer-matrix-2026-12-11`
+- Head: `26c8f1bb5c17deeea73b6b72dbe3635130276fa7`
+- Draft/open/unmerged; documentation only.
+- Maps POS receipts, payment/refund UI, order invoice history, cash register/shift close, manager review, paginated reports, CSV exports, monthly packs and multi-store checkout.
+- Confirmed UI omission: payments are filtered by payment date but linked sale metadata is fetched only for sales created in the selected period. A recent collection for an older invoice can be omitted from the collection register and order invoice history.
+- Confirmed reporting semantics issue: `net_after_refunds` subtracts period refunds from period sales without matching refunds to the period's sales. This is not reliable invoice-cohort net sales; show gross sales and period refunds separately unless a clear restatement methodology is defined.
+- Cash shift calculations count payment/refund rows, not invoice allocations; preserve that invariant.
+- Multi-store checkout has a parent checkout group and separate store orders; payment status is aggregate, but no cross-store receipt/settlement exists.
+- No application/schema changes, no transaction rows read or modified, no payments/refunds, no migrations/deployments.
+
+### Next implementation lane
+1. Fix the retailer collection register/history query so transaction-date filtering does not discard old invoice references; add regression tests for old invoice + current payment/refund.
+2. Correct summary/monthly pack labels and definitions: separate gross sales and refunds issued during the period; don't call mixed-period subtraction net sales.
+3. Design order-level receipt and explicit invoice allocation with refund linkage, while preserving cash-shift accounting and store-level checkout boundaries.
+4. Run staging E2E and migration-parity checks before merge/release.
