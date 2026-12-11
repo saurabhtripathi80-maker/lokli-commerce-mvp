@@ -1052,3 +1052,17 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Confirmed invoice GRN batch cost spreads taxable line amount across paid + free quantity. FIFO sale/fulfilment consumption snapshots batch unit cost; unknown-cost batches remain NULL.
 - Identified unresolved landed-cost policy (freight/other charges/discount allocation), PO-backed cost variance/free quantity evidence, NULL-cost report coverage and no retailer-facing profitability report consumer evidenced in inspected migration.
 - No code/schema/data/stock/financial/deployment changes. Accounting-owner decision required before cost-basis implementation.
+
+
+### PR #38 audit correction — profitability report backend/UI trace
+- Follow-up repository-wide trace found the backend RPCs `get_lokli_store_profitability_report` in migrations `20261208154100` and `20261208155300`, plus a UI panel in `SupabaseRetailerReports.tsx`.
+- Confirmed UI defect: the component declared profitability state and rendered the panel but never called the RPC or set the state. PR #38 audit document and description were corrected; PR #39 implements the missing load.
+- No data/schema/financial/stock changes.
+
+### PR #39 — retailer FIFO profitability report loading
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/39
+- Branch: `fix/retailer-profitability-report-loading-2026-12-11`
+- Head: `cc257658c6d6a5f910aceeb5303537bf8bc3f0a1`
+- Draft/open/unmerged; CI run `48755491179` queued at last check.
+- Retailer report summary now requests the existing profitability RPC with the selected store and date range, surfaces errors, and populates the panel state. Source-contract tests added.
+- No schema, ledger, stock, financial transaction, live data, deployment or paid-service changes.
