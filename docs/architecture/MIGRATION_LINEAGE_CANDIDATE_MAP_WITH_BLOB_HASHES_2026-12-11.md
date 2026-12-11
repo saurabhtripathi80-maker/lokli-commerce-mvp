@@ -311,3 +311,30 @@ The sampled historical snapshots did not establish a complete original-SQL sourc
 6. Prepare a backup/restore rehearsal and an approved live reconciliation plan before any live migration-history or schema operation.
 
 **Status: INCOMPLETE — candidate mapping only.** No migration history repair or live database write is authorized by this report.
+
+
+## Historical commit recovery pass — 2026-12-11 follow-up
+
+A targeted Git commit-history search was performed for representative live-only migration identifiers, including:
+- `lokli_catalogue_foundation`
+- `supplier_product_submissions_and_trade_terms`
+- `monthly_report_pack_detail_rpc`
+- `inventory_batch_fifo_consumption`
+- `lock_store_status_to_trusted_backend`
+- `apply_accepted_trade_terms_to_purchase_orders`
+
+No matching commit records were returned by the connected GitHub commit-search endpoint for those exact identifiers. This is a bounded search result, **not proof that no historical source exists**; the endpoint may index commit messages rather than every historical file path or deleted-file patch.
+
+The commit-history pass did identify three historical migration-removal commits whose diffs preserve exact SQL bodies for repository-side inventory migration candidates:
+- `4fd52f6338ad25a4cda2b0345b26cee971723aaf` — removal of `20261207001800_retailer_inventory_batches_and_grn_expiry_tracking.sql` from that branch snapshot; diff preserves the full SQL patch.
+- `d68aac891084d8d4f5e6e6169881265f9146ef3e` — removal of `20261207001900_inventory_batch_fifo_and_expiry_guards.sql`; diff preserves the full SQL patch.
+- `b5c9ba5905234cdf064cc7462bcc2740ff7b2c79` — removal of `20261207002000_manual_inventory_inward_batch_tracking.sql`; diff preserves the full SQL patch.
+
+These are **repository-side source artifacts**, not recovered originals for the live-only migration names listed above. They must not be used as substitutes or declared semantically equivalent to live-only migrations. The commit titles indicate source was moved to a feature branch, but this pass did not establish the exact surviving branch ref or verify that it contains all corresponding blobs.
+
+### Recovery result and next source
+- Live-only original SQL recovered in this pass: **0 of 39**.
+- Repository-side historical SQL patch bodies additionally located: **3**, for the exact files above.
+- No migration files were recreated, renamed, or synthesized.
+- Next evidence source required: exact feature branch ref containing the moved files, PR file patches/commit ancestry, deployment artifact bundle, or a trusted backup from the original migration authoring/deployment environment.
+- Until the 39 live-only originals are sourced or formally dispositioned with schema/effect evidence, DB-01 remains blocked. No `db push`, reset, history edit, or live migration is authorized.
