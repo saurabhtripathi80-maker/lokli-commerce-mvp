@@ -234,3 +234,19 @@ No live database, storage policy, bucket, deployment, or production setting has 
 ### Safety
 - PR #14 remains draft/open/unmerged. No live database mutation, migration application, deployment, Vercel setting change, or paid service change was made.
 - PR #12 and #13 remain draft/open/unmerged; their previously reported CI passes still require staging/UAT.
+
+### PR #14 CI closed — 2026-12-11
+- Run `48715481314` completed **successfully** against commit `d52b5441eb52d00a3daba75c76f6c53d152075e3`.
+- Both jobs passed: TypeScript/app tests/production build, and isolated Supabase migration replay/database security tests.
+- The three delivery failures from run `48715077119` were resolved by restoring the legacy completion sequence: fulfil billed lines before updating the parent order to delivered. The database trigger and its assertions remain intact.
+- PR #14 description now records the exact successful run and remaining staging/UAT gates. PR #14 is still draft/open/unmerged.
+
+### Vercel account/project topology confirmed — 2026-12-11
+- The account has two Vercel projects linked to the same GitHub repository:
+  - `lokli-commerce-mvp` (`prj_VnQiTw0HepWWJf5MNNEArHaX9P9c`), framework `express`.
+  - `lokli-ecommerce-mvp` (`prj_doiq5V8v7q66QzjaP7es04kFb5Pw`), framework `vite`.
+- Recent `lokli-ecommerce-mvp` preview deployments for the security branches reached READY, showing the frontend Vite project can build those commits.
+- Recent `lokli-commerce-mvp` builds fail with the explicit Vercel Express error `No entrypoint found`: Vercel searched root `app/index/server` and `src/app/index/server` entrypoints, while this repository only has `server/_core/index.ts`. Its build command emits `dist/index.js`, but Vercel's framework entrypoint discovery does not treat that nested file as the app export.
+- Current Vercel project framework is already `express`; do not change project framework or paid plan to work around this. The proper code fix is to expose a default-exported Express app at a supported entrypoint and keep the local Node listener separate. Before implementing, confirm whether the frontend project should proxy API/auth/storage paths to the Express project (recommended to preserve same-origin browser calls and cookie behaviour) or whether a unified deployment is intended.
+- The frontend's current tRPC client calls same-origin `/api/trpc` with `credentials: include`; OAuth callback is `/api/oauth/callback`; storage proxy path is `/manus-storage/*`. Any split must preserve these paths or deliberately migrate and test cookie, redirect, CORS and OAuth callback behaviour.
+- Vercel Express project currently has SSO protection enabled for previews; this is a preview-access constraint, not the entrypoint build error. No Vercel settings or deployments were modified by this audit.
