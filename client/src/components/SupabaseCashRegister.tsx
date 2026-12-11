@@ -34,6 +34,7 @@ export function SupabaseCashRegister({ storeId, storeName }: { storeId: string; 
   const [movementAmount, setMovementAmount] = useState("");
   const [movementReason, setMovementReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [pendingMovement, setPendingMovement] = useState<{ shiftId: string; direction: "paid_in" | "paid_out"; amount: number; reason: string; requestId: string } | null>(null);
   const [lastClosed, setLastClosed] = useState<Shift | null>(null);
 
   const load = useCallback(async () => {
@@ -74,17 +75,25 @@ export function SupabaseCashRegister({ storeId, storeName }: { storeId: string; 
     if (!shift || amount === null || amount <= 0 || movementReason.trim().length < 3) {
       toast.error("Enter a valid amount and reason (at least 3 characters)."); return;
     }
+    const reason = movementReason.trim();
+    if (pendingMovement && (pendingMovement.shiftId !== shift.id || pendingMovement.direction !== direction || pendingMovement.amount !== amount || pendingMovement.reason !== reason)) {
+      toast.error("A previous cash movement is awaiting retry. Keep its original details until it succeeds.");
+      return;
+    }
+    const request = pendingMovement ?? { shiftId: shift.id, direction, amount, reason, requestId: crypto.randomUUID() };
+    if (!pendingMovement) setPendingMovement(request);
     setSaving(true);
     try {
       const { error } = await getSupabaseClient().rpc("record_lokli_cash_register_movement", {
-        p_shift_id: shift.id, p_direction: direction, p_amount_paise: amount,
-        p_reason: movementReason.trim(), p_request_id: crypto.randomUUID()
+        p_shift_id: request.shiftId, p_direction: request.direction, p_amount_paise: request.amount,
+        p_reason: request.reason, p_request_id: request.requestId
       });
       if (error) throw error;
-      toast.success(direction === "paid_in" ? "Cash added to register." : "Cash paid out recorded.");
+      toast.success(request.direction === "paid_in" ? "Cash added to register." : "Cash paid out recorded.");
+      setPendingMovement(null);
       setMovementAmount(""); setMovementReason("");
       await load();
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Cash movement could not be saved."); }
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Cash movement could not be saved. Retry without changing its details."); }
     finally { setSaving(false); }
   };
 
@@ -146,11 +155,11 @@ export function SupabaseCashRegister({ storeId, storeName }: { storeId: string; 
       <section className={panel+" mt-5"}>
         <h3 className="font-semibold">Cash movement · Paid-in / Paid-out</h3><p className="mt-1 text-xs text-[#718176]">Record non-sale cash movement with a reason. These entries are append-only.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-xs font-semibold text-[#68736a]">Movement<select className={field} value={direction} onChange={e=>setDirection(e.target.value as "paid_in"|"paid_out")}><option value="paid_out">Paid-out / expense</option><option value="paid_in">Paid-in / cash added</option></select></label>
-          <label className="text-xs font-semibold text-[#68736a]">Amount (₹)<input className={field} value={movementAmount} onChange={e=>setMovementAmount(e.target.value)} inputMode="decimal" placeholder="e.g. 250"/></label>
-          <label className="text-xs font-semibold text-[#68736a] sm:col-span-2">Reason<input className={field} value={movementReason} onChange={e=>setMovementReason(e.target.value)} maxLength={240} placeholder="e.g. local delivery expense"/></label>
+          <label className="text-xs font-semibold text-[#68736a]">Movement<select className={field} value={direction} disabled={saving || !!pendingMovement} onChange={e=>setDirection(e.target.value as "paid_in"|"paid_out")}><option value="paid_out">Paid-out / expense</option><option value="paid_in">Paid-in / cash added</option></select></label>
+          <label className="text-xs font-semibold text-[#68736a]">Amount (₹)<input className={field} value={movementAmount} disabled={saving || !!pendingMovement} onChange={e=>setMovementAmount(e.target.value)} inputMode="decimal" placeholder="e.g. 250"/></label>
+          <label className="text-xs font-semibold text-[#68736a] sm:col-span-2">Reason<input className={field} value={movementReason} disabled={saving || !!pendingMovement} onChange={e=>setMovementReason(e.target.value)} maxLength={240} placeholder="e.g. local delivery expense"/></label>
         </div>
-        <button type="button" disabled={saving} onClick={()=>void recordMovement()} className="mt-3 rounded-full border border-[#b7cbb9] px-4 py-2.5 text-xs font-semibold text-[#315e45] disabled:opacity-50">Save cash movement</button>
+        <button type="button" disabled={saving} onClick={()=>void recordMovement()} className="mt-3 rounded-full border border-[#b7cbb9] px-4 py-2.5 text-xs font-semibold text-[#315e45] disabled:opacity-50">{saving?"Saving…":pendingMovement?"Retry pending cash movement":"Save cash movement"}</button>{pendingMovement?<p className="mt-2 text-[11px] text-[#8b652b]">A previous request may have reached the server. Retry with the same details; do not edit them until the result is confirmed.</p>:null}
       </section>
       <section className={panel+" mt-5"}>
         <div className="flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-[#47724f]"/><h3 className="font-semibold">Close shift & reconcile drawer</h3></div>
