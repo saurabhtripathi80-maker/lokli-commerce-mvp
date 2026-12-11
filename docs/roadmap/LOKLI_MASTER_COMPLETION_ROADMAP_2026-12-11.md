@@ -597,3 +597,11 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - PR #20: draft remediation; CI not yet started/visible.
 - All PRs remain unmerged; no live migrations applied.
 - Staging remains unverified: only `lokli-dev` is visible, no PR #15 branch deployment exists, and no staging E2E/UAT evidence has been recorded.
+
+
+### Follow-up scope expansion — positive physical-count adjustment
+- Further retailer UI call-site tracing found a second route through the same generic inventory RPC: `movement_type='adjustment'` with positive quantity. The current UI explicitly allowed positive and negative physical-count corrections, and positive values increased saleable stock without a batch.
+- PR #18 was expanded on head `c94b53add22b92d8a2e7f29feb7627738d795dc3`: database rejects positive generic adjustments; retailer UI now labels physical-count adjustment reduction-only and directs increases to batch inward; negative corrections remain supported.
+- Regression suite expanded from seven to eight assertions.
+- New-head GitHub Actions run `48730021907` is in progress; earlier PR #18 clean CI does not verify this new change.
+- PR #20 run `48729897127`: app job passed; isolated migration replay passed; database security regression tests still running at this checkpoint.
