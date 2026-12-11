@@ -108,3 +108,54 @@ A second calculation weakness exists in the summary: when recorded known-cost qu
 - PR #42 latest head `6dd3e6fd33082f9044c941acc2918f7d261d3d90`; added explicit regression assertions that over-consumed quantity contributes zero trusted COGS and is reported as excess units.
 - Read-only preflight against the current dev function definitions confirmed each guarded source fragment exists at the expected location: partial RPC reference fragment count = 1; profitability movement predicate count = 1; summary and result-payload fragments both found. No function was replaced or invoked for mutation.
 - GitHub Actions run has not appeared for this head. Vercel deployment checks remain blocked by the free daily rate limit and are not SQL test evidence.
+
+
+#### COST-06 follow-up — exact lineage and safe variance-adjustment design (read-only verification)
+
+The current development database catalog confirms the following source chain:
+
+`purchase_supplier_invoice_items.dispatch_item_id`
+→ `purchase_order_dispatch_items.id`
+← `purchase_goods_receipt_items.dispatch_item_id`
+
+`inventory_batches.goods_receipt_item_id`
+→ `purchase_goods_receipt_items.id`
+
+The supplier invoice line stores `invoiced_quantity`, `unit_rate_paise` and `taxable_amount_paise`. The receipt line stores received and accepted quantities. The PO-backed batch stores its receipt-item reference and a cost snapshot. The current batch-cost trigger reads `purchase_order_items.unit_price_paise` for this PO/GRN path. The supplier invoice submission path stores actual price/taxable amount on the exact dispatch item and records a `price_or_taxable_value_differs_from_po` reconciliation flag. The acceptance path changes invoice reconciliation status but does not revalue the linked batch.
+
+Catalog constraints add an important implementation detail:
+- Supplier invoice items are unique by (invoice_id, dispatch_item_id).
+- Receipt items are unique by (goods_receipt_id, dispatch_item_id), not globally by dispatch item.
+- A dispatch item can therefore have receipt rows in more than one GRN; the adjustment design must allocate only to eligible received/accepted quantities and must not assume a one-dispatch-item-to-one-batch relationship.
+- A batch has a unique link to its purchase-invoice GRN item when that alternate intake path is used; the PO receiving path uses the goods-receipt-item link.
+
+**Proposed calculation basis (not approved accounting policy):**
+- Preserve the source invoice line's exact taxable amount and invoiced quantity. The implied actual taxable unit rate is derived from those source values with a documented paise-rounding rule; do not substitute GST-inclusive line total or invoice grand total.
+- Calculate the variance against the original PO-cost basis for the same eligible quantity.
+- Allocate the invoice-line variance across matching receipt-item/batch quantities using a deterministic, documented rule. Cap allocation at eligible accepted/received stock and leave unmatched quantity as an explicit unresolved variance; do not allocate it to another SKU or dispatch item.
+- Free quantity treatment must be explicitly decided. The supplier tax-invoice line schema does not carry a free-quantity field, so the implementation must not silently spread billed taxable amount across free units or assume that all received quantity is chargeable.
+- Invoice-level freight, discounts, other charges, cess and recoverable/non-recoverable tax treatment remain separate policy decisions (COST-01); this follow-up does not fold them into the unit rate.
+
+**Consumed versus remaining quantity — required accounting separation:**
+1. Preserve original batch cost and every existing FIFO consumption snapshot as immutable historical evidence.
+2. For each matched batch, derive quantities already consumed from `inventory_batch_consumptions` and the remaining quantity from the batch. Reconcile the sum against the batch's received/accepted basis before posting any adjustment.
+3. The portion relating to already-consumed units must be represented as a separate, traceable COGS purchase-price variance adjustment; it must not rewrite historical movement or consumption rows.
+4. The portion relating to remaining stock may affect future FIFO unit cost only through an auditable batch cost-adjustment layer. Keep original unit cost, adjustment amount, effective quantity and resulting future cost distinguishable.
+5. Preserve invoice-line → dispatch-item → receipt-item → batch lineage on every adjustment. Enforce store, SKU, invoice acceptance state, and exact source links at the database boundary. Make the adjustment idempotent and append-only; reject changed-payload retries.
+6. If quantities do not reconcile, invoice is disputed/not accepted, a credit note or later adjustment supersedes the price, or source links are ambiguous, hold the variance as unresolved rather than guessing.
+
+**Required regression scenarios before implementation:**
+- Accepted invoice exactly matches PO price (zero variance).
+- Higher and lower accepted invoice unit prices.
+- One dispatch item received across multiple GRNs / receipt rows.
+- Partial receipt where invoiced quantity exceeds currently accepted quantity.
+- Partially consumed batch, fully consumed batch, and untouched remaining stock.
+- Split FIFO consumption across multiple batches and multiple sale movements.
+- Free quantity present on receipt but absent from supplier invoice line.
+- Invoice discount/credit note after acceptance, including repeated/replayed adjustment requests.
+- Store/SKU/dispatch mismatch, disputed invoice, ambiguous receipt mapping, and quantity reconciliation failure.
+- Verify historical `inventory_batch_consumptions` rows are unchanged and that remaining-stock valuation and consumed-COGS variance reconcile to the total approved variance without double counting.
+
+**Decision gate:** this is a design contract only. Accounting owner must approve (a) cost basis, (b) free-unit treatment, (c) consumed-versus-remaining variance posting, (d) credit-note/reversal treatment, and (e) freight/discount/tax allocation before schema or RPC implementation. No historical batch cost, FIFO consumption, stock quantity, COGS, supplier payable or invoice row is to be rewritten by an automated backfill.
+
+**Verification boundary:** read-only catalog and function-definition inspection on the development Supabase project. No business transaction rows were selected or changed, no function was invoked for mutation, and no migration or deployment was applied.
