@@ -1379,3 +1379,14 @@ No database changes or migrations were applied.
 - CI run `48799927873` on commit `582fb35dff08f7e0151f53e277a3c4ee31cceefe`: TypeScript, app tests and build passed; all migrations replayed successfully from an empty isolated database; DB regression suite failed in test cases 5–6 because two SQL strings opened with `$$$` instead of `$$`.
 - Inspected the exact test file and found the two remaining triple-dollar opening delimiters. Corrected only those delimiters in commit `c0940e0707546367b0c062cf21c120116aaad535`; verified no `$$$` remains and the number of `$$` delimiter tokens is even (26).
 - The corrected commit is awaiting a new workflow run. Database regression suite remains unverified until that run completes. No migration changes, live DB writes or deployments.
+
+
+### PR #14 corrected CI run — both jobs passed, 11 Dec 2026
+- Fresh workflow run `48800367137` on exact corrected commit `c0940e0707546367b0c062cf21c120116aaad535` completed successfully in both jobs: TypeScript/application tests/build and isolated Supabase migration replay/database security regression suite.
+- This supersedes the prior failed DB-test run `48799927873` on parent commit `582fb35dff08f7e0151f53e277a3c4ee31cceefe`. The corrected SQL test delimiters are now verified by the full suite.
+- Scope remains isolated CI only. No live Supabase migration, staging/UAT, production deployment, PR merge or data mutation occurred. PR #14 remains open/draft pending full review and controlled staging validation.
+
+### PR #13 live v1 catalogue grant recheck — authenticated exact-stock exposure confirmed, 11 Dec 2026
+- Read-only query of live function definitions and grants confirms `public.get_lokli_marketplace_store_catalog(uuid)` is executable by both `anon` and `authenticated`, and its return shape contains exact `available_quantity`.
+- PR #13 migration only revokes `anon` from v1 and explicitly retains the `authenticated` grant. `authenticated` is not a retailer-only database role. The v2 RPC is the no-exact-quantity public contract, but the legacy v1 authenticated path remains callable unless a separate server authorization layer is proven; no such enforcement is established by the RPC definition.
+- Posted PR #13 follow-up comment `7623285147`: remove/restrict authenticated v1 execution, prove/migrate legitimate retailer callers to a protected endpoint, and add authenticated-customer regression coverage. Live database remains unchanged; PR #13 is not release-ready.
