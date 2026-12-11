@@ -949,3 +949,23 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Records current PO/dispatch/GRN, supplier invoice, adjustment-note, payment/reversal and statement-reconciliation controls.
 - Identifies the missing physical supplier-return workflow in the inspected paths; separates batch-level physical return from supplier credit-note and payment settlement.
 - No stock, supplier credit, invoice, payment, reversal, schema or deployment changes.
+
+
+### PR #32 — supplier physical return/credit reconciliation audit
+- CI run `48752742736` fully passed: application type-check/tests/build, isolated Supabase startup, complete clean migration replay and database security regression tests.
+- PR remains draft/open/unmerged; documentation-only. No stock, supplier credit, invoice, payment, reversal, schema or deployment changes.
+
+### PR #33 — supplier invoice/GRN matching and payment-reversal idempotency audit
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/33
+- Branch: `audit/supplier-invoice-grn-and-reversal-reconciliation-2026-12-11`
+- Head: `241d169fd8e33a54516536722e06c9e0dd08d9d1`
+- Draft/open/unmerged; documentation-only; CI run `48753186425` in progress at last check.
+- Finding SUP-INV-04: invoice review aggregates accepted GRN quantity by PO item across all dispatches, despite invoice line having exact `dispatch_item_id`; can allow one partial dispatch's receipt to satisfy another dispatch's invoice review.
+- Finding SUP-PAY-03: supplier payment reversal idempotent replay checks payment ID but does not bind amount, actor, reason or reversal reference to the original request.
+- Design-only recommendations and regression cases; no SQL/schema, invoice status, payment/reversal, supplier credit, staging or production changes.
+
+### Procurement audit next steps
+1. Verify PR #33 CI and inspect the test/build result.
+2. Prepare isolated fixes for exact dispatch-item GRN matching and supplier reversal payload binding, with pgTAP coverage. Keep PRs draft/open; no live migrations.
+3. Run a focused review of invoice intake and GRN conversion tax rounding, free-quantity valuation and duplicate invoice identity; distinguish accounting policy questions from code defects.
+4. Do not reclassify historical invoice statuses or payment reversals automatically; require dry-run reconciliation and owner/accounting approval.
