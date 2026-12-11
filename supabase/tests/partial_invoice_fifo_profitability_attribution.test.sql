@@ -35,7 +35,7 @@ select ok(
 );
 
 select ok(
-  position('known_quantity>quantity' in pg_get_functiondef('public.get_lokli_store_profitability_report(uuid,date,date)'::regprocedure)) > 0
+  position('coalesce(mc.known_quantity,0) > sg.quantity' in pg_get_functiondef('public.get_lokli_store_profitability_report(uuid,date,date)'::regprocedure)) > 0
   and position('overconsumed_units' in pg_get_functiondef('public.get_lokli_store_profitability_report(uuid,date,date)'::regprocedure)) > 0,
   'over-consumption is exposed as an explicit reconciliation exception'
 );
