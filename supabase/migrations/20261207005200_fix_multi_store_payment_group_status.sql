@@ -1,29 +1,70 @@
 do $repair$
 declare
-  v_sig text;
   v_def text;
-  v_old_cod text := E'update public.checkout_groups cg set payment_status=case\n      when not exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status not in (''paid'',''refunded'')) then ''paid''\n      when exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status=''cod_due'') then ''cod_due''\n      else ''pending'' end where cg.id=v_order.checkout_group_id;';
-  v_new_order text := E'update public.checkout_groups cg set payment_status=case\n      when exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status=''cod_due'') then ''cod_due''\n      when exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status in (''pending'',''authorized'',''failed'')) then ''pending''\n      when not exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status<>''refunded'') then ''refunded''\n      when exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status in (''partially_refunded'',''refunded'')) then ''partially_refunded''\n      else ''paid'' end where cg.id=v_order.checkout_group_id;';
-  v_old_refund_order text := E'update public.checkout_groups cg set payment_status=case\n      when exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status=''cod_due'') then ''cod_due''\n      when exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status in (''pending'',''authorized'',''failed'')) then ''pending''\n      when exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status=''partially_refunded'') then ''partially_refunded''\n      when exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status=''refunded'')\n           and not exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status=''paid'') then ''refunded''\n      else ''paid''\n    end where cg.id=v_order.checkout_group_id;';
-  v_new_sync text := E'update public.checkout_groups cg\n      set payment_status=case\n        when exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status=''cod_due'') then ''cod_due''\n        when exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status in (''pending'',''authorized'',''failed'')) then ''pending''\n        when not exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status<>''refunded'') then ''refunded''\n        when exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status in (''partially_refunded'',''refunded'')) then ''partially_refunded''\n        else ''paid''\n      end\n      where cg.id=v_checkout_group_id;';
-  v_old_sync text := E'update public.checkout_groups cg\n      set payment_status=case\n        when exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status=''cod_due'') then ''cod_due''\n        when exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status in (''pending'',''authorized'',''failed'')) then ''pending''\n        when exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status=''partially_refunded'') then ''partially_refunded''\n        when exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status=''refunded'')\n             and not exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status=''paid'') then ''refunded''\n        else ''paid''\n      end\n      where cg.id=v_checkout_group_id;';
+  v_patched text;
+  v_new_order text := $order$
+update public.checkout_groups cg
+set payment_status=case
+  when exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status='cod_due') then 'cod_due'
+  when exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status in ('pending','authorized','failed')) then 'pending'
+  when not exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status<>'refunded') then 'refunded'
+  when exists(select 1 from public.store_orders so where so.checkout_group_id=v_order.checkout_group_id and so.payment_status in ('partially_refunded','refunded')) then 'partially_refunded'
+  else 'paid'
+end
+where cg.id=v_order.checkout_group_id;
+$order$;
+  v_new_sync text := $sync$
+update public.checkout_groups cg
+set payment_status=case
+  when exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status='cod_due') then 'cod_due'
+  when exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status in ('pending','authorized','failed')) then 'pending'
+  when not exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status<>'refunded') then 'refunded'
+  when exists(select 1 from public.store_orders so where so.checkout_group_id=v_checkout_group_id and so.payment_status in ('partially_refunded','refunded')) then 'partially_refunded'
+  else 'paid'
+end
+where cg.id=v_checkout_group_id;
+$sync$;
 begin
-  v_sig:='public.record_lokli_order_payment_collection(uuid,bigint,text,text,uuid)';
-  select pg_catalog.pg_get_functiondef(v_sig::regprocedure) into v_def;
-  if pg_catalog.strpos(v_def,v_old_cod)=0 then raise exception 'COD group status block not found'; end if;
-  v_def:=pg_catalog.replace(v_def,v_old_cod,v_new_order);
-  execute v_def;
+  select pg_catalog.pg_get_functiondef(
+    'public.record_lokli_order_payment_collection(uuid,bigint,text,text,uuid)'::regprocedure
+  ) into v_def;
+  v_patched := pg_catalog.regexp_replace(
+    v_def,
+    E'update\\s+public\\.checkout_groups\\s+cg\\s+set\\s+payment_status\\s*=\\s*case.*?where\\s+cg\\.id\\s*=\\s*v_order\\.checkout_group_id\\s*;',
+    v_new_order,
+    'is'
+  );
+  if v_patched = v_def then
+    raise exception 'COD group status block not found; refusing to patch';
+  end if;
+  execute v_patched;
 
-  v_sig:='public.record_lokli_pos_payment_refund(uuid,bigint,text,text,text,uuid)';
-  select pg_catalog.pg_get_functiondef(v_sig::regprocedure) into v_def;
-  if pg_catalog.strpos(v_def,v_old_refund_order)=0 then raise exception 'Refund group status block not found'; end if;
-  v_def:=pg_catalog.replace(v_def,v_old_refund_order,v_new_order);
-  execute v_def;
+  select pg_catalog.pg_get_functiondef(
+    'public.record_lokli_pos_payment_refund(uuid,bigint,text,text,text,uuid)'::regprocedure
+  ) into v_def;
+  v_patched := pg_catalog.regexp_replace(
+    v_def,
+    E'update\\s+public\\.checkout_groups\\s+cg\\s+set\\s+payment_status\\s*=\\s*case.*?where\\s+cg\\.id\\s*=\\s*v_order\\.checkout_group_id\\s*;',
+    v_new_order,
+    'is'
+  );
+  if v_patched = v_def then
+    raise exception 'Refund group status block not found; refusing to patch';
+  end if;
+  execute v_patched;
 
-  v_sig:='private.sync_online_order_billed_total()';
-  select pg_catalog.pg_get_functiondef(v_sig::regprocedure) into v_def;
-  if pg_catalog.strpos(v_def,v_old_sync)=0 then raise exception 'Online billing group status block not found'; end if;
-  v_def:=pg_catalog.replace(v_def,v_old_sync,v_new_sync);
-  execute v_def;
+  select pg_catalog.pg_get_functiondef(
+    'private.sync_online_order_billed_total()'::regprocedure
+  ) into v_def;
+  v_patched := pg_catalog.regexp_replace(
+    v_def,
+    E'update\\s+public\\.checkout_groups\\s+cg\\s+set\\s+payment_status\\s*=\\s*case.*?where\\s+cg\\.id\\s*=\\s*v_checkout_group_id\\s*;',
+    v_new_sync,
+    'is'
+  );
+  if v_patched = v_def then
+    raise exception 'Online billing group status block not found; refusing to patch';
+  end if;
+  execute v_patched;
 end;
 $repair$;

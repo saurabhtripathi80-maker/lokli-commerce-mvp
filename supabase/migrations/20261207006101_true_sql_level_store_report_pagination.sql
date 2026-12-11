@@ -152,7 +152,8 @@ begin
  end if;
  return jsonb_build_object('report_key',p_report_key,'offset',p_offset,'limit',p_limit,'total_count',v_total,
   'has_more',(p_offset+p_limit)<v_total,'rows',v_rows);
-end;$function$
+end;
+$function$;
 
 revoke all on function public.get_lokli_store_report_page(uuid,text,date,date,integer,integer) from public,anon;
 grant execute on function public.get_lokli_store_report_page(uuid,text,date,date,integer,integer) to authenticated;

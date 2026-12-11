@@ -72,8 +72,8 @@ begin
   end if;
   if p_proof_storage_path is not null and p_proof_storage_path not like v_order.store_id::text||'/'||v_order.id::text||'/%' then raise exception 'Proof file path does not match this store order' using errcode='22023'; end if;
   update public.store_order_delivery_verifications set verified_at=now(),verified_by=v_user,proof_storage_path=p_proof_storage_path,recipient_name=nullif(btrim(p_recipient_name),''),delivery_note=nullif(btrim(p_note),''),updated_at=now() where id=v_verification.id;
-  update public.store_orders set status='delivered',delivered_at=now(),updated_at=now() where id=v_order.id;
   update public.store_order_items set fulfilment_status=case when reserved_quantity>0 then 'fulfilled' else fulfilment_status end where store_order_id=v_order.id and store_id=v_order.store_id;
+  update public.store_orders set status='delivered',delivered_at=now(),updated_at=now() where id=v_order.id;
   insert into public.store_order_events(store_order_id,store_id,event_type,previous_status,new_status,note,metadata,created_by)
   values(v_order.id,v_order.store_id,'delivered',v_order.status,'delivered',nullif(btrim(p_note),''),jsonb_build_object('delivery_assignee_user_id',v_order.delivery_assignee_user_id,'completion_channel','customer_otp','otp_verified',true,'proof_attached',p_proof_storage_path is not null,'recipient_name',nullif(btrim(p_recipient_name),'')),v_user);
   return jsonb_build_object('store_order_id',v_order.id,'status','delivered','delivered_at',now(),'otp_verified',true,'proof_attached',p_proof_storage_path is not null);
