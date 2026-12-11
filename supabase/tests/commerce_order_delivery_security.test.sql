@@ -16,7 +16,7 @@ values
  ('00000000-0000-0000-0000-000000000721','00000000-0000-0000-0000-000000000701','OTP-CHECKOUT-LEGACY','completed','cod_due',1000,1000),
  ('00000000-0000-0000-0000-000000000722','00000000-0000-0000-0000-000000000701','OTP-CHECKOUT-BATCH','completed','cod_due',1000,1000)
 on conflict (id) do nothing;
-insert into public.store_orders (id,checkout_group_id,store_id,organization_id,customer_id,order_number,status,payment_status,billing_status,grand_total_paise,delivery_address_snapshot)
+insert into public.store_orders (id,checkout_group_id,store_id,organization_id,customer_id,delivery_assignee_user_id,order_number,status,payment_status,billing_status,grand_total_paise,delivery_address_snapshot)
 values
  ('00000000-0000-0000-0000-000000000731','00000000-0000-0000-0000-000000000721','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000701','00000000-0000-0000-0000-000000000702','OTP-ORDER-LEGACY','out_for_delivery','cod_due','billed',1000,'{"recipient_name":"Test Customer"}'::jsonb),
  ('00000000-0000-0000-0000-000000000732','00000000-0000-0000-0000-000000000722','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000701','00000000-0000-0000-0000-000000000702','OTP-ORDER-BATCH','out_for_delivery','cod_due','billed',1000,'{"recipient_name":"Test Customer"}'::jsonb)
@@ -79,7 +79,7 @@ set otp_hash=extensions.digest(otp_salt||pg_catalog.convert_to('123456','UTF8'),
 where store_order_id='00000000-0000-0000-0000-000000000731';
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000702',true);
 select lives_ok(
- $select public.complete_lokli_delivery_verified('00000000-0000-0000-0000-000000000731','123456')$,
+ $$select public.complete_lokli_delivery_verified('00000000-0000-0000-0000-000000000731','123456')$$,
  'legacy delivery RPC completes after customer OTP verification'
 );
 select is((select status from public.store_orders where id='00000000-0000-0000-0000-000000000731'),'delivered',
