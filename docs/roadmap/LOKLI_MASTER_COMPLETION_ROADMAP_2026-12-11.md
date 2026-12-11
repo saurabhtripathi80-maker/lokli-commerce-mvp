@@ -433,8 +433,8 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - No replay was attempted and no live data was changed. The repository's original procurement migration also contains this unscoped return path; the live function has later lot-tracking additions, so remediation must preserve the current complete function body.
 - Remediation is committed in draft PR #17: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/17
 - New migration preserves the current live receipt function body, including batch/lot tracking, but selects the existing receipt `store_id` and rejects cross-store idempotency reuse with SQLSTATE `22023` before returning the GRN ID.
-- Adds three pgTAP source-contract assertions for reading the original store, same-store binding, and mismatch rejection.
-- PR #17 head: `5e78c5f08bc5158b9cef5f42dc33e66b560d9732`. GitHub Actions run has not appeared yet. Both Vercel status checks are failing due the existing build-rate limit; they are not application/database test results.
+- Adds four pgTAP source-contract assertions for reading the original store, same-store binding, mismatch rejection, and retry ordering after full receipt.
+- PR #17 latest head: `36e15e04c4b50394173d97319a6ff84ed3b0e1df`. First GitHub Actions run `48724721547` passed TypeScript/app tests/build but failed starting clean migration replay because the new CREATE FUNCTION statement lacked a terminating semicolon. This syntax issue is fixed in the latest commit; fresh clean-replay CI is pending. Both Vercel status checks fail due the existing build-rate limit and are not app/database test results.
 - Keep PR draft/unmerged until GitHub Actions clean migration replay, database tests, and staging/UAT validation pass.
 
 ### SEC-INV-02 status
@@ -450,5 +450,5 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - Draft/open/unmerged. Two files: migration and pgTAP source-contract test.
 - Migration is based on the current live function definition, not the older baseline migration, preserving lot tracking, expiry validation, and inventory posting.
 - It checks the original receipt store on duplicate-key retry and rejects mismatched store IDs before returning a receipt reference.
-- Workflow configuration includes pull_request targeting integration branches; no GitHub Actions run was returned at the first post-creation check. Recheck before treating CI as failed or passed.
+- Workflow configuration includes pull_request targeting integration branches. Initial run `48724721547` failed at the new migration statement terminator; latest commit adds the missing semicolon. Re-run clean migration replay before considering PR validated.
 - Vercel checks remain build-rate-limit failures; no plan upgrade or settings change.
