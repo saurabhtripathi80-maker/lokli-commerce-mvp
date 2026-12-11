@@ -85,24 +85,24 @@ select is(
   'RLS hides another customer and store order from an unrelated user'
 );
 select throws_ok(
- $select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$,
+ $$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
  '42501','Delivery batch access denied',
  'delivery batch read RPC denies unrelated users'
 );
 select throws_ok(
- $select public.get_lokli_customer_delivery_batches('00000000-0000-0000-0000-000000000732')$,
+ $$select public.get_lokli_customer_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
  'P0002','Store order not found',
  'customer delivery batch RPC only returns the authenticated customer orders'
 );
 select throws_ok(
- $select public.complete_lokli_delivery_verified('00000000-0000-0000-0000-000000000731','123456')$,
+ $$select public.complete_lokli_delivery_verified('00000000-0000-0000-0000-000000000731','123456')$$,
  '42501','Only the assigned delivery member or store manager can complete this delivery',
  'an unrelated authenticated user cannot complete delivery by guessing an order id'
 );
 reset role;
 
 select throws_ok(
- $update public.store_orders set status='delivered',delivered_at=now() where id='00000000-0000-0000-0000-000000000731'$,
+ $$update public.store_orders set status='delivered',delivered_at=now() where id='00000000-0000-0000-0000-000000000731'$$,
  '23514','Customer OTP verification is required before delivery completion',
  'legacy delivery cannot complete without verified customer OTP'
 );
