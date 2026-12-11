@@ -729,3 +729,36 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 6. Continue supplier return/stock-return and accounting reconciliation audit.
 
 No staging project, staging deployment, E2E run or UAT sign-off has been evidenced. PRs remain draft/open/unmerged; no live migrations or data changes were made.
+
+
+## COD multi-invoice and cash-close follow-up — 2026-12-11
+
+### PR #23 — cash entry / shift-close serialization
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/23
+- Head: `9ab7615304c30d23cfbb624ec7659b3ee87128f1`; draft/open/unmerged.
+- CI run `48733880429` completed successfully: application type-check/tests/build and isolated Supabase startup, full clean migration replay and DB security regression tests all passed.
+- No live migration, cash transaction, deployment or UAT.
+
+### SEC-POS-04 — final COD collection retry ordering
+- Read-only inspection confirmed the final successful COD collection changes the order from `cod_due` to `paid`, while the collection RPC checked `cod_due` before looking up the idempotency request. A retry after a lost success response therefore failed instead of returning the existing payment.
+- Duplicate replay also did not compare the original `received_by` cashier.
+- PR #24: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/24
+- Branch: `security/cod-final-payment-idempotent-replay-2026-12-11`; draft/open/unmerged.
+- Reorders duplicate replay before the new-payment `cod_due` guard and binds the retry to the original cashier, order, amount, method, reference and fingerprint. New collections remain COD-only.
+- Adds eight pgTAP source-contract and grant assertions.
+- GitHub Actions run not yet visible at this checkpoint; Vercel contexts may still fail due the existing build-rate limit.
+- No live order/payment/migration/deployment change.
+
+### Multi-invoice COD accounting observation
+- Live `create_lokli_order_pos_partial_sale` permits multiple POS sale/invoice rows for one COD order. The order-level COD collection RPC currently attaches each collected payment row to the earliest sale row while calculating paid balance across all invoices in the order.
+- The paginated payment/refund ledger report labels each payment by the linked POS sale number. Therefore, for multi-invoice COD orders, an order-level collection can appear under the first invoice number even though the amount settles the order-level billed total.
+- This is a report/reference-allocation ambiguity, not yet proven to alter aggregate order totals. Before changing schema, trace every payment/refund UI, invoice export and accounting consumer. Preferred durable design is an explicit order-level payment allocation/receipt reference rather than silently spreading or mislabelling one payment across tax invoices.
+- Keep this as an open accounting reconciliation item; do not infer invoice-level settlement from the current payment-to-first-sale foreign key.
+
+### Current CI / release state
+- PR #21: green CI, draft/open/unmerged.
+- PR #22: green CI, draft/open/unmerged.
+- PR #23: green CI, draft/open/unmerged.
+- PR #24: CI pending/not yet visible.
+- All changes remain in separate task branches against the integration candidate. No PR merged, no live migration applied, no deployment made.
+- Staging remains absent/unverified; no staging E2E or UAT evidence.
