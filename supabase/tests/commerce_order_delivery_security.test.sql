@@ -102,7 +102,7 @@ select is(
   'RLS hides another customer and store order from an unrelated user'
 );
 select throws_ok(
- $$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
+ $$$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
  '42501','Delivery batch access denied',
  'delivery batch read RPC denies unrelated users'
 );
@@ -110,7 +110,7 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000704',true);
 select lives_ok(
- $$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
+ $$$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
  'current active non-viewer assignee can read the assigned delivery batch'
 );
 reset role;
@@ -120,7 +120,7 @@ where store_id='00000000-0000-0000-0000-000000000712'
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000704',true);
 select throws_ok(
- $select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$,
+ $$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
  '42501','Delivery batch access denied',
  'suspended former assignee cannot read historical delivery batch details'
 );
@@ -133,7 +133,7 @@ where id='00000000-0000-0000-0000-000000000711';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000704',true);
 select throws_ok(
- $select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$,
+ $$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
  '42501','Delivery batch access denied',
  'assignee cannot read delivery batch while retailer organization is suspended'
 );
@@ -145,7 +145,7 @@ where id='00000000-0000-0000-0000-000000000712';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000704',true);
 select throws_ok(
- $select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$,
+ $$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
  '42501','Delivery batch access denied',
  'assignee cannot read delivery batch while store is suspended'
 );
