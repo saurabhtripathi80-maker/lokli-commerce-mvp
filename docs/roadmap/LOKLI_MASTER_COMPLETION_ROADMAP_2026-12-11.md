@@ -1019,3 +1019,21 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Intake duplicate index scopes by store + supplier GSTIN + normalized invoice number and excludes rejected intakes. The exact whitespace normalization expression needs a focused PostgreSQL behavior test before relying on it as a duplicate-proof control.
 - Free quantity is received into inventory (`quantity + free_quantity`) while taxable value is calculated from billed quantity only. This is a reasonable invoice arithmetic model, but inventory valuation treatment of free units is not yet evidenced by the inspected paths; do not assume cost-of-goods valuation is correct until the downstream batch/valuation consumers are traced.
 - GST component split was previously optional in both UI and SQL even where calculated GST was positive; PR #36 addresses this.
+
+
+### PR #36 CI result — purchase invoice GST breakup
+- CI run `48754370373` fully passed: application type-check/tests/build, isolated Supabase startup, complete clean migration replay and database security regression tests.
+- PR remains draft/open/unmerged. No invoice, GRN, batch, stock or tax rows were changed; no live migration/deployment.
+
+### PR #37 — purchase invoice duplicate identity normalization
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/37
+- Branch: `fix/purchase-invoice-duplicate-normalization-2026-12-11`
+- Head: `2d1fcd73675a154c7c0361421f687397eccd5870`
+- Draft/open/unmerged; CI run `48754809531` in progress at last check.
+- Audit found the original unique index expression in PR #? migration `20261207002500` contains a double-escaped whitespace regex (`\\\\s` at SQL source), so it does not reliably normalize spaces/tabs in invoice numbers. The PO-dispatch duplicate check uses a different single-backslash expression.
+- PR #37 rebuilds the unique index with POSIX `[[:space:]]+`, uses normalized GSTIN or supplier-name fallback, retains rejected-intake exclusion, and preflights existing active duplicates so migration fails safely for manual review instead of merging/deleting records.
+- Adds four pgTAP assertions. No intake/GRN/stock data changed; no live migration/deployment.
+
+### Purchase invoice valuation check
+- Traced `20261208154000_fifo_batch_cost_and_profitability_report.sql`: the batch-cost trigger derives purchase-invoice unit cost as `taxable_amount_paise / (quantity + free_quantity)`, rounded to paise, using the linked GRN invoice line. Thus free goods are included in received stock and their cost is spread across all units; no defect identified in this path.
+- The same migration snapshots PO unit price for PO-backed GRN batches and records FIFO batch consumption cost. This is source-level evidence only; actual retailer accounting policy and sample-invoice valuation still require UAT/accounting sign-off.
