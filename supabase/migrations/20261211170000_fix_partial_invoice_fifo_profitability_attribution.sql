@@ -80,8 +80,7 @@ begin
    coalesce(sum(case when known_quantity>=quantity then line_total_paise-tax_paise else 0 end),0)::bigint revenue_on_fully_costed_lines_paise,
    count(*) filter(where known_quantity>=quantity)::integer fully_costed_lines,
    count(*) filter(where known_quantity>0 and known_quantity<quantity)::integer partially_costed_lines,
-   count(*) filter(where known_quantity=0)::integer uncosted_lines from item_costs
-  $old$;
+   count(*) filter(where known_quantity=0)::integer uncosted_lines from item_costs$old$;
   v_new := $new$
    coalesce(sum(case when overconsumed then 0 else least(quantity,known_quantity) end),0)::numeric(14,3) costed_units,
    coalesce(sum(case when overconsumed then quantity else greatest(quantity-known_quantity,0) end),0)::numeric(14,3) unknown_cost_units,
