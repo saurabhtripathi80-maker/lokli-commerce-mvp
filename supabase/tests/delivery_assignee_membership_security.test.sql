@@ -1,5 +1,5 @@
 begin;
-select plan(7);
+select plan(9);
 
 select ok(
   position('sm.status = ''active''' in pg_get_functiondef('public.complete_lokli_delivery_batch_verified(uuid,text,text,text,text)'::regprocedure)) > 0,
@@ -36,3 +36,15 @@ select ok(
 
 select * from finish();
 rollback;
+
+select ok(
+  position('sm.status=''active''' in pg_get_functiondef('public.get_lokli_order_delivery_batches(uuid)'::regprocedure)) > 0
+  and position('sm.role <> ''viewer''' in pg_get_functiondef('public.get_lokli_order_delivery_batches(uuid)'::regprocedure)) > 0
+  and position('om.status=''active''' in pg_get_functiondef('public.get_lokli_order_delivery_batches(uuid)'::regprocedure)) > 0,
+  'delivery batch read requires current active non-viewer store and organization membership for the assigned user'
+);
+select ok(
+  position('join public.organization_memberships om' in pg_get_functiondef('public.assign_lokli_order_delivery(uuid,uuid,text)'::regprocedure)) > 0
+  and position('om.status=''active''' in pg_get_functiondef('public.assign_lokli_order_delivery(uuid,uuid,text)'::regprocedure)) > 0,
+  'delivery assignment target must have active organization membership as well as active store membership'
+);
