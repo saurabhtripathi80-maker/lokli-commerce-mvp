@@ -205,3 +205,12 @@ Until those acceptance criteria are evidenced, the product is **under developmen
 2. Run read-only authorization review for supplier invoice/payment, inventory adjustment/movement, organization ownership/invitation and delivery-proof storage paths.
 3. Continue DB-01 semantic reconciliation; recover original SQL for live-only migrations from trusted history/artifacts and compare schema/function/policy effects.
 4. Resolve Vercel backend deployment topology before production-readiness claims.
+
+
+## Delivery proof authorization follow-up — 2026-12-11
+
+Read-only live policy review found the private `delivery-proofs` bucket is configured non-public with a 5 MiB file limit and JPEG/PNG/WebP MIME allow-list. However, the assigned-user branches in the storage upload, read and delete policies checked the stored batch assignee identity without revalidating current active non-viewer store membership. Manager permission branches and customer read access are separate. This is a static authorization gap; no live storage access or mutation test was attempted.
+
+PR #14 was extended to revalidate active, non-viewer membership in all three assigned-user storage policy branches and added pgTAP policy-definition assertions. The initial PR #14 test rerun failed before executing its 14 commerce assertions because the new test fixture inserted a store membership without its required parent organization membership. The fixture now creates the active owner organization membership first. Latest branch commit at this roadmap update: `12c44c0bec4c2dd2da78b5b94c1dfaed230befe7`. CI for that exact commit is not yet confirmed; an earlier run was still in progress against the prior fixture commit.
+
+No live database, storage policy, bucket, deployment, or production setting has been changed. PR #14 remains draft/unmerged pending CI and staging/UAT.
