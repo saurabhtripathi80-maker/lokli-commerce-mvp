@@ -1171,3 +1171,11 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Design separates consumed quantity (append-only COGS variance) from remaining quantity (auditable future batch-cost adjustment), preserves historical FIFO consumption snapshots, and leaves ambiguous/unaccepted variance unresolved.
 - Free-unit treatment, credit-note reversals, landed charges/discounts/tax basis and consumed-vs-remaining accounting require accounting-owner approval. No schema/RPC/code change or financial data mutation was made.
 - PR #38 remains draft/open/unmerged. CI for its latest documentation-only commit has not yet been confirmed.
+
+### Refund / physical-return follow-up — 11 Dec 2026
+- PR #38 COST-06 costing audit CI run `48764626223` is fully green: type-check/tests/build, isolated Supabase startup, complete migration replay and DB security tests.
+- PR #40 audit updated at head `aa813c65cc51159d27d2a7af370fb30695f60322`. Read-only development catalog confirms `pos_payment_refunds` is the only public return/refund/restock-named table and `record_lokli_pos_payment_refund(...)` the only matching public/private function. No dedicated physical return intake/inspection/restock workflow was found in the inspected source/catalog scope.
+- PR #41 separately addresses the truncated refund calculation by paging all refund rows for the latest 200 original payments in 1,000-row pages, store-scoped; the displayed refund history remains latest 200 and payment selector remains latest 200 payments.
+- Physical return and financial refund must remain separate workflows. Refund does not restore stock; physical intake does not issue payment. Restock only after inspection/manager disposition; quarantine/damage/rejection must not increase sellable stock.
+- PR #40 remains audit/design only. Return eligibility, categories, proof, inspection/disposition, partial refund/credit, valuation and credit-note policy require owner approval before implementation. No schema/UI/RPC/stock/refund/live-data/deployment changes.
+- Latest PR #40 documentation commit CI has not yet appeared; do not mark it green until run is confirmed.
