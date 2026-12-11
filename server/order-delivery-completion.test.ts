@@ -11,7 +11,7 @@ const migration = fs.readFileSync(
   "utf8",
 );
 const verifiedDeliveryMigration = fs.readFileSync(
-  new URL("../supabase/migrations/20261210188000_require_verified_delivery_completion.sql", import.meta.url),
+  new URL("../supabase/migrations/20261211080100_require_verified_delivery_completion.sql", import.meta.url),
   "utf8",
 );
 const legacyOtpMigration = fs.readFileSync(
@@ -19,7 +19,7 @@ const legacyOtpMigration = fs.readFileSync(
   "utf8",
 );
 const notificationMigration = fs.readFileSync(
-  new URL("../supabase/migrations/20261208143000_customer_order_and_substitution_in_app_notifications.sql", import.meta.url),
+  new URL("../supabase/migrations/20261211080000_expand_customer_order_notification_types.sql", import.meta.url),
   "utf8",
 );
 

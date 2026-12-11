@@ -1,25 +1,3 @@
--- Expand the original notification constraint before adding customer-facing
--- order/substitution notification types used by the triggers below.
-alter table public.user_notifications
-  drop constraint if exists user_notifications_notification_type_check;
-
-alter table public.user_notifications
-  add constraint user_notifications_notification_type_check
-  check (notification_type in (
-    'store_new_order',
-    'order_status_update',
-    'order_accepted',
-    'order_preparing',
-    'order_ready',
-    'order_out_for_delivery',
-    'order_delivered',
-    'order_cancelled',
-    'order_rejected',
-    'substitution_proposed',
-    'substitution_accepted',
-    'substitution_rejected'
-  ));
-
 create or replace function private.notify_lokli_customer_order_status()
 returns trigger language plpgsql security definer set search_path=''
 as $$
