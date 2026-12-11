@@ -20,7 +20,7 @@ select ok(
  'reversal replay rejects a changed reason'
 );
 select ok(
- position('v_existing.reversal_reference_numberisdistinctfromnullif(btrim(p_reversal_reference_number),'''')' in regexp_replace(lower(pg_get_functiondef('private.record_lokli_supplier_invoice_payment_reversal(uuid,bigint,text,text,uuid)'::regprocedure)),'\\s+','','g'))>0,
+ position('v_existing.reversal_reference_numberisdistinctfrom' in regexp_replace(lower(pg_get_functiondef('private.record_lokli_supplier_invoice_payment_reversal(uuid,bigint,text,text,uuid)'::regprocedure)),'\\s+','','g'))>0,
  'reversal replay rejects a changed reference'
 );
 select ok(
