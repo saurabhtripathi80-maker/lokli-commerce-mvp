@@ -1097,3 +1097,18 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Draft/open/unmerged; CI run `48756303983` queued at last check.
 - Refund register keeps recent 200 rows for display, but separately fetches every refund row for the latest 200 listed payments in deterministic 1,000-row pages and computes full-history balances, scoped to the store. Latest 200 refund display is labelled. Payment selector remains latest 200 only.
 - No schema, ledger, payment, stock, live DB, deployment or paid-service changes.
+
+
+### Latest CI verification — refund and returns work
+- PR #40 CI run `48756173618` fully passed: application type-check/tests/build and isolated Supabase startup, full migration replay and database security regression tests.
+- PR #41 CI run `48756303983` fully passed: application type-check/tests/build and isolated Supabase startup, full migration replay and database security regression tests.
+- PR #41 fixes refund-register balances for the latest 200 listed payments by paging through the complete refund history for those payments. Recent refund display remains latest 200 and is labelled. Payment selector remains latest 200.
+- Neither PR is merged; no live financial, inventory or database changes.
+
+### COST-06 — accepted supplier invoice price variance is not reflected in PO batch cost
+- Added to PR #38 audit document in commit `4e55aa711104f08424a31868c1a385069fe15773`.
+- PO-backed GRN batches snapshot PO item unit price. Supplier tax-invoice lines separately store actual invoiced unit rate and flag a price/taxable-value difference from PO. The inspected supplier-invoice review and payment paths do not revalue linked inventory batches from accepted invoice line prices.
+- Consequence: FIFO consumption/profitability may use PO estimate after invoice accepted with variance. This is a cost-valuation accuracy gap, not evidence of wrong stock quantity or supplier payable.
+- Recommendation: auditable variance adjustment linked invoice line → dispatch item → GRN item → batch, with remaining vs already-consumed quantities treated separately. Do not overwrite historical cost/COGS without approved accounting policy.
+- COST-07 adds need for DB integration fixtures proving direct POS and online fulfilment movement costs reconcile once per sale/SKU.
+- PR #38 follow-up CI run `48756805928` queued at last check; earlier source-audit CI run `48755681847` passed for the prior head.
