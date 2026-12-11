@@ -54,3 +54,33 @@ First fix refund-register completeness/aggregation so the UI never overstates re
 
 ## Verification boundary
 Source-level audit only. No production/staging transactions or sample customer records were accessed. No legal, tax or accounting compliance conclusion is made.
+
+
+## Follow-up verification — 11 Dec 2026
+
+### Refund-register correction status (PR #41)
+The earlier 200-refund-row limitation has been addressed in separate draft PR #41:
+- Recent refund display remains bounded to 200 rows and is labelled.
+- For the latest 200 original payments, the UI fetches all associated refund rows in deterministic 1,000-row pages, scoped to the selected store, then computes complete refunded and remaining-refundable totals.
+- The payment selector still lists only the latest 200 original payments; older original payments remain outside that selector until server-side pagination is implemented.
+- This is a UI history/balance calculation correction. The authoritative refund RPC already enforces the complete per-payment refundable cap.
+- PR #41 adds source-contract tests; it does not alter refund ledger rows or financial RPC behavior.
+
+### Development database catalog cross-check
+A read-only catalog query against the connected development project found:
+- The only public table matching return/refund/restock naming is `public.pos_payment_refunds`.
+- The only public/private function matching return/refund/restock/reversal naming is `public.record_lokli_pos_payment_refund(...)`.
+- No separately named customer-return, return-intake, inspection, restock, or refund-reversal workflow object was present in that catalog result.
+- This catalog check corroborates the source audit, but does not by itself prove absence of every possible generic inventory workflow or UI route. The conclusion remains scoped to the inspected repository and catalog.
+
+### Operational separation that must remain explicit
+- A refund record proves a financial refund was recorded; it does not prove goods were physically received.
+- A physical return receipt proves goods were received; it does not authorize a payment transfer.
+- A restock disposition must be a separate manager-authorized decision after inspection. Only accepted restock quantity can affect sellable stock and any related COGS reversal.
+- Quarantine, damage/write-off, supplier claim and rejected return dispositions must not increase sellable stock.
+- Refund and return states need an exception/reconciliation view for mismatches (refunded but not received; received but not refunded/credited; received quantity differs from approved quantity).
+
+### Remaining implementation gates
+Before physical-return code is started, obtain explicit owner decisions on return window, category exceptions, proof, partial quantities, inspection/disposition permissions, refund/credit timing, valuation of returned units, and credit-note/reversal behavior. Build isolated fixtures for duplicate requests, changed-payload retries, partial returns, multi-invoice orders, mixed refund methods, damaged/quarantined items, multiple original FIFO batches and quantity mismatches. Preserve original sale and FIFO consumption records; use append-only return and cost-adjustment records.
+
+**No implementation or mutation in this follow-up:** no schema, RPC, UI, transaction, stock, refund, live database, staging or deployment changes. Catalog/function definitions only were inspected read-only.
