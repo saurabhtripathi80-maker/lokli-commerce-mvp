@@ -60,3 +60,18 @@ Source-level review only. No live data was sampled, no actual invoice examples w
 The profitability RPC aggregates completed POS sale lines and FIFO batch consumptions, but does not join `pos_payment_refunds` or subtract refunds from revenue. The refund workflow records financial refunds separately and leaves POS sale status completed. Therefore the displayed gross-profit estimate is a pre-refund sales margin, not net margin after refunds. It also does not model physical returned-goods restock/COGS reversal.
 
 **Mitigation:** PR #39 adds a clear UI caveat that refunds are not deducted and directs users to the refund ledger separately. A future refund-aware profitability report requires a documented policy linking financial refund allocation to physical return/restock and COGS reversal; do not infer restocked inventory from a payment refund alone.
+
+
+### COST-06 — accepted supplier invoice price variance is not reflected in PO batch cost (confirmed reconciliation gap)
+The PO receiving path creates GRN batches linked to `goods_receipt_item_id`. The batch-cost trigger in `20261208154000` snapshots `purchase_order_items.unit_price_paise` for these batches.
+
+The separate supplier tax-invoice workflow stores actual invoice line `unit_rate_paise` and `taxable_amount_paise` against the exact dispatch item. Its submission function explicitly flags `price_or_taxable_value_differs_from_po` when actual invoice price differs from the PO item price. The retailer may then accept the invoice with variance.
+
+However, the inspected batch-cost trigger and the later supplier-invoice review/payment migrations do not update or revalue the linked PO GRN inventory batches from the accepted supplier invoice line. Therefore, after an accepted price variance, FIFO consumption and profitability can continue using the PO snapshot rather than the accepted supplier invoice's actual taxable unit rate. This is a cost-valuation accuracy gap, not evidence that stock quantity or supplier payable is wrong.
+
+**Recommendation:** design a separately auditable purchase-price variance adjustment. It must link supplier invoice line → exact dispatch item → GRN receipt item → batch; handle already-consumed and remaining quantity separately; preserve original cost snapshots and FIFO consumption history; define treatment of discounts, credit notes and free units; and expose unresolved variance in reports. Do not overwrite historical batch costs or recompute past COGS without an approved accounting policy and reconciliation.
+
+### COST-07 — profitability aggregation is grouped at sale/SKU level
+The latest profitability RPC groups sale lines by sale and SKU, then aggregates matching POS-sale or store-order-fulfilment batch consumption. This supports multiple same-SKU lines in one sale, but the repository has no evidenced end-to-end fixture proving that partial fulfilment, multiple movement rows, and cost variance are reconciled exactly once for every sale/SKU. Add database integration fixtures for direct POS and online-order billing before treating the report as production accounting output.
+
+**Recommendation:** test one-to-one and split consumption cases with known and unknown cost batches, and assert consumed quantity never exceeds sold quantity in the report. Keep the current report labelled as an operational estimate, not a statutory accounting statement.
