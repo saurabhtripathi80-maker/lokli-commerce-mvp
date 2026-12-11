@@ -108,3 +108,16 @@ All three original repository-side SQL blobs are therefore recoverable without r
 The branch search covered the currently exposed repository branches and the three historical deletion commits. It did not prove that no additional historical branch, backup, artifact, or private source exists.
 
 No migration files were recreated, renamed, cherry-picked, replayed, or applied. No live database state was changed. The production migration gate remains blocked pending original SQL recovery and semantic schema reconciliation.
+
+## Full exposed-branch source scan — 2026-12-11 follow-up
+
+All 47 currently exposed repository branch migration trees were scanned against the 39 live-only normalized names. One exact-name candidate was found:
+- `private_document_counter_access_review`, live version `20261207080518`.
+- Candidate path `supabase/migrations/20261207001300_private_document_counter_access_review.sql`.
+- Branches: `feature/supplier-workspace-foundation` and `main`.
+- Blob SHA `4e9c57ecc7c41780b04a8319c903d09750d0ca52`.
+- Adding commit `3d3fc73a37eeb076b141c2a45305a0c4753de101`.
+
+This is an exact normalized-name source candidate, **not yet proof of the SQL body executed live**. The live migration-history endpoint does not provide that body. Thus the 39-name search now has 1 candidate located and 38 without an exact-name file in current branch snapshots; fully verified live-original SQL remains **0/39** until deployed-source provenance or semantic evidence confirms the candidate.
+
+The three inventory migration sources recovered earlier remain separate repository-side sources and do not count toward the 39 live-only names. No migration or live database change was made.
