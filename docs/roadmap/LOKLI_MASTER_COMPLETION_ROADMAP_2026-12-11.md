@@ -1119,3 +1119,12 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Master roadmap branch commit `cc85c3601d2e17fd30d507d5689240cd2027528c`: CI run `48756866734` completed successfully.
 - COST-07 remains unverified at database integration level: no evidenced fixture yet proves direct POS and online-order fulfilment movement aggregation exactly once across split/partial movements and known/unknown-cost batches. No production-accounting claim is permitted from source trace or clean-replay CI alone.
 - No PR merged, live migration/data/ledger/stock changed, deployment executed or paid service enabled.
+
+
+### COST-08 follow-up — partial COD invoice profitability attribution
+- Read-only inspection of live development function definitions found that `private.create_lokli_order_pos_partial_sale` creates each partial-bill fulfilment movement with `reference_type='store_order'` and `reference_id=store_order.id`; the sale number appears only in the movement note.
+- The current profitability RPC joins each POS sale to fulfilment movements by the shared source store-order ID + SKU. Multiple partial POS sales for the same order can therefore each aggregate the same movement set. This is a confirmed source-level attribution defect; no transaction rows were queried and no live misstatement is claimed.
+- A second issue: summary caps costed quantity with `least(sold_quantity,known_quantity)` but includes the full known cost whenever known quantity is at least sold quantity. Excess movement quantity can therefore still inflate COGS.
+- PR #38 audit document updated at head `37d40053e1fd73b055e96c1609c6f712563a6564`; PR description updated. COST-08 remediation and regression matrix recorded. This latest documentation commit has no associated CI run yet; prior head CI run `48756805928` passed, but does not validate the new audit text or any code fix.
+- Required implementation: bind new partial-bill movements to exact POS sale; validate legacy sale-number note mapping; expose over-consumption as reconciliation exception; exclude inconsistent lines from gross-profit calculations; add DB fixtures for direct POS, single and multiple partial invoices, split FIFO batches, known/unknown cost and over-consumption.
+- No live POS/order/inventory/payment/refund rows read or changed; no migration, deployment, merge or paid service action.
