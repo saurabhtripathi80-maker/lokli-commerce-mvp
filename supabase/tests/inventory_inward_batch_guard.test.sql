@@ -1,10 +1,16 @@
 begin;
 
-select plan(7);
+select plan(8);
 
 select ok(
   position('if p_movement_type = ''inward'' then' in pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)) > 0,
   'generic inventory movement RPC applies a dedicated inward guard'
+);
+
+select ok(
+  position('p_movement_type = ''adjustment'' and p_quantity > 0' in pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)) > 0
+  and position('Positive stock corrections must use the batch-backed stock inward workflow' in pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)) > 0,
+  'positive physical-count adjustments cannot create stock without a batch'
 );
 
 select ok(
