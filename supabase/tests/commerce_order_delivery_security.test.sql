@@ -14,6 +14,9 @@ on conflict (id) do nothing;
 insert into public.stores (id,organization_id,name,city,state,status,created_by)
 values ('00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','Delivery OTP Test Store','Gorakhpur','Uttar Pradesh','active','00000000-0000-0000-0000-000000000702')
 on conflict (id) do nothing;
+insert into public.store_memberships (store_id,organization_id,user_id,role,status,created_by)
+values ('00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000702','owner','active','00000000-0000-0000-0000-000000000702')
+on conflict (store_id,user_id) do update set role='owner',status='active';
 insert into public.checkout_groups (id,customer_id,checkout_number,status,payment_status,item_subtotal_paise,grand_total_paise)
 values
  ('00000000-0000-0000-0000-000000000721','00000000-0000-0000-0000-000000000701','OTP-CHECKOUT-LEGACY','completed','cod_due',1000,1000),
@@ -96,7 +99,7 @@ select throws_ok(
 );
 select throws_ok(
  $$select public.complete_lokli_delivery_verified('00000000-0000-0000-0000-000000000731','123456')$$,
- '42501','Only the assigned delivery member or store manager can complete this delivery',
+ '42501','Only the assigned active delivery member or store manager can complete this delivery',
  'an unrelated authenticated user cannot complete delivery by guessing an order id'
 );
 reset role;
