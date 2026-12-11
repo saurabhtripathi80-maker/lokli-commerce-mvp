@@ -134,3 +134,33 @@ Lokli is MVP-complete only when:
 - A pilot retailer completes real transactions and signs off the workflow.
 
 Until those acceptance criteria are evidenced, the product is **under development / not production-ready**, regardless of the number of modules or migrations already present.
+
+
+## 8. Execution status update — 2026-12-11
+
+### DB-01 progress
+- Completed a normalized name-based inventory: 161 one-to-one candidate pairs, 4 ambiguous groups, 39 live-only names and 38 repository-only names.
+- Recorded Git blob SHAs for candidate repository SQL files. These are repository-source hashes only; they are not hashes of SQL executed in live.
+- Inspected additional historical branch snapshots. None of the sampled branch snapshots supplied a complete original-SQL source for the 39 live-only names.
+- Read-only live catalog snapshot confirms selected organization/store, catalogue, cart, inventory, supplier, monthly-report and delivery tables/functions exist.
+- Full semantic equivalence, full schema parity and clean rebuildability remain unproven.
+
+### Security finding / remediation
+- Identified a high-priority store-membership scope update gap from live RLS policy + authenticated table/column grants + trigger inspection.
+- Confirmed the inspected app call sites use SELECT for membership reads and scoped RPCs for invitation acceptance and team management.
+- Prepared a migration to revoke direct authenticated UPDATE on `public.store_memberships` and a pgTAP regression test.
+- Draft PR #12: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/12
+- PR #12 is awaiting isolated CI migration replay and database regression test results. It has not been merged or applied to live.
+
+### CI and deployment observations
+- PR #12 TypeScript check, application tests and production build passed in CI.
+- Its isolated database job is still replaying the migration set; do not mark the database fix complete until replay and pgTAP finish.
+- The Vercel preview check for this branch reports `No entrypoint found` for the `lokli-commerce-mvp` Express project. This is a pre-existing deployment-topology blocker, not a result of the SQL migration. Backend deployment architecture remains a separate release gate.
+- Supabase Preview is skipped because preview branches are disabled in project integration settings. No setting was changed.
+
+### Current next actions
+1. Wait for PR #12 clean-database migration replay and pgTAP result.
+2. If CI passes, inspect the final diff and staging compatibility before any merge decision.
+3. Continue recovering original SQL for the 39 live-only migration names and manually inspect the 4 ambiguous groups.
+4. Capture full policy expressions, function definitions and effective grants for the remaining sensitive tenant-scoped tables.
+5. Keep all live database writes blocked until lineage, staging parity and backup/restore are proven.
