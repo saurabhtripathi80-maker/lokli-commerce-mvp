@@ -1179,3 +1179,15 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Physical return and financial refund must remain separate workflows. Refund does not restore stock; physical intake does not issue payment. Restock only after inspection/manager disposition; quarantine/damage/rejection must not increase sellable stock.
 - PR #40 remains audit/design only. Return eligibility, categories, proof, inspection/disposition, partial refund/credit, valuation and credit-note policy require owner approval before implementation. No schema/UI/RPC/stock/refund/live-data/deployment changes.
 - Latest PR #40 documentation commit CI has not yet appeared; do not mark it green until run is confirmed.
+
+### DB-01 source-recovery attempt — 11 Dec 2026
+- Re-opened the candidate map and extracted the exact 39 live-only migration names/versions and 38 repository-only candidates; the four ambiguous groups remain explicitly separated.
+- Searched GitHub commit-message history for six representative live-only migration identifiers spanning catalogue foundation, FIFO batch consumption, customer offers, supplier relationships, monthly-report RPCs and organization/store membership foundation. No matching commits were returned.
+- Searched pull-request titles/descriptions for the same functional areas. No original SQL patch source was recovered; PR #38 is an inventory-cost audit, not the missing original migration source.
+- This is a bounded negative search, not proof that original SQL never existed. It leaves DB-01 blocked. Do not infer SQL from migration names or recreate missing migrations from current schema.
+- Next safe source targets: GitHub deleted-file/path history and commit trees, deployment build artifacts or trusted local backups supplied by the owner. Any recovered SQL must be tied to an exact source commit/artifact and hash before semantic comparison.
+- No live DB writes, migration-history edits, schema changes, staging creation, migration replay against live, or production changes.
+
+### PR #40 verification update
+- PR #40 follow-up commit `aa813c65cc51159d27d2a7af370fb30695f60322` completed CI run `48765222471` successfully: type-check, app tests, build, isolated Supabase startup, full clean migration replay and database security tests.
+- A subsequent documentation-only CI evidence note was committed as `16da55499552d18ac50cd60ee35eb20f9c1dc53c`; its own run must be checked before claiming the latest head is green.
