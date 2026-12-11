@@ -32,12 +32,10 @@ begin
   v_def := pg_catalog.pg_get_functiondef(
     'public.get_lokli_store_profitability_report(uuid,date,date)'::regprocedure
   );
-  v_old := $oldfrag$((im.reference_type='pos_sale' and im.reference_id=ps.id and im.movement_type='sale')
-    or (im.reference_type='store_order' and im.reference_id=ps.source_store_order_id and im.movement_type='fulfilment'))$oldfrag$;
-  v_new := $newfrag$(
-    (im.reference_type='pos_sale' and im.reference_id=ps.id and im.movement_type in ('sale','fulfilment'))
-    or (
-      im.reference_type='store_order'
+  -- Replace only the stable store-order predicate, not the surrounding
+  -- formatting-sensitive boolean expression.
+  v_old := $oldfrag$im.reference_type='store_order' and im.reference_id=ps.source_store_order_id and im.movement_type='fulfilment'$oldfrag$;
+  v_new := $newfrag$im.reference_type='store_order'
       and im.reference_id=ps.source_store_order_id
       and im.movement_type='fulfilment'
       and (
@@ -53,9 +51,7 @@ begin
               and other_sale.id<>ps.id
           )
         )
-      )
-    )
-  $newfrag$;
+      )$newfrag$;
   v_count := (pg_catalog.length(v_def) - pg_catalog.length(pg_catalog.replace(v_def, v_old, ''))) / pg_catalog.length(v_old);
   if v_count <> 1 then
     raise exception 'Expected exactly one profitability movement join predicate; found %', v_count;
