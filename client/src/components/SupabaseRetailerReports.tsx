@@ -74,12 +74,14 @@ export function SupabaseRetailerReports({storeId,storeName,canManageSchedule=fal
   setLoading(true);setError("");
   try{
    const client=getSupabaseClient();
-   const [a,b]=await Promise.all([
+   const [a,b,c]=await Promise.all([
     client.rpc("get_lokli_store_reports",{p_store_id:storeId,p_from_date:from,p_to_date:to}),
-    client.rpc("get_lokli_store_inventory_report",{p_store_id:storeId})
+    client.rpc("get_lokli_store_inventory_report",{p_store_id:storeId}),
+    client.rpc("get_lokli_store_profitability_report",{p_store_id:storeId,p_from_date:from,p_to_date:to})
    ]);
-   if(a.error)throw a.error;if(b.error)throw b.error;
+   if(a.error)throw a.error;if(b.error)throw b.error;if(c.error)throw c.error;
    setSummary({...((a.data||{}) as Summary),inventory:b.data as Summary["inventory"]});
+   setProfitability(c.data as Profitability);
   }catch(e){const message=e instanceof Error?e.message:"Reports could not be loaded.";setError(message);toast.error(message);}
   finally{setLoading(false);}
  },[storeId,from,to]);
