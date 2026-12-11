@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(18);
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
 values
  ('00000000-0000-0000-0000-000000000701','authenticated','authenticated','delivery-otp-customer@example.test','',now(),'{}'::jsonb,'{}'::jsonb),
@@ -8,12 +8,27 @@ on conflict (id) do nothing;
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
 values ('00000000-0000-0000-0000-000000000703','authenticated','authenticated','delivery-otp-outsider@example.test','',now(),'{}'::jsonb,'{}'::jsonb)
 on conflict (id) do nothing;
+insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000704','authenticated','authenticated','delivery-otp-assignee@example.test','',now(),'{}'::jsonb,'{}'::jsonb)
+on conflict (id) do nothing;
 insert into public.organizations (id,name,organization_type,status,created_by)
 values ('00000000-0000-0000-0000-000000000711','Delivery OTP Test Mart','retailer','active','00000000-0000-0000-0000-000000000702')
 on conflict (id) do nothing;
 insert into public.stores (id,organization_id,name,city,state,status,created_by)
 values ('00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','Delivery OTP Test Store','Gorakhpur','Uttar Pradesh','active','00000000-0000-0000-0000-000000000702')
 on conflict (id) do nothing;
+insert into public.organization_memberships (organization_id,user_id,role,status,invited_by)
+values ('00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000702','owner','active','00000000-0000-0000-0000-000000000702')
+on conflict (organization_id,user_id) do update set role='owner',status='active';
+insert into public.organization_memberships (organization_id,user_id,role,status,invited_by)
+values ('00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000704','staff','active','00000000-0000-0000-0000-000000000702')
+on conflict (organization_id,user_id) do update set role='staff',status='active';
+insert into public.store_memberships (store_id,organization_id,user_id,role,status,created_by)
+values ('00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000702','owner','active','00000000-0000-0000-0000-000000000702')
+on conflict (store_id,user_id) do update set role='owner',status='active';
+insert into public.store_memberships (store_id,organization_id,user_id,role,status,created_by)
+values ('00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000704','cashier','active','00000000-0000-0000-0000-000000000702')
+on conflict (store_id,user_id) do update set role='cashier',status='active';
 insert into public.checkout_groups (id,customer_id,checkout_number,status,payment_status,item_subtotal_paise,grand_total_paise)
 values
  ('00000000-0000-0000-0000-000000000721','00000000-0000-0000-0000-000000000701','OTP-CHECKOUT-LEGACY','completed','cod_due',1000,1000),
@@ -35,6 +50,8 @@ on conflict (id) do nothing;
 insert into public.store_order_delivery_batches (id,store_order_id,store_id,batch_number,status,created_by,dispatched_at,delivered_at)
 values ('00000000-0000-0000-0000-000000000761','00000000-0000-0000-0000-000000000732','00000000-0000-0000-0000-000000000712',1,'delivered','00000000-0000-0000-0000-000000000702',now(),now())
 on conflict (id) do nothing;
+update public.store_order_delivery_batches set delivery_assignee_user_id='00000000-0000-0000-0000-000000000704'
+where id='00000000-0000-0000-0000-000000000761';
 insert into public.store_order_delivery_batch_items (id,batch_id,store_order_id,store_id,store_order_item_id,quantity,delivered_quantity,status)
 values ('00000000-0000-0000-0000-000000000771','00000000-0000-0000-0000-000000000761','00000000-0000-0000-0000-000000000732','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000742',1,1,'delivered')
 on conflict (id) do nothing;
@@ -89,6 +106,52 @@ select throws_ok(
  '42501','Delivery batch access denied',
  'delivery batch read RPC denies unrelated users'
 );
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000704',true);
+select lives_ok(
+ $$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
+ 'current active non-viewer assignee can read the assigned delivery batch'
+);
+reset role;
+update public.store_memberships set status='suspended'
+where store_id='00000000-0000-0000-0000-000000000712'
+  and user_id='00000000-0000-0000-0000-000000000704';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000704',true);
+select throws_ok(
+ $$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
+ '42501','Delivery batch access denied',
+ 'suspended former assignee cannot read historical delivery batch details'
+);
+reset role;
+update public.store_memberships set status='active'
+where store_id='00000000-0000-0000-0000-000000000712'
+  and user_id='00000000-0000-0000-0000-000000000704';
+update public.organizations set status='suspended'
+where id='00000000-0000-0000-0000-000000000711';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000704',true);
+select throws_ok(
+ $$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
+ '42501','Delivery batch access denied',
+ 'assignee cannot read delivery batch while retailer organization is suspended'
+);
+reset role;
+update public.organizations set status='active'
+where id='00000000-0000-0000-0000-000000000711';
+update public.stores set status='suspended'
+where id='00000000-0000-0000-0000-000000000712';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000704',true);
+select throws_ok(
+ $$select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
+ '42501','Delivery batch access denied',
+ 'assignee cannot read delivery batch while store is suspended'
+);
+reset role;
+update public.stores set status='active'
+where id='00000000-0000-0000-0000-000000000712';
 select throws_ok(
  $$select public.get_lokli_customer_delivery_batches('00000000-0000-0000-0000-000000000732')$$,
  'P0002','Store order not found',
@@ -96,7 +159,7 @@ select throws_ok(
 );
 select throws_ok(
  $$select public.complete_lokli_delivery_verified('00000000-0000-0000-0000-000000000731','123456')$$,
- '42501','Only the assigned delivery member or store manager can complete this delivery',
+ '42501','Only the assigned active delivery member or store manager can complete this delivery',
  'an unrelated authenticated user cannot complete delivery by guessing an order id'
 );
 reset role;
