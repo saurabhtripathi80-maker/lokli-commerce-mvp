@@ -264,3 +264,35 @@ No live database, storage policy, bucket, deployment, or production setting has 
 - Earlier run `48716082452` was cancelled after the follow-up TypeScript-scope commit; do not count it as a pass.
 - New run `48716168403` is pending against the latest PR #15 head `f64dbc96faa861a4604af5f3382f7c31aaaec45b`.
 - Vercel build checks for the linked projects still report the account's `build-rate-limit` status. No paid-plan change or Vercel project setting change was made.
+
+
+## Execution refresh — 2026-12-11 11:01 IST
+
+### PR #14 — delivery authorization hardening
+- Latest head: `d52b5441eb52d00a3daba75c76f6c53d152075e3`.
+- CI run `48715481314` completed successfully.
+- Both jobs passed: TypeScript/application tests/production build, plus isolated Supabase startup, full repository migration replay from an empty database and database security regression tests.
+- Legacy delivery completion ordering is item-first: billed order lines are fulfilled before the parent order status changes to delivered. Existing database guard remains in place.
+- PR #14 remains draft/open/unmerged. Staging/UAT and live migration-lineage compatibility are not yet verified.
+
+### PR #15 — Vercel Express entrypoint
+- Latest head: `f64dbc96faa861a4604af5f3382f7c31aaaec45b`.
+- CI run `48716168403` completed successfully.
+- Both jobs passed: TypeScript/application tests/production build, and isolated Supabase migration replay/database security regression tests.
+- Source inspection confirms the new root `index.ts` default-exports a listener-free Express app; local Node startup remains in `server/_core/index.ts`. The app factory registers tRPC, OAuth callback and storage proxy routes and serves the built SPA when configured.
+- `vercel.json` includes `dist/public/**` in the function bundle and no longer rewrites every request to `/index.html`.
+- TypeScript includes the root entrypoint.
+- **Not yet verified:** Vercel platform build/entrypoint detection, actual function runtime, static asset availability, API/OAuth/storage route behaviour, preview protection/access and production limits. GitHub CI is not a substitute for deployed smoke tests.
+- PR #15 remains draft/open/unmerged. No Vercel settings, deployments, paid plan or secrets were changed.
+
+### PR inventory snapshot
+- PR #11 roadmap, #12 membership UPDATE restriction, #13 marketplace stock privacy, #14 delivery authorization, and #15 Vercel entrypoint are all open, draft and unmerged at this snapshot.
+- PR #12/#13/#14/#15 have reported successful GitHub CI. PR #12/#13/#14 still need staging/UAT; PR #15 additionally needs real Vercel preview/runtime verification.
+- No live Supabase writes or migrations, production deployment, PR merge or paid service commitment was made.
+
+### Next execution task
+**TASK DEPLOY-02 — verify API/frontend deployment contract.**
+- Trace every frontend API base URL and same-origin call, OAuth redirect/callback configuration, storage proxy dependency, cookie/session behaviour, CORS policy and required environment variable.
+- Compare the contract against both linked Vercel projects and decide whether the frontend must proxy to the Express project or both surfaces should be deployed together.
+- Add automated request-level tests for the root Express entrypoint and SPA/static fallback where practical.
+- Do not alter Vercel project settings or deploy until the routing/auth contract is evidenced and owner approval is obtained.
