@@ -891,3 +891,47 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 2. Isolated Supabase startup, full migration replay and DB security tests must pass.
 3. Review query performance and the existing per-source 1,000/2,000 row caps; consider cursor pagination/server RPC before pilot-scale volume.
 4. Staging test older invoice + current-period payment/refund and cross-month refund reporting.
+
+
+## Execution refresh — payment and returns work — 2026-12-11
+
+### PR #29 — payment date joins and period refund labels
+- Application type-check, automated tests and production build passed.
+- Isolated Supabase startup, complete clean migration replay and database security regression tests passed (run `48748800478`).
+- PR remains draft/open/unmerged. No live DB or ledger changes.
+- Review note: the client query path still has existing per-source row caps (payments/sales/refunds). Validate realistic volume and implement cursor/server-side pagination before high-volume pilot; staging browser verification remains outstanding.
+- Vercel preview contexts fail due to the existing build-rate limit; no upgrade or settings change was made.
+
+### PR #30 — SEC-POS-08 order-level receipt/allocation design
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/30
+- Branch: `design/order-level-payment-receipt-allocation-2026-12-11`
+- Head: `2532b25c9a62205786f4c808e4691cd4fe3d78fe`
+- Draft/open/unmerged; documentation-only.
+- CI run `48752001315` passed application type-check/tests/build and isolated Supabase startup, complete migration replay and database security regression tests.
+- Defines a proposed one-receipt-per-store-order model, invoice allocation ledger, refund allocation reversals, cash-shift invariants, legacy-data protection and 16 regression scenarios.
+- FIFO collection allocation and LIFO refund reversal are proposals only; require accounting-owner approval before implementation.
+- No schema/RPC/ledger/payment/refund/deployment changes.
+
+### PR #31 — customer return/refund/restock workflow gap audit
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/31
+- Branch: `audit/customer-return-and-restock-gap-2026-12-11`
+- Head: `9f632482c8260b7c61f948722f617eb21d66b112`
+- Draft/open/unmerged; documentation-only; CI status not yet verified.
+- Read-only trace confirms accepted-order reservation and cancellation release paths, a separate financial refund ledger, and batch-backed inward controls. No complete customer physical-return workflow was identified in the inspected integration paths.
+- Design covers customer request, retailer acceptance, physical intake, inspection, quarantine, return-origin batch restock, separate refund outcome, store isolation, idempotency and reconciliation tests.
+- Manual batch inward must not be used as a substitute for a customer return. No stock, refund, schema, storage or deployment changes.
+
+### Current release evidence
+- Staging Supabase project/deployment: not established or verified.
+- Staging E2E suites: 0 evidenced.
+- UAT sign-offs: 0 recorded.
+- Vercel preview: blocked by build-rate limit; no paid upgrade or settings change.
+- Live migration/data changes, PR merges and production deployment: none performed.
+- Production readiness remains blocked by DB-01 migration semantic reconciliation, staging parity, deployment/API topology, identity verification, full financial/inventory reconciliation and real-store UAT.
+
+### Next task order
+1. Complete PR #31 CI and inspect any failures.
+2. Review PR #29 query caps and add pagination or server-side aggregation plan with evidence.
+3. Continue supplier returns, supplier invoice/PO consistency and stock-ledger accounting reconciliation.
+4. Design customer return workflow implementation only after owner approval of return window, category rules, inspection/disposition policy and refund rules.
+5. Continue DB-01 trusted-source recovery and staging/deployment blockers; do not merge or apply live migrations without explicit approval.
