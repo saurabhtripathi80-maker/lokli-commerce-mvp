@@ -1335,3 +1335,13 @@ No database changes or migrations were applied.
 - Posted follow-up comment on PR #14 (comment ID `7619703869`) requesting the read-path membership check and regression test. Also noted `assign_lokli_order_delivery` checks active store membership/non-viewer role for assignees but does not explicitly require active organization membership; align with `private.has_store_role`.
 - This is a static/live-definition authorization finding, not an observed exploit. No live data changed, no migration applied, no PR merged.
 - Remaining 83-function review is not complete: the current pass is inventory plus targeted sampling, not a claim that every function's business authorization has been exhaustively proven.
+
+
+### PR #14 delivery-assignee read-path remediation added — 11 Dec 2026
+- Added migration `supabase/migrations/20261211133000_revalidate_delivery_batch_read_and_assignment.sql` to PR #14 branch `security/revalidate-delivery-assignee-membership-2026-12-11`.
+- The batch-read RPC now requires current active, non-viewer store membership AND active organization membership for the assigned-user branch; managers with current `orders.manage` permission retain access.
+- Delivery assignment now requires the selected assignee's active store membership, non-viewer role, and active organization membership.
+- Added static function-definition regression assertions and behavioral pgTAP coverage for active assignee read success and suspended former-assignee read denial.
+- Latest PR #14 head: `98dac4aae5e5a054d97dfc782f62649ae275423e`. A PR comment records the change and validation status.
+- At the exact latest head, Supabase Preview is **skipped** because no Supabase Branch is associated with this Git branch. No GitHub Actions workflow run/check for type-check/build/database tests was returned yet. Therefore these latest additions are **not yet CI-verified**. Earlier PR #14 head had passed type-check/build and DB tests, but that result does not carry over to this newer head.
+- No live migration, database write, deployment or merge performed. This remediation remains pending isolated migration replay and test execution.
