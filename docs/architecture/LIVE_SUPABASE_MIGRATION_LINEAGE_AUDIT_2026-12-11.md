@@ -89,3 +89,22 @@ Likewise, a repository version absent from the live history is not automatically
 ## Current decision
 
 **BLOCKED — read-only audit only.** The 178 live-only and 172 repository-only version identifiers require semantic reconciliation. No production database change is authorized by this audit.
+
+
+## Historical source-recovery follow-up — 2026-12-11
+
+A targeted branch and deletion-commit trace located the inventory migration source on the surviving branch `feature/supplier-procurement-regression-tests`.
+
+| Migration file | Surviving branch blob SHA | Historical deletion commit | Deletion patch blob SHA | Result |
+|---|---|---|---|---|
+| `20261207001800_retailer_inventory_batches_and_grn_expiry_tracking.sql` | `24396203d119a630124dab9cf48ee7dfe0ae3f5b` | `4fd52f6338ad25a4cda2b0345b26cee971723aaf` | `24396203d119a630124dab9cf48ee7dfe0ae3f5b` | Exact Git blob match |
+| `20261207001900_inventory_batch_fifo_and_expiry_guards.sql` | `8cd426f1c59188ae6f98cc64090feada794f6cdf` | `d68aac891084d8d4f5e6e6169881265f9146ef3e` | `8cd426f1c59188ae6f98cc64090feada794f6cdf` | Exact Git blob match |
+| `20261207002000_manual_inventory_inward_batch_tracking.sql` | `0972595a1a7dae85faec06564b987c8460473c1d` | `b5c9ba5905234cdf064cc7462bcc2740ff7b2c79` | `0972595a1a7dae85faec06564b987c8460473c1d` | Exact Git blob match |
+
+All three original repository-side SQL blobs are therefore recoverable without reconstructing or editing SQL. The matching hashes establish byte-identical Git blob content between the surviving branch and the historical deletion patches.
+
+**Important boundary:** these three files are repository-side inventory migration candidates, not proof that any of the 39 previously identified live-only migration originals has been recovered. The live migration-history API still does not expose executed SQL bodies. Live-only original SQL recovery remains **0/39** in this pass; the broader 39-name recovery task remains open.
+
+The branch search covered the currently exposed repository branches and the three historical deletion commits. It did not prove that no additional historical branch, backup, artifact, or private source exists.
+
+No migration files were recreated, renamed, cherry-picked, replayed, or applied. No live database state was changed. The production migration gate remains blocked pending original SQL recovery and semantic schema reconciliation.
