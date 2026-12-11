@@ -983,3 +983,17 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Replaces PO-wide GRN accepted quantity aggregation with exact `dispatch_item_id` matching and scopes receipt rows to the invoice's dispatch.
 - Adds database source-contract assertions for the join, dispatch filter and grouping.
 - No historical invoice status rewrite, stock/payment mutation, live migration or deployment.
+
+
+### PR #34 CI result
+- CI run `48753467226` fully passed: type-check, automated tests, production build, isolated Supabase startup, complete empty-database migration replay and database security regression tests.
+- PR remains draft/open/unmerged. This is clean-replay evidence only; no staging or live migration has been run.
+
+### PR #35 — supplier payment reversal payload-bound idempotency
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/35
+- Branch: `fix/supplier-reversal-idempotency-payload-binding-2026-12-11`
+- Head: `921b1caf2314c820eb5376901872c9bad4eff33d`
+- Draft/open/unmerged; CI run `48753739080` queued at last check.
+- Exact retry now requires matching payment, invoice, amount, normalized reason, reference and actor; changed payload with reused key is rejected.
+- Existing owner/admin permission, ledger reconciliation and unreversed payment cap retained.
+- Additive function replacement and database assertions only; no existing payment/reversal rows changed and no live migration/deployment.
