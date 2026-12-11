@@ -1142,3 +1142,11 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Latest head `6dd3e6fd33082f9044c941acc2918f7d261d3d90`; added two regression assertions for excluding over-consumed COGS and reporting excess quantity.
 - Read-only preflight confirmed the migration's expected source fragments match the current dev function definitions at the intended locations. No live writes performed.
 - GitHub Actions run not yet evidenced; Vercel checks are rate-limited and do not verify the database migration.
+
+
+### COST-08 CI debugging update — 11 Dec 2026
+- PR #42 first CI run `48759090618` failed in the Supabase migration job while starting/replaying the new migration; application type-check/tests/build passed. The first SQL parser error was in the dynamically constructed summary replacement fragment.
+- A follow-up commit `291eef8fc5e2538856e2dd8cd688985bfc760401` changed summary-fragment construction, but CI run `48759877531` still failed at the result-payload fragment; application checks passed. This is a migration-authoring issue, not a proven runtime/data issue.
+- Corrected result-payload fragment construction to explicit `chr(39)` concatenation in latest PR #42 head `468f4ea196c8bc1f9a27ef77747bb3426a332d04`. No CI run is yet visible for this latest head. Do not mark COST-08 complete until clean Supabase start, full migration replay and database security tests pass.
+- Read-only constraint check confirms inventory_movements.reference_type accepts arbitrary values up to 40 characters (no enum/check restriction blocking `pos_sale`); no rows were queried or changed.
+- Overall release gate remains blocked: no verified staging environment, no staging E2E or UAT sign-off, DB-01 live migration semantic reconciliation incomplete, Vercel preview rate-limited, and all remediation PRs remain unmerged.
