@@ -662,3 +662,34 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 
 ### Related accounting check
 - Cash refunds are separately recorded in `pos_payment_refunds` and included by shift close reconciliation in `cash_refunds_paise`; refund function does not restock inventory. Cash refund and physical item return must remain distinct workflows.
+
+
+## SEC-KHATA-01 — Khata idempotency actor and audit-note binding — 2026-12-11
+
+### Finding
+- Read-only inspection of live `record_lokli_khata_credit` and `record_lokli_khata_repayment`, plus their repository migration lineage, confirmed duplicate `(store_id, request_id)` retries validated the customer and financial fields but did not compare the original `created_by` actor or the normalized audit note.
+- A different authorised member of the same store could replay another member's request ID and receive the existing transaction ID. A retry with a changed note could also be accepted as an identical retry.
+- This is a confirmed idempotency/audit-integrity gap. No replay, ledger write or customer data mutation was attempted.
+
+### Remediation PR #22
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/22
+- Branch: `security/khata-idempotency-actor-note-2026-12-11`
+- Head: `b2e25e5d6d51479d3a44856970b8cf2e32b1631c`
+- Draft/open/unmerged.
+- Khata credit and repayment retries now require the original actor and normalized note to match; mismatched reuse is rejected.
+- Preserves India-local due-date validation, per-customer advisory lock, account row locking, credit-limit enforcement, FIFO repayment allocation, cash-register trigger behavior and authenticated-only RPC grants.
+- Adds eight pgTAP source-contract/authorization/preservation assertions.
+- GitHub Actions run was not yet visible at the first check. Vercel preview contexts fail on the known build-rate limit; no paid upgrade or settings change.
+- No live migration, Khata entry, deployment or data mutation performed.
+
+### POS / Khata audit findings retained
+- POS sale RPC uses a store-scoped request ID, cashier identity and full sale payload fingerprint; stock is locked/validated before posting, and payment + inventory + Khata credit posting occur in one database transaction.
+- Khata customer summary computes outstanding, due-today and overdue balances from all credit entries and repayment allocations.
+- Khata transaction detail RPC currently returns only the latest 100 transactions without pagination. This is a usability/history-completeness limitation for long-lived accounts, not a balance-calculation defect. Add cursor pagination before high-volume production use.
+- Cash payments, cash Khata repayments and cash refunds are guarded by an open cash-register shift; shift reconciliation includes cash sales, Khata cash repayments, cash refunds, paid-in and paid-out.
+- Payment refunds remain separate from physical product returns; no inventory restock is implied by a money refund.
+
+### Latest verification
+- PR #21 run `48732371601` completed successfully: application type-check/tests/build and isolated Supabase startup, clean migration replay and database security regression tests all passed.
+- PR #21 remains draft/open/unmerged. PR #22 remains draft/open/unmerged pending CI evidence.
+- Staging/UAT remains unverified; no live database writes or deployments performed.
