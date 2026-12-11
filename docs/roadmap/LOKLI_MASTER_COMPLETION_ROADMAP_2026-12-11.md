@@ -547,3 +547,26 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - Retargeted PR #19 to `integration/production-readiness-2026-12-10` (the base-branch pattern in `.github/workflows/ci.yml` includes integration branches) and pushed a follow-up commit to prompt PR synchronization.
 - GitHub Actions API still reports zero workflow runs for the PR head and merge ref. PR #19 remains CI-unverified; do not merge until a fresh full CI run exists.
 - Vercel status contexts remain failed on the previously observed build-rate limit. No deployment or paid upgrade attempted.
+
+
+## Latest execution status refresh — 2026-12-11 12:06 IST
+
+### PR #18 CI completion
+- PR #18 head `ec9dcb1356ae1969f0397b42f0e1d0d8f4222c3c`.
+- GitHub Actions run `48725928586` completed with overall success.
+- App job: type-check, tests and production build all passed.
+- Database job: isolated Supabase startup, full clean migration replay, and database security regression tests all passed.
+- PR #18 remains draft/open/unmerged. No live migration applied.
+
+### Supplier adjustment-note audit (read-only)
+- Inspected live `create_lokli_supplier_adjustment_note_v2` and `respond_lokli_supplier_adjustment_note` SECURITY DEFINER implementations, their public SECURITY INVOKER wrappers, execute grants, and table constraints.
+- Creation path locks the supplier invoice row, validates buyer/supplier organisation membership by note type, ties each adjustment line to the selected invoice and PO SKU, validates tax calculations, and reserves against prior issued/applied adjustment quantities.
+- Response path locks the adjustment note and invoice, rechecks the responding counterparty role, revalidates remaining SKU quantity and unpaid invoice balance before applying; already-responded notes are rejected.
+- Unique constraint exists on supplier organisation + note type + note number; note-item foreign keys bind invoice line and PO item.
+- No confirmed exploitable defect established in this focused pass. This is not a complete supplier returns/credit-note workflow UAT; keep the audit open for attachment storage policy, invoice/PO consistency and end-to-end accounting reconciliation.
+
+### Staging status remains unchanged
+- One visible Supabase project (`lokli-dev`), no separate staging project.
+- No PR #15 branch deployment found in either linked Vercel project.
+- Staging E2E and UAT evidence remain 0.
+- No settings, deployments, live DB writes or paid upgrades performed.
