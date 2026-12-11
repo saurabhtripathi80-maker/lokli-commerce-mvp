@@ -1359,3 +1359,9 @@ No database changes or migrations were applied.
 - This is not a new duplicate work item: existing PR #18 explicitly implements batch-backed inward and rejects generic customer-return movements; PR #19 extends batch provenance to positive physical-count adjustments.
 - PR #18 and PR #19 are still open/unmerged. Therefore the reviewed fixes are not present in the live database. PR #18 reports CI green at its documented head; PR #19's own latest documented head had no CI run at that time. Keep PR #19 verification separate and do not infer PR #18's CI result validates PR #19.
 - No live database writes, migrations, stock movements, merge or deployment performed.
+
+
+### PR #19 positive inventory adjustment provenance — CI verified, 11 Dec 2026
+- Rechecked PR #19 exact head `5ee174ee1c146b522f28861fbd6c85a686e5bd66` against integration base `0628e649a7d98c3e9b6dedeb5c4c1cbaf7a9bb28`; branch is 12 commits ahead and 0 behind. The change set includes the PR #18 batch-backed inward migration plus the positive-adjustment guard, atomic batch-adjustment RPC, UI capture fields and database/component regression tests.
+- GitHub Actions run `48726979444` on this exact head completed successfully: both application/type-check/build and isolated Supabase migration replay/database security test jobs passed.
+- This verifies repository code and a clean isolated migration replay only. PR #19 remains draft/open/unmerged; no live database migration, live stock adjustment, deployment or staging/UAT occurred. The live generic inventory movement RPC therefore remains unchanged until a reviewed release is applied.
