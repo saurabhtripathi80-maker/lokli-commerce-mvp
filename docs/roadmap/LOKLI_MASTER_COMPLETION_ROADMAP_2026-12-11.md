@@ -1319,3 +1319,19 @@ All four set an empty search_path and fully qualify table references. This is a 
 This query confirms the live v2 function has not yet received PR #13's no-count replacement. PR #13's CI passes at its head, but Supabase Preview was skipped and no live migration was applied. The authenticated legacy-v1 grant gap remains separately recorded in the PR review comment.
 
 No database changes or migrations were applied.
+
+
+### AUTH-04 authenticated SECURITY DEFINER inventory and delivery authorization follow-up — 11 Dec 2026
+- Fresh live catalog query: **83** public SECURITY DEFINER functions are executable by `authenticated`; **4** of those are also executable by `anon` (the four marketplace/store discovery RPCs previously enumerated).
+- All 83 were enumerated by signature/result/grant. Targeted source-definition inspection sampled customer cart/address/checkout, order timeline and delivery, Khata, retailer customer/supplier/report, team/invitation/member management, inventory and POS/payment paths.
+- Positive controls observed in sampled definitions:
+  - Customer cart/address/checkout functions bind reads/writes to `auth.uid()` and the caller's own cart/address/order records.
+  - Store-scoped customer, Khata, supplier, reporting and cash/POS functions use store permission checks.
+  - `private.has_store_role` verifies both active store membership and active organization membership; `private.has_store_permission` also rejects suspended stores/organizations and maps each permission to allowed roles.
+  - Organization member listing/management and ownership transfer check active organization role and constrain target membership to the supplied organization.
+  - All sampled SECURITY DEFINER definitions set an empty search_path and qualify schema references.
+- New concrete read-path gap found in live `get_lokli_order_delivery_batches(uuid)`: after requiring authentication, it permits access when the caller has `orders.manage` OR a batch row still names them as `delivery_assignee_user_id`. The assigned-user branch does not re-check active non-viewer store membership or active organization membership. A former/suspended assignee whose old assignment remains may still read batch/order delivery context through this RPC.
+- PR #14 already adds current store-membership checks for delivery completion and proof-storage upload/read/delete policies, but does not update this batch-read RPC. CI at PR #14 head `d52b5441eb52d00a3daba75c76f6c53d152075e3`: type-check/tests/build **passed**; Supabase migration/procurement DB tests **passed**; Supabase Preview **skipped**.
+- Posted follow-up comment on PR #14 (comment ID `7619703869`) requesting the read-path membership check and regression test. Also noted `assign_lokli_order_delivery` checks active store membership/non-viewer role for assignees but does not explicitly require active organization membership; align with `private.has_store_role`.
+- This is a static/live-definition authorization finding, not an observed exploit. No live data changed, no migration applied, no PR merged.
+- Remaining 83-function review is not complete: the current pass is inventory plus targeted sampling, not a claim that every function's business authorization has been exhaustively proven.
