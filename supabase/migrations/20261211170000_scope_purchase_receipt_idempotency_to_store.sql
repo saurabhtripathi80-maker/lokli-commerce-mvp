@@ -120,8 +120,7 @@ begin
  return jsonb_build_object('goods_receipt_id',v_receipt_id,'lines_received',v_count,'batches_created',v_batch_count,
   'inventory_updated',true,'batch_tracking_enabled',true);
 end;
-$function$
-
+$function$;
 
 revoke all on function private.receive_lokli_purchase_order(uuid,uuid,uuid,jsonb,text) from public,anon,authenticated;
 grant execute on function private.receive_lokli_purchase_order(uuid,uuid,uuid,jsonb,text) to authenticated;
