@@ -64,7 +64,7 @@ begin
 
   -- Keep inconsistent over-consumed groups out of trusted cost coverage and
   -- gross profit. Report the excess separately for operational reconciliation.
-  v_old := $oldfrag$coalesce(mc.known_cost_paise,0)::bigint known_cost_paise$newfrag$;
+  v_old := $oldfrag$coalesce(mc.known_cost_paise,0)::bigint known_cost_paise$oldfrag$;
   v_new := $newfrag$coalesce(mc.known_cost_paise,0)::bigint known_cost_paise,
    (coalesce(mc.known_quantity,0) > sg.quantity) overconsumed$newfrag$;
   v_count := (pg_catalog.length(v_def) - pg_catalog.length(pg_catalog.replace(v_def, v_old, ''))) / pg_catalog.length(v_old);
