@@ -1191,3 +1191,13 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 ### PR #40 verification update
 - PR #40 follow-up commit `aa813c65cc51159d27d2a7af370fb30695f60322` completed CI run `48765222471` successfully: type-check, app tests, build, isolated Supabase startup, full clean migration replay and database security tests.
 - A subsequent documentation-only CI evidence note was committed as `16da55499552d18ac50cd60ee35eb20f9c1dc53c`; its own run must be checked before claiming the latest head is green.
+
+
+### Identity/backend ownership audit — 11 Dec 2026
+- Added draft PR #43: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/43
+- Source trace of the integration candidate confirms the browser Supabase Auth context and the Express/tRPC identity context are separate. `server/_core/context.ts` authenticates requests through the legacy Manus SDK and exposes a Drizzle `User`; it does not validate the browser Supabase access token.
+- `protectedProcedure` and `adminProcedure` authorize from the legacy user/role model. AdminHub consumes tRPC; legacy retailer routers resolve tenant scope through Drizzle `platformProfiles`, `companies` and `stores`. Newer customer/retailer surfaces use Supabase Auth and Postgres organization/store memberships.
+- This is a confirmed source-level split, not proof of an observed account compromise or deployed-system behaviour. Membership propagation, suspension/revocation parity and route-wide tenant isolation remain unverified.
+- PR #43 adds documentation only. No auth configuration, code, credentials, user records, database objects, deployment settings or production systems were changed.
+- Required next decision: approve one authoritative identity/authorization model, then inventory every legacy protected route and test Supabase-only, legacy-only, linked, suspended, revoked, expired-token, cross-store and admin cases in staging. Do not retire legacy auth or create an unreviewed token bridge before route parity and rollback are proven.
+- PR #43 CI run `48766201587` was in progress at the time of roadmap update; verify the final result before calling the PR CI-verified.
