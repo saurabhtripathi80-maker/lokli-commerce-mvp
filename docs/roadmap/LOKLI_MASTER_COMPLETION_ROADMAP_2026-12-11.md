@@ -1128,3 +1128,11 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - PR #38 audit document updated at head `37d40053e1fd73b055e96c1609c6f712563a6564`; PR description updated. COST-08 remediation and regression matrix recorded. This latest documentation commit has no associated CI run yet; prior head CI run `48756805928` passed, but does not validate the new audit text or any code fix.
 - Required implementation: bind new partial-bill movements to exact POS sale; validate legacy sale-number note mapping; expose over-consumption as reconciliation exception; exclude inconsistent lines from gross-profit calculations; add DB fixtures for direct POS, single and multiple partial invoices, split FIFO batches, known/unknown cost and over-consumption.
 - No live POS/order/inventory/payment/refund rows read or changed; no migration, deployment, merge or paid service action.
+
+
+### COST-08 remediation implementation — PR #42
+- Open draft PR: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/42; branch `fix/partial-invoice-fifo-attribution-2026-12-11`; head `2c5aeef7c01f979624dc9248728c9fcba5692b88`.
+- New migration binds new partial-COD fulfilment movements to exact POS sale IDs, attributes legacy partial movements by exact sale-number note, and avoids reusing generic order-level movements when multiple completed invoices exist.
+- Profitability report now flags over-consumed sale/SKU groups and excludes them from trusted cost coverage and gross profit rather than counting excess COGS.
+- Added pgTAP source-contract checks and a two-partial-invoice fixture. GitHub Actions CI is not yet evidenced; Vercel deployment status is rate-limit failure and does not verify SQL.
+- No live migration, historical data rewrite, stock/financial transaction, deployment or paid action.
