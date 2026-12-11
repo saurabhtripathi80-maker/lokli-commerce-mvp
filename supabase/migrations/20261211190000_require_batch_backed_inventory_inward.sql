@@ -84,6 +84,13 @@ begin
     raise exception 'Positive stock corrections must use the batch-backed stock inward workflow' using errcode = '22023';
   end if;
 
+  -- A generic customer-return movement is not a verified returns workflow.
+  -- Until a dedicated inspection/quarantine/restock flow exists, reject it
+  -- rather than adding unverified returned goods to saleable stock.
+  if p_movement_type = 'return' then
+    raise exception 'Customer returns must use a verified returns intake workflow; generic stock returns are disabled' using errcode = '22023';
+  end if;
+
   -- Public callers cannot manufacture saleable stock by posting an arbitrary
   -- "inward" movement. The supported receipt paths create the batch first and
   -- then call this RPC inside the same transaction.
