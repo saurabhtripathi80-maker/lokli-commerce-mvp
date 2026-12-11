@@ -364,3 +364,27 @@ Read-only Vercel account inspection added these release blockers:
 4. Inspect build output and run protected-preview health/API smoke tests.
 5. Implement/verify frontend same-origin forwarding only after project root/routing settings are known.
 6. Keep both projects' preview protections enabled and validate OAuth callback allow-list and cookie behaviour without exposing credentials.
+
+
+## SEC-INV-01 — supplier payments and inventory write-path review — 2026-12-11
+
+Read-only live catalog/function inspection completed for supplier invoice/payment, purchase receipts/orders, inventory balance/batches and inventory movement.
+
+### Confirmed controls
+- Supplier invoice, invoice-line and payment tables have RLS enabled and authenticated SELECT only in the observed grants; no direct authenticated INSERT/UPDATE/DELETE grant was observed.
+- Supplier payment writes route through `public.record_lokli_supplier_invoice_payment` to a private SECURITY DEFINER function with an empty search_path.
+- Payment authorization uses `private.is_lokli_org_member(buyer_organization_id,'retailer')`; live helper definition restricts this to active retailer organization owner/admin/manager memberships.
+- Payment function locks the invoice row, requires an idempotency key, rejects cross-invoice key reuse, positive amounts only, supported payment methods, non-future dates, UPI/bank reference for electronic transfer, reviewed invoice states, open disputes/pending credit notes, and payments above the balance after applied/issued adjustments.
+- Supplier invoice/payment read policies use the purchase-order party predicate. The predicate grants read to active supplier owner/admin/manager, active buyer retailer owner/admin/manager, or a buyer-store user with inventory.read permission.
+- Inventory balance and movement tables have RLS enabled and authenticated SELECT only in the observed grants; no direct client write privilege was observed.
+- Inventory movement write path is SECURITY DEFINER with empty search_path and validates active retailer/store, role-specific permissions, movement type, positive/negative quantity semantics, precision, stock/reservation non-negativity and row-locks the inventory balance before applying changes.
+- Inventory history reads are restricted to `inventory.history.read`; inventory batch and balance reads use `inventory.read`.
+
+### Finding status
+- No confirmed authorization defect found in the reviewed supplier-payment or inventory-movement write paths during this static review.
+- This is not a runtime exploit test or a complete audit of all purchase/inventory RPCs. Continue with goods-receipt, purchase-order state transitions, inventory batch consumption/expiry and role matrix regression tests.
+- No live data was modified; all SQL was read-only catalog/function inspection.
+
+### Next security audit
+**SEC-INV-02 — purchase receipt and inventory batch transitions.**
+Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store references, expiry/damage adjustment, batch consumption, and active membership at execution time. Add isolated pgTAP coverage only after source definitions and existing tests are traced.
