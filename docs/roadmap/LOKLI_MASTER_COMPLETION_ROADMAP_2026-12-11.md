@@ -1345,3 +1345,17 @@ No database changes or migrations were applied.
 - Latest PR #14 head: `98dac4aae5e5a054d97dfc782f62649ae275423e`. A PR comment records the change and validation status.
 - At the exact latest head, Supabase Preview is **skipped** because no Supabase Branch is associated with this Git branch. No GitHub Actions workflow run/check for type-check/build/database tests was returned yet. Therefore these latest additions are **not yet CI-verified**. Earlier PR #14 head had passed type-check/build and DB tests, but that result does not carry over to this newer head.
 - No live migration, database write, deployment or merge performed. This remediation remains pending isolated migration replay and test execution.
+
+
+### PR #14 delivery membership hardening — CI result and correction, 11 Dec 2026
+- Follow-up migration 20261211133000_revalidate_delivery_batch_read_and_assignment.sql also rejects assigned-user access/assignment when the linked retailer organization or store is suspended, and requires retailer organization type.
+- Added behavioral regression assertions for suspended organization and suspended store.
+- CI for commit 46637b7b1fae93fc0519f39e2b623505143a5f06 / merge candidate 50b245f1ca209fcb6ac8beaaf0a6a5110635e165: TypeScript, application tests and build passed; full empty-database migration replay passed; database security regression tests failed because three SQL test calls had malformed dollar quoting. The log identifies the parser error in commerce_order_delivery_security.test.sql; it is a test-source syntax failure, not a migration replay failure.
+- Corrected all three calls to use $$select ...$$ in commit 582fb35dff08f7e0151f53e277a3c4ee31cceefe. This corrected commit is awaiting a new CI run; do not mark its expanded assertions passed yet.
+- PR #14 remains open/unmerged. No live migration or deployment.
+
+### Inventory batch provenance cross-check — 11 Dec 2026
+- Fresh live definition review confirms record_lokli_inventory_movement is executable by authenticated and its current live body permits direct generic inward, positive adjustment, and return stock increases without requiring a matching inventory batch/inspection record.
+- This is not a new duplicate work item: existing PR #18 explicitly implements batch-backed inward and rejects generic customer-return movements; PR #19 extends batch provenance to positive physical-count adjustments.
+- PR #18 and PR #19 are still open/unmerged. Therefore the reviewed fixes are not present in the live database. PR #18 reports CI green at its documented head; PR #19's own latest documented head had no CI run at that time. Keep PR #19 verification separate and do not infer PR #18's CI result validates PR #19.
+- No live database writes, migrations, stock movements, merge or deployment performed.
