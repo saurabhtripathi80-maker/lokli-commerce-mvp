@@ -114,7 +114,8 @@ export function SupabaseRetailerReports({storeId,storeName,canManageSchedule=fal
   finally{setExporting(false);}
  };
  const cards=[
-  ["Net sales after refunds",money(summary?.sales?.net_after_refunds_paise),"Bills: "+(summary?.sales?.bill_count??0)],
+  ["Gross sales",money(summary?.sales?.gross_sales_paise),"POS bills: "+(summary?.sales?.bill_count??0)],
+  ["Refunds issued",money(summary?.sales?.refund_paise),"Refunds recorded during selected period; may relate to older bills"],
   ["Customer orders",String(summary?.orders?.order_count??0),"Delivered: "+(summary?.orders?.delivered_count??0)],
   ["Low / zero stock SKUs",String(summary?.inventory?.low_stock_count??0)+" / "+String(summary?.inventory?.zero_stock_count??0),"Available qty: "+Number(summary?.inventory?.available_quantity??0).toLocaleString("en-IN")],
   ["Supplier payable",money(summary?.supplier_invoices?.outstanding_paise),"Invoices: "+(summary?.supplier_invoices?.invoice_count??0)],
