@@ -44,5 +44,10 @@ select ok(
   'existing inventory movement RPC remains available for negative adjustments and other movement types'
 );
 
+select ok(
+  position('revoke all on function public.record_lokli_inventory_batch_adjustment' in lower(pg_get_functiondef('public.record_lokli_inventory_batch_adjustment(uuid,uuid,numeric,text,date,date,text,bigint)'::regprocedure))) > 0,
+  'batch adjustment RPC has explicit restricted execute grants'
+);
+
 select * from finish();
 rollback;
