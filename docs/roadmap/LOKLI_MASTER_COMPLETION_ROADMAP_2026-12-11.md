@@ -1279,3 +1279,19 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Fully verified live-original SQL: 0/39. One candidate located; do not count it as confirmed deployed source.
 - The three recovered inventory SQL blobs remain repository-side sources, not live-only originals.
 - No migrations recreated, renamed, replayed or applied; no live DB or deployment state changed.
+
+
+### Live Supabase read-only production-readiness snapshot — 11 Dec 2026
+
+Project `lokli-dev` (`bfjbotflpnpaxqdobjwv`) is currently `ACTIVE_HEALTHY`, PostgreSQL 17.12. Read-only checks returned:
+- Live migration history: **209** entries (consistent with the earlier snapshot count).
+- Database table inventory: **132** tables across `auth`, `vault`, `storage`, `realtime`, `public`, `supabase_migrations`, `cron`, and `private`.
+- All inspected `public` tables have RLS enabled. This is a useful baseline control, not proof that each policy is correct.
+- Supabase issue checks: no findings at `critical` severity; warning-level findings include 4 anon-executable SECURITY DEFINER functions, 83 authenticated-executable SECURITY DEFINER functions, 1 leaked-password protection setting disabled, 1 RLS policy init-plan performance finding, and 2 multiple-permissive-policy findings. These counts are advisory findings and require function-by-function intent/authorization review; do not treat all SECURITY DEFINER findings as confirmed vulnerabilities.
+- The live definitions of `get_lokli_marketplace_store_catalog(uuid)` and `get_lokli_marketplace_store_catalog_v2(uuid)` are SECURITY DEFINER, executable by `anon` and `authenticated`, and return exact `available_quantity`. The two public store-list functions are also anon-callable SECURITY DEFINER functions.
+- This is a confirmed live API contract gap against the exact-stock privacy requirement: exact marketplace stock remains available through public catalogue RPC results. PR #13 (`security/hide-exact-marketplace-stock-2026-12-11`) already contains the intended fix and regression test, but it remains open/unmerged and its migration is not reflected in the live database. Do not claim the fix is deployed. Treat this as a release blocker until the change is reviewed, merged through the approved process, applied to a controlled staging target, and verified against the live API contract.
+- The private table `private.lokli_document_counters` has RLS disabled but only the `postgres` role has table privileges in the inspected ACL. This alone is not evidence of public exposure; keep it under least-privilege review.
+
+No database writes, migration applications, setting changes, deployments, or user-data changes were performed during this snapshot. The source recovery candidate `private_document_counter_access_review` is still not proven byte-identical to the SQL executed live.
+
+**Production-readiness decision remains BLOCKED.** The immediate next security work is to validate PR #13's exact grants and return schema in isolated CI/staging, then review the remaining SECURITY DEFINER RPCs for least-privilege grants and tenant/store authorization. Migration lineage, dual identity, staging setup, and UAT remain separate blockers.
