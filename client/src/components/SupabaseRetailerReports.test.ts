@@ -12,4 +12,8 @@ describe("retailer FIFO profitability report loading", () => {
     expect(source).toMatch(/if\(a\.error\)throw a\.error;if\(b\.error\)throw b\.error;if\(c\.error\)throw c\.error/);
     expect(source).toMatch(/setProfitability\(c\.data as Profitability\)/);
   });
+  it("discloses that refunds are not netted from the FIFO gross-profit estimate", () => {
+    expect(source).toMatch(/Refunds are not deducted from this FIFO gross-profit estimate/);
+  });
+
 });
