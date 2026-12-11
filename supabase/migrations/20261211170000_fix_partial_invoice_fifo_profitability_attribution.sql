@@ -69,29 +69,42 @@ begin
   end if;
   v_def := pg_catalog.replace(v_def, v_old, v_new);
 
-  v_old := pg_catalog.concat_ws(E'\n',
-   '   coalesce(sum(least(quantity,known_quantity)),0)::numeric(14,3) costed_units,',
-   '   coalesce(sum(greatest(quantity-known_quantity,0)),0)::numeric(14,3) unknown_cost_units,',
-   '   coalesce(sum(case when known_quantity>=quantity then known_cost_paise else 0 end),0)::bigint known_cogs_paise,',
-   '   coalesce(sum(case when known_quantity>=quantity then line_total_paise-tax_paise else 0 end),0)::bigint revenue_on_fully_costed_lines_paise,',
-   '   count(*) filter(where known_quantity>=quantity)::integer fully_costed_lines,',
-   '   count(*) filter(where known_quantity>0 and known_quantity<quantity)::integer partially_costed_lines,',
-   '   count(*) filter(where known_quantity=0)::integer uncosted_lines from item_costs');
-  v_new := $newfrag$
-   coalesce(sum(case when overconsumed then 0 else least(quantity,known_quantity) end),0)::numeric(14,3) costed_units,
-   coalesce(sum(case when overconsumed then quantity else greatest(quantity-known_quantity,0) end),0)::numeric(14,3) unknown_cost_units,
-   coalesce(sum(case when known_quantity=quantity then known_cost_paise else 0 end),0)::bigint known_cogs_paise,
-   coalesce(sum(case when known_quantity=quantity then line_total_paise-tax_paise else 0 end),0)::bigint revenue_on_fully_costed_lines_paise,
-   count(*) filter(where known_quantity=quantity)::integer fully_costed_lines,
-   count(*) filter(where known_quantity>0 and known_quantity<quantity)::integer partially_costed_lines,
-   count(*) filter(where known_quantity=0 and not overconsumed)::integer uncosted_lines,
-   count(*) filter(where overconsumed)::integer overconsumed_lines,
-   coalesce(sum(greatest(known_quantity-quantity,0)),0)::numeric(14,3) overconsumed_units from item_costs
-  $newfrag$;
+  -- Replace individual stable SQL expressions rather than a whitespace-sensitive
+  -- multi-line block from pg_get_functiondef().
+  v_old := 'coalesce(sum(least(quantity,known_quantity)),0)::numeric(14,3) costed_units';
+  v_new := 'coalesce(sum(case when overconsumed then 0 else least(quantity,known_quantity) end),0)::numeric(14,3) costed_units';
   v_count := (pg_catalog.length(v_def) - pg_catalog.length(pg_catalog.replace(v_def, v_old, ''))) / pg_catalog.length(v_old);
-  if v_count <> 1 then
-    raise exception 'Expected exactly one profitability summary aggregation block; found %', v_count;
-  end if;
+  if v_count <> 1 then raise exception 'Expected one profitability costed-units expression; found %', v_count; end if;
+  v_def := pg_catalog.replace(v_def, v_old, v_new);
+
+  v_old := 'coalesce(sum(greatest(quantity-known_quantity,0)),0)::numeric(14,3) unknown_cost_units';
+  v_new := 'coalesce(sum(case when overconsumed then quantity else greatest(quantity-known_quantity,0) end),0)::numeric(14,3) unknown_cost_units';
+  v_count := (pg_catalog.length(v_def) - pg_catalog.length(pg_catalog.replace(v_def, v_old, ''))) / pg_catalog.length(v_old);
+  if v_count <> 1 then raise exception 'Expected one profitability unknown-cost expression; found %', v_count; end if;
+  v_def := pg_catalog.replace(v_def, v_old, v_new);
+
+  v_old := 'coalesce(sum(case when known_quantity>=quantity then known_cost_paise else 0 end),0)::bigint known_cogs_paise';
+  v_new := 'coalesce(sum(case when known_quantity=quantity then known_cost_paise else 0 end),0)::bigint known_cogs_paise';
+  v_count := (pg_catalog.length(v_def) - pg_catalog.length(pg_catalog.replace(v_def, v_old, ''))) / pg_catalog.length(v_old);
+  if v_count <> 1 then raise exception 'Expected one profitability COGS expression; found %', v_count; end if;
+  v_def := pg_catalog.replace(v_def, v_old, v_new);
+
+  v_old := 'coalesce(sum(case when known_quantity>=quantity then line_total_paise-tax_paise else 0 end),0)::bigint revenue_on_fully_costed_lines_paise';
+  v_new := 'coalesce(sum(case when known_quantity=quantity then line_total_paise-tax_paise else 0 end),0)::bigint revenue_on_fully_costed_lines_paise';
+  v_count := (pg_catalog.length(v_def) - pg_catalog.length(pg_catalog.replace(v_def, v_old, ''))) / pg_catalog.length(v_old);
+  if v_count <> 1 then raise exception 'Expected one profitability revenue expression; found %', v_count; end if;
+  v_def := pg_catalog.replace(v_def, v_old, v_new);
+
+  v_old := 'count(*) filter(where known_quantity>=quantity)::integer fully_costed_lines';
+  v_new := 'count(*) filter(where known_quantity=quantity)::integer fully_costed_lines';
+  v_count := (pg_catalog.length(v_def) - pg_catalog.length(pg_catalog.replace(v_def, v_old, ''))) / pg_catalog.length(v_old);
+  if v_count <> 1 then raise exception 'Expected one profitability fully-costed count; found %', v_count; end if;
+  v_def := pg_catalog.replace(v_def, v_old, v_new);
+
+  v_old := 'count(*) filter(where known_quantity=0)::integer uncosted_lines from item_costs';
+  v_new := 'count(*) filter(where known_quantity=0 and not overconsumed)::integer uncosted_lines, count(*) filter(where overconsumed)::integer overconsumed_lines, coalesce(sum(greatest(known_quantity-quantity,0)),0)::numeric(14,3) overconsumed_units from item_costs';
+  v_count := (pg_catalog.length(v_def) - pg_catalog.length(pg_catalog.replace(v_def, v_old, ''))) / pg_catalog.length(v_old);
+  if v_count <> 1 then raise exception 'Expected one profitability exception summary tail; found %', v_count; end if;
   v_def := pg_catalog.replace(v_def, v_old, v_new);
 
   v_old := chr(39)||'uncosted_lines'||chr(39)||',uncosted_lines,'||E'\n  '||
