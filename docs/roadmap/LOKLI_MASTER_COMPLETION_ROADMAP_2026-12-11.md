@@ -296,3 +296,29 @@ No live database, storage policy, bucket, deployment, or production setting has 
 - Compare the contract against both linked Vercel projects and decide whether the frontend must proxy to the Express project or both surfaces should be deployed together.
 - Add automated request-level tests for the root Express entrypoint and SPA/static fallback where practical.
 - Do not alter Vercel project settings or deploy until the routing/auth contract is evidenced and owner approval is obtained.
+
+
+## DEPLOY-02 source-contract findings — 2026-12-11
+
+Read-only source trace on PR #15 head confirms the frontend/backend contract is currently same-origin:
+
+- tRPC browser client targets relative `/api/trpc` and uses `credentials: "include"`.
+- OAuth login builds its callback URI from `window.location.origin + /api/oauth/callback`; the callback is implemented in the Express backend and sets an HTTP-only session cookie.
+- Storage proxy is called under same-origin `/manus-storage/*`.
+- The legacy OAuth session cookie is host-only (no Domain attribute), path `/`, `SameSite=None`, and Secure when the request is HTTPS.
+- The Supabase browser client independently uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; the latter is a publishable client key, not a server secret.
+- Legacy Express runtime also reads `VITE_APP_ID`, `JWT_SECRET`, `DATABASE_URL`, `OAUTH_SERVER_URL`, `OWNER_OPEN_ID`, `BUILT_IN_FORGE_API_URL` and `BUILT_IN_FORGE_API_KEY`. These are backend runtime inputs; secret values must not be exposed in Vite client bundles.
+
+### Deployment implication
+A direct browser call from the Vite project to a separate Express hostname is not a safe drop-in replacement: it changes the origin for tRPC, OAuth callback and storage proxy, and the host-only session cookie will belong to the backend hostname. CORS alone does not preserve the current same-origin contract.
+
+A frontend-origin reverse proxy for `/api/*` and `/manus-storage/*` to the Express service is the likely split-deployment pattern, but it is **not yet approved or implemented**. It must be validated against both Vercel projects' root directory/build settings, preview SSO, OAuth allowed redirect URIs, cookie forwarding and environment configuration.
+
+### Newly identified configuration risk
+Both Vercel projects are linked to the same repository and therefore read the same root `vercel.json` unless their project root directories differ. Removing the former catch-all SPA rewrite fixes API interception for the Express project, but may affect frontend deep-link fallback if the Vite project depends on that rewrite. The two projects' root-directory and output-directory settings must be inspected before finalizing shared routing. Do not assume a single root config behaves correctly for both projects.
+
+### DEPLOY-02 status
+- Source contract traced for tRPC, OAuth callback/session cookie, storage proxy and Supabase browser configuration.
+- Vercel project root-directory, build/output settings, environment-variable presence, OAuth allow-list and preview protection are not yet verified.
+- No environment values or secrets were read or changed. No Vercel settings, deployment, database, or paid plan changed.
+- Next safe action: read-only inspect both Vercel project configurations and existing deployment metadata; then design an explicit same-origin routing solution and request-level tests before changing code.
