@@ -639,3 +639,26 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - Latest head `860ee6eec68f9e0e05f0cd2b590292148fb08c4a` completed GitHub Actions run `48731963320` successfully.
 - App type-check/tests/build and isolated Supabase startup/full clean migration replay/database security regression tests all passed.
 - PR #18 remains draft/open/unmerged. No live migration applied; staging and live migration parity remain unresolved.
+
+
+## SEC-POS-02 — cash-register movement idempotency — 2026-12-11
+
+### Finding
+- Read-only inspection of live `record_lokli_cash_register_movement` found duplicate `(shift_id, request_id)` keys returned the existing row without checking direction, amount, reason, store or actor.
+- The UI generated a new UUID on every submit attempt, so retrying after an uncertain network result could create a second paid-in/paid-out entry.
+- The shift row is locked by the RPC before the duplicate lookup, so same-shift calls are serialized; the defect is payload mismatch acceptance and unstable client retry identity, not a demonstrated race.
+- No cash movement was created or replay attempted.
+
+### Remediation PR #21
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/21
+- Branch: `security/cash-register-movement-idempotency-2026-12-11`
+- Head: `ac587fe6385937e9fc9cbbe3e809256e7bc6c069`
+- Validates original store, actor, direction, amount and normalized reason on duplicate request ID; mismatched key reuse rejected.
+- UI retains request ID and immutable payload after an uncertain failure, locks fields and offers a retry until success.
+- Six pgTAP source-contract and privilege assertions.
+- GitHub Actions run `48732371601`: in progress; type-check passed, app tests running, isolated Supabase startup in progress.
+- Vercel preview statuses fail due existing build-rate limit; no plan upgrade or settings change made.
+- Draft/open/unmerged; no live migration, cash movement or deployment performed.
+
+### Related accounting check
+- Cash refunds are separately recorded in `pos_payment_refunds` and included by shift close reconciliation in `cash_refunds_paise`; refund function does not restock inventory. Cash refund and physical item return must remain distinct workflows.
