@@ -1,0 +1,136 @@
+# LOKLI — Master Completion Roadmap
+**Baseline date:** 2026-12-11  
+**Purpose:** Single source of truth for finishing the Lokli MVP without duplicate development, unsafe database changes, or unsupported completion claims.
+
+## 1. Product finish line
+
+The first production milestone is a reliable local-mart commerce system with three controlled access surfaces:
+- **Retailer:** store setup, catalogue, POS/billing, inventory, customer management, khata, order fulfilment, payments, delivery, suppliers and operational reports.
+- **Customer:** nearby-store discovery, catalogue/search, cart/checkout, order status, substitutions, reorder and customer notifications.
+- **Admin:** controlled platform operations, support and review tools.
+
+A module is complete only when its UI, server/database behaviour, authorization, error handling and end-to-end acceptance test all work together. A migration existing in the database is not proof that a user-facing workflow is complete.
+
+## 2. Verified baseline on 2026-12-11
+
+### Git / CI
+- Repository: `saurabhtripathi80-maker/lokli-commerce-mvp`.
+- Integration candidate: `integration/production-readiness-2026-12-10`, commit `0628e649a7d98c3e9b6dedeb5c4c1cbaf7a9bb28`.
+- PR #8 is **open, draft, not merged**. Its description reports a successful CI run with TypeScript, 45/45 app test files, production build, 201 migration replay and 80/80 PostgreSQL tests. Treat these as branch/CI evidence, not production acceptance.
+- PR #9 is **open, draft, not merged** and contains the read-only migration lineage audit: `docs/architecture/LIVE_SUPABASE_MIGRATION_LINEAGE_AUDIT_2026-12-11.md`.
+- No PR should be merged merely to make the dashboard look cleaner. Review dependencies and the target branch first.
+
+### Supabase live project
+- Project `lokli-dev` is currently `ACTIVE_HEALTHY`.
+- Live migration history: 209 entries.
+- Integration branch SQL migration files: 203.
+- Version identifier comparison: 31 shared, 178 live-only, 172 repository-only.
+- The live migration API includes both version and migration name. Exact version mismatch does **not** prove schema mismatch. Some names also appear to have been renamed or timestamped differently. A name match is a clue, not proof of equivalent SQL.
+- Supabase advisor currently reports warnings including 4 anonymous-callable SECURITY DEFINER marketplace functions, 83 authenticated-callable SECURITY DEFINER functions, disabled leaked-password protection, one RLS init-plan performance finding and two multiple-permissive-policy findings. These require per-function/policy intent and authorization review; do not blanket-revoke or rewrite them.
+- Prior PR #8 body contains an older migration comparison that says 170 repository-only versions. The latest audit calculation is 172. Use the latest direct comparison (203 files, 209 live, 31 shared) and update stale notes when reviewed.
+
+### Architecture blockers already identified
+- Customer/retailer paths use Supabase Auth/Postgres, while AdminHub and remaining tRPC routes still rely on legacy Manus JWT and Drizzle/MySQL.
+- Frontend and Express backend deployment topology is not yet proven as one working production system; the Vercel backend entrypoint/API route issue remains open.
+- Full customer-to-retailer E2E, payment/refund, inventory and delivery reconciliation, backup restore, monitoring and real-store UAT have not been evidenced as complete.
+
+## 3. Completion gates and execution order
+
+| ID | Workstream | Current status | Exit criteria |
+|---|---|---|---|
+| G0 | Single source of truth / branch consolidation | In progress | One approved integration base, dependency map, duplicate-work register, PR ownership and a single status ledger. |
+| G1 | Database lineage and schema integrity | Blocked | Every live/repo migration accounted for by SQL effect; schema snapshot and backup/restore verified; clean staging replay and parity tests pass. |
+| G2 | Identity, roles and tenant isolation | Partial / unverified end-to-end | One authoritative identity path; server verifies Supabase JWT; membership/store scope resolved server-side; customer, retailer, staff and admin authorization tests pass. |
+| G3 | Backend and deployment topology | Blocked | API is deployed and reachable; frontend uses correct API origin; health checks, secrets, CORS, logs and rollback verified. |
+| G4 | Retailer core workflows | Implemented in parts; UI/E2E status unknown | POS, catalogue, stock, orders, customers, khata, payments, delivery and supplier workflows pass real role-scoped acceptance tests. |
+| G5 | Customer core workflows | Implemented in parts; UI/E2E status unknown | Discovery → cart → checkout → retailer acceptance → billing/substitution → delivery → customer confirmation works end-to-end. |
+| G6 | Payments, notifications and integrations | Partial / unverified | Payment provider sandbox/live separation, webhook idempotency, refunds, COD, WhatsApp and notification failure recovery pass tests. |
+| G7 | QA, security and performance | In progress / incomplete evidence | Unit, integration, RLS, tenant-isolation, API, browser/mobile E2E, load smoke and failure-recovery suites pass. Advisor findings are reviewed and dispositioned. |
+| G8 | Pilot operations | Not yet accepted | Demo/live data separation, retailer onboarding, support process, backups, observability, incident/rollback runbook and pilot UAT signed off. |
+| G9 | Production launch | Blocked by G1–G8 | Staged rollout, smoke tests, restore rehearsal, monitoring and explicit release approval. |
+| G10 | Post-MVP expansion | Deferred | AI insights, advanced analytics, demand forecasts, multi-store/dark-store expansion only after core pilot metrics justify them. |
+
+## 4. Work plan — do this in order
+
+### Step 1 — Freeze scope and establish the canonical integration line
+1. Keep PR #8 as the integration candidate until its complete diff and branch ancestry are reviewed.
+2. Keep PR #9 as the migration audit evidence; do not merge it into an unreviewed base.
+3. Map all open PRs/branches to unique changes, dependencies, duplicates and conflicts.
+4. Select one canonical integration branch. New work must branch from it or from a specifically named task branch.
+5. Do not delete old branches until their unique commits are accounted for.
+
+### Step 2 — Reconcile the database safely
+1. Export a fresh schema-only snapshot and migration history including names.
+2. Retrieve the original SQL for every unmatched live entry from repository history, deployment artifacts or backups.
+3. Compare SQL effects, not just timestamp or filename. Classify each as equivalent, missing, partially applied, superseded or conflicting.
+4. Build a version-to-canonical-migration mapping and document all exceptions.
+5. Build a clean staging database and replay the canonical migration set from zero.
+6. Compare tables, columns, constraints, indexes, triggers, functions, grants, RLS policies and storage policies.
+7. Run RLS/tenant isolation and business transaction tests.
+8. Demonstrate backup restoration and prepare rollback.
+9. Only then propose a live database change plan. Any live write requires explicit owner approval.
+
+### Step 3 — Unify identity and backend ownership
+1. Inventory every frontend route and server endpoint still using Manus OAuth/JWT, tRPC, Drizzle or MySQL.
+2. Decide the supported production architecture: Supabase Auth/Postgres as the authoritative identity/data plane, or a documented transitional adapter with clear ownership.
+3. Add server-side Supabase JWT verification and derive organization/store membership from trusted database records.
+4. Migrate AdminHub and remaining protected tRPC routes without trusting client-supplied role/store IDs.
+5. Test customer-vs-retailer, retailer-vs-retailer, staff permissions, admin access, suspended accounts and token expiry.
+6. Remove legacy auth only after parity and rollback are proven.
+
+### Step 4 — Make deployment real
+1. Choose and document one supported frontend + API topology.
+2. Verify production build, backend entrypoint, API health endpoint, environment variables, CORS and secrets.
+3. Deploy preview and test the real deployed API, not only local CI.
+4. Keep paid upgrades disabled unless a measured blocker requires one and the owner approves it.
+
+### Step 5 — Close business workflow gaps
+Run these complete workflows, not isolated screen checks:
+- Retailer onboarding → create store → add products → receive stock → POS sale → payment/credit → customer ledger.
+- Customer browse → cart → checkout → retailer accept/reject → unavailable-item substitution → bill → delivery assignment → OTP/proof → customer status.
+- Supplier PO → dispatch → GRN → inventory batch/expiry → supplier invoice → payment/adjustment → statement reconciliation.
+- Returns/refunds, COD, partial billing, failed delivery, cancelled order, duplicate webhook and retry/idempotency cases.
+
+For each workflow, record UI route, API/RPC, database objects, role scope, happy path, negative path, automated test and manual acceptance evidence.
+
+### Step 6 — Release hardening and pilot
+- Resolve or formally accept each Supabase advisor finding with rationale and tests.
+- Validate backup restoration, monitoring, logs, error alerts, rate limits and rollback.
+- Test on representative Android devices and slow/mobile networks.
+- Use seeded demo data separately from live retailer/customer data.
+- Run a small controlled pilot with real marts before expanding zones.
+- Capture daily operational metrics: active stores, catalogue availability, order acceptance, fulfilment, cancellation, delivery time, repeat orders, payment reconciliation and support incidents.
+
+## 5. Anti-confusion operating rules
+
+1. **One master thread:** this roadmap is the programme index; development chats must link to a task ID and must not independently redefine scope.
+2. **One active implementation lane:** no two chats edit the same module, migration set or shared branch at the same time.
+3. **One task = one branch/PR:** every task has a unique ID, owner, base branch, acceptance criteria and verification evidence.
+4. **No duplicate feature work:** search existing routes, components, RPCs, migrations and open PRs before creating anything.
+5. **No speculative cleanup:** remove code only after reference search, dependency analysis, tests and rollback consideration.
+6. **No unsafe live DB actions:** no reset, blind replay, migration-history deletion, schema mutation or data cleanup without an approved plan and backup.
+7. **No invented percentages:** report counts of passed/failed/unverified acceptance criteria. A feature is not “90% complete” based on files or screens alone.
+8. **No silent scope expansion:** future AI, dark-store and advanced analytics work stays deferred until the core mart workflow passes.
+9. **Free-first:** use existing/free infrastructure where feasible; ask before paid upgrades or commitments.
+10. **Every “Go next” response:** state task ID, exact change made, files/commit/PR, tests run, results, remaining blockers and next task. If no code was changed, say so plainly.
+
+## 6. Immediate next task
+
+**TASK DB-01 — Migration semantic reconciliation inventory.**
+
+The next safe action is to produce a complete machine-checkable inventory that pairs live migration version + name with repository migration version + filename + SQL hash where a candidate exists. First normalize timestamp prefixes in migration names and inspect branch history. Then classify uncertain pairs for manual SQL comparison. Do not alter the live database.
+
+**Done means:** a reviewed mapping for all 209 live entries and all 203 repository files, explicit unmatched/duplicate list, source links, and no unresolved ambiguity hidden behind a simple filename match.
+
+## 7. What “Lokli MVP complete” means
+
+Lokli is MVP-complete only when:
+- A new retailer can onboard and operate a store without developer intervention.
+- A customer can place an order and receive it reliably.
+- Retailer stock, billing, payment, khata and delivery records reconcile.
+- No user can access another store's private data.
+- Critical workflows survive retries, network failures and duplicate events.
+- Production deployment, monitoring, backup restoration and rollback are demonstrated.
+- A pilot retailer completes real transactions and signs off the workflow.
+
+Until those acceptance criteria are evidenced, the product is **under development / not production-ready**, regardless of the number of modules or migrations already present.
