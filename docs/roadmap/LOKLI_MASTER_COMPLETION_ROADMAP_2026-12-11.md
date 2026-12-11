@@ -250,3 +250,11 @@ No live database, storage policy, bucket, deployment, or production setting has 
 - Current Vercel project framework is already `express`; do not change project framework or paid plan to work around this. The proper code fix is to expose a default-exported Express app at a supported entrypoint and keep the local Node listener separate. Before implementing, confirm whether the frontend project should proxy API/auth/storage paths to the Express project (recommended to preserve same-origin browser calls and cookie behaviour) or whether a unified deployment is intended.
 - The frontend's current tRPC client calls same-origin `/api/trpc` with `credentials: include`; OAuth callback is `/api/oauth/callback`; storage proxy path is `/manus-storage/*`. Any split must preserve these paths or deliberately migrate and test cookie, redirect, CORS and OAuth callback behaviour.
 - Vercel Express project currently has SSO protection enabled for previews; this is a preview-access constraint, not the entrypoint build error. No Vercel settings or deployments were modified by this audit.
+
+### Vercel Express entrypoint remediation PR opened — 2026-12-11
+- PR #15: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/15
+- Branch: `fix/vercel-express-entrypoint-2026-12-11`; draft/open/unmerged.
+- Extracts Express route setup into a listener-free app factory, keeps the existing Node listener for local/self-hosted execution, adds a root default-exported Express entrypoint for Vercel, resolves built SPA files from the project root, includes `dist/public/**` in the function bundle and removes the catch-all rewrite that would divert API requests to the SPA HTML.
+- Preserves same-origin `/api/trpc`, `/api/oauth/callback`, `/manus-storage/*` and SPA fallback paths.
+- GitHub Actions run `48716082452` is running. Vercel preview checks currently report `build-rate-limit` for both linked projects, so the Vercel preview build cannot yet be treated as a code pass/fail. No Vercel project settings or paid plan changed.
+- PR #15 requires successful GitHub CI, a Vercel build that recognizes the root Express entrypoint, confirmation that static assets are bundled, and route smoke tests before merge.
