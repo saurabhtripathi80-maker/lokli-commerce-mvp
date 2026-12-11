@@ -40,7 +40,7 @@ values ('00000000-0000-0000-0000-000000000781','00000000-0000-0000-0000-00000000
 on conflict (id) do nothing;
 
 select lives_ok(
- $insert$ into public.user_notifications
+ $_$ into public.user_notifications
    (recipient_user_id,notification_type,store_id,store_order_id,title,body,target_path)
    select '00000000-0000-0000-0000-000000000701'::uuid, event_type,
           '00000000-0000-0000-0000-000000000712'::uuid,
@@ -50,7 +50,7 @@ select lives_ok(
      'store_new_order','order_status_update','order_accepted','order_preparing',
      'order_ready','order_out_for_delivery','order_delivered','order_cancelled',
      'order_rejected','substitution_proposed','substitution_accepted','substitution_rejected'
-   ]::text[]) as event_type$,
+   ]::text[]) as event_type$_$,
  'all supported order and substitution notification types satisfy the database constraint'
 );
 
