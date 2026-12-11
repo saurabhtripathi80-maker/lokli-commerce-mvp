@@ -762,3 +762,33 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - PR #24: CI pending/not yet visible.
 - All changes remain in separate task branches against the integration candidate. No PR merged, no live migration applied, no deployment made.
 - Staging remains absent/unverified; no staging E2E or UAT evidence.
+
+
+## Final COD refund and Khata capability follow-up — 2026-12-11
+
+### SEC-POS-05 — online final-refund retry ordering
+- Read-only inspection confirmed the online-order refund RPC checked that the order remained `paid` or `partially_refunded` before looking up the idempotency request. A successful final refund changes the order to `refunded`; retry after a lost response was therefore rejected before returning the existing refund.
+- Duplicate replay also omitted original cashier comparison.
+- PR #25: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/25
+- Branch: `security/online-final-refund-idempotent-replay-2026-12-11`; draft/open/unmerged.
+- Resolves exact replay before new-refund status guard and binds it to original cashier, payment ID and complete refund fingerprint. New online refunds still require paid/partially-refunded state.
+- Preserves payment/sale/order locks, store refund permission, per-payment refundable amount, order-level refund aggregation, checkout group sync, cash-shift trigger and authenticated-only grant.
+- Adds eight pgTAP assertions. CI run `48734440270` in progress at checkpoint.
+- No live refund, migration, deployment or data mutation.
+
+### PR #24 CI retry
+- First attempt `48734210489`: application type-check/tests/build passed. Database job applied migrations through the new COD migration, then isolated Supabase startup failed because Docker could not bind Inbucket host port 54324 (address already in use); migration replay and pgTAP were skipped.
+- Failed DB job was re-run; retry is queued/in progress. Treat PR #24 as **not yet CI-verified** until the rerun completes all DB tests.
+- No source-code failure was reported in the first attempt; the failure was an isolated CI container port collision.
+
+### Khata write-off / direct-write check
+- Live Khata table grants show authenticated users have SELECT only; no direct authenticated INSERT/UPDATE/DELETE on `khata_transactions` or `khata_repayment_allocations`.
+- No public/private Khata write-off RPC was found. The table constraint recognises `write_off`, but there is currently no exposed authorised workflow to record it.
+- Treat write-off as **not implemented**, not as a working feature. A future write-off needs owner/manager authorization, reason/evidence, immutable transaction record, balance-safe allocation treatment and audit trail. Do not add direct table writes.
+
+### Current task queue
+1. Finish PR #24 database-job rerun and PR #25 full CI.
+2. Audit payment gateway capture/webhook event ordering, refund provider reconciliation and COD multi-invoice payment reference/report semantics.
+3. Review customer return intake and supplier return accounting as separate stock-vs-money workflows.
+4. Add Khata transaction-history cursor pagination; summary balances already aggregate the full ledger.
+5. Keep all PRs draft/open/unmerged pending dependency review, migration-lineage reconciliation, staging parity and UAT.
