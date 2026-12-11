@@ -18,7 +18,7 @@ const dayStart=(days:number)=>{const parts=new Intl.DateTimeFormat("en-CA",{time
 const panel="rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-5";
 
 export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;storeName:string}) {
- const [sales,setSales]=useState<PosSale[]>([]),[posPayments,setPosPayments]=useState<PosPayment[]>([]),[khata,setKhata]=useState<KhataReceipt[]>([]),[orders,setOrders]=useState<PendingOrder[]>([]),[invoiceHistorySales,setInvoiceHistorySales]=useState<PosSale[]>([]),[invoiceHistoryPayments,setInvoiceHistoryPayments]=useState<PosInvoicePayment[]>([]),[invoiceHistoryRefunds,setInvoiceHistoryRefunds]=useState<PosRefundSummary[]>([]);
+ const [sales,setSales]=useState<PosSale[]>([]),[referenceSales,setReferenceSales]=useState<PosSale[]>([]),[posPayments,setPosPayments]=useState<PosPayment[]>([]),[khata,setKhata]=useState<KhataReceipt[]>([]),[orders,setOrders]=useState<PendingOrder[]>([]),[invoiceHistorySales,setInvoiceHistorySales]=useState<PosSale[]>([]),[invoiceHistoryPayments,setInvoiceHistoryPayments]=useState<PosInvoicePayment[]>([]),[invoiceHistoryRefunds,setInvoiceHistoryRefunds]=useState<PosRefundSummary[]>([]);
  const [orderSaleMap,setOrderSaleMap]=useState<Record<string,number>>({});
  const [refundTotal,setRefundTotal]=useState(0);
  const [range,setRange]=useState<7|30|90>(30),[search,setSearch]=useState(""),[invoiceHistorySearch,setInvoiceHistorySearch]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
@@ -37,7 +37,19 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
    for(const r of [salesResult,paymentsResult,khataResult,ordersResult,refundsResult]) if(r.error) throw r.error;
    const orderRows=(ordersResult.data||[]) as PendingOrder[];
    const periodSales=(salesResult.data||[]) as PosSale[];
-   const sourceOrderIds=Array.from(new Set(periodSales.map(s=>s.source_store_order_id).filter((id):id is string=>Boolean(id))));
+   const periodSaleIds=new Set(periodSales.map(s=>s.id));
+   const transactionSaleIds=Array.from(new Set([
+    ...(paymentsResult.data||[]).map(p=>p.sale_id),
+    ...(refundsResult.data||[]).map(r=>r.sale_id)
+   ])).filter(id=>!periodSaleIds.has(id));
+   const referenceSalesChunks=await Promise.all(Array.from({length:Math.ceil(transactionSaleIds.length/500)},(_,i)=>
+    supabase.from("pos_sales").select("id,sale_number,source_order_number,source_store_order_id,grand_total_paise,created_at,status")
+     .eq("store_id",storeId).in("id",transactionSaleIds.slice(i*500,(i+1)*500))
+   ));
+   for(const result of referenceSalesChunks)if(result.error)throw result.error;
+   const referencedSales=referenceSalesChunks.flatMap(result=>(result.data||[]) as PosSale[]);
+   const allKnownSales=[...periodSales,...referencedSales];
+   const sourceOrderIds=Array.from(new Set(allKnownSales.map(s=>s.source_store_order_id).filter((id):id is string=>Boolean(id))));
    const historySalesResult=sourceOrderIds.length?await supabase.from("pos_sales").select("id,sale_number,source_order_number,source_store_order_id,grand_total_paise,created_at,status").eq("store_id",storeId).in("source_store_order_id",sourceOrderIds).order("created_at",{ascending:false}).limit(2000):{data:[],error:null};
    if(historySalesResult.error)throw historySalesResult.error;
    const historySales=(historySalesResult.data||[]) as PosSale[];
@@ -48,7 +60,7 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
    ]);
    if(historyPaymentsResult.error)throw historyPaymentsResult.error;if(historyRefundsResult.error)throw historyRefundsResult.error;
    setInvoiceHistorySales(historySales);setInvoiceHistoryPayments((historyPaymentsResult.data||[]) as PosInvoicePayment[]);setInvoiceHistoryRefunds((historyRefundsResult.data||[]) as PosRefundSummary[]);
-   setSales(periodSales);setPosPayments((paymentsResult.data||[]) as PosPayment[]);setKhata((khataResult.data||[]) as KhataReceipt[]);setOrders(orderRows);setRefundTotal((refundsResult.data||[]).reduce((s,r)=>s+Number(r.amount_paise),0));
+   setSales(periodSales);setReferenceSales(referencedSales);setPosPayments((paymentsResult.data||[]) as PosPayment[]);setKhata((khataResult.data||[]) as KhataReceipt[]);setOrders(orderRows);setRefundTotal((refundsResult.data||[]).reduce((s,r)=>s+Number(r.amount_paise),0));
    const codIds=orderRows.filter(o=>o.payment_status==="cod_due"&&o.billing_status==="billed").map(o=>o.id);
    if(codIds.length){
     const codSales=await supabase.from("pos_sales").select("id,source_store_order_id").eq("store_id",storeId).in("source_store_order_id",codIds);
@@ -69,10 +81,10 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
   finally{setLoading(false);}
  },[storeId,range]);
  useEffect(()=>{void load();},[load]);
- const salesById=useMemo(()=>new Map(sales.map(s=>[s.id,s])),[sales]);
+ const salesById=useMemo(()=>new Map([...sales,...referenceSales].map(s=>[s.id,s])),[sales,referenceSales]);
  const orderInvoiceGroups=useMemo<OrderInvoiceGroup[]>(()=>{
   const byOrder=new Map<string,PosSale[]>();
-  const periodOrderIds=new Set(sales.map(s=>s.source_store_order_id).filter((id):id is string=>Boolean(id)));
+  const periodOrderIds=new Set([...sales,...referenceSales].map(s=>s.source_store_order_id).filter((id):id is string=>Boolean(id)));
   for(const sale of invoiceHistorySales){if(!sale.source_store_order_id||!periodOrderIds.has(sale.source_store_order_id))continue;const group=byOrder.get(sale.source_store_order_id)||[];group.push(sale);byOrder.set(sale.source_store_order_id,group);}
   const paidBySale=invoiceHistoryPayments.reduce<Record<string,number>>((a,p)=>({...a,[p.sale_id]:(a[p.sale_id]||0)+Number(p.amount_paise)}),{});
   const refundedBySale=invoiceHistoryRefunds.reduce<Record<string,number>>((a,r)=>({...a,[r.sale_id]:(a[r.sale_id]||0)+Number(r.amount_paise)}),{});
@@ -83,7 +95,7 @@ export function SupabaseRetailerPayments({storeId,storeName}:{storeId:string;sto
    const netCollected=Math.max(0,collected-refunded);
    return {orderId,orderNumber:invoices[0]?.source_order_number||orderId,invoices:[...invoices].sort((a,b)=>new Date(a.created_at).getTime()-new Date(b.created_at).getTime()),billed,collected,refunded,netCollected,outstanding:Math.max(0,billed-collected)};
   }).sort((a,b)=>new Date(b.invoices[b.invoices.length-1]?.created_at||0).getTime()-new Date(a.invoices[a.invoices.length-1]?.created_at||0).getTime());
- },[sales,invoiceHistorySales,invoiceHistoryPayments,invoiceHistoryRefunds]);
+ },[sales,referenceSales,invoiceHistorySales,invoiceHistoryPayments,invoiceHistoryRefunds]);
  const visibleInvoiceGroups=useMemo(()=>orderInvoiceGroups.filter(group=>{const q=invoiceHistorySearch.trim().toLowerCase();return !q||group.orderNumber.toLowerCase().includes(q)||group.invoices.some(invoice=>(invoice.sale_number+" "+invoice.status).toLowerCase().includes(q));}),[orderInvoiceGroups,invoiceHistorySearch]);
  const collections=useMemo<Collection[]>(()=>{
   const pos=posPayments.flatMap(p=>{const sale=salesById.get(p.sale_id);return sale?[{id:p.id,source:"POS" as const,reference:sale.source_order_number?sale.sale_number+" · "+sale.source_order_number:sale.sale_number,method:p.payment_method,amount:Number(p.amount_paise),createdAt:p.created_at,note:p.reference_note}]:[];});
