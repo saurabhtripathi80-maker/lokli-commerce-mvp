@@ -1295,3 +1295,13 @@ Project `lokli-dev` (`bfjbotflpnpaxqdobjwv`) is currently `ACTIVE_HEALTHY`, Post
 No database writes, migration applications, setting changes, deployments, or user-data changes were performed during this snapshot. The source recovery candidate `private_document_counter_access_review` is still not proven byte-identical to the SQL executed live.
 
 **Production-readiness decision remains BLOCKED.** The immediate next security work is to validate PR #13's exact grants and return schema in isolated CI/staging, then review the remaining SECURITY DEFINER RPCs for least-privilege grants and tenant/store authorization. Migration lineage, dual identity, staging setup, and UAT remain separate blockers.
+
+
+### PR #13 marketplace stock-privacy review — 11 Dec 2026
+- PR #13 head inspected: `925bb822b52b187cc32a8b51744036d562ac83f4`; open, draft, mergeable.
+- CI at this exact head: Type-check/tests/build **passed**; Supabase migration/procurement DB tests **passed**; Vercel preview comments **passed**; Supabase Preview job **skipped**. CI green does not mean the migration is applied to live Supabase.
+- Patch correctly removes exact quantity from the v2 public marketplace response and displays generic “In stock”; cart add remains server-side validated through `add_lokli_cart_item`.
+- Additional compatibility/security gap identified: the patch revokes `anon` from legacy v1 `get_lokli_marketplace_store_catalog(uuid)` but explicitly preserves execution for the broad `authenticated` role. The original v1 RPC returns exact `available_quantity`; authenticated role is not a retailer-only database role. A signed-in customer may therefore still call the legacy v1 RPC directly unless an additional server-side authorization guard exists.
+- Current inspected `NativeMarketplaceSection` uses v2; repository-wide code-search endpoint returned no usable results, so absence of all v1 callers is not proven.
+- Posted review comment to PR #13 (comment ID `7618706894`) requiring either proof/enforcement of retailer-only v1 access or revocation plus migration of legitimate callers, and an authenticated-customer regression test.
+- **PR #13 remains a release blocker** until this question is resolved. No PR merge, code modification, migration application, or live DB write performed.
