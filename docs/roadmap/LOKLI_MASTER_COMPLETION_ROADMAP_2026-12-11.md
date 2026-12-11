@@ -792,3 +792,39 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 3. Review customer return intake and supplier return accounting as separate stock-vs-money workflows.
 4. Add Khata transaction-history cursor pagination; summary balances already aggregate the full ledger.
 5. Keep all PRs draft/open/unmerged pending dependency review, migration-lineage reconciliation, staging parity and UAT.
+
+
+## Latest payment-gateway readiness audit — 2026-12-11
+
+### PR #24 — final COD collection retry
+- GitHub Actions run `48734210489` now fully green after retry.
+- Both application type-check/tests/build and isolated Supabase startup, full migration replay and DB security regression tests passed.
+- Draft/open/unmerged; no live payment/migration/deployment.
+
+### PR #25 — final online refund retry
+- GitHub Actions run `48734440270` fully green.
+- Both application type-check/tests/build and isolated Supabase startup, full migration replay and DB security regression tests passed.
+- Draft/open/unmerged; no live refund/migration/deployment.
+
+### PR #26 — online payment gateway readiness audit
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/26
+- Branch: `docs/payment-gateway-readiness-audit-2026-12-11`
+- Head: `898c6c7043b12c5085a4234054b97177e1799b46`
+- Draft/open; documentation only.
+- Confirmed checkout is COD-only and webhook Edge Function verifies Razorpay/Cashfree signatures then stores events as `received`; no event processor, payment intent create/capture/reconciliation flow or payment-ledger posting was identified.
+- Webhook duplicate event-ID branch does not compare payload digest; Cashfree signed timestamp freshness is not enforced; deployed Edge Function JWT setting remains unverified.
+- Online intent/webhook inbox tables have server-only write access and customer-scoped intent read policy; no rows existed in inspected development DB at audit time.
+- No gateway credentials read, no provider API calls, no webhook replay, no payment, no live DB mutation.
+- Online payments must remain disabled until staging end-to-end provider verification, event state machine, amount/currency binding, order-ledger posting, refunds and operational recovery are complete.
+
+### Updated payment work queue
+1. Implement server-side intent creation/provider-order lifecycle and safe client confirmation only after staging setup and provider sandbox ownership approval.
+2. Build webhook inbox processor with event-ID/payload collision detection, timestamp freshness policy, out-of-order state machine, intent/order/amount/currency binding, exactly-once order payment posting and safe retries.
+3. Design explicit order-level payment receipt/allocation across multi-store child orders and multi-invoice POS invoices; do not silently assign an order-level payment to the first tax invoice.
+4. Implement provider refund initiation and webhook reconciliation for partial/full refunds, separate from physical returns.
+5. Add staging E2E suites, monitoring, reconciliation report and recovery runbook before any live gateway activation.
+
+### Current CI status
+- PR #21–#25: all clean isolated CI suites passed; each remains draft/open/unmerged.
+- PR #26: documentation-only; no CI claim.
+- No staging E2E or UAT evidence. No live migrations, payment transactions or deployments.
