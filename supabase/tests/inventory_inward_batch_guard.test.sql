@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(9);
 
 select ok(
   position('if p_movement_type = ''inward'' then' in pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)) > 0,
@@ -11,6 +11,12 @@ select ok(
   position('p_movement_type = ''adjustment'' and p_quantity > 0' in pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)) > 0
   and position('Positive stock corrections must use the batch-backed stock inward workflow' in pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)) > 0,
   'positive physical-count adjustments cannot create stock without a batch'
+);
+
+select ok(
+  position('if p_movement_type = ''return'' then' in pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)) > 0
+  and position('Customer returns must use a verified returns intake workflow' in pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)) > 0,
+  'unverified generic customer returns cannot increase saleable stock'
 );
 
 select ok(
