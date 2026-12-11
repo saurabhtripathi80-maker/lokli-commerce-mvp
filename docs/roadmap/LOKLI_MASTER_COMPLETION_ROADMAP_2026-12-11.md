@@ -1201,3 +1201,13 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - PR #43 adds documentation only. No auth configuration, code, credentials, user records, database objects, deployment settings or production systems were changed.
 - Required next decision: approve one authoritative identity/authorization model, then inventory every legacy protected route and test Supabase-only, legacy-only, linked, suspended, revoked, expired-token, cross-store and admin cases in staging. Do not retire legacy auth or create an unreviewed token bridge before route parity and rollback are proven.
 - PR #43 CI run `48766201587` was in progress at the time of roadmap update; verify the final result before calling the PR CI-verified.
+
+
+### AUTH-01 route inventory follow-up — 11 Dec 2026
+- PR #43 original audit commit `9e017c40b66e20c7b33bfa7e8ed0e5a8705c579f` completed CI run `48766201587` successfully: TypeScript, application tests, production build, isolated Supabase startup, full empty-database migration replay and database security regression tests.
+- Added `docs/architecture/LEGACY_TRPC_ROUTE_IDENTITY_INVENTORY_2026-12-11.md` in PR #43 follow-up commit `46955f6f862ac725a9d973b1ed7da9bb580f8ccf`.
+- Inventory covers root/auth/system, 20 retailer procedures and platform admin/customer/loyalty/notification/export routes. It records middleware gate, legacy identity source and the scope/helper checks visible at source level.
+- Specific review flags: `retailer.myRole` accepts/defaults `organizationId=1`; `configurePartnerRule`, `customerLoyalty` and `redeemLoyalty` use generic protected middleware and need helper-level ownership tests; platform admin procedures depend on legacy `User.role`.
+- These are review targets, not confirmed exploitable vulnerabilities. The route inventory commit has no associated CI run visible yet; do not extend the earlier green CI claim to this follow-up commit.
+- Next: trace each route's called DB helper/RPC and underlying table policies; test cross-store, customer-vs-retailer, staff and revoked membership scenarios. Identity target-state approval is still required before implementation.
+- No application code, SQL, credentials, user records, live DB, deployment settings or paid services changed.
