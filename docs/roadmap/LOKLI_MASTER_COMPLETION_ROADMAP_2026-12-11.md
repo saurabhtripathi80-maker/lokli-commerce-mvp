@@ -1305,3 +1305,17 @@ No database writes, migration applications, setting changes, deployments, or use
 - Current inspected `NativeMarketplaceSection` uses v2; repository-wide code-search endpoint returned no usable results, so absence of all v1 callers is not proven.
 - Posted review comment to PR #13 (comment ID `7618706894`) requiring either proof/enforcement of retailer-only v1 access or revocation plus migration of legitimate callers, and an authenticated-customer regression test.
 - **PR #13 remains a release blocker** until this question is resolved. No PR merge, code modification, migration application, or live DB write performed.
+
+
+### Follow-up: live anonymous SECURITY DEFINER function inventory — 11 Dec 2026
+A fresh read-only query enumerated all public SECURITY DEFINER functions executable by `anon` on live project `lokli-dev`. Exactly four were returned:
+1. `get_lokli_marketplace_store_catalog(uuid)` — returns exact `available_quantity`.
+2. `get_lokli_marketplace_store_catalog_v2(uuid)` — live definition also returns exact `available_quantity` (plus image and offer timestamp).
+3. `get_lokli_marketplace_stores()` — returns active retailer store names and location/address fields.
+4. `get_lokli_marketplace_stores_v2()` — returns active retailer store names and location/postal-code fields.
+
+All four set an empty search_path and fully qualify table references. This is a positive SQL name-resolution hardening control, but it does not remove the need to review returned data and authorization. Store-list RPCs appear consistent with public local-store discovery, subject to product confirmation that displayed store addresses are intended to be public. The two catalogue RPCs are the confirmed exact-stock disclosure concern.
+
+This query confirms the live v2 function has not yet received PR #13's no-count replacement. PR #13's CI passes at its head, but Supabase Preview was skipped and no live migration was applied. The authenticated legacy-v1 grant gap remains separately recorded in the PR review comment.
+
+No database changes or migrations were applied.
