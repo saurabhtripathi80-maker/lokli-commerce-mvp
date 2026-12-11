@@ -605,3 +605,10 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - Regression suite expanded from seven to eight assertions.
 - New-head GitHub Actions run `48730021907` is in progress; earlier PR #18 clean CI does not verify this new change.
 - PR #20 run `48729897127`: app job passed; isolated migration replay passed; database security regression tests still running at this checkpoint.
+
+
+### PR #20 CI completion
+- GitHub Actions run `48729897127` completed successfully.
+- App type-check/tests/build passed; isolated Supabase startup, full clean migration replay and database security regression tests passed.
+- PR #20 remains draft/open/unmerged; no live migration applied.
+- PR #18 expanded-head run `48730021907` is still in progress at this checkpoint (type-check and isolated Supabase startup underway).
