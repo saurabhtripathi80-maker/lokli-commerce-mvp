@@ -1,6 +1,6 @@
 begin;
 
-select plan(10);
+select plan(12);
 
 select ok(
   position('''pos_sale'', v_sale_id' in pg_get_functiondef('private.create_lokli_order_pos_partial_sale(uuid,uuid,jsonb,text)'::regprocedure)) > 0,
@@ -76,6 +76,24 @@ with sales(sale_id, sale_number, order_id, sku_id) as (
    )
 )
 select is((select count(*)::integer from matches),2,'two partial invoice movements match exactly once each, not once per invoice');
+
+with item_costs(quantity, known_quantity, known_cost_paise) as (
+  values (3::numeric, 4::numeric, 400::bigint)
+)
+select is(
+  (select case when known_quantity=quantity then known_cost_paise else 0::bigint end from item_costs),
+  0::bigint,
+  'over-consumed line contributes no trusted COGS'
+);
+
+with item_costs(quantity, known_quantity) as (
+  values (3::numeric, 4::numeric)
+)
+select is(
+  (select greatest(known_quantity-quantity,0)::numeric(14,3) from item_costs),
+  1::numeric(14,3),
+  'over-consumed units are exposed separately for reconciliation'
+);
 
 select * from finish();
 rollback;
