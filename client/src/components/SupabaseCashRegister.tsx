@@ -33,7 +33,8 @@ export function SupabaseCashRegister({ storeId, storeName }: { storeId: string; 
   const [direction, setDirection] = useState<"paid_in" | "paid_out">("paid_out");
   const [movementAmount, setMovementAmount] = useState("");
   const [movementReason, setMovementReason] = useState("");
-  const [saving, setSaving] = useState(false);\n  const [pendingMovement, setPendingMovement] = useState<{ shiftId: string; direction: "paid_in" | "paid_out"; amount: number; reason: string; requestId: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [pendingMovement, setPendingMovement] = useState<{ shiftId: string; direction: "paid_in" | "paid_out"; amount: number; reason: string; requestId: string } | null>(null);
   const [lastClosed, setLastClosed] = useState<Shift | null>(null);
 
   const load = useCallback(async () => {
