@@ -828,3 +828,27 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - PR #21–#25: all clean isolated CI suites passed; each remains draft/open/unmerged.
 - PR #26: documentation-only; no CI claim.
 - No staging E2E or UAT evidence. No live migrations, payment transactions or deployments.
+
+
+## SEC-POS-06 — order-level COD receipt / invoice allocation audit — 2026-12-11
+
+- PR #27: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/27
+- Branch: `audit/order-level-cod-receipt-allocation-2026-12-11`
+- Head: `2cb38c2279d005b75a28dac69cbe9dcf5a1af516`
+- Draft/open/unmerged; documentation-only.
+- Read-only trace confirmed order-level COD collections are calculated across all invoices but inserted as `pos_payments` against the earliest invoice. POS receipt print, payment/refund registers and payment/refund CSV ledgers then display that invoice number. This is a confirmed reference/allocation ambiguity, not evidence of incorrect aggregate COD balance or double charging.
+- Recommended design is an explicit order-level receipt plus a separate invoice-allocation ledger; no allocation policy or schema has been implemented.
+- Multi-store checkout groups still collect at each store-order level; checkout-group status synchronization is not a single cross-store receipt.
+- No live DB writes, payment/refund activity, migrations, deployment or paid changes.
+
+### Updated immediate POS task sequence
+1. Build a compatibility matrix of every payment/refund UI, receipt print, ledger export, report, cash-shift reconciliation and downstream accounting consumer.
+2. Confirm with the product owner the invoice-allocation policy (oldest outstanding invoice first, proportional allocation, or explicitly unallocated order-level receipt). Do not silently allocate.
+3. Design backward-compatible receipt/allocation tables and historical payment treatment; retain immutable tax invoices and avoid auto-reallocating legacy payments.
+4. Implement only on a separate task branch with pgTAP tests, reconciliation queries and staged migration replay.
+5. Keep existing COD path unchanged until staging parity and E2E reconciliation pass.
+
+### Release gate refresh
+- Staging E2E: not run / no evidence.
+- UAT sign-off: none recorded.
+- Production release: blocked by migration-lineage reconciliation, staging deployment/API verification, identity/deployment topology and end-to-end financial reconciliation.
