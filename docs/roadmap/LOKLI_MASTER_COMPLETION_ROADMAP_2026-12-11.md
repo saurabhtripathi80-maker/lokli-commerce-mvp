@@ -406,7 +406,7 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - Binds any existing key to the same intake; mismatched intake reuse raises a controlled invalid-argument error.
 - Preserves idempotent same-intake retry and existing authorization/GRN workflow.
 - Adds a pgTAP source-contract regression test for serialization, intake binding and mismatch rejection.
-- GitHub Actions workflow run was not yet visible for this head at the time of update. CI is pending/unverified; do not count the fix as validated.
+- GitHub Actions run `48722388162` completed successfully: TypeScript/app tests/build passed, isolated Supabase started, every repository migration replayed from an empty database, and database security regression tests passed. This is clean-replay CI only; it does not validate live divergent history or staging/UAT. PR remains draft/open/unmerged.
 
 ### Next verification
 1. Confirm PR #16 CI is triggered; if not, inspect repository workflow triggers without changing them.
@@ -414,3 +414,26 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 3. Review the function diff for accidental changes to the financial/GST and inventory batch logic.
 4. Continue auditing `private.receive_lokli_purchase_order`, `private.dispatch_lokli_purchase_order`, receipt idempotency and batch consumption.
 5. Keep the PR draft/unmerged until CI and staging/UAT pass.
+
+
+## SEC-INV-02 — purchase receipt idempotency and batch transition review — 2026-12-11
+
+### Verified controls
+- Live `private.receive_lokli_purchase_order` and `private.dispatch_lokli_purchase_order` are SECURITY DEFINER private functions with empty search_path; public wrappers are SECURITY INVOKER.
+- Authenticated execute is granted; anon execute is not.
+- Dispatch locks the purchase-order row, revalidates active supplier-organisation membership, restricts state transitions, locks PO item rows, and rejects dispatch quantities above ordered quantity.
+- Receipt locks the purchase-order row, checks that the destination store belongs to the buyer organisation, revalidates store-level `inventory.adjust` permission, restricts PO state, locks dispatch-item rows, and prevents received quantity exceeding dispatched quantity.
+- Accepted receipt quantities must reconcile exactly to batch/lot quantities; expired lots cannot be accepted into saleable inventory; damaged quantity is stored separately.
+- Inventory movement trigger uses FEFO batch consumption, locks selected batch rows, excludes expired batches from sale/fulfilment, and separately guards sale/reservation against expired stock. Expiry write-off cannot exceed expired batch quantity.
+- Receipt idempotency key is unique per purchase order; PO row locking serializes receipt calls for the same PO.
+
+### Finding requiring remediation
+- The live receipt function's duplicate-key branch selects an existing receipt by `purchase_order_id + idempotency_key` and returns its ID without verifying that its `store_id` matches the current `p_store_id`.
+- Because one buyer organisation can have multiple stores, a user authorized for Store B may replay a key previously used for Store A on the same PO and receive Store A's GRN identifier. The call does not mutate data, but this is an avoidable cross-store reference disclosure and violates store-scoped idempotency.
+- No replay was attempted and no live data was changed. The repository's original procurement migration also contains this unscoped return path; the live function has later lot-tracking additions, so remediation must preserve the current complete function body.
+- Remediation is not yet committed. Next patch must select existing receipt `store_id`, reject mismatches before returning the ID, add regression coverage, and run full clean migration replay.
+
+### SEC-INV-02 status
+- Dispatch and inventory batch transitions: reviewed statically; no additional confirmed authorization defect in the examined paths.
+- Receipt idempotency store binding: confirmed defect; remediation pending.
+- No production/live migration applied; no PR merged.
