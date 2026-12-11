@@ -633,3 +633,9 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 ### Product implication
 - A future customer-return module must first link the original sale/order and item, validate the remaining returnable quantity, capture reason and condition, quarantine pending inspection, and only then allow an authorised restock into a traceable batch. Damaged/expired goods must not re-enter saleable stock.
 - No live database changes; PR remains draft/open/unmerged.
+
+
+### PR #18 latest-head CI completion
+- Latest head `860ee6eec68f9e0e05f0cd2b590292148fb08c4a` completed GitHub Actions run `48731963320` successfully.
+- App type-check/tests/build and isolated Supabase startup/full clean migration replay/database security regression tests all passed.
+- PR #18 remains draft/open/unmerged. No live migration applied; staging and live migration parity remain unresolved.
