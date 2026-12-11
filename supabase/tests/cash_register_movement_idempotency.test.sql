@@ -18,8 +18,8 @@ SELECT ok(
 );
 
 SELECT ok(
-  position('v_row.recorded_by is distinct from v_uid' in pg_get_functiondef('public.record_lokli_cash_register_movement(uuid,text,bigint,text,uuid)'::regprocedure))
-  and position('v_row.store_id is distinct from v_shift.store_id' in pg_get_functiondef('public.record_lokli_cash_register_movement(uuid,text,bigint,text,uuid)'::regprocedure)),
+  position('v_row.recorded_by is distinct from v_uid' in pg_get_functiondef('public.record_lokli_cash_register_movement(uuid,text,bigint,text,uuid)'::regprocedure)) > 0
+  and position('v_row.store_id is distinct from v_shift.store_id' in pg_get_functiondef('public.record_lokli_cash_register_movement(uuid,text,bigint,text,uuid)'::regprocedure)) > 0,
   'cash movement retry validates actor and store scope'
 );
 
