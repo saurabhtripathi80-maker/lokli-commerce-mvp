@@ -173,3 +173,15 @@ Until those acceptance criteria are evidenced, the product is **under developmen
 - This validates the new migration against the repository's clean local migration chain. It does not validate the live project's divergent migration history or replace staging/UAT.
 - PR #12 remains open/draft and has not been merged. No live database changes were made.
 - Vercel preview for the Express project reports `No entrypoint found`; backend deployment topology remains a separate production blocker.
+
+## 2026-12-11 follow-on security work — public marketplace stock privacy
+- Live read-only audit confirmed that anonymous marketplace catalogue RPC v2 returned exact available stock quantities.
+- The integration-branch customer marketplace displayed those exact counts and used them as a client-side add-to-cart cap. The authoritative `add_lokli_cart_item` RPC independently validates requested quantities against current stock.
+- PR #13: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/13
+  - Recreates public catalogue v2 without exact quantity output.
+  - Customer UI now displays “In stock” and delegates quantity enforcement to the cart RPC.
+  - Revokes anonymous execution on the legacy v1 catalogue RPC; authenticated legacy grant retained.
+  - Adds pgTAP checks for result contract and grants.
+  - Draft/open/unmerged. CI run 48712498957 was in progress at roadmap update time; verify final result before merge.
+- Store address/postal-code outputs were retained because current customer UI uses them for store selection and locality/postal-code matching. This audit did not classify those fields as a confirmed defect.
+- No live DB change, migration application, deployment or merge performed.
