@@ -872,3 +872,22 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 2. Correct summary/monthly pack labels and definitions: separate gross sales and refunds issued during the period; don't call mixed-period subtraction net sales.
 3. Design order-level receipt and explicit invoice allocation with refund linkage, while preserving cash-shift accounting and store-level checkout boundaries.
 4. Run staging E2E and migration-parity checks before merge/release.
+
+
+## SEC-POS-07 follow-on implementation — PR #29 — 2026-12-11
+
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/29
+- Branch: `fix/payment-date-range-and-report-period-metrics-2026-12-11`
+- Head: `9cf8235d4b6ecb10ff3b3a221274ad8cfdc2d008`
+- Draft/open/unmerged; CI run `48748800478` started; verification pending.
+- Retailer payment screen now fetches sale metadata for payment/refund rows by transaction references, independent of invoice creation date, in chunks of 500. Invoice history is seeded from both selected-period invoices and transaction-linked invoices.
+- Report summary card now shows gross sales and refunds issued separately.
+- Monthly pack history now shows gross sales and refunds separately and warns refunds may relate to older invoices. The stored legacy `net_after_refunds_paise` field is retained for backward compatibility and is no longer presented as net sales in these UI summaries.
+- Adds source-contract regression tests for older invoice/newer payment visibility and period sales/refund labels.
+- No database schema/migration or ledger mutation. No historical reallocation, live transaction changes, deployment or paid action.
+
+### Verification required for PR #29
+1. Type-check, tests and frontend build must pass.
+2. Isolated Supabase startup, full migration replay and DB security tests must pass.
+3. Review query performance and the existing per-source 1,000/2,000 row caps; consider cursor pagination/server RPC before pilot-scale volume.
+4. Staging test older invoice + current-period payment/refund and cross-month refund reporting.
