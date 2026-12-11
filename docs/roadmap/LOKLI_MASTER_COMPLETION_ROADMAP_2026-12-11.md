@@ -1037,3 +1037,18 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 ### Purchase invoice valuation check
 - Traced `20261208154000_fifo_batch_cost_and_profitability_report.sql`: the batch-cost trigger derives purchase-invoice unit cost as `taxable_amount_paise / (quantity + free_quantity)`, rounded to paise, using the linked GRN invoice line. Thus free goods are included in received stock and their cost is spread across all units; no defect identified in this path.
 - The same migration snapshots PO unit price for PO-backed GRN batches and records FIFO batch consumption cost. This is source-level evidence only; actual retailer accounting policy and sample-invoice valuation still require UAT/accounting sign-off.
+
+
+### PR #37 — purchase invoice duplicate identity normalization
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/37
+- CI run `48754809531` fully passed: TypeScript/type-check, application tests, production build, isolated Supabase startup, full clean migration replay and database security regression tests.
+- Draft/open/unmerged. No live migration or data changes.
+
+### PR #38 — inventory batch costing and profitability coverage audit
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/38
+- Branch: `audit/inventory-batch-costing-coverage-2026-12-11`
+- Head: `668b38c5b0fba616e46dcefb61c7a1775c4892b5`
+- Draft/open/unmerged; documentation-only.
+- Confirmed invoice GRN batch cost spreads taxable line amount across paid + free quantity. FIFO sale/fulfilment consumption snapshots batch unit cost; unknown-cost batches remain NULL.
+- Identified unresolved landed-cost policy (freight/other charges/discount allocation), PO-backed cost variance/free quantity evidence, NULL-cost report coverage and no retailer-facing profitability report consumer evidenced in inspected migration.
+- No code/schema/data/stock/financial/deployment changes. Accounting-owner decision required before cost-basis implementation.
