@@ -338,3 +338,21 @@ These are **repository-side source artifacts**, not recovered originals for the 
 - No migration files were recreated, renamed, or synthesized.
 - Next evidence source required: exact feature branch ref containing the moved files, PR file patches/commit ancestry, deployment artifact bundle, or a trusted backup from the original migration authoring/deployment environment.
 - Until the 39 live-only originals are sourced or formally dispositioned with schema/effect evidence, DB-01 remains blocked. No `db push`, reset, history edit, or live migration is authorized.
+
+
+## Full exposed-branch exact-name scan — 2026-12-11 follow-up
+
+A read-only scan examined the migration trees of all **47 currently exposed repository branches** against the 39 exact normalized live-only migration names above. The scan found **one exact normalized-name source candidate**:
+
+- Live history name/version: `private_document_counter_access_review` / `20261207080518`.
+- Surviving migration path: `supabase/migrations/20261207001300_private_document_counter_access_review.sql`.
+- Found on: `feature/supplier-workspace-foundation` and `main`.
+- File Git blob SHA: `4e9c57ecc7c41780b04a8319c903d09750d0ca52`.
+- Adding commit: `3d3fc73a37eeb076b141c2a45305a0c4753de101` (2026-12-07), message: “Keep internal document counter in unexposed private schema”.
+- File body: disables RLS on `private.lokli_document_counters` and revokes table privileges from `public`, `anon`, and `authenticated`.
+
+**Classification:** source candidate recovered by exact normalized name and verified Git blob/commit. The live migration history exposes only version/name metadata, not the SQL body that was executed; therefore byte-for-byte identity with the live-executed SQL and semantic equivalence remain **unverified**. Do not count this as fully verified original SQL.
+
+The other **38/39** live-only names had no exact normalized-name migration file in the 47 current branch snapshots. This is not a complete historical Git-object or deployment-artifact search; deleted-file history, unexposed refs, local backups, and deployment bundles remain possible sources.
+
+No migrations were recreated, renamed, replayed, or applied. No database or deployment state was changed.
