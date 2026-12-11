@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(8);
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
 values
  ('00000000-0000-0000-0000-000000000701','authenticated','authenticated','delivery-otp-customer@example.test','',now(),'{}'::jsonb,'{}'::jsonb),
@@ -38,6 +38,33 @@ on conflict (id) do nothing;
 insert into public.store_order_delivery_batch_verifications (id,batch_id,store_order_id,store_id,customer_id,otp_salt,otp_hash,otp_expires_at)
 values ('00000000-0000-0000-0000-000000000781','00000000-0000-0000-0000-000000000761','00000000-0000-0000-0000-000000000732','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000701',decode(repeat('33',16),'hex'),decode(repeat('44',32),'hex'),now()+interval '30 minutes')
 on conflict (id) do nothing;
+
+select lives_ok(
+ $insert into public.user_notifications
+   (recipient_user_id,notification_type,store_id,store_order_id,title,body,target_path)
+   select '00000000-0000-0000-0000-000000000701'::uuid, event_type,
+          '00000000-0000-0000-0000-000000000712'::uuid,
+          '00000000-0000-0000-0000-000000000731'::uuid,
+          'Notification test', 'Notification test body', '/customer/orders'
+   from unnest(array[
+     'store_new_order','order_status_update','order_accepted','order_preparing',
+     'order_ready','order_out_for_delivery','order_delivered','order_cancelled',
+     'order_rejected','substitution_proposed','substitution_accepted','substitution_rejected'
+   ]::text[]) as event_type$,
+ 'all supported order and substitution notification types satisfy the database constraint'
+);
+
+select throws_ok(
+ $insert into public.user_notifications
+   (recipient_user_id,notification_type,store_id,store_order_id,title,body,target_path)
+   values ('00000000-0000-0000-0000-000000000701',
+     'unsupported_notification_event',
+     '00000000-0000-0000-0000-000000000712',
+     '00000000-0000-0000-0000-000000000731',
+     'Invalid notification','Invalid event','/customer/orders')$,
+ '23514', null,
+ 'unknown notification types remain rejected by the database constraint'
+);
 
 select throws_ok(
  $$update public.store_orders set status='delivered',delivered_at=now() where id='00000000-0000-0000-0000-000000000731'$$,
