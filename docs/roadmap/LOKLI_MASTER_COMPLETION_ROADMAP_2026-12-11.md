@@ -1076,3 +1076,24 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 ### PR #39 latest revision
 - Latest head: `2515bb2ad866611dd9643e6eff3d6019741f7dae` (adds explicit refund exclusion caveat and regression assertion).
 - CI run `48755491179` was running at last check; earlier run was superseded by the latest commit.
+
+
+### PR #39 — retailer FIFO profitability report loading
+- Latest head `2515bb2ad866611dd9643e6eff3d6019741f7dae`; CI run `48755660132` fully passed: application type-check/tests/build and isolated Supabase startup, complete migration replay and DB security tests.
+- Draft/open/unmerged. Loads the existing store/date-scoped profitability RPC and discloses that payment refunds are not netted.
+
+### PR #40 — refund register and physical returns audit
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/40
+- Branch: `audit/refund-register-and-physical-returns-2026-12-11`
+- Head: `b210ba4355349f5502cfd38f30786f166491d9a1`
+- Draft/open/unmerged; documentation-only. CI run `48756173618` in progress at last check.
+- Confirms refund ledger is financial-only; no customer physical-return/inspection/restock/FIFO reversal workflow was found. Financial refund does not initiate transfer and does not restore stock.
+- Refund UI's 200-row history can understate previously refunded amounts for older partial refunds; database RPC remains authoritative and blocks excess refund. Records required policy decisions and safe return workflow.
+
+### PR #41 — complete refund totals for listed payments
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/41
+- Branch: `fix/refund-register-complete-payment-totals-2026-12-11`
+- Head: `7027937cede6a9b09a20a771e353394f4d9044ee`
+- Draft/open/unmerged; CI run `48756303983` queued at last check.
+- Refund register keeps recent 200 rows for display, but separately fetches every refund row for the latest 200 listed payments in deterministic 1,000-row pages and computes full-history balances, scoped to the store. Latest 200 refund display is labelled. Payment selector remains latest 200 only.
+- No schema, ledger, payment, stock, live DB, deployment or paid-service changes.
