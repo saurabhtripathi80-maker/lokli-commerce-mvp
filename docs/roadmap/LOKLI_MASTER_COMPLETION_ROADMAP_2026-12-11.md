@@ -258,3 +258,9 @@ No live database, storage policy, bucket, deployment, or production setting has 
 - Preserves same-origin `/api/trpc`, `/api/oauth/callback`, `/manus-storage/*` and SPA fallback paths.
 - GitHub Actions run `48716082452` is running. Vercel preview checks currently report `build-rate-limit` for both linked projects, so the Vercel preview build cannot yet be treated as a code pass/fail. No Vercel project settings or paid plan changed.
 - PR #15 requires successful GitHub CI, a Vercel build that recognizes the root Express entrypoint, confirmation that static assets are bundled, and route smoke tests before merge.
+
+### PR #15 CI refresh
+- Added root `index.ts` to the repository TypeScript `include` list so the new Vercel entrypoint is type-checked rather than silently excluded.
+- Earlier run `48716082452` was cancelled after the follow-up TypeScript-scope commit; do not count it as a pass.
+- New run `48716168403` is pending against the latest PR #15 head `f64dbc96faa861a4604af5f3382f7c31aaaec45b`.
+- Vercel build checks for the linked projects still report the account's `build-rate-limit` status. No paid-plan change or Vercel project setting change was made.
