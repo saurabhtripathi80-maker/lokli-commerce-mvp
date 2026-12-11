@@ -322,3 +322,26 @@ Both Vercel projects are linked to the same repository and therefore read the sa
 - Vercel project root-directory, build/output settings, environment-variable presence, OAuth allow-list and preview protection are not yet verified.
 - No environment values or secrets were read or changed. No Vercel settings, deployment, database, or paid plan changed.
 - Next safe action: read-only inspect both Vercel project configurations and existing deployment metadata; then design an explicit same-origin routing solution and request-level tests before changing code.
+
+
+## DEPLOY-02 Vercel account verification — 2026-12-11
+
+Read-only Vercel account inspection added these release blockers:
+
+- Team plan observed: Hobby. No plan change or paid action taken.
+- Backend project `lokli-commerce-mvp` is configured as Express. Its latest deployment record is ERROR, but that deployment was built from the roadmap documentation branch commit `0f50cbcc`, not PR #15's code branch. Its build log still reports `No entrypoint found`; this is not a valid test of PR #15.
+- No Vercel deployment record exists for branch `fix/vercel-express-entrypoint-2026-12-11` in either linked project at inspection time. Therefore PR #15 has not yet received an actual Vercel branch deployment.
+- Frontend project `lokli-ecommerce-mvp` successfully reached READY on the latest docs branch commit. This only confirms that this Vite build can deploy; it does not prove the same-origin API routes work.
+- Backend project's environment-variable listing is empty (no visible variables and no hidden production variables reported). The Express runtime requires configuration including `JWT_SECRET`, `DATABASE_URL`, `OAUTH_SERVER_URL`, `VITE_APP_ID`, `OWNER_OPEN_ID`, `BUILT_IN_FORGE_API_URL` and `BUILT_IN_FORGE_API_KEY`. The project cannot serve authenticated legacy tRPC/OAuth/storage-proxy traffic correctly until the intended values are configured securely.
+- Frontend project's visible Supabase environment entries are preview-only and branch-scoped to `feature/supabase-auth-foundation`; no production-target Supabase variables were visible in the listing. Do not infer or expose their encrypted values. Current PR #15/docs branch preview therefore does not have evidence of the required `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` configuration.
+- No environment variable values were decrypted, copied, added, or changed. No deployment was manually triggered.
+
+### Revised DEPLOY-02 exit criteria
+1. Confirm the Vercel projects' Git branch deployment rules and root-directory/build settings.
+2. Owner configures required backend secrets and the correct frontend public variables for the intended preview/production targets, using Vercel's secure settings (never Git).
+3. Resolve the same-origin proxy contract for `/api/trpc`, `/api/oauth/callback` and `/manus-storage/*`, including host-only cookie forwarding and OAuth redirect allow-list.
+4. Deploy the PR #15 branch to the Express project and verify the root entrypoint is detected.
+5. Verify frontend deep-link fallback independently; do not assume the shared root `vercel.json` is correct for both linked projects.
+6. Run protected-preview smoke tests for API response, login callback, cookie round-trip, storage proxy, and customer/retailer routes.
+
+**Status:** GitHub CI is green, but Vercel deployment/runtime is still blocked by missing backend environment configuration and no PR #15 branch deployment. No production readiness claim is allowed.
