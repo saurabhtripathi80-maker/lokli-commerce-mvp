@@ -244,7 +244,8 @@ revoke all on function public.record_lokli_inventory_movement(uuid,uuid,text,num
 grant execute on function public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text) to authenticated;
 
 
--- Record a positive physical-count adjustment as a traceable inventory batch.
+-- Positive count corrections are recorded as traceable batches, not as untracked stock.
+-- The dedicated RPC keeps batch creation, movement posting and source linking atomic.
 CREATE OR REPLACE FUNCTION public.record_lokli_inventory_batch_adjustment(
   p_store_id uuid,
   p_sku_id uuid,
