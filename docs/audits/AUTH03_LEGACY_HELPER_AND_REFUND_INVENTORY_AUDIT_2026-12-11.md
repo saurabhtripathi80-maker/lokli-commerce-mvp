@@ -79,3 +79,33 @@ These controls do not solve the separate Supabase-vs-legacy identity mismatch do
 **BLOCKED for unified inventory-integrity sign-off.** This audit identifies a concrete legacy POS stock-restoration path that must be reconciled with the newer batch/return model. Other membership and loyalty findings require product-contract decisions and tests.
 
 Documentation only. No application code, SQL, schema, user data, financial records, inventory, credentials, live DB, deployment settings or paid services were changed.
+
+
+## Follow-up verification — schema uniqueness correction and loyalty issuer trace
+
+### Correction to AUTH-03-B / AUTH-03-C
+The initial note that `requireRetailerScope` and `requireCustomerRecord` may select among multiple active memberships needs a schema qualification and is **not a confirmed ambiguity in the inspected legacy model**:
+- `platformProfiles.userId` has a unique index. Therefore one legacy user has at most one platform profile, and that profile stores one `companyId` and one `storeId`.
+- `retailCustomers.customerUserId` is unique. Therefore one legacy customer user can be linked to at most one retail-customer row across this schema.
+- The `.limit(1)` calls are therefore consistent with the present one-profile/one-customer-row model, assuming deployed DB constraints match the Drizzle schema.
+- The actual architecture limitation is that this legacy identity model does **not** support a single retailer account with multiple store memberships or a customer account linked to multiple store-specific customer records. Multi-store support would require a membership/relationship table and explicit store selection, not merely removing `.limit(1)`.
+- No multi-store exploit is claimed. Verify deployed constraints during DB-01/staging parity before relying on this conclusion.
+
+### DATA-03-F — loyalty admin summary omits issuer ID (confirmed source-level correctness defect)
+- Route `platform.loyaltySummary` accepts only `beneficiaryType` and `beneficiaryId`.
+- It infers issuer type (`manufacturer` for retailer beneficiary; `retailer` for customer beneficiary) but queries the first active `loyaltyPrograms` row by issuer type only, with `.limit(1)`.
+- The program schema stores both `issuerType` and `issuerId`; `awardLoyaltyEvent` creates/uses programs scoped by both values. Multiple active programs of one issuer type are therefore supported by the data model.
+- Summary may select a different issuer's program and return zero or unrelated points/history for the requested beneficiary. Admin-only middleware restricts caller but does not resolve issuer identity.
+- Fix design: accept exact issuer type + issuer ID (or resolve one from a verified beneficiary relationship), verify issuer/beneficiary relation, and query the exact program. Add two-active-retailer and two-active-manufacturer fixtures.
+- No data mutation or runtime test was performed.
+
+### DATA-03-G — redemption catalogue is platform-global in current schema (policy clarification, not confirmed vulnerability)
+- `loyaltyRedemptionItems` has no issuer type/ID; active catalogue items are listed globally by `getCustomerLoyalty` and redemption helper validates item ID + active flag only.
+- This is consistent with a shared platform-wide reward catalogue if intentional. If rewards are meant to be store-specific, schema must add issuer scope and the helper must validate the item's issuer against the selected store program.
+- Product owner must explicitly decide global vs issuer-specific rewards before implementation. No cross-store data leak is demonstrated by this structure alone.
+
+## Updated disposition
+- AUTH-03-A remains the confirmed high inventory-integrity control gap: legacy POS refund directly increments sellable balance without batch/inspection provenance.
+- AUTH-03-B/C are downgraded from possible data ambiguity to a documented single-store identity-model constraint; the unique indexes prevent multiple matching rows in the inspected schema.
+- DATA-03-E (issuer type without issuer ID in admin summary) remains a confirmed source-level correctness defect.
+- DATA-03-G is an unresolved product contract decision, not a security finding.
