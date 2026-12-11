@@ -969,3 +969,17 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 2. Prepare isolated fixes for exact dispatch-item GRN matching and supplier reversal payload binding, with pgTAP coverage. Keep PRs draft/open; no live migrations.
 3. Run a focused review of invoice intake and GRN conversion tax rounding, free-quantity valuation and duplicate invoice identity; distinguish accounting policy questions from code defects.
 4. Do not reclassify historical invoice statuses or payment reversals automatically; require dry-run reconciliation and owner/accounting approval.
+
+
+### PR #33 CI result
+- CI run `48753186425` completed successfully: application type-check/tests/build, isolated Supabase startup, full clean migration replay and database security regression tests passed.
+- PR remains draft/open/unmerged; audit documentation only.
+
+### PR #34 — exact supplier invoice-to-GRN dispatch-item matching
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/34
+- Branch: `fix/supplier-invoice-grn-dispatch-item-matching-2026-12-11`
+- Head: `4694247a832d78d2d46277b046b898d61980f464`
+- Draft/open/unmerged; CI run `48753467226` queued at last check.
+- Replaces PO-wide GRN accepted quantity aggregation with exact `dispatch_item_id` matching and scopes receipt rows to the invoice's dispatch.
+- Adds database source-contract assertions for the join, dispatch filter and grouping.
+- No historical invoice status rewrite, stock/payment mutation, live migration or deployment.
