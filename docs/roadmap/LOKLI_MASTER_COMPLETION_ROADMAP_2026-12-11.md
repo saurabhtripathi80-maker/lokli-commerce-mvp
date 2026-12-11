@@ -1136,3 +1136,9 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Profitability report now flags over-consumed sale/SKU groups and excludes them from trusted cost coverage and gross profit rather than counting excess COGS.
 - Added pgTAP source-contract checks and a two-partial-invoice fixture. GitHub Actions CI is not yet evidenced; Vercel deployment status is rate-limit failure and does not verify SQL.
 - No live migration, historical data rewrite, stock/financial transaction, deployment or paid action.
+
+
+#### PR #42 verification update
+- Latest head `6dd3e6fd33082f9044c941acc2918f7d261d3d90`; added two regression assertions for excluding over-consumed COGS and reporting excess quantity.
+- Read-only preflight confirmed the migration's expected source fragments match the current dev function definitions at the intended locations. No live writes performed.
+- GitHub Actions run not yet evidenced; Vercel checks are rate-limited and do not verify the database migration.
