@@ -14,8 +14,8 @@ const verifiedDeliveryMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261211080100_require_verified_delivery_completion.sql", import.meta.url),
   "utf8",
 );
-const legacyOtpMigration = fs.readFileSync(
-  new URL("../supabase/migrations/20261208140000_delivery_otp_and_proof_of_delivery.sql", import.meta.url),
+const legacyDeliveryCompletionMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261211080200_fix_legacy_delivery_completion_ordering.sql", import.meta.url),
   "utf8",
 );
 const notificationMigration = fs.readFileSync(
@@ -80,8 +80,8 @@ describe("OTP-verified delivery database guard", () => {
   });
 
   it("marks legacy fulfilment complete before updating the order status", () => {
-    const itemUpdate = legacyOtpMigration.indexOf("update public.store_order_items set fulfilment_status=case");
-    const orderUpdate = legacyOtpMigration.indexOf("update public.store_orders set status='delivered'");
+    const itemUpdate = legacyDeliveryCompletionMigration.indexOf("update public.store_order_items set fulfilment_status=case");
+    const orderUpdate = legacyDeliveryCompletionMigration.indexOf("update public.store_orders set status='delivered'");
     expect(itemUpdate).toBeGreaterThan(-1);
     expect(orderUpdate).toBeGreaterThan(itemUpdate);
   });

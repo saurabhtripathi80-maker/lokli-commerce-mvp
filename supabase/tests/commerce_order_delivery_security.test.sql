@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(9);
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
 values
  ('00000000-0000-0000-0000-000000000701','authenticated','authenticated','delivery-otp-customer@example.test','',now(),'{}'::jsonb,'{}'::jsonb),
@@ -18,8 +18,8 @@ values
 on conflict (id) do nothing;
 insert into public.store_orders (id,checkout_group_id,store_id,organization_id,customer_id,order_number,status,payment_status,billing_status,grand_total_paise,delivery_address_snapshot)
 values
- ('00000000-0000-0000-0000-000000000731','00000000-0000-0000-0000-000000000721','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000701','OTP-ORDER-LEGACY','out_for_delivery','cod_due','billed',1000,'{"recipient_name":"Test Customer"}'::jsonb),
- ('00000000-0000-0000-0000-000000000732','00000000-0000-0000-0000-000000000722','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000701','OTP-ORDER-BATCH','out_for_delivery','cod_due','billed',1000,'{"recipient_name":"Test Customer"}'::jsonb)
+ ('00000000-0000-0000-0000-000000000731','00000000-0000-0000-0000-000000000721','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000701','00000000-0000-0000-0000-000000000702','OTP-ORDER-LEGACY','out_for_delivery','cod_due','billed',1000,'{"recipient_name":"Test Customer"}'::jsonb),
+ ('00000000-0000-0000-0000-000000000732','00000000-0000-0000-0000-000000000722','00000000-0000-0000-0000-000000000712','00000000-0000-0000-0000-000000000711','00000000-0000-0000-0000-000000000701','00000000-0000-0000-0000-000000000702','OTP-ORDER-BATCH','out_for_delivery','cod_due','billed',1000,'{"recipient_name":"Test Customer"}'::jsonb)
 on conflict (id) do nothing;
 insert into public.store_order_items (id,store_order_id,store_id,product_title_snapshot,sku_code_snapshot,quantity_unit_snapshot,quantity,unit_price_paise,line_total_paise,accepted_quantity,unavailable_quantity,reserved_quantity,fulfilment_status,billed_quantity)
 values
@@ -71,14 +71,21 @@ select throws_ok(
  '23514','Customer OTP verification is required before delivery completion',
  'legacy delivery cannot complete without verified customer OTP'
 );
-update public.store_order_delivery_verifications set verified_at=now(),verified_by='00000000-0000-0000-0000-000000000702'
+update public.store_order_items set fulfilment_status='billed'
+where id='00000000-0000-0000-0000-000000000741';
+update public.store_order_delivery_verifications
+set otp_hash=extensions.digest(otp_salt||pg_catalog.convert_to('123456','UTF8'),'sha256'),
+    otp_expires_at=now()+interval '30 minutes',otp_attempt_count=0
 where store_order_id='00000000-0000-0000-0000-000000000731';
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000702',true);
 select lives_ok(
- $$update public.store_orders set status='delivered',delivered_at=now() where id='00000000-0000-0000-0000-000000000731'$$,
- 'legacy delivery completes after customer OTP verification'
+ $select public.complete_lokli_delivery_verified('00000000-0000-0000-0000-000000000731','123456')$,
+ 'legacy delivery RPC completes after customer OTP verification'
 );
 select is((select status from public.store_orders where id='00000000-0000-0000-0000-000000000731'),'delivered',
  'legacy order status is delivered after verified completion');
+select is((select fulfilment_status from public.store_order_items where id='00000000-0000-0000-0000-000000000741'),'fulfilled',
+ 'legacy accepted order line is fulfilled before completion');
 
 select throws_ok(
  $$update public.store_orders set status='delivered',delivered_at=now() where id='00000000-0000-0000-0000-000000000732'$$,
