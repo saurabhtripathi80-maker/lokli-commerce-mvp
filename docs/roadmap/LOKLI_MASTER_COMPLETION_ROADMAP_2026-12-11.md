@@ -612,3 +612,24 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - App type-check/tests/build passed; isolated Supabase startup, full clean migration replay and database security regression tests passed.
 - PR #20 remains draft/open/unmerged; no live migration applied.
 - PR #18 expanded-head run `48730021907` is still in progress at this checkpoint (type-check and isolated Supabase startup underway).
+
+
+## SEC-INV-04 — generic customer-return stock bypass — 2026-12-11
+
+### Finding
+- Read-only live RPC inspection confirmed `record_lokli_inventory_movement` accepted `movement_type='return'` with positive quantity and directly increased saleable on-hand stock.
+- This path did not require a source sale/order, returned line-item linkage, returned quantity validation, condition inspection, quarantine, or batch/restock decision.
+- Retailer UI inventory movement selector does not expose a customer-return option, but the authenticated RPC remains directly callable by authorised inventory roles. No exploit or write was attempted.
+- POS payment refund RPC is separate: it records money refunds and updates payment status; it does not itself restore inventory. This separation should remain explicit.
+
+### Remediation
+- PR #18 expanded again, latest head `860ee6eec68f9e0e05f0cd2b590292148fb08c4a`.
+- Generic `return` movement is rejected until a dedicated returns intake workflow exists.
+- Existing generic inward requires an exact, unposted batch; positive physical-count adjustment is blocked; UI exposes reduction-only physical-count adjustments.
+- Regression suite expanded to nine assertions.
+- Latest CI run `48731963320` is in progress; latest-head verification pending.
+- Previous expanded head `c94b53add22b92d8a2e7f29feb7627738d795dc3` passed complete CI run `48730021907` (app checks/build and isolated database migration replay/security tests).
+
+### Product implication
+- A future customer-return module must first link the original sale/order and item, validate the remaining returnable quantity, capture reason and condition, quarantine pending inspection, and only then allow an authorised restock into a traceable batch. Damaged/expired goods must not re-enter saleable stock.
+- No live database changes; PR remains draft/open/unmerged.
