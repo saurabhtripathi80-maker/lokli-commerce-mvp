@@ -693,3 +693,39 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - PR #21 run `48732371601` completed successfully: application type-check/tests/build and isolated Supabase startup, clean migration replay and database security regression tests all passed.
 - PR #21 remains draft/open/unmerged. PR #22 remains draft/open/unmerged pending CI evidence.
 - Staging/UAT remains unverified; no live database writes or deployments performed.
+
+
+## Latest POS / Khata / cash controls — 2026-12-11
+
+### PR #21 — cash movement request idempotency
+- GitHub Actions run `48732371601` completed successfully.
+- TypeScript, application tests/build, isolated Supabase startup, full clean migration replay and DB security regression tests passed.
+- Draft/open/unmerged; no live migration or cash movement.
+
+### PR #22 — Khata retry actor + note binding
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/22
+- Head: `b2e25e5d6d51479d3a44856970b8cf2e32b1631c`; draft/open/unmerged.
+- Live read-only audit found credit and repayment idempotency replay omitted original actor and audit-note comparison.
+- Migration now binds retries to original `created_by` and normalized note; financial fields, store scope, India-local due date, credit limit, FIFO allocation and cash-shift guard retained.
+- CI run `48733647178` completed successfully: app type-check/tests/build and isolated Supabase startup, full clean migration replay and DB security regression tests all passed.
+- No live migration or Khata transaction performed.
+
+### SEC-POS-03 — serialize cash entries with shift close
+- Confirmed from live trigger and close-RPC definitions that the cash trigger used an unlocked open-shift existence check while close locks the shift row `FOR UPDATE`.
+- An overlapping cash payment, cash Khata repayment or cash refund could pass the unlocked check while close holds the row lock and potentially commit after the close totals were calculated.
+- PR #23: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/23
+- Branch: `security/serialize-cash-entries-with-shift-close-2026-12-11`; draft/open/unmerged.
+- Trigger now selects the open shift `FOR SHARE`, serializing cash inserts against close's `FOR UPDATE`; all three cash trigger tables, actor matching, helper privileges and reconciliation calculations are preserved.
+- Adds seven pgTAP lock/trigger/grant/reconciliation assertions.
+- GitHub Actions run `48733880429` is in progress: install/checkout and isolated Supabase setup underway; no job result yet.
+- Vercel preview checks remain subject to the known build-rate limit. No paid upgrade, project setting change, deployment or live DB write.
+
+### POS / Khata audit scope remaining
+1. Verify PR #23 full CI and inspect test logs if any failure.
+2. Review order-level COD collection/refund interactions with POS split invoices and partial payments.
+3. Audit Khata write-off semantics and any direct table mutation paths; ensure no balance-changing operation bypasses the allocation ledger.
+4. Review payment gateway capture/refund reconciliation and webhook duplicate/out-of-order events.
+5. Add cursor pagination for Khata transaction history (current detail RPC is capped at 100 rows).
+6. Continue supplier return/stock-return and accounting reconciliation audit.
+
+No staging project, staging deployment, E2E run or UAT sign-off has been evidenced. PRs remain draft/open/unmerged; no live migrations or data changes were made.
