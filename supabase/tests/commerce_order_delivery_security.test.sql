@@ -1,9 +1,12 @@
 begin;
-select plan(9);
+select plan(14);
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
 values
  ('00000000-0000-0000-0000-000000000701','authenticated','authenticated','delivery-otp-customer@example.test','',now(),'{}'::jsonb,'{}'::jsonb),
  ('00000000-0000-0000-0000-000000000702','authenticated','authenticated','delivery-otp-manager@example.test','',now(),'{}'::jsonb,'{}'::jsonb)
+on conflict (id) do nothing;
+insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000703','authenticated','authenticated','delivery-otp-outsider@example.test','',now(),'{}'::jsonb,'{}'::jsonb)
 on conflict (id) do nothing;
 insert into public.organizations (id,name,organization_type,status,created_by)
 values ('00000000-0000-0000-0000-000000000711','Delivery OTP Test Mart','retailer','active','00000000-0000-0000-0000-000000000702')
@@ -66,8 +69,40 @@ select throws_ok(
  'unknown notification types remain rejected by the database constraint'
 );
 
+select ok(
+  not has_table_privilege('authenticated','public.store_order_delivery_batches','SELECT')
+  and not has_table_privilege('authenticated','public.store_order_delivery_batch_items','SELECT')
+  and not has_table_privilege('authenticated','public.store_order_delivery_batch_verifications','SELECT')
+  and not has_table_privilege('authenticated','public.store_order_delivery_verifications','SELECT'),
+  'delivery batch and OTP internals are not directly readable by authenticated clients'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000703',true);
+select is(
+  (select count(*) from public.store_orders where id='00000000-0000-0000-0000-000000000731'),
+  0::bigint,
+  'RLS hides another customer and store order from an unrelated user'
+);
 select throws_ok(
- $$update public.store_orders set status='delivered',delivered_at=now() where id='00000000-0000-0000-0000-000000000731'$$,
+ $select public.get_lokli_order_delivery_batches('00000000-0000-0000-0000-000000000732')$,
+ '42501','Delivery batch access denied',
+ 'delivery batch read RPC denies unrelated users'
+);
+select throws_ok(
+ $select public.get_lokli_customer_delivery_batches('00000000-0000-0000-0000-000000000732')$,
+ 'P0002','Store order not found',
+ 'customer delivery batch RPC only returns the authenticated customer orders'
+);
+select throws_ok(
+ $select public.complete_lokli_delivery_verified('00000000-0000-0000-0000-000000000731','123456')$,
+ '42501','Only the assigned delivery member or store manager can complete this delivery',
+ 'an unrelated authenticated user cannot complete delivery by guessing an order id'
+);
+reset role;
+
+select throws_ok(
+ $update public.store_orders set status='delivered',delivered_at=now() where id='00000000-0000-0000-0000-000000000731'$,
  '23514','Customer OTP verification is required before delivery completion',
  'legacy delivery cannot complete without verified customer OTP'
 );
