@@ -1365,3 +1365,11 @@ No database changes or migrations were applied.
 - Rechecked PR #19 exact head `5ee174ee1c146b522f28861fbd6c85a686e5bd66` against integration base `0628e649a7d98c3e9b6dedeb5c4c1cbaf7a9bb28`; branch is 12 commits ahead and 0 behind. The change set includes the PR #18 batch-backed inward migration plus the positive-adjustment guard, atomic batch-adjustment RPC, UI capture fields and database/component regression tests.
 - GitHub Actions run `48726979444` on this exact head completed successfully: both application/type-check/build and isolated Supabase migration replay/database security test jobs passed.
 - This verifies repository code and a clean isolated migration replay only. PR #19 remains draft/open/unmerged; no live database migration, live stock adjustment, deployment or staging/UAT occurred. The live generic inventory movement RPC therefore remains unchanged until a reviewed release is applied.
+
+
+### PR #19 post-CI deep review — positive return movement remains open, 11 Dec 2026
+- After confirming both CI jobs passed on exact PR #19 head `5ee174ee1c146b522f28861fbd6c85a686e5bd66` (run `48726979444`), reviewed the full updated movement function rather than relying on test status alone.
+- Found an uncovered positive-stock path: `p_movement_type = 'return'` still increases `store_inventory.on_hand_quantity` without a batch reference, quarantine, inspection or disposition check. The new guards cover `inward` and positive `adjustment`, not `return`.
+- Queried live SECURITY DEFINER function definitions that call `record_lokli_inventory_movement`. The inspected `manage_lokli_store_order` uses reservation/release; no internal caller using movement type `return` was found in the live function definitions inspected. This does not exclude external clients.
+- Posted PR #19 comment `7623236622`: require either deny generic return posting until a controlled returns intake exists, or implement quarantined, inspected, batch-backed returned stock. Returned stock must not become saleable automatically.
+- PR #19 CI success remains valid for its exact tested head, but this uncovered path means the generic positive-stock provenance objective is not fully closed. PR remains open/unmerged; no live changes.
