@@ -185,3 +185,23 @@ Until those acceptance criteria are evidenced, the product is **under developmen
   - Draft/open/unmerged. CI run 48712498957 was in progress at roadmap update time; verify final result before merge.
 - Store address/postal-code outputs were retained because current customer UI uses them for store selection and locality/postal-code matching. This audit did not classify those fields as a confirmed defect.
 - No live DB change, migration application, deployment or merge performed.
+
+
+## Execution status refresh — 2026-12-11 10:05 IST
+
+### Security PR status
+- PR #12 (direct store-membership UPDATE restriction): draft/open/unmerged; CI run 48711741910 passed TypeScript, app tests/build, clean local migration replay and database security tests. Not applied to live.
+- PR #13 (public marketplace stock quantity privacy): draft/open/unmerged; CI run 48713549379 passed after migration syntax correction. Staging/UAT remains outstanding. Not applied to live.
+- PR #14 (delivery assignee membership revalidation): initial CI run 48713723695 passed TypeScript/app tests/build and clean migration replay, but database regression suite exposed 4 failures in the pre-existing commerce delivery test fixture/assertions. The new delivery-assignee regression test itself passed. Follow-up commit a3650a534f0bd49806774519c926e9e95d0fac71 adds an active owner membership fixture and aligns the expected authorization message. Awaiting rerun CI; do not mark PR #14 passed yet.
+
+### Safety and release gate
+- All three security PRs remain draft/open/unmerged.
+- No live Supabase writes, migration application, project setting changes, deployment or paid service changes have been made.
+- CI clean replay proves repository migration-chain compatibility only; it does not resolve live migration-lineage divergence or replace staging/UAT.
+- Vercel Express backend entrypoint issue remains open.
+
+### Next execution sequence
+1. Verify PR #14 rerun and inspect any remaining test failures.
+2. Run read-only authorization review for supplier invoice/payment, inventory adjustment/movement, organization ownership/invitation and delivery-proof storage paths.
+3. Continue DB-01 semantic reconciliation; recover original SQL for live-only migrations from trusted history/artifacts and compare schema/function/policy effects.
+4. Resolve Vercel backend deployment topology before production-readiness claims.
