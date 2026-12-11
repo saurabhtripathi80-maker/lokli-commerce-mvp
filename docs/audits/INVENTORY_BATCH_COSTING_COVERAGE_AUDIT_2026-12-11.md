@@ -75,3 +75,20 @@ However, the inspected batch-cost trigger and the later supplier-invoice review/
 The latest profitability RPC groups sale lines by sale and SKU, then aggregates matching POS-sale or store-order-fulfilment batch consumption. This supports multiple same-SKU lines in one sale, but the repository has no evidenced end-to-end fixture proving that partial fulfilment, multiple movement rows, and cost variance are reconciled exactly once for every sale/SKU. Add database integration fixtures for direct POS and online-order billing before treating the report as production accounting output.
 
 **Recommendation:** test one-to-one and split consumption cases with known and unknown cost batches, and assert consumed quantity never exceeds sold quantity in the report. Keep the current report labelled as an operational estimate, not a statutory accounting statement.
+
+
+### COST-08 — partial COD invoices can reuse order-level fulfilment movements across multiple POS sales (confirmed source-level attribution defect)
+The partial-invoice workflow creates one or more completed POS sales for a single COD store order. For each partial bill, it writes an inventory movement with `movement_type='fulfilment'`, `reference_type='store_order'`, and `reference_id=store_order.id`. The sale number is stored only in the free-text note (`Partial POS bill <sale_number> consumed reserved stock`). Multiple POS sales may therefore share the same store-order movement reference.
+
+The current profitability RPC joins each completed POS sale to every fulfilment movement for its source store order and SKU. It does not bind the movement to the specific POS sale. Consequently, the same partial-invoice movement set can be aggregated once for each POS sale linked to that order, overstating known consumption quantity and cost and potentially understating or distorting gross profit. This follows directly from the current function definitions and partial-billing workflow; no retailer transaction rows were inspected and no live misstatement is asserted.
+
+A second calculation weakness exists in the summary: when recorded known-cost quantity is greater than sold quantity, costed quantity is capped with `least(quantity, known_quantity)`, but `known_cost_paise` is included in full whenever `known_quantity >= quantity`. Thus excess movement cost can still be included in COGS despite the quantity cap.
+
+**Recommended correction (implementation required):**
+1. Bind each new partial-bill fulfilment movement to its exact POS sale (for example, a dedicated `reference_type='pos_sale'` and `reference_id=v_sale_id` pair); preserve store scope and movement type.
+2. Preserve backward compatibility for existing movements by matching their immutable note's sale number to the corresponding `pos_sales.sale_number`, not by joining every movement on the shared store-order ID. Validate the legacy note convention before relying on it.
+3. Make the profitability RPC aggregate consumption per exact sale + SKU. Treat consumption quantity greater than sold quantity as a reconciliation exception; do not silently include the full excess cost in gross profit. Expose over-consumed lines/units separately and exclude inconsistent lines from fully-costed gross profit until reconciled.
+4. Add isolated database fixtures for: direct POS sale; one online COD invoice; two partial invoices for one order/SKU; one partial invoice with multiple SKUs; split FIFO consumption across multiple batches; known + unknown cost batches; over-consumption; and repeated calls/idempotent replay. Assert each movement contributes to exactly one sale, total matched consumption never exceeds sold quantity without an explicit exception, and no COGS is duplicated.
+5. Add a regression fixture for legacy order-scoped movement notes and verify no cross-sale attribution.
+
+**Verification boundary:** live catalog/function definitions were read only. No live POS, order, inventory, batch-consumption, payment or refund rows were queried or changed. No migration or deployment was applied. This is a confirmed code-path attribution risk, not a measured live financial loss.
