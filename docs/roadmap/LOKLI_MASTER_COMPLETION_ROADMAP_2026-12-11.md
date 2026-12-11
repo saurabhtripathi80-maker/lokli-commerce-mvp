@@ -452,3 +452,36 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - It checks the original receipt store on duplicate-key retry and rejects mismatched store IDs before returning a receipt reference.
 - Workflow configuration includes pull_request targeting integration branches. Initial run `48724721547` failed at the new migration statement terminator; latest commit adds the missing semicolon. Re-run clean migration replay before considering PR validated.
 - Vercel checks remain build-rate-limit failures; no plan upgrade or settings change.
+
+
+## Staging and verification status refresh — 2026-12-11
+
+### PR #17 latest CI
+- Latest head `36e15e04c4b50394173d97319a6ff84ed3b0e1df`; GitHub Actions run `48724912218` completed successfully.
+- TypeScript, application tests, production build, isolated Supabase startup, full clean migration replay and database security regression tests all passed.
+- The previous SQL terminator failure is fixed. PR #17 remains draft/open/unmerged; no live migration applied.
+
+### Environment inventory / staging evidence
+- Read-only Supabase account listing currently exposes exactly one project: `lokli-dev` (`bfjbotflpnpaxqdobjwv`), status `ACTIVE_HEALTHY`, region `ap-south-1`. No separate staging Supabase project is visible.
+- Current `lokli-dev` migration history is present (the earlier direct inventory counted 209 applied entries). This is development environment evidence, not staging parity.
+- Vercel account listing exposes two projects only: `lokli-commerce-mvp` (Express) and `lokli-ecommerce-mvp` (Vite). A branch-filtered deployment lookup for PR #15 branch `fix/vercel-express-entrypoint-2026-12-11` returned zero deployments in both projects.
+- Therefore staging end-to-end verification is **not run / not evidenced**. No staged deployment URL, staging DB, preview API health result, browser E2E result, or UAT sign-off is currently available.
+- No staging project was created and no deployment or configuration change was made.
+
+### Read-only Supabase advisor recheck
+- Critical findings: 0.
+- Warning-level findings include 4 anon-executable SECURITY DEFINER marketplace RPCs, 83 authenticated-executable SECURITY DEFINER RPCs, leaked-password protection disabled, one RLS init-plan warning, and two multiple-permissive-policy warnings.
+- Targeted privilege/function inspection confirms the 4 anonymous marketplace RPCs are the store catalogue v1/v2 and store directory v1/v2. They appear to support public customer discovery, so do **not** blanket-revoke anonymous access without a public-customer access decision.
+- Confirmed data-minimization issue remains: live catalogue v1 and v2 definitions still return exact `available_quantity`; the v2 RPC is still anon-executable. Existing draft PR #13 contains the intended v2 quantity removal, customer UI change to “In stock”, and v1 anon grant revocation. PR #13 has green clean-replay CI but remains unmerged/unapplied; therefore the live development database still shows the pre-fix contract.
+- No critical advisor finding was returned. Warning findings require intent review; SECURITY DEFINER alone is not proof of a vulnerability.
+
+### Release gate / next actions
+1. Keep PRs #12–#17 draft/unmerged until dependency order and migration-lineage plan are approved.
+2. Establish a dedicated isolated staging Supabase project and matching preview deployment only after owner approval; never point staging at production data.
+3. Resolve DB-01 live/repository migration semantic reconciliation before applying the accumulated migration set to any shared environment.
+4. Run PR #13 customer browse/search/product-card/add-to-cart tests; verify no exact stock count is returned publicly.
+5. Run PR #12 membership mutation, PR #14 delivery membership/proof, PR #16 invoice-intake idempotency, and PR #17 receipt store-idempotency UAT scenarios.
+6. Resolve Vercel project env/routing blockers; PR #15 currently has no branch deployment in either linked project.
+7. Record staging build SHA, migration set, test results, test account roles, and rollback evidence before any merge/release decision.
+
+**Current staging score:** 0 verified staging deployments / 0 staging E2E suites / 0 UAT sign-offs evidenced. This is an evidence count, not a product-completion percentage.
