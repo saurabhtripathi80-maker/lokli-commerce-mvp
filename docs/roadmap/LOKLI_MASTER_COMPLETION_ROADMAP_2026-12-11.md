@@ -1211,3 +1211,14 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - These are review targets, not confirmed exploitable vulnerabilities. The route inventory commit has no associated CI run visible yet; do not extend the earlier green CI claim to this follow-up commit.
 - Next: trace each route's called DB helper/RPC and underlying table policies; test cross-store, customer-vs-retailer, staff and revoked membership scenarios. Identity target-state approval is still required before implementation.
 - No application code, SQL, credentials, user records, live DB, deployment settings or paid services changed.
+
+
+### AUTH-03 helper/data-scope audit follow-up — 11 Dec 2026
+- Added `docs/audits/AUTH03_LEGACY_HELPER_AND_REFUND_INVENTORY_AUDIT_2026-12-11.md` to PR #43, commit `7335ebcad1b207bb303abf92b08993581a75234a`.
+- Confirmed legacy POS refund route derives store scope from authenticated legacy user and checks transaction→session→store ownership before calling refund helper.
+- Confirmed helper `refundRetailerPosSale` increments POS line refunded quantity, directly increments `retailerInventoryBalances.availableQuantity`, inserts a financial refund and updates order/payment status in one DB transaction. It does not create a batch, physical-return intake, inspection/disposition or batch-origin ledger movement. This appears to bypass newer batch-backed stock-inward provenance and can mark returned stock sellable without inspection. High inventory-integrity control gap; source-level finding only, no live transaction tested.
+- Also identified one-row membership ambiguity in `requireRetailerScope` and `requireCustomerRecord` due to `.limit(1)` without explicit store selection; policy must decide multi-store identity semantics.
+- Loyalty admin summary selects first active program by issuer type without issuer ID, risking wrong/misleading summary where multiple active issuers exist.
+- Positive controls: POS transaction is checked against derived store; PO helper scopes by retailer company; customer loyalty routes resolve customer record from authenticated legacy user; partner rule checks customer belongs to retailer store.
+- No application code, SQL, schema, inventory, financial data, user records, credentials, deployment settings or live DB changed. Documentation only.
+- Next: design a unified refund-versus-physical-return contract and safe migration plan; test multi-store identity assumptions and exact issuer selection. Do not patch legacy stock increments until the return accounting/inspection workflow is approved and regression fixtures are in place.
