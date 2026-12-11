@@ -1373,3 +1373,9 @@ No database changes or migrations were applied.
 - Queried live SECURITY DEFINER function definitions that call `record_lokli_inventory_movement`. The inspected `manage_lokli_store_order` uses reservation/release; no internal caller using movement type `return` was found in the live function definitions inspected. This does not exclude external clients.
 - Posted PR #19 comment `7623236622`: require either deny generic return posting until a controlled returns intake exists, or implement quarantined, inspected, batch-backed returned stock. Returned stock must not become saleable automatically.
 - PR #19 CI success remains valid for its exact tested head, but this uncovered path means the generic positive-stock provenance objective is not fully closed. PR remains open/unmerged; no live changes.
+
+
+### PR #14 second CI failure and exact test-source correction — 11 Dec 2026
+- CI run `48799927873` on commit `582fb35dff08f7e0151f53e277a3c4ee31cceefe`: TypeScript, app tests and build passed; all migrations replayed successfully from an empty isolated database; DB regression suite failed in test cases 5–6 because two SQL strings opened with `$$$` instead of `$$`.
+- Inspected the exact test file and found the two remaining triple-dollar opening delimiters. Corrected only those delimiters in commit `c0940e0707546367b0c062cf21c120116aaad535`; verified no `$$$` remains and the number of `$$` delimiter tokens is even (26).
+- The corrected commit is awaiting a new workflow run. Database regression suite remains unverified until that run completes. No migration changes, live DB writes or deployments.
