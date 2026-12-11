@@ -40,7 +40,7 @@ values ('00000000-0000-0000-0000-000000000781','00000000-0000-0000-0000-00000000
 on conflict (id) do nothing;
 
 select lives_ok(
- $_$_$insert into public.user_notifications
+ $$insert into public.user_notifications
    (recipient_user_id,notification_type,store_id,store_order_id,title,body,target_path)
    select '00000000-0000-0000-0000-000000000701'::uuid, event_type,
           '00000000-0000-0000-0000-000000000712'::uuid,
@@ -50,18 +50,18 @@ select lives_ok(
      'store_new_order','order_status_update','order_accepted','order_preparing',
      'order_ready','order_out_for_delivery','order_delivered','order_cancelled',
      'order_rejected','substitution_proposed','substitution_accepted','substitution_rejected'
-   ]::text[]) as event_type$_$,
+   ]::text[]) as event_type$$,
  'all supported order and substitution notification types satisfy the database constraint'
 );
 
 select throws_ok(
- $insert into public.user_notifications
+ $$insert into public.user_notifications
    (recipient_user_id,notification_type,store_id,store_order_id,title,body,target_path)
    values ('00000000-0000-0000-0000-000000000701',
      'unsupported_notification_event',
      '00000000-0000-0000-0000-000000000712',
      '00000000-0000-0000-0000-000000000731',
-     'Invalid notification','Invalid event','/customer/orders')$_$,
+     'Invalid notification','Invalid event','/customer/orders')$$,
  '23514', null,
  'unknown notification types remain rejected by the database constraint'
 );
