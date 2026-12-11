@@ -485,3 +485,31 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 7. Record staging build SHA, migration set, test results, test account roles, and rollback evidence before any merge/release decision.
 
 **Current staging score:** 0 verified staging deployments / 0 staging E2E suites / 0 UAT sign-offs evidenced. This is an evidence count, not a product-completion percentage.
+
+
+## SEC-INV-03 — batch provenance bypass in generic inventory inward — 2026-12-11
+
+### Finding
+- Read-only live inspection confirmed `public.record_lokli_inventory_movement` is an authenticated SECURITY DEFINER RPC that accepts `movement_type='inward'` with arbitrary reference values and no matching `inventory_batches` row.
+- The retailer inventory UI uses `record_lokli_inventory_batch_inward_with_cost` for manual inward. Supplier GRN and purchase-invoice conversion also create batch rows before calling the generic movement RPC. The generic RPC itself did not enforce that contract.
+- A user with store `inventory.adjust` permission could therefore call the exposed generic RPC directly and increase saleable on-hand stock without batch, expiry or cost provenance.
+- The live function has empty search_path and store-role checks; the finding is a stock-integrity/batch-provenance bypass, not an anonymous-access finding. No exploit or live write was attempted.
+
+### Remediation PR #18
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/18
+- Branch: `security/require-batch-backed-inventory-inward-2026-12-11`
+- Head: `ec9dcb1356ae1969f0397b42f0e1d0d8f4222c3c`
+- Draft/open/unmerged.
+- Requires inward movements to match an unposted batch for the same store, SKU and exact quantity.
+- Preserves the three observed legitimate inward paths: supplier GRN (multiple lots), manual batch inward, and purchase-invoice GRN batch.
+- Locks batch rows during validation and rejects already-linked or partially consumed batches to prevent replay.
+- Preserves non-inward movement types and authenticated execute grant.
+- Adds seven pgTAP source-contract/grant assertions.
+- GitHub Actions run `48725928586` is currently in progress: application type-check and isolated Supabase startup are running; tests/build, clean migration replay and database regression suite have not completed yet.
+- Vercel status checks are failing on the known build-rate limit; these are separate from GitHub CI and do not establish application test failure.
+
+### SEC-INV-03 status
+- Finding confirmed from live function definition and app call-site review.
+- Remediation committed in PR #18; not yet CI-verified.
+- No live database migration, merge, deployment or data change performed.
+- Staging/UAT remains blocked because only `lokli-dev` is visible and no PR #15 branch deployment exists.
