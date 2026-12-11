@@ -1157,3 +1157,17 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - CI run `48760191298` failed in the migration job due to a mismatched dollar-quote delimiter in the cost projection fragment. Type-check, application tests and build passed.
 - Corrected the delimiter and aligned the summary-fragment whitespace to the live function definition. Read-only preflight now reports exactly one match for the summary aggregation fragment and finds the result-payload fragment. No live function or data was changed.
 - New CI run `48760501363` is pending for the latest head. Keep COST-08 unverified until the full migration replay and database security tests pass.
+
+### COST-08 verification closure — 11 Dec 2026
+- PR #42 latest verified head `b4ea5a04260ca19f1f4bff91a562634e3daad6a7`.
+- CI run `48763839334` completed successfully: application type-check/tests/build, isolated Supabase startup, full migration replay from an empty database, and database security regression tests all passed.
+- The preceding run `48763433441` exposed two failed pgTAP assertions (POS-sale movement predicate and over-consumption source-expression assertion). Both were corrected; the fresh run passed both jobs.
+- COST-08 is verified against the repository's clean-database CI suite. PR #42 remains draft/open/unmerged. This is not live DB or staging verification; no migration or data change was applied to the connected development project.
+
+### COST-06 lineage/design follow-up — 11 Dec 2026
+- PR #38 audit updated at head `25f50cdcca9510f60cb998b00fb4484ad858201c` with read-only catalog/function evidence and a safe purchase-price-variance design contract.
+- Confirmed source chain: supplier invoice line → exact dispatch item → one or more receipt rows across GRNs → PO-backed inventory batch. Receipt-item uniqueness is per GRN + dispatch item, so one dispatch item can map to multiple receipt rows/batches; adjustment must allocate only to eligible accepted/received quantities.
+- Confirmed invoice-line source values include invoiced quantity, actual unit rate and taxable amount; invoice acceptance does not currently revalue the PO-price batch snapshot.
+- Design separates consumed quantity (append-only COGS variance) from remaining quantity (auditable future batch-cost adjustment), preserves historical FIFO consumption snapshots, and leaves ambiguous/unaccepted variance unresolved.
+- Free-unit treatment, credit-note reversals, landed charges/discounts/tax basis and consumed-vs-remaining accounting require accounting-owner approval. No schema/RPC/code change or financial data mutation was made.
+- PR #38 remains draft/open/unmerged. CI for its latest documentation-only commit has not yet been confirmed.
