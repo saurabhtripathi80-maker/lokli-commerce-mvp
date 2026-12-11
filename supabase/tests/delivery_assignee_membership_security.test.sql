@@ -34,8 +34,6 @@ select ok(
   'proof deletion requires active non-viewer membership for assigned user'
 );
 
-select * from finish();
-rollback;
 
 select ok(
   position('sm.status=''active''' in pg_get_functiondef('public.get_lokli_order_delivery_batches(uuid)'::regprocedure)) > 0
@@ -48,3 +46,6 @@ select ok(
   and position('om.status=''active''' in pg_get_functiondef('public.assign_lokli_order_delivery(uuid,uuid,text)'::regprocedure)) > 0,
   'delivery assignment target must have active organization membership as well as active store membership'
 );
+
+select * from finish();
+rollback;
