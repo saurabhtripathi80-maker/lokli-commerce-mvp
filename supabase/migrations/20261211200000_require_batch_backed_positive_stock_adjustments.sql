@@ -144,7 +144,7 @@ begin
   -- Positive physical-count adjustments add saleable stock and therefore
   -- must carry the same batch provenance as ordinary inward stock.
   if p_movement_type = 'adjustment' and p_quantity > 0 then
-    if p_reference_type <> 'manual_batch_adjustment' or p_reference_id is null then
+    if p_reference_type IS DISTINCT FROM 'manual_batch_adjustment' or p_reference_id is null then
       raise exception 'Positive stock adjustments must use the batch-backed adjustment workflow' using errcode = '22023';
     end if;
 
