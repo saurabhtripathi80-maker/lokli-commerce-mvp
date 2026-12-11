@@ -14,6 +14,7 @@ export function SupabasePaymentRefunds({storeId}:{storeId:string}){
  const [payments,setPayments]=useState<Payment[]>([]);
  const [sales,setSales]=useState<Sale[]>([]);
  const [refunds,setRefunds]=useState<Refund[]>([]);
+ const [refundTotals,setRefundTotals]=useState<Record<string,number>>({});
  const [selectedId,setSelectedId]=useState("");
  const [amount,setAmount]=useState("");
  const [method,setMethod]=useState("upi");
@@ -31,17 +32,34 @@ export function SupabasePaymentRefunds({storeId}:{storeId:string}){
    ]);
    if(p.error)throw p.error;if(r.error)throw r.error;
    const ps=(p.data||[]) as Payment[], rs=(r.data||[]) as Refund[];
-   const ids=Array.from(new Set(ps.map(x=>x.sale_id)));
-   const sr=ids.length?await db.from("pos_sales").select("id,sale_number,source_order_number,grand_total_paise").eq("store_id",storeId).in("id",ids):{data:[],error:null};
+   const paymentIds=ps.map(x=>x.id);
+   const totals:Record<string,number>={};
+   const pageSize=1000;
+   if(paymentIds.length){
+    let offset=0;
+    while(true){
+     const page=await db.from("pos_payment_refunds").select("id,payment_id,amount_paise")
+      .eq("store_id",storeId).in("payment_id",paymentIds)
+      .order("created_at",{ascending:true}).order("id",{ascending:true})
+      .range(offset,offset+pageSize-1);
+     if(page.error)throw page.error;
+     const rows=page.data||[];
+     for(const row of rows)totals[row.payment_id]=(totals[row.payment_id]||0)+Number(row.amount_paise);
+     if(rows.length<pageSize)break;
+     offset+=pageSize;
+    }
+   }
+   const saleIds=Array.from(new Set([...ps.map(x=>x.sale_id),...rs.map(x=>x.sale_id)]));
+   const sr=saleIds.length?await db.from("pos_sales").select("id,sale_number,source_order_number,grand_total_paise").eq("store_id",storeId).in("id",saleIds):{data:[],error:null};
    if(sr.error)throw sr.error;
-   setPayments(ps);setRefunds(rs);setSales((sr.data||[]) as Sale[]);
+   setPayments(ps);setRefunds(rs);setRefundTotals(totals);setSales((sr.data||[]) as Sale[]);
    setSelectedId(current=>current&&ps.some(x=>x.id===current)?current:ps[0]?.id||"");
   }catch(e){toast.error(e instanceof Error?e.message:"Refund register could not be loaded.");}
   finally{setLoading(false);}
  },[storeId]);
  useEffect(()=>{void load();},[load]);
  const salesById=useMemo(()=>new Map(sales.map(s=>[s.id,s])),[sales]);
- const refundedByPayment=useMemo(()=>refunds.reduce<Record<string,number>>((a,r)=>({...a,[r.payment_id]:(a[r.payment_id]||0)+Number(r.amount_paise)}),{}),[refunds]);
+ const refundedByPayment=refundTotals;
  const selected=payments.find(p=>p.id===selectedId)||null;
  const remaining=selected?Math.max(0,Number(selected.amount_paise)-(refundedByPayment[selected.id]||0)):0;
  const record=async()=>{
@@ -63,7 +81,7 @@ export function SupabasePaymentRefunds({storeId}:{storeId:string}){
  };
  return <section className="mt-5 rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-5">
   <div className="flex flex-wrap items-center justify-between gap-3">
-   <div><p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#6d836f]">Refund controls</p><h3 className="mt-1 text-lg font-semibold">Refund register</h3><p className="mt-1 text-xs text-[#718176]">Record a refund only after it has actually been issued outside Lokli.</p></div>
+   <div><p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#6d836f]">Refund controls</p><h3 className="mt-1 text-lg font-semibold">Refund register</h3><p className="mt-1 text-xs text-[#718176]">Record a refund only after it has actually been issued outside Lokli. Balances include full refund history for the listed payments.</p></div>
    <button type="button" onClick={()=>void load()} disabled={loading||saving} className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd3] px-3 py-2 text-xs font-semibold"><RefreshCw className="h-3.5 w-3.5"/>Refresh</button>
   </div>
   <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1fr]">
@@ -85,7 +103,7 @@ export function SupabasePaymentRefunds({storeId}:{storeId:string}){
     <button type="button" disabled={!selected||remaining<=0||saving} onClick={()=>void record()} className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"><RotateCcw className="h-3.5 w-3.5"/>{saving?"Saving…":"Record issued refund"}</button>
    </div>
   </div>
-  <div className="mt-5"><h4 className="text-sm font-semibold">Recent refunds</h4>{refunds.length?<div className="mt-2 overflow-x-auto"><table className="w-full min-w-[600px] text-left text-xs"><thead><tr className="border-b text-[#718176]"><th className="py-2 pr-3">Date</th><th className="px-3 py-2">Receipt</th><th className="px-3 py-2">Mode / reference</th><th className="py-2 pl-3 text-right">Refunded</th></tr></thead><tbody>{refunds.map(r=><tr key={r.id} className="border-b border-[#f0f2ee]"><td className="py-2 pr-3">{when(r.created_at)}</td><td className="px-3 py-2">{salesById.get(r.sale_id)?.sale_number||"POS bill"}<p className="mt-1 text-[10px] text-[#718176]">{r.reason}</p></td><td className="px-3 py-2 capitalize">{r.refund_method.replaceAll("_"," ")} · {r.reference_note||"—"}</td><td className="py-2 pl-3 text-right font-semibold text-[#a14a33]">{money(r.amount_paise)}</td></tr>)}</tbody></table></div>:<p className="mt-2 rounded-xl border border-dashed border-[#dbe0d7] p-5 text-center text-xs text-[#718176]">No refunds recorded in this store yet.</p>}</div>
+  <div className="mt-5"><h4 className="text-sm font-semibold">Recent refunds</h4><p className="mt-1 text-[10px] text-[#718176]">Latest 200 records shown.</p>{refunds.length?<div className="mt-2 overflow-x-auto"><table className="w-full min-w-[600px] text-left text-xs"><thead><tr className="border-b text-[#718176]"><th className="py-2 pr-3">Date</th><th className="px-3 py-2">Receipt</th><th className="px-3 py-2">Mode / reference</th><th className="py-2 pl-3 text-right">Refunded</th></tr></thead><tbody>{refunds.map(r=><tr key={r.id} className="border-b border-[#f0f2ee]"><td className="py-2 pr-3">{when(r.created_at)}</td><td className="px-3 py-2">{salesById.get(r.sale_id)?.sale_number||"POS bill"}<p className="mt-1 text-[10px] text-[#718176]">{r.reason}</p></td><td className="px-3 py-2 capitalize">{r.refund_method.replaceAll("_"," ")} · {r.reference_note||"—"}</td><td className="py-2 pl-3 text-right font-semibold text-[#a14a33]">{money(r.amount_paise)}</td></tr>)}</tbody></table></div>:<p className="mt-2 rounded-xl border border-dashed border-[#dbe0d7] p-5 text-center text-xs text-[#718176]">No refunds recorded in this store yet.</p>}</div>
   <p className="mt-3 text-[10px] leading-4 text-[#718176]">Refund records are append-only, store-scoped and limited to the unrefunded amount of the original payment. Online order payment status updates when a refund is recorded. Lokli does not initiate bank or UPI transfers.</p>
  </section>;
 }
