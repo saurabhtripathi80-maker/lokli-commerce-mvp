@@ -164,3 +164,12 @@ Until those acceptance criteria are evidenced, the product is **under developmen
 3. Continue recovering original SQL for the 39 live-only migration names and manually inspect the 4 ambiguous groups.
 4. Capture full policy expressions, function definitions and effective grants for the remaining sensitive tenant-scoped tables.
 5. Keep all live database writes blocked until lineage, staging parity and backup/restore are proven.
+
+
+### Latest CI result — 2026-12-11
+- PR #12 GitHub Actions run `48711741910` completed with **success**.
+- Application TypeScript check, application tests and production build passed.
+- Isolated local Supabase started, all repository migrations replayed from an empty database, and database security regression tests passed.
+- This validates the new migration against the repository's clean local migration chain. It does not validate the live project's divergent migration history or replace staging/UAT.
+- PR #12 remains open/draft and has not been merged. No live database changes were made.
+- Vercel preview for the Express project reports `No entrypoint found`; backend deployment topology remains a separate production blocker.
