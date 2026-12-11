@@ -214,3 +214,23 @@ Read-only live policy review found the private `delivery-proofs` bucket is confi
 PR #14 was extended to revalidate active, non-viewer membership in all three assigned-user storage policy branches and added pgTAP policy-definition assertions. The initial PR #14 test rerun failed before executing its 14 commerce assertions because the new test fixture inserted a store membership without its required parent organization membership. The fixture now creates the active owner organization membership first. Latest branch commit at this roadmap update: `12c44c0bec4c2dd2da78b5b94c1dfaed230befe7`. CI for that exact commit is not yet confirmed; an earlier run was still in progress against the prior fixture commit.
 
 No live database, storage policy, bucket, deployment, or production setting has been changed. PR #14 remains draft/unmerged pending CI and staging/UAT.
+
+## Execution refresh — 2026-12-11 (PR #14 and backend topology)
+
+### PR #14 legacy delivery completion ordering
+- Latest PR #14 commit: `d52b5441eb52d00a3daba75c76f6c53d152075e3`.
+- Prior CI run `48715077119`: app type-check/tests/build passed and all repository migrations replayed from an empty local Supabase database. Three legacy delivery assertions failed because the legacy completion RPC changed the order to `delivered` before marking billed lines `fulfilled`, while the database guard requires fulfilled accepted lines before the order status transition.
+- The new membership security assertions passed in that run.
+- Corrected the migration function ordering in the PR branch: billed order items are fulfilled before the parent order is marked delivered. The test guard was not weakened and no fixture assertion was removed.
+- CI run `48715481314` is now running against the fix. App type-check and tests have passed; production build and the isolated DB replay/security-test job are still in progress. Do not mark PR #14 passed until both jobs complete successfully.
+
+### Vercel / Express topology — source audit
+- Repository `package.json` builds the frontend with Vite and bundles the Express listener into `dist/index.js`; the server entrypoint calls `server.listen(...)` and does not export a Vercel request handler.
+- Current `vercel.json` rewrites every route to `/index.html`, so it does not route API requests to the Express server.
+- This source layout explains why treating the repository as a static Vite SPA does not provide the existing Express/tRPC/OAuth/storage-proxy backend. Prior Vercel preview reported `No entrypoint found`; the latest Vercel status checks currently report a build-rate-limit failure, which is a separate platform quota/status and is not evidence that the code fix failed.
+- No Vercel project settings, deployment, secrets, or paid plan were changed. The connected Railway account currently exposes no projects, so there is no existing Railway service to validate or reuse.
+- Architecture decision remains open: either (A) extract an Express-compatible serverless handler and route API paths to it on Vercel, or (B) host the persistent Express API separately and configure the frontend to call it with verified CORS/auth/session behaviour. Do not choose or deploy either path until client API base URLs, OAuth callback URLs, storage proxy usage, environment variables and hosting constraints have been mapped.
+
+### Safety
+- PR #14 remains draft/open/unmerged. No live database mutation, migration application, deployment, Vercel setting change, or paid service change was made.
+- PR #12 and #13 remain draft/open/unmerged; their previously reported CI passes still require staging/UAT.
