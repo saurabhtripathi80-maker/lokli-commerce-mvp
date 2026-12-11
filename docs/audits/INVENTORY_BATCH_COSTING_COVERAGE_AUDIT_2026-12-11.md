@@ -44,10 +44,10 @@ Manual batch inward permits a NULL unit cost. Such batches can be consumed and y
 
 **Recommendation:** label cost coverage explicitly in any future report (known-cost quantity/value vs unknown-cost quantity) and never treat NULL as zero.
 
-### COST-04 — report consumer not evidenced in inspected migration
-The inspected migration creates `inventory_batch_consumptions` and its cost snapshots, but the reviewed SQL does not itself define a retailer-facing profitability report or a consumer that reconciles these costs to sale revenue/refunds. A complete report may exist elsewhere; this audit did not establish one.
+### COST-04 — profitability RPC exists, but retailer UI did not load it (implementation defect)
+A follow-up repository trace found `get_lokli_store_profitability_report` in migrations `20261208154100` and `20261208155300`, and a profitability panel in `SupabaseRetailerReports.tsx`. However, the component never called the RPC or populated its `profitability` state, so the panel remained hidden. This is being fixed separately in PR #39.
 
-**Recommendation:** perform a repository-wide consumer trace and verify sale/refund cohort semantics, multi-store checkout and partial refunds before presenting gross margin as an accounting metric.
+**Recommendation:** after the UI fix, validate the RPC output against representative POS sales, refunds, store-order fulfilment movements, partially costed batches and multi-SKU sale lines. Confirm the report's ex-GST and fully-costed-line methodology remains clear.
 
 ## Decision
 No costing code change is proposed in this audit. The free-quantity allocation is internally coherent for taxable line cost. Landed cost, PO variance, manual-cost completeness and report coverage need accounting-owner decisions and end-to-end tests before implementation.
