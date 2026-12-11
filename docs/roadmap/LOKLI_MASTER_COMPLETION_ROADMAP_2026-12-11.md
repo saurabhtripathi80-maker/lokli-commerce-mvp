@@ -570,3 +570,30 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - No PR #15 branch deployment found in either linked Vercel project.
 - Staging E2E and UAT evidence remain 0.
 - No settings, deployments, live DB writes or paid upgrades performed.
+
+
+## SEC-PROC-04 — supplier adjustment-note attachment immutability — 2026-12-11
+
+### Finding
+- Read-only inspection of live `private.attach_lokli_supplier_adjustment_note_document(uuid,text)` confirmed that an authorised manager from either linked organisation can update `document_path` repeatedly, including after note status changes to `applied` or `rejected`.
+- The RPC already locks the note row, validates active owner/admin/manager membership, binds the path to the invoice and one of its parties, and checks that the object exists in the private bucket.
+- The UI uploads immediately after note creation and then calls the attachment RPC. No legitimate workflow observed requires replacing an attachment or changing it after response.
+- Evidence could therefore be replaced after the financial decision, or replaced repeatedly while pending. No write or exploit was attempted.
+
+### Remediation PR #20
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/20
+- Branch: `security/lock-adjustment-note-attachments-2026-12-11`
+- Head: `8b6d1c767455e310256f763b4b21371c81af55c8`
+- Draft/open/unmerged.
+- Preserves current live SECURITY DEFINER implementation and wrapper/grants.
+- Adds status guard: only `issued` notes may receive a document.
+- Adds first-attachment-only guard: existing document_path cannot be replaced.
+- Adds five pgTAP source-contract and privilege assertions.
+- GitHub Actions run not yet created/visible at roadmap update time; CI pending.
+- No live migration or storage change performed.
+
+### Current security/CI snapshot
+- PR #12–#18: clean CI passed (PR #18 run `48725928586`).
+- PR #20: draft remediation; CI not yet started/visible.
+- All PRs remain unmerged; no live migrations applied.
+- Staging remains unverified: only `lokli-dev` is visible, no PR #15 branch deployment exists, and no staging E2E/UAT evidence has been recorded.
