@@ -1268,3 +1268,14 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Updated PR #9 audit document with branch, commit and blob evidence. Audit branch commit: `c3d2ae34ca0100fd9b9d1b84e73f0f27af162199`.
 - No migration files recreated, renamed, cherry-picked, replayed or applied. No live DB writes or deployment changes.
 - Next DB-01 step: inspect the full `feature/supplier-procurement-regression-tests` migration directory and its PR ancestry for additional SQL candidates, then resume targeted source recovery for the exact 39 live-only identifiers. Semantic reconciliation and live repair remain blocked.
+
+### DB-01 — full current-branch scan update — 11 Dec 2026
+- Scanned all 47 currently exposed repository branch migration trees against the 39 live-only normalized names.
+- Located one exact-name candidate: `private_document_counter_access_review`, live history version `20261207080518`; candidate file `supabase/migrations/20261207001300_private_document_counter_access_review.sql`.
+- Found on `feature/supplier-workspace-foundation` and `main`; blob `4e9c57ecc7c41780b04a8319c903d09750d0ca52`; added by commit `3d3fc73a37eeb076b141c2a45305a0c4753de101`.
+- Candidate body disables RLS on `private.lokli_document_counters` and revokes table privileges from public/anon/authenticated.
+- Classification remains candidate only: live history metadata does not expose executed SQL, so deployed-source identity and semantic equivalence are unverified.
+- 38/39 live-only names have no exact normalized-name file in current branch snapshots. This does not exhaust deleted-file history, unexposed refs, backups or deployment artifacts.
+- Fully verified live-original SQL: 0/39. One candidate located; do not count it as confirmed deployed source.
+- The three recovered inventory SQL blobs remain repository-side sources, not live-only originals.
+- No migrations recreated, renamed, replayed or applied; no live DB or deployment state changed.
