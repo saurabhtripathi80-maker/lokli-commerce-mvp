@@ -26,7 +26,6 @@ begin
  select organization_id into v_store_org from public.stores where id=p_store_id and status not in ('suspended','archived');
  if v_store_org is distinct from v_po.buyer_organization_id then raise exception 'Receiving store must belong to the buying retailer organisation'; end if;
  if not private.has_store_permission(p_store_id,'inventory.adjust') then raise exception 'Inventory inward permission required for this store' using errcode='42501'; end if;
- if v_po.status not in ('dispatched','partially_dispatched','partially_received') then raise exception 'Supplier must dispatch goods before receiving'; end if;
  select id,store_id into v_receipt_id,v_existing_store_id from public.purchase_goods_receipts
  where purchase_order_id=v_po.id and idempotency_key=p_idempotency_key;
  if v_receipt_id is not null then
@@ -35,6 +34,8 @@ begin
   end if;
   return jsonb_build_object('goods_receipt_id',v_receipt_id,'duplicate_request',true);
  end if;
+
+ if v_po.status not in ('dispatched','partially_dispatched','partially_received') then raise exception 'Supplier must dispatch goods before receiving'; end if;
 
  select di.dispatch_id into v_receipt_dispatch_id
  from public.purchase_order_dispatch_items di join public.purchase_order_dispatches d on d.id=di.dispatch_id
