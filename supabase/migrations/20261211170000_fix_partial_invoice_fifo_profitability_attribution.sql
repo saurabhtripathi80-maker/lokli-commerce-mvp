@@ -98,12 +98,15 @@ begin
   end if;
   v_def := pg_catalog.replace(v_def, v_old, v_new);
 
-  v_old := $oldfrag$'uncosted_lines',uncosted_lines,
-  'methodology','FIFO batch cost, ex-GST. Gross profit is reported only for fully costed sale/SKU groups; manual inward batches without recorded cost remain uncosted.')$oldfrag$;
-  v_new := $newfrag$'uncosted_lines',uncosted_lines,
-  'overconsumed_lines',overconsumed_lines,'overconsumed_units',overconsumed_units,
-  'reconciliation_required_lines',overconsumed_lines,
-  'methodology','FIFO batch cost, ex-GST. Gross profit is reported only for sale/SKU groups with exact known-cost quantity equal to sold quantity. Over-consumed groups are excluded from cost coverage and gross profit and exposed as reconciliation exceptions; manual inward batches without recorded cost remain uncosted.')$newfrag$;
+  v_old := chr(39)||'uncosted_lines'||chr(39)||',uncosted_lines,'||E'\n  '||
+    chr(39)||'methodology'||chr(39)||','||chr(39)||
+    'FIFO batch cost, ex-GST. Gross profit is reported only for fully costed sale/SKU groups; manual inward batches without recorded cost remain uncosted.'||chr(39)||')';
+  v_new := chr(39)||'uncosted_lines'||chr(39)||',uncosted_lines,'||E'\n  '||
+    chr(39)||'overconsumed_lines'||chr(39)||',overconsumed_lines,'||chr(39)||
+    'overconsumed_units'||chr(39)||',overconsumed_units,'||chr(39)||
+    'reconciliation_required_lines'||chr(39)||',overconsumed_lines,'||E'\n  '||
+    chr(39)||'methodology'||chr(39)||','||chr(39)||
+    'FIFO batch cost, ex-GST. Gross profit is reported only for sale/SKU groups with exact known-cost quantity equal to sold quantity. Over-consumed groups are excluded from cost coverage and gross profit and exposed as reconciliation exceptions; manual inward batches without recorded cost remain uncosted.'||chr(39)||')';
   v_count := (pg_catalog.length(v_def) - pg_catalog.length(pg_catalog.replace(v_def, v_old, ''))) / pg_catalog.length(v_old);
   if v_count <> 1 then
     raise exception 'Expected exactly one profitability result payload; found %', v_count;
