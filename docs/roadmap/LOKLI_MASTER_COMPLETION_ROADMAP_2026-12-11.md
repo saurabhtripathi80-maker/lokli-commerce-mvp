@@ -1246,3 +1246,12 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 ### CI verification update — 11 Dec 2026
 - PR #44 returns/refunds/inventory design commit `0fc3bb637833d4eab8bac639d39502d8549a939e`: CI run `48767619421` completed successfully. This is documentation-only CI and does not validate runtime behavior or staging.
 - PR #43 AUTH-03 audit addendum commit `8fe836b48570f7e1a11cf9bd1741d908830e7761`: CI run `48768050751` was still in progress at last check. Do not claim it passed until completed.
+
+
+### DB-01 historical source recovery pass — 11 Dec 2026
+- Migration lineage evidence map updated in commit `8b4a926dce11214be2f7391cd53bedbd862853c2`.
+- Targeted commit-history searches for six representative live-only migration identifiers returned no matching commit records. This is bounded search evidence, not proof the sources never existed.
+- Three historical deletion diffs preserve full SQL bodies for repository-side migration candidates: `20261207001800_retailer_inventory_batches_and_grn_expiry_tracking.sql`, `20261207001900_inventory_batch_fifo_and_expiry_guards.sql`, and `20261207002000_manual_inventory_inward_batch_tracking.sql`. Their commits indicate source was moved to a feature branch, but the surviving branch ref has not yet been established. These are not substitutes for the 39 live-only SQL sources.
+- Live-only original SQL recovered in this pass: **0/39**. No migrations were synthesized or replayed.
+- PR #43 AUTH-03 addendum CI: run `48768050751` completed successfully.
+- DB-01 remains a hard release blocker. Next action: identify the exact feature branch/PR ancestry for moved migration sources, then continue source recovery from trusted Git objects and deployment artifacts.
