@@ -1066,3 +1066,13 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Draft/open/unmerged; CI run `48755491179` queued at last check.
 - Retailer report summary now requests the existing profitability RPC with the selected store and date range, surfaces errors, and populates the panel state. Source-contract tests added.
 - No schema, ledger, stock, financial transaction, live data, deployment or paid-service changes.
+
+
+### Profitability refund caveat — follow-up finding
+- The FIFO profitability RPC does not join/subtract `pos_payment_refunds`; completed POS sale lines remain included after financial refunds. It also does not model physical return/restock or COGS reversal.
+- PR #39 now labels the metric as a pre-refund FIFO estimate and directs retailers to the refund ledger. A future net-margin metric requires a linked physical return/refund allocation policy; payment refund alone must not imply stock returned.
+- PR #38 audit records this limitation. No ledger/stock changes.
+
+### PR #39 latest revision
+- Latest head: `2515bb2ad866611dd9643e6eff3d6019741f7dae` (adds explicit refund exclusion caveat and regression assertion).
+- CI run `48755491179` was running at last check; earlier run was superseded by the latest commit.
