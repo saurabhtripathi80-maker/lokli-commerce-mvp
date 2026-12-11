@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(9);
 
 select ok(
   position('p_movement_type = ''adjustment'' and p_quantity > 0' in pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)) > 0,
@@ -8,8 +8,9 @@ select ok(
 );
 
 select ok(
-  position('manual_batch_adjustment' in pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)) > 0,
-  'generic RPC rejects positive adjustments without the batch-adjustment reference type'
+  position('manual_batch_adjustment' in pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)) > 0
+  and position('is distinct from' in lower(pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure))) > 0,
+  'generic RPC rejects positive adjustments without the batch-adjustment reference type, including NULL'
 );
 
 select ok(
@@ -19,7 +20,7 @@ select ok(
 );
 
 select ok(
-  position('create or replace function public.record_lokli_inventory_batch_adjustment' in lower(pg_get_functiondef('public.record_lokli_inventory_batch_adjustment(uuid,uuid,numeric,text,date,date,text,bigint)'::regprocedure)) > 0,
+  position('create or replace function public.record_lokli_inventory_batch_adjustment' in lower(pg_get_functiondef('public.record_lokli_inventory_batch_adjustment(uuid,uuid,numeric,text,date,date,text,bigint)'::regprocedure))) > 0,
   'dedicated RPC creates the batch before recording a positive adjustment'
 );
 
