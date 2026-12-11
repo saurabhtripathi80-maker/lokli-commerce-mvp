@@ -12,8 +12,16 @@ describe("retailer multi-invoice history", () => {
     expect(source).toContain('from("pos_payment_refunds").select("id,sale_id,amount_paise,created_at")');
   });
 
-  it("loads every linked invoice and lifetime payment/refund ledger for orders in the selected invoice window", () => {
-    expect(source).toContain("const sourceOrderIds=Array.from(new Set(periodSales.map(s=>s.source_store_order_id)");
+  it("loads sale metadata by payment/refund transaction IDs even when the invoice predates the selected period", () => {
+    expect(source).toContain("const transactionSaleIds=Array.from(new Set([");
+    expect(source).toContain("...(paymentsResult.data||[]).map(p=>p.sale_id)");
+    expect(source).toContain("...(refundsResult.data||[]).map(r=>r.sale_id)");
+    expect(source).toContain("setReferenceSales(referencedSales)");
+    expect(source).toContain("new Map([...sales,...referenceSales]");
+  });
+
+  it("seeds invoice history from both period invoices and transaction-referenced source orders", () => {
+    expect(source).toContain("const sourceOrderIds=Array.from(new Set(allKnownSales.map(s=>s.source_store_order_id)");
     expect(source).toContain(".in(\"source_store_order_id\",sourceOrderIds)");
     expect(source).toContain("historyPaymentsResult");
     expect(source).toContain("historyRefundsResult");
@@ -42,6 +50,12 @@ describe("retailer multi-invoice history", () => {
     expect(source).toContain("Calculated uncollected balance");
     expect(source).toContain("Invoice total");
     expect(source).toContain("group.invoices.map(invoice");
+  });
+
+  it("keeps date-filtered payment and refund rows visible with older invoice metadata", () => {
+    expect(source).toContain("const periodSaleIds=new Set(periodSales.map(s=>s.id))");
+    expect(source).toContain("transactionSaleIds.slice(i*500,(i+1)*500)");
+    expect(source).toContain("const periodOrderIds=new Set([...sales,...referenceSales]");
   });
 
   it("labels ledger values as not independently bank-settled", () => {
