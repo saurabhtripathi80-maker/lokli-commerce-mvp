@@ -388,3 +388,29 @@ Read-only live catalog/function inspection completed for supplier invoice/paymen
 ### Next security audit
 **SEC-INV-02 — purchase receipt and inventory batch transitions.**
 Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store references, expiry/damage adjustment, batch consumption, and active membership at execution time. Add isolated pgTAP coverage only after source definitions and existing tests are traced.
+
+
+## SEC-INV-02 — purchase invoice GRN idempotency defect and remediation — 2026-12-11
+
+### Finding
+- Live read-only function inspection confirmed `public.convert_lokli_purchase_invoice_to_grn(uuid,uuid)` checks for an existing idempotency key but does not compare the existing GRN's `intake_id` with the requested `p_intake_id`.
+- A reused key on another approved intake can return the earlier GRN identifier instead of rejecting the mismatched request. No exploit was attempted and no live data was changed.
+- The current repository migration chain contains the same unscoped idempotency branch; the issue is not only a live/repository drift concern.
+
+### Remediation PR #16
+- URL: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/16
+- Branch: `security/purchase-invoice-grn-idempotency-scope-2026-12-11`
+- Head: `194c7388b2fbf13c8c85389b0bbb253c0593303e`
+- Draft/open/unmerged.
+- Adds transaction advisory locking on the idempotency key to serialize cross-intake reuse.
+- Binds any existing key to the same intake; mismatched intake reuse raises a controlled invalid-argument error.
+- Preserves idempotent same-intake retry and existing authorization/GRN workflow.
+- Adds a pgTAP source-contract regression test for serialization, intake binding and mismatch rejection.
+- GitHub Actions workflow run was not yet visible for this head at the time of update. CI is pending/unverified; do not count the fix as validated.
+
+### Next verification
+1. Confirm PR #16 CI is triggered; if not, inspect repository workflow triggers without changing them.
+2. Run full clean migration replay and pgTAP suite.
+3. Review the function diff for accidental changes to the financial/GST and inventory batch logic.
+4. Continue auditing `private.receive_lokli_purchase_order`, `private.dispatch_lokli_purchase_order`, receipt idempotency and batch consumption.
+5. Keep the PR draft/unmerged until CI and staging/UAT pass.
