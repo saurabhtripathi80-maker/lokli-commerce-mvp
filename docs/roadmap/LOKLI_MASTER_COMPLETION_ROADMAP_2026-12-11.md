@@ -1232,3 +1232,12 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Implementation is explicitly blocked on approved return eligibility, COD/split-tender refund policy, inspection permissions, tax/discount/khata treatment, FIFO cost valuation and write-off policy. Do not remove legacy refund stock increment before replacement workflow, parity tests and controlled cutover.
 - No application code, SQL/schema, inventory, financial records, live database, deployment settings or paid service changed.
 - Next: complete AUTH-03 trace of remaining helpers (especially loyalty issuer selection and multi-store membership semantics), then establish DB-01 source recovery evidence. Keep staging and policy approval as release gates.
+
+
+### AUTH-03 schema uniqueness and loyalty issuer follow-up — 11 Dec 2026
+- PR #43 audit addendum commit: `8fe836b48570f7e1a11cf9bd1741d908830e7761`.
+- Corrected earlier membership ambiguity assessment: Drizzle schema declares `platformProfiles.userId` unique and `retailCustomers.customerUserId` unique. In the inspected legacy model, `.limit(1)` does not select among multiple memberships if deployed constraints match. Actual limitation: one profile has one company/store; multi-store retailer/customer identity needs a separate membership relationship model and explicit store selection. Not a confirmed exploit.
+- Confirmed DATA-03-F: `platform.loyaltySummary` infers issuer type from beneficiary type but omits issuer ID; it selects first active program by type. Program creation/award logic is scoped by issuer type + issuer ID, so multiple programs per type are supported. Admin summary can show zero or unrelated points/history. Requires exact issuer ID and beneficiary relationship validation.
+- DATA-03-G: redemption catalogue is global by schema (no issuer fields); may be intentional platform-wide catalogue. Product decision required before treating as a defect.
+- AUTH-03-A remains the strongest blocker: legacy POS refund helper directly increments sellable inventory without batch-backed physical return/inspection provenance.
+- No code, schema, data, live DB or deployment changes.
