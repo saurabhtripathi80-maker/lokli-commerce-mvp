@@ -1241,3 +1241,8 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - DATA-03-G: redemption catalogue is global by schema (no issuer fields); may be intentional platform-wide catalogue. Product decision required before treating as a defect.
 - AUTH-03-A remains the strongest blocker: legacy POS refund helper directly increments sellable inventory without batch-backed physical return/inspection provenance.
 - No code, schema, data, live DB or deployment changes.
+
+
+### CI verification update — 11 Dec 2026
+- PR #44 returns/refunds/inventory design commit `0fc3bb637833d4eab8bac639d39502d8549a939e`: CI run `48767619421` completed successfully. This is documentation-only CI and does not validate runtime behavior or staging.
+- PR #43 AUTH-03 audit addendum commit `8fe836b48570f7e1a11cf9bd1741d908830e7761`: CI run `48768050751` was still in progress at last check. Do not claim it passed until completed.
