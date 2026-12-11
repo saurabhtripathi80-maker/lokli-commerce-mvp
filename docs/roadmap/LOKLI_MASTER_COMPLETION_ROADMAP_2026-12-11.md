@@ -513,3 +513,30 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 - Remediation committed in PR #18; not yet CI-verified.
 - No live database migration, merge, deployment or data change performed.
 - Staging/UAT remains blocked because only `lokli-dev` is visible and no PR #15 branch deployment exists.
+
+
+## Inventory verification continuation — 2026-12-11
+
+### PR #18 final CI
+- Run `48725928586` completed successfully on head `ec9dcb1356ae1969f0397b42f0e1d0d8f4222c3c`.
+- Both jobs passed: TypeScript/app tests/build and isolated Supabase startup/full migration replay/database security regression tests.
+- PR #18 remains draft/open/unmerged; no live migration applied.
+
+### SEC-INV-04 — positive physical-count adjustment batch bypass
+- Live RPC inspection showed `record_lokli_inventory_movement` accepted positive `adjustment` quantities without a batch.
+- The actual retailer inventory UI sends positive and negative physical count adjustments directly to this generic RPC. Negative adjustments reduce stock and are handled by the batch-consumption trigger; positive adjustments added saleable stock with no batch record.
+- This was a separate remaining route after the inward-only guard. No exploit or live write was attempted.
+- PR #19: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/19
+- Branch `security/batch-backed-positive-stock-adjustments-2026-12-11`; latest head `0aed8914e13b920cc27c5ec9a91d74abbc5851b1`; draft/open/unmerged.
+- PR #19 extends the movement guard to positive adjustments, adds an atomic batch-backed adjustment RPC, and updates the inventory UI to capture batch/lot reference, audit reason, optional dates and optional cost. Negative adjustments retain their existing stock-reduction route.
+- Adds pgTAP and UI regression tests. Static diff review completed; CI is **not verified** because GitHub Actions API currently returns zero workflow runs for the PR head. Vercel checks show the known build-rate-limit failure.
+- PR #19 is targeted to integration branch to match CI's PR base-branch filter; still no workflow run observed.
+
+### Supplier adjustment-note audit
+- Supplier invoice adjustment-note tables have RLS enabled and authenticated SELECT-only grants; no authenticated direct INSERT/UPDATE/DELETE grants were found.
+- Party-read policies use `private.is_lokli_org_member`, which requires active organization, active membership and owner/admin/manager role.
+- The adjustment-note reserved-balance trigger locks the supplier invoice row and enforces aggregate issued/applied notes against unpaid balance. The SKU-aware v2 RPC also validates invoice-line ownership, SKU mapping, quantity reservation and GST calculations. No confirmed defect established in this slice; continue with supplier return/stock adjustment workflows.
+
+### Current staging status unchanged
+- No separate staging Supabase project or PR #15 branch deployment is evidenced. No staging E2E/UAT has run.
+- Do not apply PR #18/#19 migrations to `lokli-dev` until migration-lineage reconciliation and owner approval are complete.
