@@ -1396,3 +1396,15 @@ No database changes or migrations were applied.
 - Follow-up live catalog inspection found `inventory_movements_consume_batches` on `inventory_movements`, invoking `private.consume_lokli_inventory_batches()`. It consumes FIFO/FEFO-ordered batch quantities for negative `sale` and `fulfilment` movements, records `inventory_batch_consumptions` with unit-cost snapshots, and records any unmatched quantity as `batch_untracked_quantity`. The expiry guard separately blocks sale/fulfilment against expired stock and reservations beyond valid stock.
 - This trigger is why the POS/order fulfilment functions' direct aggregate stock decrement does not by itself prove batch consumption is missing: their movement inserts fire the batch-consumption trigger. Do not duplicate or replace this existing mechanism without a separate defect.
 - The trigger returns immediately for non-negative movements, so it does not create batch provenance for positive `return` movements. This independently reinforces the PR #19 return-path blocker: generic positive returns must not silently become saleable stock.
+
+
+## Indian competitor benchmark and Lokli product-gap audit — 2026-12-11
+
+- Added `docs/product/INDIAN_GROCERY_COMPETITOR_GAP_AUDIT_2026-12-11.md`.
+- Benchmarked public MARG/MargBooks, GOFRUGAL, ONDC and public reporting on Blinkit, Zepto, Instamart, BigBasket, JioMart and other quick-commerce players.
+- Core product decision: Lokli is a local-mart operating system plus nearby-store discovery/order experience, not a capital-intensive dark-store clone.
+- Existing integration-candidate code already contains POS search/barcode input, weighted-unit quantity handling, split tender, Khata credit, inventory batches/expiry, manual purchase orders, substitution, WhatsApp deep links, delivery batches, COD collections, refunds register, GST/stock/Khata reports and loyalty surfaces. These are source-presence findings, not end-to-end UAT acceptance.
+- Confirmed gaps are prioritized in the audit: P0 marketplace exact-stock RPC exposure, returns/physical restock vs refund separation, COD receipt allocation/payment reconciliation, identity/migration/staging blockers, and resource-state authorization; P1 PO-GRN-invoice variance/costing, scanner/scale UAT, stock concurrency, realistic delivery estimates, WhatsApp API boundary and GST/accounting claim verification; P2 loyalty issuer correctness, retention and reliable demand forecasting; P3 chain replenishment and ONDC integration.
+- Do not duplicate existing modules. Extend existing components/RPCs and transaction ledgers only after route/schema/test inventory. Keep offline POS disabled until durable idempotent offline queue design exists. Keep online gateway disabled until full payment lifecycle is complete.
+- No product code, schema, live DB, production data or deployment settings changed by the competitor audit.
+- PR #45 team resource-state remediation latest head `85642ec649da95b586d35c72ea4e50a7f84b0818`: CI run `48826513888` passed both app/build and isolated Supabase migration/database test jobs. PR remains draft/open/unmerged; staging/live validation outstanding.
