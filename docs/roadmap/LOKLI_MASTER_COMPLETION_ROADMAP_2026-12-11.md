@@ -345,3 +345,22 @@ Read-only Vercel account inspection added these release blockers:
 6. Run protected-preview smoke tests for API response, login callback, cookie round-trip, storage proxy, and customer/retailer routes.
 
 **Status:** GitHub CI is green, but Vercel deployment/runtime is still blocked by missing backend environment configuration and no PR #15 branch deployment. No production readiness claim is allowed.
+
+
+## DEPLOY-03 — entrypoint/runtime compatibility review — 2026-12-11
+
+- Vercel's current Express documentation explicitly supports a default-exported Express app as the deployment entrypoint. PR #15's root `index.ts` follows that documented pattern and does not call `listen()`.
+- Vercel's current Node.js version documentation includes `26.x` as a valid `engines.node` example. The account's Node `26.x` setting is therefore **not** classified as a blocker based on current documentation. (The Vercel connector's project-update schema omits 26.x, so do not change this setting through that interface.)
+- Both linked projects report SSO protection enabled for all non-custom domains. Preview smoke testing must therefore use an authorized preview-access method; do not disable protection to simplify testing.
+- Project metadata exposes two separate Vercel projects (Express backend and Vite frontend), but the available account API response does not expose root directory, build/install commands, output directory or Git production branch settings. Those settings remain unverified; no inference is made from project names/framework alone.
+- The backend project still has no configured runtime env vars visible in the read-only listing; the frontend's required Supabase public variables were only observed on a different branch-scoped preview target. This remains the primary configuration blocker.
+- Official platform references reviewed: Vercel Express backend documentation (default-exported app) and Vercel Node.js version documentation (26.x). GitHub CI does not replace a platform deployment.
+- No project setting, environment variable, deployment, domain, protection policy, database or paid plan was changed.
+
+### DEPLOY-03 next acceptance sequence
+1. Owner confirms the correct backend environment values and supplies/configures them securely in Vercel (never commit secrets).
+2. Confirm each project's root directory, build/install/output settings and production branch in the Vercel dashboard/API.
+3. With explicit owner approval, trigger a **preview-only** backend deployment from PR #15 branch, not production.
+4. Inspect build output and run protected-preview health/API smoke tests.
+5. Implement/verify frontend same-origin forwarding only after project root/routing settings are known.
+6. Keep both projects' preview protections enabled and validate OAuth callback allow-list and cookie behaviour without exposing credentials.
