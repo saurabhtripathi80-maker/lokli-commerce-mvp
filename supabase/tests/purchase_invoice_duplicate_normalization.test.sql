@@ -9,7 +9,7 @@ select is(
 );
 select is(
  upper(regexp_replace(btrim(' 09 AA  A 1234 B 1 Z '), '[[:space:]]+', '', 'g')),
- '09AA A1234B1Z',
+ '09AAA1234B1Z',
  'GSTIN identity normalization removes whitespace consistently'
 );
 select ok(
