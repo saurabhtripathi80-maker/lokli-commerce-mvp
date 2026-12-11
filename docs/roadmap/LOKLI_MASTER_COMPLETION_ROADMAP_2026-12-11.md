@@ -540,3 +540,10 @@ Review RPC ownership, quantity reconciliation, replay/idempotency, cross-store r
 ### Current staging status unchanged
 - No separate staging Supabase project or PR #15 branch deployment is evidenced. No staging E2E/UAT has run.
 - Do not apply PR #18/#19 migrations to `lokli-dev` until migration-lineage reconciliation and owner approval are complete.
+
+
+### PR #19 latest-head and CI recheck
+- Latest head after follow-up documentation commit: `5ee174ee1c146b522f28861fbd6c85a686e5bd66`.
+- Retargeted PR #19 to `integration/production-readiness-2026-12-10` (the base-branch pattern in `.github/workflows/ci.yml` includes integration branches) and pushed a follow-up commit to prompt PR synchronization.
+- GitHub Actions API still reports zero workflow runs for the PR head and merge ref. PR #19 remains CI-unverified; do not merge until a fresh full CI run exists.
+- Vercel status contexts remain failed on the previously observed build-rate limit. No deployment or paid upgrade attempted.
