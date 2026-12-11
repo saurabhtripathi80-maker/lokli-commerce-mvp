@@ -1222,3 +1222,13 @@ No staging project, staging deployment, E2E run or UAT sign-off has been evidenc
 - Positive controls: POS transaction is checked against derived store; PO helper scopes by retailer company; customer loyalty routes resolve customer record from authenticated legacy user; partner rule checks customer belongs to retailer store.
 - No application code, SQL, schema, inventory, financial data, user records, credentials, deployment settings or live DB changed. Documentation only.
 - Next: design a unified refund-versus-physical-return contract and safe migration plan; test multi-store identity assumptions and exact issuer selection. Do not patch legacy stock increments until the return accounting/inspection workflow is approved and regression fixtures are in place.
+
+
+### Returns/refunds/inventory contract design — 11 Dec 2026
+- Created draft PR #44: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/44
+- Commit `0fc3bb637833d4eab8bac639d39502d8549a939e`, branch `design/returns-refunds-inventory-contract-2026-12-11`.
+- Added `docs/architecture/RETURNS_REFUNDS_INVENTORY_CONTRACT_DESIGN_2026-12-11.md`: separates return request, physical receipt/inspection/disposition and financial resolution; defines per-line state machines, return-origin batch provenance, quarantine, refund idempotency, FIFO/COGS policy decisions, roles, reconciliation invariants, 17 regression scenarios and safe cutover sequence.
+- PR #44 is design-only, draft/open/unmerged. No CI run was visible immediately after creation.
+- Implementation is explicitly blocked on approved return eligibility, COD/split-tender refund policy, inspection permissions, tax/discount/khata treatment, FIFO cost valuation and write-off policy. Do not remove legacy refund stock increment before replacement workflow, parity tests and controlled cutover.
+- No application code, SQL/schema, inventory, financial records, live database, deployment settings or paid service changed.
+- Next: complete AUTH-03 trace of remaining helpers (especially loyalty issuer selection and multi-store membership semantics), then establish DB-01 source recovery evidence. Keep staging and policy approval as release gates.
