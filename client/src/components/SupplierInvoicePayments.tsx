@@ -39,32 +39,55 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const paymentIdempotencyKeys=useRef<Record<string,{key:string;amount:string;method:string;date:string;reference:string;note:string}>>({});
+  const loadSequence=useRef(0);
+  const loadedScope=useRef("");
 
   const load=useCallback(async()=>{
-    if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
-    const db=getSupabaseClient();
-    const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
-    const pr=await db.from("purchase_orders").select("id,po_number,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot,payment_mode_snapshot,credit_days_snapshot,cash_discount_percent_snapshot,cash_discount_within_days_snapshot,trade_discount_percent_snapshot").in(field,orgs.map(x=>x.id));
-    if(pr.error){setError(pr.error.message);return;}
-    const p=(pr.data??[]) as PO[];setPos(p);
-    const ids=p.map(x=>x.id);
-    if(!ids.length){setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
-    const ir=await db.from("purchase_supplier_invoices").select("id,purchase_order_id,invoice_number,invoice_date,invoice_total_paise,paid_amount_paise,payment_status,reconciliation_status,due_date").in("purchase_order_id",ids).order("invoice_date",{ascending:false});
-    if(ir.error){setError(ir.error.message);return;}
-    const inv=(ir.data??[]) as Invoice[];setInvoices(inv);
-    const iids=inv.map(x=>x.id);
-    if(!iids.length){setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
-    const pay=await db.from("purchase_supplier_invoice_payments").select("*").in("invoice_id",iids).order("payment_date",{ascending:false}).order("created_at",{ascending:false});
-    if(pay.error){setError(pay.error.message);return;}
-    setPayments((pay.data??[]) as Payment[]);
-    const [rr,ds,ns]=await Promise.all([
-      db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false}),
-      db.from("supplier_invoice_disputes").select("id,invoice_id,status,reason,supplier_response,resolution_note,created_at,responded_at,resolved_at").in("invoice_id",iids).order("created_at",{ascending:false}),
-      db.from("supplier_invoice_adjustment_notes").select("id,invoice_id,total_amount_paise,status").in("invoice_id",iids).in("status",["issued","applied"])
-    ]);
-    if(rr.error)setError(rr.error.message);else setReminders((rr.data??[]) as Reminder[]);
-    if(ds.error)setError(ds.error.message);else setDisputes((ds.data??[]) as Dispute[]);
-    if(ns.error)setError(ns.error.message);else setAdjustmentNotes((ns.data??[]) as AdjustmentNote[]);
+    const sequence=++loadSequence.current;
+    const scope=user?mode+":"+orgs.map(x=>x.id).sort().join(","):"";
+    if(scope!==loadedScope.current){
+      loadedScope.current=scope;
+      setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);
+      setBusy(null);setError("");setNotice("");
+      paymentIdempotencyKeys.current={};
+    }
+    if(!user||!orgs.length){
+      setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);
+      return;
+    }
+    try{
+      const db=getSupabaseClient();
+      const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
+      const pr=await db.from("purchase_orders").select("id,po_number,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot,payment_mode_snapshot,credit_days_snapshot,cash_discount_percent_snapshot,cash_discount_within_days_snapshot,trade_discount_percent_snapshot").in(field,orgs.map(x=>x.id));
+      if(sequence!==loadSequence.current)return;
+      if(pr.error)throw pr.error;
+      const p=(pr.data??[]) as PO[];setPos(p);
+      const ids=p.map(x=>x.id);
+      if(!ids.length){setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);setError("");return;}
+      const ir=await db.from("purchase_supplier_invoices").select("id,purchase_order_id,invoice_number,invoice_date,invoice_total_paise,paid_amount_paise,payment_status,reconciliation_status,due_date").in("purchase_order_id",ids).order("invoice_date",{ascending:false});
+      if(sequence!==loadSequence.current)return;
+      if(ir.error)throw ir.error;
+      const inv=(ir.data??[]) as Invoice[];setInvoices(inv);
+      const iids=inv.map(x=>x.id);
+      if(!iids.length){setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);setError("");return;}
+      const pay=await db.from("purchase_supplier_invoice_payments").select("*").in("invoice_id",iids).order("payment_date",{ascending:false}).order("created_at",{ascending:false});
+      if(sequence!==loadSequence.current)return;
+      if(pay.error)throw pay.error;
+      setPayments((pay.data??[]) as Payment[]);
+      const [rr,ds,ns]=await Promise.all([
+        db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false}),
+        db.from("supplier_invoice_disputes").select("id,invoice_id,status,reason,supplier_response,resolution_note,created_at,responded_at,resolved_at").in("invoice_id",iids).order("created_at",{ascending:false}),
+        db.from("supplier_invoice_adjustment_notes").select("id,invoice_id,total_amount_paise,status").in("invoice_id",iids).in("status",["issued","applied"])
+      ]);
+      if(sequence!==loadSequence.current)return;
+      if(rr.error||ds.error||ns.error)throw rr.error||ds.error||ns.error;
+      setReminders((rr.data??[]) as Reminder[]);
+      setDisputes((ds.data??[]) as Dispute[]);
+      setAdjustmentNotes((ns.data??[]) as AdjustmentNote[]);
+      setError("");
+    }catch(e){
+      if(sequence===loadSequence.current)setError(e instanceof Error?e.message:"Supplier invoice payment records could not be loaded.");
+    }
   },[user,mode,orgs]);
   useEffect(()=>{void load();},[load]);
 
