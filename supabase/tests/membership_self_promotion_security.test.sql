@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(12);
 
 select ok(
   not (pg_get_expr(pol.polqual, pol.polrelid) like '%user_id%')
@@ -63,6 +63,24 @@ select ok(
   position('role <> ''owner''' in pg_get_expr(pol.polqual,pol.polrelid))>0
   and position('has_store_role' in pg_get_expr(pol.polqual,pol.polrelid))>0,
   'store membership updates remain limited to organization/store managers and non-owner roles'
+)
+from pg_policy pol
+where pol.polrelid='public.store_memberships'::regclass
+  and pol.polname='store_memberships_update_org_or_store_admins';
+
+select ok(
+  position('role <> ''owner''' in pg_get_expr(pol.polwithcheck,pol.polrelid))>0
+  and position('has_org_role' in pg_get_expr(pol.polwithcheck,pol.polrelid))>0,
+  'organization membership WITH CHECK prevents self-promotion and owner assignment'
+)
+from pg_policy pol
+where pol.polrelid='public.organization_memberships'::regclass
+  and pol.polname='organization_memberships_update_invite_or_admin';
+
+select ok(
+  position('role <> ''owner''' in pg_get_expr(pol.polwithcheck,pol.polrelid))>0
+  and position('has_store_role' in pg_get_expr(pol.polwithcheck,pol.polrelid))>0,
+  'store membership WITH CHECK prevents self-promotion and owner assignment'
 )
 from pg_policy pol
 where pol.polrelid='public.store_memberships'::regclass
