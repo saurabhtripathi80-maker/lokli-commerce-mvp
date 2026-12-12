@@ -1,6 +1,6 @@
 begin;
 
-select plan(16);
+select plan(18);
 
 -- Runtime contract for the public retailer GRN RPC. All fixtures are rolled back.
 insert into auth.users (
@@ -108,11 +108,57 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
 select is((select status from public.purchase_orders where id='b2200000-0000-4000-8000-000000000006'),'dispatched','authenticated GRN caller sees dispatched PO state');
 
+-- Invalid lot totals must abort the complete receipt transaction, including
+-- its header and receipt-item rows. Catch only the expected validation error.
+do $grn_reject$
+declare
+  v_rejected boolean := false;
+begin
+  begin
+    perform public.receive_lokli_purchase_order(
+      'b2200000-0000-4000-8000-000000000006',
+      'b2200000-0000-4000-8000-000000000003',
+      'b2200000-0000-4000-8000-000000000012',
+      jsonb_build_array(jsonb_build_object(
+        'dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),
+        'quantity_received',5,'quantity_accepted',5,
+        'lots',jsonb_build_array(jsonb_build_object('batch_number','INVALID-LOT','quantity',4)
+      )),
+      'Rejected GRN rollback test'
+    );
+  exception when raise_exception then
+    if sqlerrm <> 'Inventory batch lot quantities must equal the accepted quantity' then
+      raise;
+    end if;
+    v_rejected := true;
+  end;
+  if not v_rejected then
+    raise exception 'Expected invalid GRN lot total to be rejected';
+  end if;
+end;
+$grn_reject$;
+reset role;
+
+select ok(
+  not exists(select 1 from public.purchase_goods_receipts where idempotency_key='b2200000-0000-4000-8000-000000000012')
+  and not exists(select 1 from public.purchase_goods_receipt_items where goods_receipt_id in (select id from public.purchase_goods_receipts where idempotency_key='b2200000-0000-4000-8000-000000000012')),
+  'rejected GRN leaves no receipt header or receipt items'
+);
+
+select ok(
+  not exists(select 1 from public.inventory_batches where store_id='b2200000-0000-4000-8000-000000000003' and sku_id in ('b2200000-0000-4000-8000-000000000005','b2200000-0000-4000-8000-000000000008'))
+  and not exists(select 1 from public.inventory_movements where reference_type='supplier_grn' and reference_id in (select id from public.purchase_goods_receipts where idempotency_key='b2200000-0000-4000-8000-000000000012')),
+  'rejected GRN leaves batch stock and movement ledger unchanged'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+
 select public.receive_lokli_purchase_order(
   'b2200000-0000-4000-8000-000000000006',
   'b2200000-0000-4000-8000-000000000003',
   'b2200000-0000-4000-8000-000000000010',
-  jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3))),jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'quantity_received',4,'quantity_accepted',3,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-C','quantity',1),jsonb_build_object('batch_number','LOT-D','quantity',2)))),
+  jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3))),jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'quantity_received',4,'quantity_accepted',3,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-C','quantity',1),jsonb_build_object('batch_number','LOT-D','quantity',2)))),
   'Runtime multi-lot GRN test'
 );
 select ok(true,'authenticated retailer GRN RPC accepts one SKU split across multiple lots');
