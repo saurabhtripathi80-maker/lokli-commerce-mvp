@@ -4,7 +4,7 @@ import { ArrowRight, Clock3, Flame, Gift, Sparkles, Users } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type StoreRow = { store_id:string; store_name:string; area?:string|null; city?:string|null; postal_code?:string|null };
-type ProductRow = { sku_id:string; title:string; brand:string|null; pack_size:string|null; selling_price_paise:number; mrp_paise:number; available_quantity:number; image_path:string|null; offer_created_at:string };
+type ProductRow = { sku_id:string; title:string; brand:string|null; pack_size:string|null; selling_price_paise:number; mrp_paise:number; image_path:string|null; offer_created_at:string };
 type Campaign = { id:string; store_id:string; title:string; description:string|null; starts_at:string; ends_at:string; created_at:string; stores?:{name?:string;locality?:string|null;city?:string|null;postal_code?:string|null}|{name?:string;locality?:string|null;city?:string|null;postal_code?:string|null}[] };
 type CampaignItem = { campaign_id:string; discount_percent:number };
 type DealCard = Campaign & { storeName:string; maxDiscount:number; itemCount:number };
@@ -71,7 +71,7 @@ export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocati
    }));
    if(!active)return;
    if(catalogResults.some(result=>Boolean(result.error)))setFailed(true);
-   const liveOffers=catalogResults.flatMap(({store,data})=>data.filter(p=>Number(p.available_quantity)>0&&Number(p.mrp_paise)>Number(p.selling_price_paise)).map(p=>({...p,storeName:store.store_name,storeId:store.store_id})));
+   const liveOffers=catalogResults.flatMap(({store,data})=>data.filter(p=>Number(p.mrp_paise)>Number(p.selling_price_paise)).map(p=>({...p,storeName:store.store_name,storeId:store.store_id})));
    liveOffers.sort((a,b)=>new Date(b.offer_created_at).getTime()-new Date(a.offer_created_at).getTime());
    setOffers(liveOffers.slice(0,10));
    setLoading(false);
