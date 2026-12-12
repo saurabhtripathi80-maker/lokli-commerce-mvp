@@ -121,3 +121,30 @@ All 47 currently exposed repository branch migration trees were scanned against 
 This is an exact normalized-name source candidate, **not yet proof of the SQL body executed live**. The live migration-history endpoint does not provide that body. Thus the 39-name search now has 1 candidate located and 38 without an exact-name file in current branch snapshots; fully verified live-original SQL remains **0/39** until deployed-source provenance or semantic evidence confirms the candidate.
 
 The three inventory migration sources recovered earlier remain separate repository-side sources and do not count toward the 39 live-only names. No migration or live database change was made.
+
+
+## 2026-12-12 read-only corroboration — private document counter candidate
+
+A fresh read-only query against `lokli-dev` reconfirmed **209** applied migration-history rows (oldest version `20261205163912`, newest `20261210100922`).
+
+The previously located repository candidate for live-only name `private_document_counter_access_review` was inspected at commit `3d3fc73a37eeb076b141c2a45305a0c4753de101`:
+
+```sql
+alter table private.lokli_document_counters disable row level security;
+revoke all on table private.lokli_document_counters from public,anon,authenticated;
+```
+
+A fresh read-only catalog query on the live project returned:
+- `private.lokli_document_counters.relrowsecurity = false`
+- `relforcerowsecurity = false`
+- The only table grants returned by `information_schema.role_table_grants` were to `postgres`; no grants to `public`, `anon` or `authenticated` were present.
+
+This is **effect-level corroboration** that the candidate's intended state matches the current live table state. It is not proof that this exact SQL body was the migration executed at live version `20261207080518`; the migration-history endpoint still does not expose executed SQL, and another migration/manual change could have produced the same state.
+
+Updated disposition:
+- Live-only migration-name source search: 1 exact-name repository candidate found, 38 names without an exact-name file in the exposed branch scan.
+- Exact deployed SQL bodies verified: **0/39**.
+- Effect-level candidate corroboration: **1/39**.
+- Repository-side recovery of the three inventory migration blobs remains separate and does not count toward the 39 live-only names.
+
+No migration history, schema, grants, policies, data, or live database state was changed. The live reconciliation gate remains blocked.
