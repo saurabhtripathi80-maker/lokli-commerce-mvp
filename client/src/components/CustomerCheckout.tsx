@@ -48,7 +48,6 @@ export default function CustomerCheckout() {
   const load = useCallback(async () => {
     if (!user) { setLoading(false); return; }
     setLoading(true); setError("");
-    setLoading(true); setError("");
     try {
     const supabase = getSupabaseClient();
     const [addressResult, cartResult] = await Promise.all([
