@@ -1,6 +1,6 @@
 begin;
 
-select plan(18);
+select plan(16);
 
 -- Isolated fixtures: all rows are rolled back at the end of this test.
 insert into auth.users (
