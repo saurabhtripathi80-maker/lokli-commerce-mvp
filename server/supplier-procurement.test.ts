@@ -8,6 +8,7 @@ const read = (path: string) =>
 const procurement = read("../supabase/migrations/20261207000700_supplier_purchase_orders_dispatch_goods_receipts.sql");
 const grnHardening = read("../supabase/migrations/20261207000800_fix_supplier_dispatch_and_grn_idempotency.sql");
 const grnRetryHardening = read("../supabase/migrations/20261212180000_allow_idempotent_grn_retry_after_receipt.sql");
+const grnRetryDispatchValidation = read("../supabase/migrations/20261212200000_validate_all_grn_retry_dispatch_lines.sql");
 const invoice = read("../supabase/migrations/20261207001300_supplier_tax_invoice_reconciliation.sql");
 const payment = read("../supabase/migrations/20261207001500_supplier_invoice_payment_ledger.sql");
 const paymentDisputeHardening = read("../supabase/migrations/20261208135641_supplier_invoice_dispute_resolution_and_payment_lock.sql");
@@ -38,9 +39,9 @@ describe("Supplier-to-retailer procurement security", () => {
   });
 
   it("validates every GRN dispatch line before returning an idempotent retry", () => {
-    const allLineValidation = grnRetryHardening.indexOf("for v_line in select value from jsonb_array_elements(p_items) loop");
-    const retryLookup = grnRetryHardening.indexOf("select id into v_receipt_id from public.purchase_goods_receipts");
-    const sameDispatchGuard = grnRetryHardening.indexOf("if v_line_dispatch_id is distinct from v_receipt_dispatch_id");
+    const allLineValidation = grnRetryDispatchValidation.indexOf("for v_line in select value from jsonb_array_elements(p_items) loop");
+    const retryLookup = grnRetryDispatchValidation.indexOf("select id into v_receipt_id from public.purchase_goods_receipts");
+    const sameDispatchGuard = grnRetryDispatchValidation.indexOf("if v_line_dispatch_id is distinct from v_receipt_dispatch_id");
     expect(allLineValidation).toBeGreaterThan(-1);
     expect(sameDispatchGuard).toBeGreaterThan(allLineValidation);
     expect(retryLookup).toBeGreaterThan(sameDispatchGuard);
