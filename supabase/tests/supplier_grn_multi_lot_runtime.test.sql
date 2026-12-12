@@ -23,6 +23,9 @@ values ('b2200000-0000-4000-8000-000000000003','b2200000-0000-4000-8000-00000000
 
 insert into public.organization_memberships (organization_id,user_id,role,status)
 values ('b2200000-0000-4000-8000-000000000002','b2200000-0000-4000-8000-000000000001','owner','active');
+ 
+insert into public.organization_memberships (organization_id,user_id,role,status)
+values ('b2200000-0000-4000-8000-000000000099','b2200000-0000-4000-8000-000000000001','owner','active');
 
 insert into public.products (id,title,status)
 values ('b2200000-0000-4000-8000-000000000004','GRN runtime product','active');
@@ -40,7 +43,7 @@ insert into public.purchase_orders (
 ) values (
   'b2200000-0000-4000-8000-000000000006','GRN-RT-PO',
   'b2200000-0000-4000-8000-000000000099','b2200000-0000-4000-8000-000000000002',
-  'dispatched','GRN Runtime Supplier','GRN runtime retailer','manual_reorder',
+  'confirmed','GRN Runtime Supplier','GRN runtime retailer','manual_reorder',
   'b2200000-0000-4000-8000-000000000001',
   current_date + 1,'b2200000-0000-4000-8000-000000000011'
 );
@@ -55,32 +58,24 @@ insert into public.purchase_order_items (
   'GRN runtime product','GRN-RUNTIME-SKU',5,100,500
 );
 
-insert into public.purchase_order_dispatches (
-  id,purchase_order_id,dispatch_number,supplier_invoice_number,
-  supplier_invoice_date,dispatched_by
-) values (
-  'b2200000-0000-4000-8000-000000000008',
+create temporary table grn_runtime_dispatch (dispatch_id uuid not null);
+
+-- Exercise the real supplier dispatch RPC instead of fabricating dispatch rows
+-- or forcing the PO status directly.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+insert into grn_runtime_dispatch(dispatch_id)
+select (public.dispatch_lokli_purchase_order(
   'b2200000-0000-4000-8000-000000000006',
-  'GRN-RT-DISPATCH','GRN-RT-INVOICE',current_date,
-  'b2200000-0000-4000-8000-000000000001'
-);
-
-insert into public.purchase_order_dispatch_items (
-  id,dispatch_id,purchase_order_item_id,quantity_dispatched
-) values (
-  'b2200000-0000-4000-8000-000000000009',
-  'b2200000-0000-4000-8000-000000000008',
-  'b2200000-0000-4000-8000-000000000007',5
-);
-
--- Keep the fixture's PO lifecycle state consistent with its persisted dispatch.
-update public.purchase_orders
-set status='dispatched', dispatched_at=coalesce(dispatched_at,now())
-where id='b2200000-0000-4000-8000-000000000006';
-
-update public.purchase_order_dispatches
-set dispatched_at=coalesce(dispatched_at,now())
-where id='b2200000-0000-4000-8000-000000000008';
+  'GRN-RT-INVOICE',
+  current_date,
+  null,
+  null,
+  null,
+  '[{"purchase_order_item_id":"b2200000-0000-4000-8000-000000000007","quantity_dispatched":5}]'::jsonb,
+  'Runtime supplier dispatch'
+)->>'dispatch_id')::uuid;
+reset role;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
@@ -90,7 +85,7 @@ select lives_ok(
     'b2200000-0000-4000-8000-000000000006',
     'b2200000-0000-4000-8000-000000000003',
     'b2200000-0000-4000-8000-000000000010',
-    '[{"dispatch_item_id":"b2200000-0000-4000-8000-000000000009","quantity_received":5,"quantity_accepted":5,"lots":[{"batch_number":"LOT-A","quantity":2},{"batch_number":"LOT-B","quantity":3}]}]'::jsonb,
+    jsonb_build_array(jsonb_build_object('dispatch_item_id',(select id from public.purchase_order_dispatch_items where dispatch_id=(select dispatch_id from grn_runtime_dispatch)),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3)))),
     'Runtime multi-lot GRN test'
   )$$,
   'retailer GRN RPC accepts one SKU split across multiple lots'
@@ -148,7 +143,7 @@ select is(
     'b2200000-0000-4000-8000-000000000006',
     'b2200000-0000-4000-8000-000000000003',
     'b2200000-0000-4000-8000-000000000010',
-    '[{"dispatch_item_id":"b2200000-0000-4000-8000-000000000009","quantity_received":5,"quantity_accepted":5,"lots":[{"batch_number":"LOT-A","quantity":2},{"batch_number":"LOT-B","quantity":3}]}]'::jsonb,
+    jsonb_build_array(jsonb_build_object('dispatch_item_id',(select id from public.purchase_order_dispatch_items where dispatch_id=(select dispatch_id from grn_runtime_dispatch)),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3)))),
     'Idempotent retry'
   )->>'duplicate_request'),
   'true',
