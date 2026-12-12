@@ -2,8 +2,6 @@
 -- Fail closed when eligible batch coverage is insufficient. Opening stock in a
 -- populated environment must first be represented by explicitly reviewed
 -- opening-balance batches; never infer legacy stock from an aggregate difference.
--- Preserve the special batch_expiry_writeoff branch until its caller contract
--- has been independently proven.
 CREATE OR REPLACE FUNCTION private.consume_lokli_inventory_batches()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -16,14 +14,6 @@ declare
   v_take numeric(14,3);
 begin
   if new.on_hand_delta >= 0 then
-    return new;
-  end if;
-
-  -- Legacy special path retained unchanged pending complete caller audit.
-  if new.reference_type = 'batch_expiry_writeoff' then
-    update public.inventory_movements
-    set batch_untracked_quantity = 0
-    where id = new.id;
     return new;
   end if;
 
