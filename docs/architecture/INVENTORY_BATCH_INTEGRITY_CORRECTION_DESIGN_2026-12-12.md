@@ -1,0 +1,74 @@
+# Inventory Batch Integrity Correction — Design and Verification
+
+Date: 2026-12-12
+Status: Design / acceptance criteria only. No live database changes.
+
+## Scope
+
+Correct the existing inventory workflow. This is not a new product module.
+
+The change must preserve:
+- Manual batch inward through `record_lokli_inventory_batch_inward` and `record_lokli_inventory_batch_inward_with_cost`.
+- Supplier purchase-order GRN, where accepted quantities are represented by one or more `inventory_batches` rows linked to the GRN item and the movement references the receipt.
+- Approved purchase-invoice GRN, where a batch is created before the generic inward movement and `source_movement_id` is linked afterwards.
+- Existing sale / fulfilment FIFO batch consumption and expiry checks.
+
+## Confirmed live implementation findings
+
+1. `public.record_lokli_inventory_movement` is SECURITY DEFINER and executable by authenticated users. It permits `inward`, `return`, and `adjustment` as on-hand increasing movement types (adjustment accepts either sign).
+2. Generic `return` is currently a positive on-hand delta. The return-intake guard proposed in PR #19 is not present in the live trigger set.
+3. Manual inward RPCs create a batch first and then call generic inward. Purchase-order GRN creates batches first and calls generic inward with reference type `supplier_grn` and the receipt ID. Purchase-invoice GRN creates a batch first and references that batch ID.
+4. The live `private.consume_lokli_inventory_batches` trigger consumes batches FIFO for negative movements, but stores any unmatched remainder in `inventory_movements.batch_untracked_quantity` rather than rejecting the movement.
+5. The live trigger writes `inventory_batch_consumptions` only for `sale` / `fulfilment`; negative `damage` / `adjustment` movements reduce batch remaining quantities without corresponding cost-consumption rows.
+6. The historical migration snapshot on the integration branch is older than the live function definition. Do not use that file alone as a replacement for the live function.
+7. A read-only aggregate check returned zero rows in `store_inventory` at inspection time. This is not a populated-data reconciliation test.
+
+## Required correction contract
+
+### Positive stock movements
+
+- Generic `return` must remain rejected until the controlled return intake / inspection / disposition path is implemented and authorized.
+- Positive `adjustment` must not increase saleable stock without explicit batch provenance and an auditable correction reason.
+- Generic `inward` must validate that the referenced batch provenance exists, belongs to the same store and SKU, and covers the movement quantity.
+- Validation must support the three existing receiving paths:
+  - `manual_batch_inward`: reference is the pre-created batch ID.
+  - `purchase_invoice_grn_batch`: reference is the pre-created batch ID.
+  - `supplier_grn`: reference is the receipt ID; accepted lot batches are linked to the receipt's GRN item(s), and their summed quantity must equal the accepted inward quantity for the relevant SKU and receipt.
+- Preserve the post-insert update of `inventory_batches.source_movement_id` where used. Do not require that link to be populated before the movement insert.
+- Reject cross-store, cross-SKU, missing, duplicate, expired/invalid, or quantity-mismatched provenance as applicable.
+- All checks and balance/movement/batch writes must be one transaction; a failed validation must leave no partial balance update.
+
+### Negative stock movements
+
+- For batch-tracked movements, consume no more than eligible batch remaining quantity.
+- If batch coverage is insufficient, reject the movement and roll back the aggregate balance update; do not silently accept an untracked remainder.
+- Preserve expiry eligibility rules for sale, fulfilment and expiry write-off.
+- For damage and negative adjustment, write batch consumption/cost records with the same batch identity and quantity provenance as required by the accounting model.
+- Do not invent a cost when `unit_cost_paise` is null. Preserve an explicit unknown-cost state.
+- Negative adjustment must have a reason/reference and must respect reserved-stock protection.
+- Any cost-variance / write-off treatment must be auditable and must not be conflated with customer refunds or sales COGS.
+
+## Regression acceptance tests
+
+1. Manual batch inward succeeds; exactly one matching movement and batch provenance is retained.
+2. Manual batch inward rolls back batch creation and aggregate balance when movement validation fails.
+3. Purchase-order GRN with multiple lots succeeds only when lot quantities sum exactly to accepted quantity.
+4. Purchase-order GRN rejects mismatched lot totals and cross-store / cross-SKU provenance.
+5. Approved purchase-invoice GRN succeeds and can link `source_movement_id` after movement insertion.
+6. Generic inward without a valid pre-created batch is rejected.
+7. Generic return is rejected for authenticated callers, with no balance or movement persisted.
+8. Positive adjustment without explicit valid provenance is rejected.
+9. Positive adjustment with supported provenance follows the approved audited path only.
+10. Negative damage/adjustment with adequate batches consumes exact quantities and writes matching batch-cost consumption records.
+11. Negative damage/adjustment exceeding eligible batch quantity is rejected; aggregate on-hand, batch remaining quantities, movement rows and consumption rows all roll back.
+12. Fractional quantities to three decimal places reconcile exactly; quantities with unsupported precision are rejected.
+13. Concurrent movements serialize on the store/SKU inventory lock and cannot over-consume batches.
+14. Store permission, organization suspension, store suspension and tenant isolation are enforced.
+15. Existing sale/fulfilment FIFO, expiry, reservation and release regression tests continue to pass.
+
+## Deployment gate
+
+- This design is not an executable migration.
+- Live migration lineage remains unresolved; the exact historical SQL applied to production cannot be inferred from current migration filenames.
+- Implement against a reviewed source branch, run isolated Supabase migration/security tests and app checks, then stage against a disposable/staging database with representative GRN, manual inward, sale, damage and adjustment data.
+- Do not apply to the live database until lineage is reconciled and the user explicitly approves the migration.
