@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useMemo,useState} from "react";
+import React,{useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {FileCheck2,ReceiptText,ShieldCheck,TriangleAlert} from "lucide-react";
@@ -41,38 +41,52 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
   const [busy,setBusy]=useState<string|null>(null);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+  const loadSequence=useRef(0);
 
   const load=useCallback(async()=>{
-    if(!user||!orgs.length){setPos([]);setDispatches([]);setPoItems([]);setDispatchItems([]);setInvoices([]);setInvoiceItems([]);setReceiptLines([]);return;}
-    const db=getSupabaseClient();
-    const orgIds=orgs.map(x=>x.id);
-    const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
-    const pr=await db.from("purchase_orders").select("id,po_number,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot,supplier_gstin_snapshot,buyer_gstin_snapshot").in(field,orgIds);
-    if(pr.error){setError(pr.error.message);return;}
-    const p=(pr.data??[]) as PO[];setPos(p);
-    const ids=p.map(x=>x.id);
-    if(!ids.length){setDispatches([]);setPoItems([]);setDispatchItems([]);setInvoices([]);setInvoiceItems([]);setReceiptLines([]);return;}
-    const [dr,ir,pl]=await Promise.all([
-      db.from("purchase_order_dispatches").select("id,purchase_order_id,dispatch_number,supplier_invoice_number,supplier_invoice_date,dispatched_at").in("purchase_order_id",ids).order("dispatched_at",{ascending:false}),
-      db.from("purchase_supplier_invoices").select("*").in("purchase_order_id",ids).order("submitted_at",{ascending:false}),
-      db.from("purchase_order_items").select("id,purchase_order_id,sku_id,product_name_snapshot,sku_code_snapshot,hsn_code_snapshot,gst_rate_snapshot,unit_price_paise").in("purchase_order_id",ids)
-    ]);
-    if(dr.error||ir.error||pl.error){setError(dr.error?.message||ir.error?.message||pl.error?.message||"Could not load invoice records.");return;}
-    const d=(dr.data??[]) as Dispatch[], inv=(ir.data??[]) as Invoice[];
-    setDispatches(d);setInvoices(inv);setPoItems((pl.data??[]) as POItem[]);
-    const dids=d.map(x=>x.id), iids=inv.map(x=>x.id);
-    const [dil,iil]=await Promise.all([
-      dids.length?db.from("purchase_order_dispatch_items").select("id,dispatch_id,purchase_order_item_id,quantity_dispatched").in("dispatch_id",dids):Promise.resolve({data:[],error:null}),
-      iids.length?db.from("purchase_supplier_invoice_items").select("*").in("invoice_id",iids):Promise.resolve({data:[],error:null})
-    ]);
-    if(dil.error||iil.error){setError(dil.error?.message||iil.error?.message||"Could not load invoice lines.");return;}
-    const dispatchItemRows=(dil.data??[]) as DispatchItem[];
-    setDispatchItems(dispatchItemRows);setInvoiceItems((iil.data??[]) as InvoiceItem[]);
-    const dispatchItemIds=dispatchItemRows.map(x=>x.id);
-    if(!dispatchItemIds.length){setReceiptLines([]);return;}
-    const rl=await db.from("purchase_goods_receipt_items").select("dispatch_item_id,quantity_received,quantity_accepted,quantity_damaged").in("dispatch_item_id",dispatchItemIds);
-    if(rl.error){setError(rl.error.message);return;}
-    setReceiptLines((rl.data??[]) as ReceiptLine[]);
+    const sequence=++loadSequence.current;
+    if(!user||!orgs.length){
+      setPos([]);setDispatches([]);setPoItems([]);setDispatchItems([]);setInvoices([]);setInvoiceItems([]);setReceiptLines([]);
+      setError("");return;
+    }
+    try{
+      const db=getSupabaseClient();
+      const orgIds=orgs.map(x=>x.id);
+      const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
+      const pr=await db.from("purchase_orders").select("id,po_number,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot,supplier_gstin_snapshot,buyer_gstin_snapshot").in(field,orgIds);
+      if(sequence!==loadSequence.current)return;
+      if(pr.error)throw pr.error;
+      const p=(pr.data??[]) as PO[];setPos(p);
+      const ids=p.map(x=>x.id);
+      if(!ids.length){setDispatches([]);setPoItems([]);setDispatchItems([]);setInvoices([]);setInvoiceItems([]);setReceiptLines([]);return;}
+      const [dr,ir,pl]=await Promise.all([
+        db.from("purchase_order_dispatches").select("id,purchase_order_id,dispatch_number,supplier_invoice_number,supplier_invoice_date,dispatched_at").in("purchase_order_id",ids).order("dispatched_at",{ascending:false}),
+        db.from("purchase_supplier_invoices").select("*").in("purchase_order_id",ids).order("submitted_at",{ascending:false}),
+        db.from("purchase_order_items").select("id,purchase_order_id,sku_id,product_name_snapshot,sku_code_snapshot,hsn_code_snapshot,gst_rate_snapshot,unit_price_paise").in("purchase_order_id",ids)
+      ]);
+      if(sequence!==loadSequence.current)return;
+      if(dr.error||ir.error||pl.error)throw dr.error||ir.error||pl.error;
+      const d=(dr.data??[]) as Dispatch[], inv=(ir.data??[]) as Invoice[];
+      setDispatches(d);setInvoices(inv);setPoItems((pl.data??[]) as POItem[]);
+      const dids=d.map(x=>x.id), iids=inv.map(x=>x.id);
+      const [dil,iil]=await Promise.all([
+        dids.length?db.from("purchase_order_dispatch_items").select("id,dispatch_id,purchase_order_item_id,quantity_dispatched").in("dispatch_id",dids):Promise.resolve({data:[],error:null}),
+        iids.length?db.from("purchase_supplier_invoice_items").select("*").in("invoice_id",iids):Promise.resolve({data:[],error:null})
+      ]);
+      if(sequence!==loadSequence.current)return;
+      if(dil.error||iil.error)throw dil.error||iil.error;
+      const dispatchItemRows=(dil.data??[]) as DispatchItem[];
+      setDispatchItems(dispatchItemRows);setInvoiceItems((iil.data??[]) as InvoiceItem[]);
+      const dispatchItemIds=dispatchItemRows.map(x=>x.id);
+      if(!dispatchItemIds.length){setReceiptLines([]);return;}
+      const rl=await db.from("purchase_goods_receipt_items").select("dispatch_item_id,quantity_received,quantity_accepted,quantity_damaged").in("dispatch_item_id",dispatchItemIds);
+      if(sequence!==loadSequence.current)return;
+      if(rl.error)throw rl.error;
+      setReceiptLines((rl.data??[]) as ReceiptLine[]);
+      setError("");
+    }catch(e){
+      if(sequence===loadSequence.current)setError(e instanceof Error?e.message:"Could not load supplier invoice and GRN reconciliation records.");
+    }
   },[user,mode,orgs]);
   useEffect(()=>{void load();},[load]);
 
