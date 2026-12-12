@@ -92,8 +92,9 @@ begin
       perform 1
       from public.inventory_batches b
       join public.purchase_goods_receipt_items ri on ri.id = b.goods_receipt_item_id
+      join public.purchase_goods_receipts gr on gr.id = ri.goods_receipt_id
       where ri.goods_receipt_id = p_reference_id
-        and ri.store_id = p_store_id
+        and gr.store_id = p_store_id
         and ri.sku_id = p_sku_id
         and b.store_id = p_store_id
         and b.sku_id = p_sku_id
@@ -105,8 +106,9 @@ begin
       into v_batch_quantity
       from public.inventory_batches b
       join public.purchase_goods_receipt_items ri on ri.id = b.goods_receipt_item_id
+      join public.purchase_goods_receipts gr on gr.id = ri.goods_receipt_id
       where ri.goods_receipt_id = p_reference_id
-        and ri.store_id = p_store_id
+        and gr.store_id = p_store_id
         and ri.sku_id = p_sku_id
         and b.store_id = p_store_id
         and b.sku_id = p_sku_id
