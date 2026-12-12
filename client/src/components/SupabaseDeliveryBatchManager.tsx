@@ -220,20 +220,27 @@ export function SupabaseDeliveryBatchManager({
         p_recipient_name: recipient || null, p_note: deliveryNote || null,
       });
       if (error) throw error;
-      const result = data as { error?: string; order_fully_delivered?: boolean };
+      const result = data as { error?: string; batch_status?: string; order_fully_delivered?: boolean } | null;
       if (result?.error) throw new Error(result.error);
-      toast.success(result?.order_fully_delivered ? "All batches delivered. Order completed." : "This delivery batch is verified.");
+      if (result?.batch_status !== "delivered") {
+        throw new Error("Delivery confirmation could not be verified. Refresh the order before trying again.");
+      }
+      toast.success(result.order_fully_delivered ? "All batches delivered. Order completed." : "This delivery batch is verified.");
       setOtp(current => ({ ...current, [batchId]: "" }));
       setProofFiles(current => ({ ...current, [batchId]: null }));
       setRecipientNames(current => ({ ...current, [batchId]: "" }));
       setDeliveryNotes(current => ({ ...current, [batchId]: "" }));
       await load(); onRefresh();
     } catch (e) {
-      if (proofPath) {
-        const { error: cleanupError } = await supabase.storage.from("delivery-proofs").remove([proofPath]);
-        if (cleanupError) console.warn("Unlinked delivery proof cleanup failed.", cleanupError.message);
-      }
-      toast.error(e instanceof Error ? e.message : "Delivery verification failed.");
+      // A timed-out RPC may already have committed delivery and linked this object.
+      // Never delete proof after an ambiguous response: that could erase the evidence
+      // referenced by a successfully delivered batch. Refresh to reconcile server state.
+      const message = e instanceof Error ? e.message : "Delivery verification failed.";
+      toast.error(proofPath
+        ? message + " The uploaded proof was retained safely; refresh the order before retrying."
+        : message);
+      await load();
+      onRefresh();
     } finally { setBusy(false); }
   };
 
