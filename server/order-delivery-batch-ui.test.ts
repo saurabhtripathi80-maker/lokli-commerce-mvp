@@ -94,6 +94,8 @@ describe("split delivery batch UI integration", () => {
     expect(customerPanel).toContain("Delivery batches could not be loaded.");
     expect(customerPanel).toContain("onBatchesChange(orderId, 0)");
     expect(customerPanel).toContain("setProofUrls({})");
+    expect(customerPanel).toContain("return () => { loadSequence.current += 1; }");
+    expect(customerPanel).toContain("if (sequence === loadSequence.current) setBusyId(null);");
   });
 
   it("allows managers to cancel only staged batches and releases their allocation", () => {
