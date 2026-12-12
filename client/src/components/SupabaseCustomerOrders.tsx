@@ -55,17 +55,20 @@ export default function CustomerOrders() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const loadSequence = useRef(0);
+  const actionSequence = useRef(0);
   const loadedUserId = useRef<string | null>(null);
 
   const load = useCallback(async (quiet = false) => {
     const sequence = ++loadSequence.current;
     if (!user) {
+      actionSequence.current += 1;
       loadedUserId.current = null;
       setGroups([]); setOrders([]); setItems([]); setEvents([]); setProposals([]); setNotifications([]);
       setLoading(false); setRefreshing(false); setError("");
       return;
     }
     if (loadedUserId.current !== user.id) {
+      actionSequence.current += 1;
       loadedUserId.current = user.id;
       setGroups([]); setOrders([]); setItems([]); setEvents([]); setProposals([]); setNotifications([]); setDeliveryCodes({});
     }
@@ -115,21 +118,44 @@ export default function CustomerOrders() {
   }, [user]);
 
   const markNotificationRead = async (notificationId: string) => {
-    const { error: updateError } = await getSupabaseClient().from("user_notifications").update({ read_at: new Date().toISOString() }).eq("id", notificationId);
-    if (updateError) { setError(updateError.message); return; }
-    setNotifications(current => current.map(item => item.id === notificationId ? { ...item, read_at: new Date().toISOString() } : item));
+    const sequence = ++actionSequence.current;
+    const userId = user?.id;
+    if (!userId) return;
+    try {
+      const readAt = new Date().toISOString();
+      const { error: updateError } = await getSupabaseClient().from("user_notifications")
+        .update({ read_at: readAt }).eq("id", notificationId).eq("recipient_user_id", userId);
+      if (sequence !== actionSequence.current || user?.id !== userId) return;
+      if (updateError) throw updateError;
+      setNotifications(current => current.map(item => item.id === notificationId ? { ...item, read_at: readAt } : item));
+    } catch (err) {
+      if (sequence === actionSequence.current && user?.id === userId) {
+        setError(err instanceof Error ? err.message : "Notification could not be marked as read.");
+      }
+    }
   };
 
   const generateDeliveryCode = async (orderId: string) => {
+    const sequence = ++actionSequence.current;
+    const userId = user?.id;
+    if (!userId) return;
     setDecisionBusy(orderId);
     try {
       const { data, error: rpcError } = await getSupabaseClient().rpc("issue_lokli_delivery_otp", { p_store_order_id: orderId });
+      if (sequence !== actionSequence.current || user?.id !== userId) return;
       if (rpcError) throw rpcError;
-      const result = data as { code: string; expires_at: string };
-      setDeliveryCodes(current => ({ ...current, [orderId]: result.code }));
+      const result = data as { code?: string; expires_at?: string } | null;
+      if (!result || !/^\\d{6}$/.test(result.code ?? "") || !result.expires_at) {
+        throw new Error("The delivery service returned an invalid verification code. Please retry.");
+      }
+      setDeliveryCodes(current => ({ ...current, [orderId]: result.code! }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delivery code could not be generated.");
-    } finally { setDecisionBusy(null); }
+      if (sequence === actionSequence.current && user?.id === userId) {
+        setError(err instanceof Error ? err.message : "Delivery code could not be generated.");
+      }
+    } finally {
+      if (sequence === actionSequence.current && user?.id === userId) setDecisionBusy(null);
+    }
   };
 
   const respondToSubstitution = async (proposalId: string, decision: "accept" | "reject") => {
