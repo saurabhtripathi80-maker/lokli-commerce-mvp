@@ -111,3 +111,17 @@ The change must preserve:
 - Do not reimplement generic inward provenance or positive adjustment protections already present in PR #18/#19.
 - First reconcile the exact PR #18/#19 migration implementation with the live GRN linker and unique source-movement index. Specifically test multiple lots for one SKU in a single GRN.
 - Then implement only the remaining negative-movement batch-consumption corrections, with isolated regression tests for full coverage, null cost, damage/negative adjustment ledger entries, expired-batch eligibility, rollback and concurrent movements.
+
+
+## Live database dependency trace — supplier GRN linker (2026-12-12)
+
+17. Re-ran a read-only live catalog trace of all ordinary PostgreSQL function definitions containing `source_movement_id`. The only four functions found are:
+   - `private.link_lokli_grn_batches_to_source_movement()` — supplier GRN trigger writer.
+   - `record_lokli_inventory_batch_inward(...)` — manual batch inward writes the movement ID to its single batch.
+   - `record_lokli_inventory_batch_inward_with_cost(...)` — same single-batch pattern.
+   - `convert_lokli_purchase_invoice_to_grn(...)` — creates one batch per invoice line and links that batch to its own movement.
+18. Read-only `pg_views` scan found no view definition referencing `source_movement_id`. The live unique partial index is `inventory_batches_source_movement_uidx` on `source_movement_id` where non-null.
+19. Live supplier linker definition updates **all** unlinked batches whose `goods_receipt_item_id` belongs to the matching receipt and SKU, setting each `source_movement_id = new.id`. A supplier receipt with two or more lots for the same SKU therefore attempts to assign one movement UUID to multiple rows and conflicts with the unique index. This is a confirmed schema/trigger incompatibility, not merely a hypothetical concern.
+20. Safe correction direction: retain `goods_receipt_item_id` as the one-to-many authoritative provenance from each batch to its receipt item, and do not stamp the same aggregate supplier-GRN movement ID onto multiple batches. Before changing the trigger, inspect the exact PR #18/#19 migration implementation and repository/client consumers of the field on the candidate branch; keep the one-batch-to-one-movement linkage used by manual inward and purchase-invoice GRN unchanged. Add regression cases for (a) one lot/SKU, (b) multiple lots/same SKU, (c) multiple SKUs, (d) repeated GRN idempotency, and (e) rollback on rejected provenance.
+21. Live `private.consume_lokli_inventory_batches()` was also re-read. It FIFO-locks eligible batches and decrements `remaining_quantity`, but records `inventory_batch_consumptions` only for sale/fulfilment. Damage and negative adjustment deplete batches without consumption-ledger rows; any unfulfilled negative remainder is persisted to `inventory_movements.batch_untracked_quantity` rather than rejected. This is the next independent accounting-integrity correction after GRN linkage.
+22. No live data or schema was changed. These are read-only observations against the current `lokli-dev` catalog; repository migrations may differ from live definitions and must not be replayed until migration lineage is reconciled.
