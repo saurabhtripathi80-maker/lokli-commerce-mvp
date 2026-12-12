@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ClipboardList, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -34,10 +34,17 @@ export function SupabaseOrderBilling({ storeId, onBilled }: { storeId: string; o
   const [paymentReferences, setPaymentReferences] = useState<Record<string, string>>({
     upi: "", card: "", bank_transfer: "", cheque: "",
   });
+  const loadSequence = useRef(0);
+  const loadedStoreId = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
+    if (loadedStoreId.current !== storeId) {
+      loadedStoreId.current = storeId;
+      setOrders([]); setItems([]); setBillQuantities({}); setSelectedId(null);
+    }
     setLoading(true);
     try {
       const supabase = getSupabaseClient();
@@ -47,6 +54,7 @@ export function SupabaseOrderBilling({ storeId, onBilled }: { storeId: string; o
         .in("billing_status", ["not_billed", "partially_billed"])
         .in("status", ["accepted", "preparing", "ready_for_dispatch"])
         .order("created_at", { ascending: false }).limit(50);
+      if (sequence !== loadSequence.current) return;
       if (error) throw error;
       const rows = (data ?? []) as OnlineOrder[];
       setOrders(rows);
@@ -60,6 +68,7 @@ export function SupabaseOrderBilling({ storeId, onBilled }: { storeId: string; o
       const { data: itemRows, error: itemError } = await supabase.from("store_order_items")
         .select("id,store_order_id,product_title_snapshot,sku_code_snapshot,quantity_unit_snapshot,quantity,accepted_quantity,billed_quantity,unavailable_quantity,reserved_quantity,unit_price_paise,discount_paise,fulfilment_status")
         .eq("store_id", storeId).in("store_order_id", ids);
+      if (sequence !== loadSequence.current) return;
       if (itemError) throw itemError;
       const loadedItems = (itemRows ?? []) as OnlineOrderItem[];
       setItems(loadedItems);
@@ -71,9 +80,9 @@ export function SupabaseOrderBilling({ storeId, onBilled }: { storeId: string; o
       })));
       setSelectedId(current => current && ids.includes(current) ? current : ids[0]);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not load orders waiting for POS billing.");
+      if (sequence === loadSequence.current) toast.error(error instanceof Error ? error.message : "Could not load orders waiting for POS billing.");
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, [storeId]);
 
