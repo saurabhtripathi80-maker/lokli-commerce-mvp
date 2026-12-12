@@ -107,22 +107,30 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
     if(!Number.isFinite(Number(header.roundOff))){setError("Enter a valid invoice round-off amount.");return;}
     if(payload.some((x,index)=>{const dispatched=Number(items[index]?.quantity_dispatched||0);return !Number.isFinite(x.invoiced_quantity)||x.invoiced_quantity<=0||x.invoiced_quantity>dispatched||!Number.isFinite(x.unit_rate_paise)||x.unit_rate_paise<0||!Number.isFinite(x.taxable_amount_paise)||x.taxable_amount_paise<0||!Number.isFinite(x.gst_rate)||x.gst_rate<0||x.gst_rate>100||x.cgst_paise<0||x.sgst_paise<0||x.igst_paise<0||x.cess_paise<0||(x.igst_paise>0&&(x.cgst_paise>0||x.sgst_paise>0));})){setError("Check each invoice line: quantity must be positive and no more than dispatched, rates and tax amounts must be valid, and IGST cannot be combined with CGST/SGST.");return;}
     setBusy(d.id);setError("");setNotice("");
-    const {error:e,data}=await getSupabaseClient().rpc("submit_lokli_supplier_tax_invoice",{
-      p_dispatch_id:d.id,p_supplier_gstin:header.supplierGstin.trim().toUpperCase(),p_buyer_gstin:header.buyerGstin.trim().toUpperCase(),
-      p_place_of_supply_state_code:header.stateCode.trim(),p_round_off_paise:Math.round(Number(header.roundOff||0)*100),p_items:payload
-    });
-    if(e)setError(e.message);else{setNotice("Tax invoice saved. Retailer can now reconcile it against the PO and GRN.");await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("submit_lokli_supplier_tax_invoice",{
+        p_dispatch_id:d.id,p_supplier_gstin:header.supplierGstin.trim().toUpperCase(),p_buyer_gstin:header.buyerGstin.trim().toUpperCase(),
+        p_place_of_supply_state_code:header.stateCode.trim(),p_round_off_paise:Math.round(Number(header.roundOff||0)*100),p_items:payload
+      });
+      if(e)throw e;
+      setNotice("Tax invoice saved. Retailer can now reconcile it against the PO and GRN.");
+      await load();
+    }catch(e){setError(e instanceof Error?e.message:"Tax invoice could not be submitted. Please retry.");}
+    finally{setBusy(null);}
   };
   const review=async(inv:Invoice,action:"accept"|"dispute")=>{
-    setBusy(inv.id);setError("");setNotice("");
     const note=notes[inv.id]?.trim()||"";
-    if(action==="dispute"&&note.length<5){setError("Add a clear dispute reason of at least 5 characters.");setBusy(null);return;}
-    const result=action==="dispute"
-      ?await getSupabaseClient().rpc("open_lokli_supplier_invoice_dispute",{p_invoice_id:inv.id,p_reason:note})
-      :await getSupabaseClient().rpc("review_lokli_supplier_tax_invoice",{p_invoice_id:inv.id,p_action:"accept",p_note:note||null});
-    if(result.error)setError(result.error.message);else{setNotice(action==="dispute"?"Dispute opened. Supplier response and resolution are available in Supplier Payments.":"Invoice reviewed. Any PO/GRN differences remain visible as variance.");await load();}
-    setBusy(null);
+    if(action==="dispute"&&note.length<5){setError("Add a clear dispute reason of at least 5 characters.");return;}
+    setBusy(inv.id);setError("");setNotice("");
+    try{
+      const result=action==="dispute"
+        ?await getSupabaseClient().rpc("open_lokli_supplier_invoice_dispute",{p_invoice_id:inv.id,p_reason:note})
+        :await getSupabaseClient().rpc("review_lokli_supplier_tax_invoice",{p_invoice_id:inv.id,p_action:"accept",p_note:note||null});
+      if(result.error)throw result.error;
+      setNotice(action==="dispute"?"Dispute opened. Supplier response and resolution are available in Supplier Payments.":"Invoice reviewed. Any PO/GRN differences remain visible as variance.");
+      await load();
+    }catch(e){setError(e instanceof Error?e.message:"Invoice review could not be saved. Please retry.");}
+    finally{setBusy(null);}
   };
 
   const pendingDispatches=useMemo(()=>dispatches.filter(d=>!invoices.some(i=>i.dispatch_id===d.id)),[dispatches,invoices]);
