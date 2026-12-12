@@ -32,12 +32,14 @@ values ('b2200000-0000-4000-8000-000000000002','b2200000-0000-4000-8000-00000000
 
 insert into public.purchase_orders (
   id,po_number,supplier_organization_id,buyer_organization_id,status,
-  supplier_name_snapshot,buyer_name_snapshot,order_source,created_by
+  supplier_name_snapshot,buyer_name_snapshot,order_source,created_by,
+  expected_delivery_date,idempotency_key
 ) values (
   'b2200000-0000-4000-8000-000000000006','GRN-RT-PO',
   'b2200000-0000-4000-8000-000000000099','b2200000-0000-4000-8000-000000000002',
   'dispatched','GRN Runtime Supplier','GRN runtime retailer','manual_reorder',
-  'b2200000-0000-4000-8000-000000000001'
+  'b2200000-0000-4000-8000-000000000001',
+  current_date + 1,'b2200000-0000-4000-8000-000000000011'
 );
 
 insert into public.purchase_order_items (
