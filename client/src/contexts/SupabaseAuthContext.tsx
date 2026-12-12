@@ -103,20 +103,19 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
   const [authorizationError, setAuthorizationError] = useState<string | null>(null);
 
   const refreshAuthorization = useCallback(async () => {
-    const supabase = getSupabaseClient();
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError) throw sessionError;
-    const session = sessionData.session;
-    if (!session) {
-      setAuthorization(null);
-      setAuthorizationError(null);
-      setAuthorizationLoading(false);
-      return;
-    }
-
     setAuthorizationLoading(true);
     setAuthorizationError(null);
     try {
+      const supabase = getSupabaseClient();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const session = sessionData.session;
+      if (!session) {
+        setAuthorization(null);
+        setAuthorizationError(null);
+        return;
+      }
+
       const { data: identity, error: identityError } = await supabase.functions.invoke(
         "lokli-auth-context",
         { method: "GET" },
