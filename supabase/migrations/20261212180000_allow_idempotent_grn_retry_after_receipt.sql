@@ -117,7 +117,7 @@ begin
  return jsonb_build_object('goods_receipt_id',v_receipt_id,'lines_received',v_count,'batches_created',v_batch_count,
   'inventory_updated',true,'batch_tracking_enabled',true);
 end;
-$function$
+$function$;
 
 
 commit;
