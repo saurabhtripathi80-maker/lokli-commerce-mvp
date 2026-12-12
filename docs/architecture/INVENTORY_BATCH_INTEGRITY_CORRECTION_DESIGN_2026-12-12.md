@@ -99,3 +99,15 @@ The change must preserve:
 
 - Resolve the supplier-GRN multi-lot / unique source movement conflict before implementing generic inward provenance validation. Do not ship a trigger change until all SQL and application readers of `source_movement_id` are inventoried.
 - The supplier-GRN RPC can accept multiple lots per receipt item; any test suite must include at least two lots for the same SKU and verify both lot rows remain linked to the same receipt item while no unique source-movement collision occurs.
+
+
+## Scope reconciliation against existing PR #18 (2026-12-12)
+
+15. PR #18 already implements the generic inward provenance gate, rejects positive generic physical-count adjustments, and carries supplier GRN multi-lot support. PR #19 explicitly includes that work, adds the dedicated batch-backed positive physical-count adjustment path/UI, and blocks generic return movements. Therefore the next implementation must NOT duplicate those controls or create a second positive-adjustment/inward feature. The remaining work is to verify their behaviour against the live supplier-GRN trigger/index semantics, correct any multi-lot conflict without weakening the provenance guard, and close the negative batch-consumption gaps (untracked negative remainder and missing damage/adjustment consumption ledger rows).
+16. Exact-head CI run `48805434372` for PR #19 code head `a6ef996a966617da482be37a16c5a190cca994f1` completed successfully (application/build and isolated Supabase migration/security tests). The later documentation-only commit `463716863f9bfb407f9e50fd0727e5000b53a113` has no workflow run recorded. This does not alter the code-head CI result, but the latest branch head itself is not CI-verified by that run.
+
+## Corrected next steps
+
+- Do not reimplement generic inward provenance or positive adjustment protections already present in PR #18/#19.
+- First reconcile the exact PR #18/#19 migration implementation with the live GRN linker and unique source-movement index. Specifically test multiple lots for one SKU in a single GRN.
+- Then implement only the remaining negative-movement batch-consumption corrections, with isolated regression tests for full coverage, null cost, damage/negative adjustment ledger entries, expired-batch eligibility, rollback and concurrent movements.
