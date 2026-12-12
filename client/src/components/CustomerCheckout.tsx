@@ -48,6 +48,8 @@ export default function CustomerCheckout() {
   const load = useCallback(async () => {
     if (!user) { setLoading(false); return; }
     setLoading(true); setError("");
+    setLoading(true); setError("");
+    try {
     const supabase = getSupabaseClient();
     const [addressResult, cartResult] = await Promise.all([
       supabase.from("customer_addresses")
@@ -68,7 +70,11 @@ export default function CustomerCheckout() {
       if (itemResult.error) setError(itemResult.error.message);
       setLines((itemResult.data ?? []) as unknown as CartLine[]);
     } else setLines([]);
-    setLoading(false);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Checkout details could not be loaded. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }, [user]);
 
   useEffect(() => { void load(); }, [load]);
@@ -80,13 +86,18 @@ export default function CustomerCheckout() {
   const updateCartLine = async (lineId: string, quantity: number) => {
     if (updatingLine) return;
     setUpdatingLine(lineId); setError("");
-    const { error: updateError } = await getSupabaseClient().rpc("update_lokli_cart_item", {
-      p_cart_item_id: lineId, p_quantity: quantity,
-    });
-    if (updateError) setError(updateError.message);
-    setQuantityDrafts(current => { const next = { ...current }; delete next[lineId]; return next; });
-    await load();
-    setUpdatingLine(null);
+    try {
+      const { error: updateError } = await getSupabaseClient().rpc("update_lokli_cart_item", {
+        p_cart_item_id: lineId, p_quantity: quantity,
+      });
+      if (updateError) throw updateError;
+      setQuantityDrafts(current => { const next = { ...current }; delete next[lineId]; return next; });
+      await load();
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : "Your cart could not be updated. Please try again.");
+    } finally {
+      setUpdatingLine(null);
+    }
   };
 
   const saveAddress = async () => {
@@ -95,10 +106,15 @@ export default function CustomerCheckout() {
       setError("Please enter recipient name, valid 10-digit Indian mobile, full address and 6-digit PIN code."); return;
     }
     setAddressSaving(true); setError("");
-    const { data, error: saveError } = await getSupabaseClient().from("customer_addresses").insert({ user_id: user.id, ...newAddress, label: newAddress.label.trim() || "Home", address_line2: newAddress.address_line2.trim() || null, landmark: newAddress.landmark.trim() || null, delivery_instructions: newAddress.delivery_instructions.trim() || null, is_default: addresses.length === 0 }).select("id,label,recipient_name,phone,address_line1,address_line2,landmark,locality,city,state,postal_code,delivery_instructions,is_default").single();
-    if (saveError) setError(saveError.message);
-    else if (data) { setAddresses(current => [...current, data as Address]); setSelectedAddress(data.id); setShowAddressForm(false); setNewAddress({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" }); }
-    setAddressSaving(false);
+    try {
+      const { data, error: saveError } = await getSupabaseClient().from("customer_addresses").insert({ user_id: user.id, ...newAddress, label: newAddress.label.trim() || "Home", address_line2: newAddress.address_line2.trim() || null, landmark: newAddress.landmark.trim() || null, delivery_instructions: newAddress.delivery_instructions.trim() || null, is_default: addresses.length === 0 }).select("id,label,recipient_name,phone,address_line1,address_line2,landmark,locality,city,state,postal_code,delivery_instructions,is_default").single();
+      if (saveError) throw saveError;
+      if (data) { setAddresses(current => [...current, data as Address]); setSelectedAddress(data.id); setShowAddressForm(false); setNewAddress({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" }); }
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Delivery address could not be saved. Please try again.");
+    } finally {
+      setAddressSaving(false);
+    }
   };
 
   const placeOrder = async () => {
