@@ -145,7 +145,7 @@ export default function CustomerOrders() {
       if (sequence !== actionSequence.current || user?.id !== userId) return;
       if (rpcError) throw rpcError;
       const result = data as { code?: string; expires_at?: string } | null;
-      if (!result || !/^\\d{6}$/.test(result.code ?? "") || !result.expires_at) {
+      if (!result || !/^\d{6}$/.test(result.code ?? "") || !result.expires_at) {
         throw new Error("The delivery service returned an invalid verification code. Please retry.");
       }
       setDeliveryCodes(current => ({ ...current, [orderId]: result.code! }));
