@@ -1,6 +1,6 @@
 begin;
 
-select plan(5);
+select plan(6);
 
 select ok(
   exists (
@@ -23,6 +23,16 @@ select ok(
 select ok(
   position('set source_movement_id = new.id' in lower(pg_get_functiondef('private.link_lokli_grn_batches_to_source_movement()'::regprocedure))) = 0,
   'aggregate GRN movement id is not assigned to every receipt lot'
+);
+
+select ok(
+  exists (
+    select 1 from pg_indexes
+    where schemaname = 'public'
+      and tablename = 'inventory_movements'
+      and indexname = 'inventory_movements_supplier_grn_once_per_sku_uidx'
+  ),
+  'one aggregate supplier GRN movement per receipt and SKU prevents replay'
 );
 
 select ok(
