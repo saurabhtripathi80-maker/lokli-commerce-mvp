@@ -62,17 +62,23 @@ export function CustomerDeliveryBatchPanel({ orderId, onBatchesChange }: { order
       }
     }
   }, [orderId, onBatchesChange]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { loadSequence.current += 1; };
+  }, [load]);
 
   const generate = async (batchId: string) => {
+    const sequence = loadSequence.current;
     setBusyId(batchId); setError("");
     try {
       const { data, error: rpcError } = await getSupabaseClient().rpc("issue_lokli_delivery_batch_otp", { p_batch_id: batchId });
+      if (sequence !== loadSequence.current) return;
       if (rpcError) throw rpcError;
       const result = data as { code: string; expires_at: string };
       setCodes(current => ({ ...current, [batchId]: { code: result.code, expiresAt: result.expires_at } }));
-    } catch (e) { setError(e instanceof Error ? e.message : "Delivery code could not be generated."); }
-    finally { setBusyId(null); }
+    } catch (e) {
+      if (sequence === loadSequence.current) setError(e instanceof Error ? e.message : "Delivery code could not be generated.");
+    } finally { if (sequence === loadSequence.current) setBusyId(null); }
   };
 
   if (!batches.length && !error) return null;
