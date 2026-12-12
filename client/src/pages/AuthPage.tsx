@@ -64,6 +64,8 @@ export default function AuthPage() {
     try {
       const result = await signOut();
       if (result.error) setErrorMessage(result.error);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Sign out failed. Please try again.");
     } finally {
       setBusy(false);
     }
