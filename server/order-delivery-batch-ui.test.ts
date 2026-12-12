@@ -168,6 +168,16 @@ describe("split delivery batch UI integration", () => {
     expect(retailerManager).toContain("p_note: deliveryNote || null");
   });
 
+  it("guards customer notification and legacy delivery-code actions against stale sessions and malformed OTP responses", () => {
+    expect(customerOrders).toContain("const actionSequence = useRef(0)");
+    expect(customerOrders).toContain("actionSequence.current += 1");
+    expect(customerOrders).toContain("user?.id !== userId");
+    expect(customerOrders).toContain('.eq("recipient_user_id", userId)');
+    expect(customerOrders).toContain('Notification could not be marked as read.');
+    expect(customerOrders).toContain("/^\\\\d{6}$/");
+    expect(customerOrders).toContain("The delivery service returned an invalid verification code.");
+  });
+
   it("keeps the legacy order-level dispatch and OTP flow only when no batch exists", () => {
     expect(retailerDelivery).toContain("batchCounts[selected.store_order_id]");
     expect(retailerDelivery).toContain("<SupabaseDeliveryBatchManager");
