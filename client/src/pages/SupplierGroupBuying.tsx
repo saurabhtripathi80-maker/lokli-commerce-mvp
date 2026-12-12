@@ -120,8 +120,13 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
     const start=new Date(startsAt),end=new Date(endsAt);if(!user||!selectedOrg||title.trim().length<3||drafts.length===0||Number.isNaN(start.getTime())||Number.isNaN(end.getTime())||end<=start||end<=new Date()){setError("Choose a supplier organisation, title, products and a valid expiry.");return;}
     for(const d of drafts){if(!Number.isFinite(Number(d.unit_price))||Number(d.unit_price)<=0||!Number.isFinite(Number(d.minimum))||Number(d.minimum)<=0||(d.max!==""&&(!Number.isFinite(Number(d.max))||Number(d.max)<Number(d.minimum)))){setError("Enter a valid wholesale price, MOQ and optional per-mart maximum for every SKU.");return;}}
     setBusy("publish");setError("");const payload=drafts.map(d=>({sku_id:d.sku_id,unit_price_paise:Math.round(Number(d.unit_price)*100),minimum_order_quantity:Number(d.minimum),max_quantity_per_mart:d.max===""?null:Number(d.max)}));
-    const {error:rpcError}=await getSupabaseClient().rpc("create_lokli_supplier_group_buy_campaign",{p_supplier_organization_id:selectedOrg,p_title:title.trim(),p_description:description.trim()||null,p_starts_at:start.toISOString(),p_ends_at:end.toISOString(),p_items:payload});
-    if(rpcError)setError(rpcError.message);else{setTitle("");setDescription("");setDrafts([]);await load();}setBusy(null);
+    try{
+      const {error:rpcError}=await getSupabaseClient().rpc("create_lokli_supplier_group_buy_campaign",{p_supplier_organization_id:selectedOrg,p_title:title.trim(),p_description:description.trim()||null,p_starts_at:start.toISOString(),p_ends_at:end.toISOString(),p_items:payload});
+      if(rpcError)throw rpcError;
+      setTitle("");setDescription("");setDrafts([]);
+      await load();
+    }catch(error){setError(error instanceof Error?error.message:"The supplier campaign could not be published. Please retry.");}
+    finally{setBusy(null);}
   };
   const retailerPartners=Object.values(summaries).flat().reduce((acc:any[],booking:any)=>{
     const id=String(booking.retailer_organization_id??"");
@@ -137,8 +142,14 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
     const lines=items.filter(i=>i.campaign_id===c.id).map(i=>({campaign_item_id:i.id,quantity:Number(quantities[i.id]||0)})).filter(x=>x.quantity>0);
     if(!lines.length){setError("Enter quantity for at least one product.");return;}
     for(const line of lines){const item=items.find(i=>i.id===line.campaign_item_id)!;if(line.quantity<Number(item.minimum_order_quantity)){setError("Each selected SKU must meet its MOQ.");return;}if(item.max_quantity_per_mart!==null&&line.quantity>Number(item.max_quantity_per_mart)){setError("Quantity exceeds supplier's per-mart limit.");return;}}
-    setBusy(c.id);setError("");const {error:rpcError}=await getSupabaseClient().rpc("book_lokli_supplier_group_buy",{p_campaign_id:c.id,p_retailer_organization_id:selectedOrg,p_items:lines});
-    if(rpcError)setError(rpcError.message);else{setQuantities(v=>{const n={...v};for(const x of lines)n[x.campaign_item_id]="";return n;});await load();}setBusy(null);
+    setBusy(c.id);setError("");
+    try{
+      const {error:rpcError}=await getSupabaseClient().rpc("book_lokli_supplier_group_buy",{p_campaign_id:c.id,p_retailer_organization_id:selectedOrg,p_items:lines});
+      if(rpcError)throw rpcError;
+      setQuantities(v=>{const n={...v};for(const x of lines)n[x.campaign_item_id]="";return n;});
+      await load();
+    }catch(error){setError(error instanceof Error?error.message:"The supplier group-buy booking could not be completed. Please retry.");}
+    finally{setBusy(null);}
   };
   return <div className="min-h-screen bg-[#f7f8f4] text-[#20382c]"><PlatformTopbar role={mode}/><main className="mx-auto max-w-6xl px-4 py-7 sm:px-7">
     <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#6d836f]">LOKLI · Supplier network</p><h1 className="mt-2 text-3xl font-semibold">{mode==="supplier"?"Supplier Group Buying":"Supplier bulk offers for marts"}</h1><p className="mt-2 max-w-2xl text-sm text-[#68756b]">{mode==="supplier"?"Publish wholesale deals for multiple marts and track consolidated demand.":"Discover supplier bulk prices and book quantities for your mart organisation."}</p></div><Link href={mode==="supplier"?"/supplier":"/retailer"} className="rounded-full border border-[#cbd8c8] bg-white px-4 py-2 text-xs font-semibold">Back to workspace</Link></div>
