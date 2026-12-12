@@ -43,7 +43,18 @@ begin
  values(private.next_lokli_document_number('GRN'),v_po.id,v_receipt_dispatch_id,p_store_id,p_idempotency_key,
  left(coalesce(p_note,''),500),(select auth.uid())) returning id into v_receipt_id;
 
- for v_line in select value from jsonb_array_elements(p_items) loop
+ -- Stable SKU ordering prevents two multi-line GRNs from taking aggregate
+ -- inventory row locks in opposite orders when they overlap on the same SKUs.
+ for v_line in
+  select line.value
+  from jsonb_array_elements(p_items) as line(value)
+  order by (
+    select poi.sku_id
+    from public.purchase_order_dispatch_items di
+    join public.purchase_order_items poi on poi.id=di.purchase_order_item_id
+    where di.id=(line.value->>'dispatch_item_id')::uuid
+  ), (line.value->>'dispatch_item_id')
+ loop
   select di.* into v_dispatch_item from public.purchase_order_dispatch_items di
   join public.purchase_order_dispatches d on d.id=di.dispatch_id
   where di.id=(v_line->>'dispatch_item_id')::uuid and d.purchase_order_id=v_po.id for update;
