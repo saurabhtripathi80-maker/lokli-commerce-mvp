@@ -116,7 +116,10 @@ export function SupabaseDeliveryBatchManager({
       if (error) throw error;
       toast.success("Delivery batch created.");
       setQuantities({}); setNote(""); await load(); onRefresh();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Delivery batch could not be created."); }
+    } catch (e) {
+      toast.error((e instanceof Error ? e.message : "Delivery batch could not be created.") + " Refreshing delivery state to check whether the request was saved.");
+      await load(); onRefresh();
+    }
     finally { setBusy(false); }
   };
 
@@ -127,7 +130,10 @@ export function SupabaseDeliveryBatchManager({
       if (error) throw error;
       toast.success("Batch dispatched. Customer can now generate its delivery OTP.");
       await load(); onRefresh();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Batch could not be dispatched."); }
+    } catch (e) {
+      toast.error((e instanceof Error ? e.message : "Batch could not be dispatched.") + " Refreshing delivery state to check whether the request was saved.");
+      await load(); onRefresh();
+    }
     finally { setBusy(false); }
   };
 
@@ -145,7 +151,8 @@ export function SupabaseDeliveryBatchManager({
       await load();
       onRefresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Delivery batch could not be cancelled.");
+      toast.error((e instanceof Error ? e.message : "Delivery batch could not be cancelled.") + " Refreshing delivery state to reconcile the result.");
+      await load(); onRefresh();
     } finally { setBusy(false); }
   };
 
@@ -173,7 +180,8 @@ export function SupabaseDeliveryBatchManager({
       await load();
       onRefresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Delivery attempt could not be recorded.");
+      toast.error((e instanceof Error ? e.message : "Delivery attempt could not be recorded.") + " Refreshing delivery state to reconcile the result.");
+      await load(); onRefresh();
     } finally { setBusy(false); }
   };
 
