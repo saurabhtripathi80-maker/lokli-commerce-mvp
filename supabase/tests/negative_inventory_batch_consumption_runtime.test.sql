@@ -1,6 +1,6 @@
 begin;
 
-select plan(22);
+select plan(26);
 
 -- Isolated fixtures: all rows are rolled back at the end of this test.
 insert into auth.users (
@@ -39,7 +39,8 @@ values
   ('a1200000-0000-4000-8000-000000000013', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-SALE', 'active'),
   ('a1200000-0000-4000-8000-000000000014', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-SHORT', 'active'),
   ('a1200000-0000-4000-8000-000000000015', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-ADJUST', 'active'),
-  ('a1200000-0000-4000-8000-000000000016', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-RESERVED', 'active');
+  ('a1200000-0000-4000-8000-000000000016', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-RESERVED', 'active'),
+  ('a1200000-0000-4000-8000-000000000017', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-EXPIRY-MARKER', 'active');
 
 insert into public.store_inventory (store_id, sku_id, on_hand_quantity, reserved_quantity, reorder_level)
 values
@@ -48,7 +49,8 @@ values
   ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000013', 3, 0, 0),
   ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000014', 1, 0, 0),
   ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000015', 2, 0, 0),
-  ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000016', 4, 3, 0);
+  ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000016', 4, 3, 0),
+  ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000017', 1, 0, 0);
 
 -- Damage consumes FIFO across lots and preserves unknown cost as NULL.
 insert into public.inventory_batches (
@@ -181,6 +183,28 @@ select is((select on_hand_quantity from public.store_inventory where store_id='a
 select is((select reserved_quantity from public.store_inventory where store_id='a1200000-0000-4000-8000-000000000003' and sku_id='a1200000-0000-4000-8000-000000000016'), 3::numeric, 'rejected reserved-stock movements preserve customer reservations');
 select is((select remaining_quantity from public.inventory_batches where id='a1200000-0000-4000-8000-000000000029'), 4::numeric, 'rejected reserved-stock movements do not deplete the batch');
 select is((select count(*)::int from public.inventory_movements where sku_id='a1200000-0000-4000-8000-000000000016'), 0, 'rejected reserved-stock movements create no movement ledger rows');
+
+-- A caller-controlled reference label must not bypass expired-batch depletion.
+insert into public.inventory_batches (
+  id, store_id, sku_id, batch_number, expires_on, quantity_received, remaining_quantity
+) values (
+  'a1200000-0000-4000-8000-000000000030',
+  'a1200000-0000-4000-8000-000000000003',
+  'a1200000-0000-4000-8000-000000000017',
+  'EXPIRY-MARKER-LOT', current_date - 1, 1, 1
+);
+
+select public.record_lokli_inventory_movement(
+  'a1200000-0000-4000-8000-000000000003',
+  'a1200000-0000-4000-8000-000000000017',
+  'expiry', 1, 'batch_expiry_writeoff', null, 'Regression: caller-supplied expiry reference'
+);
+
+select is((select remaining_quantity from public.inventory_batches where id='a1200000-0000-4000-8000-000000000030'), 0::numeric, 'special expiry reference still depletes the expired batch');
+select is((select sum(quantity) from public.inventory_batch_consumptions where movement_id=(select id from public.inventory_movements where sku_id='a1200000-0000-4000-8000-000000000017')), 1::numeric, 'special expiry reference records batch-consumption provenance');
+select is((select batch_untracked_quantity from public.inventory_movements where sku_id='a1200000-0000-4000-8000-000000000017'), 0::numeric, 'special expiry reference has no untracked remainder');
+select is((select on_hand_quantity from public.store_inventory where store_id='a1200000-0000-4000-8000-000000000003' and sku_id='a1200000-0000-4000-8000-000000000017'), 0::numeric, 'special expiry reference keeps aggregate stock aligned');
+
 
 
 select * from finish();
