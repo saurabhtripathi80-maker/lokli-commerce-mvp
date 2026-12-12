@@ -1,0 +1,164 @@
+begin;
+
+select plan(9);
+
+-- Runtime contract for the public retailer GRN RPC. All fixtures are rolled back.
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values (
+  'b2200000-0000-4000-8000-000000000001',
+  'authenticated', 'authenticated', 'lokli-grn-runtime@lokli.invalid', '',
+  now(), '{}'::jsonb, '{}'::jsonb, now(), now()
+);
+
+insert into public.organizations (id,name,organization_type,status,created_by)
+values ('b2200000-0000-4000-8000-000000000002','GRN runtime retailer','retailer','active','b2200000-0000-4000-8000-000000000001');
+
+insert into public.stores (id,organization_id,name,status,created_by)
+values ('b2200000-0000-4000-8000-000000000003','b2200000-0000-4000-8000-000000000002','GRN runtime store','active','b2200000-0000-4000-8000-000000000001');
+
+insert into public.organization_memberships (organization_id,user_id,role,status)
+values ('b2200000-0000-4000-8000-000000000002','b2200000-0000-4000-8000-000000000001','owner','active');
+
+insert into public.products (id,title,status)
+values ('b2200000-0000-4000-8000-000000000004','GRN runtime product','active');
+
+insert into public.product_skus (id,product_id,sku_code,status)
+values ('b2200000-0000-4000-8000-000000000005','b2200000-0000-4000-8000-000000000004','GRN-RUNTIME-SKU','active');
+
+insert into public.retailer_assortments (retailer_organization_id,sku_id,status)
+values ('b2200000-0000-4000-8000-000000000002','b2200000-0000-4000-8000-000000000005','active');
+
+insert into public.purchase_orders (
+  id,po_number,supplier_organization_id,buyer_organization_id,status,
+  supplier_name_snapshot,buyer_name_snapshot,order_source,created_by
+) values (
+  'b2200000-0000-4000-8000-000000000006','GRN-RT-PO',
+  'b2200000-0000-4000-8000-000000000099','b2200000-0000-4000-8000-000000000002',
+  'dispatched','GRN Runtime Supplier','GRN runtime retailer','manual_reorder',
+  'b2200000-0000-4000-8000-000000000001'
+);
+
+insert into public.purchase_order_items (
+  id,purchase_order_id,sku_id,product_name_snapshot,sku_code_snapshot,
+  ordered_quantity,unit_price_paise,taxable_amount_paise
+) values (
+  'b2200000-0000-4000-8000-000000000007',
+  'b2200000-0000-4000-8000-000000000006',
+  'b2200000-0000-4000-8000-000000000005',
+  'GRN runtime product','GRN-RUNTIME-SKU',5,100,500
+);
+
+insert into public.purchase_order_dispatches (
+  id,purchase_order_id,dispatch_number,supplier_invoice_number,
+  supplier_invoice_date,dispatched_by
+) values (
+  'b2200000-0000-4000-8000-000000000008',
+  'b2200000-0000-4000-8000-000000000006',
+  'GRN-RT-DISPATCH','GRN-RT-INVOICE',current_date,
+  'b2200000-0000-4000-8000-000000000001'
+);
+
+insert into public.purchase_order_dispatch_items (
+  id,dispatch_id,purchase_order_item_id,quantity_dispatched
+) values (
+  'b2200000-0000-4000-8000-000000000009',
+  'b2200000-0000-4000-8000-000000000008',
+  'b2200000-0000-4000-8000-000000000007',5
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+
+select lives_ok(
+  $$select public.receive_lokli_purchase_order(
+    'b2200000-0000-4000-8000-000000000006',
+    'b2200000-0000-4000-8000-000000000003',
+    'b2200000-0000-4000-8000-000000000010',
+    '[{"dispatch_item_id":"b2200000-0000-4000-8000-000000000009","quantity_received":5,"quantity_accepted":5,"lots":[{"batch_number":"LOT-A","quantity":2},{"batch_number":"LOT-B","quantity":3}]}]'::jsonb,
+    'Runtime multi-lot GRN test'
+  )$$,
+  'retailer GRN RPC accepts one SKU split across multiple lots'
+);
+
+reset role;
+
+select is(
+  (select count(*)::int from public.inventory_batches
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000005'),
+  2,
+  'one GRN line creates two distinct inventory batches'
+);
+
+select is(
+  (select sum(remaining_quantity) from public.inventory_batches
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000005'),
+  5::numeric,
+  'lot quantities preserve the accepted quantity exactly'
+);
+
+select is(
+  (select count(distinct goods_receipt_item_id)::int from public.inventory_batches
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000005'),
+  1,
+  'both lots retain the same durable goods-receipt-item provenance'
+);
+
+select is(
+  (select count(*)::int from public.inventory_movements
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000005'
+     and movement_type='inward'
+     and reference_type='supplier_grn'
+     and reference_id=(select id from public.purchase_goods_receipts where idempotency_key='b2200000-0000-4000-8000-000000000010')),
+  1,
+  'multi-lot receipt posts exactly one aggregate inward movement'
+);
+
+select is(
+  (select on_hand_quantity from public.store_inventory
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000005'),
+  5::numeric,
+  'aggregate on-hand stock equals accepted lot quantity'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+select is(
+  (public.receive_lokli_purchase_order(
+    'b2200000-0000-4000-8000-000000000006',
+    'b2200000-0000-4000-8000-000000000003',
+    'b2200000-0000-4000-8000-000000000010',
+    '[{"dispatch_item_id":"b2200000-0000-4000-8000-000000000009","quantity_received":5,"quantity_accepted":5,"lots":[{"batch_number":"LOT-A","quantity":2},{"batch_number":"LOT-B","quantity":3}]}]'::jsonb,
+    'Idempotent retry'
+  )->>'duplicate_request'),
+  'true',
+  'retry with the same idempotency key returns the existing receipt'
+);
+reset role;
+
+select is(
+  (select count(*)::int from public.inventory_movements
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000005'
+     and movement_type='inward'
+     and reference_type='supplier_grn'),
+  1,
+  'idempotent retry does not create a second inward movement'
+);
+
+select is(
+  (select count(*)::int from public.inventory_batches
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000005'),
+  2,
+  'idempotent retry does not duplicate inventory lots'
+);
+
+select * from finish();
+rollback;
