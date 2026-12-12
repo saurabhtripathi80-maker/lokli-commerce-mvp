@@ -72,3 +72,18 @@ The change must preserve:
 - Live migration lineage remains unresolved; the exact historical SQL applied to production cannot be inferred from current migration filenames.
 - Implement against a reviewed source branch, run isolated Supabase migration/security tests and app checks, then stage against a disposable/staging database with representative GRN, manual inward, sale, damage and adjustment data.
 - Do not apply to the live database until lineage is reconciled and the user explicitly approves the migration.
+
+
+## Additional live-schema constraints confirmed (2026-12-12 follow-up)
+
+8. `inventory_batch_consumptions` has a unique key on `(movement_id, batch_id)`, positive quantity check, nullable non-negative unit cost and total cost, and foreign keys to movement, batch, store and SKU. It can represent damage/adjustment batch depletion without a new table, while the movement type remains available by joining to `inventory_movements`. A null batch unit cost must remain null in both cost columns.
+9. `inventory_batches.source_movement_id` has a unique partial index. Therefore one movement cannot be linked as the source for multiple batches. The receiving design must preserve one source movement per batch, or explicitly revise the relationship only after proving all existing callers and data constraints. Do not assume a single supplier GRN movement can safely link multiple lots.
+10. `purchase_goods_receipt_items` exposes `goods_receipt_id`, `sku_id`, `quantity_received`, `quantity_accepted`, and `quantity_damaged`. The supplier GRN provenance validator should compare the movement quantity to accepted quantity for the matching receipt/SKU and reconcile the pre-created batch row(s) to the accepted quantity. It must not use received quantity when damaged quantity has been excluded from saleable stock.
+11. The generic movement function updates aggregate stock before inserting the movement row. A rejecting BEFORE/AFTER trigger exception will roll back the whole function transaction, including that aggregate update; regression tests must assert this explicitly.
+
+## Implementation sequencing update
+
+- First implement and test the narrow negative-movement correction: reject a non-zero unmatched batch remainder; write batch consumption records for damage and negative adjustment; preserve null costs; test transactional rollback and existing expiry exceptions.
+- In a separate reviewed migration within the same inventory correction PR, implement positive movement provenance validation. This must explicitly account for the unique `source_movement_id` index and all GRN/manual-inward call sites before it is considered safe.
+- Positive adjustment must be rejected at the database ledger boundary until a reviewed batch-backed adjustment path is defined. UI hiding alone is not an authorization boundary.
+- Do not claim the correction is complete while either migration/test group is missing.
