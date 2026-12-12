@@ -55,3 +55,25 @@ Before implementation, the product owner must approve one authoritative identity
 
 ## Status
 **BLOCKED — architecture decision and route inventory required.** This is a source-level audit of the integration candidate, not a deployed-system penetration test or proof of current production behaviour. No authentication configuration, user record, database object or deployment was changed.
+
+
+## 2026-12-12 source revalidation on current integration candidate
+
+The split was rechecked against PR #19 head `1fe39c9aa276913d6907518ca9359d5d901d1e07`:
+- `server/_core/context.ts` still calls `sdk.authenticateRequest(req)` to populate the request user.
+- `server/_core/sdk.ts` still contains the legacy session/JWT verification path.
+- `server/_core/trpc.ts` still authorizes `protectedProcedure` from `ctx.user` and `adminProcedure` from `ctx.user.role === 'admin'`.
+- `client/src/contexts/SupabaseAuthContext.tsx` still restores a Supabase Auth session and reads organization/store memberships using Supabase client APIs.
+
+No Supabase bearer-token verification bridge was found in the Express/tRPC context in this recheck. Therefore AUTH-01/AUTH-02 remain **open architecture blockers**, not resolved by the inventory/procurement migrations.
+
+### Implementation guardrails for the next phase
+
+1. Preserve both auth systems until the route-to-helper inventory and account-linking policy are complete.
+2. Implement a server-side Supabase token verification adapter behind a dedicated context field; do not silently map Supabase UUIDs to legacy numeric IDs.
+3. Build a route allowlist and explicit identity mapping for every remaining tRPC procedure before changing middleware.
+4. Resolve organization/store membership and platform-admin authority from trusted server-side records; never accept client-supplied role or tenant claims as authority.
+5. Prove login, refresh, logout, expired/revoked token, suspended user, removed membership, cross-store denial, staff role and platform-admin behavior in staging.
+6. Keep legacy OAuth/Drizzle routes available only as an explicitly documented transitional allowlist until parity and rollback are proven.
+
+The product direction is Supabase-backed data and identity for the new surfaces, but the current source does not establish that all legacy routes have been migrated or safely bridged. No authentication code, session, user, membership, schema, deployment or production setting was changed.
