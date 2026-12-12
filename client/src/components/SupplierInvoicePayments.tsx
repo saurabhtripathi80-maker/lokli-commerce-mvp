@@ -162,9 +162,13 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
 
   const sendReminder=async(inv:Invoice)=>{
     setBusy("reminder:"+inv.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("send_lokli_supplier_invoice_reminder",{p_invoice_id:inv.id,p_note:reminderNotes[inv.id]?.trim()||null});
-    if(e)setError(e.message);else{setNotice("In-app payment reminder sent to active retailer owners/managers. No WhatsApp or SMS was sent.");setReminderNotes(v=>({...v,[inv.id]:""}));await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("send_lokli_supplier_invoice_reminder",{p_invoice_id:inv.id,p_note:reminderNotes[inv.id]?.trim()||null});
+      if(e)throw e;
+      setNotice("In-app payment reminder sent to active retailer owners/managers. No WhatsApp or SMS was sent.");
+      setReminderNotes(v=>({...v,[inv.id]:""}));await load();
+    }catch(e){setError(e instanceof Error?e.message:"Payment reminder could not be sent.");}
+    finally{setBusy(null);}
   };
   const markReminderRead=async(reminder:Reminder)=>{
     if(reminder.read_at)return;
@@ -176,34 +180,49 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
     const due=dueDates[inv.id]||inv.due_date||"";
     if(!due){setError("Select a payment due date.");return;}
     setBusy("due:"+inv.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("set_lokli_supplier_invoice_due_date",{p_invoice_id:inv.id,p_due_date:due});
-    if(e)setError(e.message);else{setNotice("Supplier invoice due date saved.");await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("set_lokli_supplier_invoice_due_date",{p_invoice_id:inv.id,p_due_date:due});
+      if(e)throw e;
+      setNotice("Supplier invoice due date saved.");await load();
+    }catch(e){setError(e instanceof Error?e.message:"Invoice due date could not be saved.");}
+    finally{setBusy(null);}
   };
   const openDispute=async(inv:Invoice)=>{
     const reason=disputeReasons[inv.id]?.trim()||"";
     if(reason.length<5){setError("Explain the invoice issue in at least 5 characters.");return;}
     setBusy("dispute:"+inv.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("open_lokli_supplier_invoice_dispute",{p_invoice_id:inv.id,p_reason:reason});
-    if(e)setError(e.message);else{setNotice("Invoice dispute opened. Supplier can now respond; payment is locked until resolution.");setDisputeReasons(v=>({...v,[inv.id]:""}));await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("open_lokli_supplier_invoice_dispute",{p_invoice_id:inv.id,p_reason:reason});
+      if(e)throw e;
+      setNotice("Invoice dispute opened. Supplier can now respond; payment is locked until resolution.");
+      setDisputeReasons(v=>({...v,[inv.id]:""}));await load();
+    }catch(e){setError(e instanceof Error?e.message:"Invoice dispute could not be opened.");}
+    finally{setBusy(null);}
   };
   const respondDispute=async(d:Dispute)=>{
     const response=disputeResponses[d.id]?.trim()||"";
     if(response.length<5){setError("Enter a supplier response of at least 5 characters.");return;}
     setBusy("respond:"+d.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("respond_lokli_supplier_invoice_dispute",{p_dispute_id:d.id,p_response:response});
-    if(e)setError(e.message);else{setNotice("Supplier response submitted to the retailer.");setDisputeResponses(v=>({...v,[d.id]:""}));await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("respond_lokli_supplier_invoice_dispute",{p_dispute_id:d.id,p_response:response});
+      if(e)throw e;
+      setNotice("Supplier response submitted to the retailer.");
+      setDisputeResponses(v=>({...v,[d.id]:""}));await load();
+    }catch(e){setError(e instanceof Error?e.message:"Supplier dispute response could not be submitted.");}
+    finally{setBusy(null);}
   };
   const resolveDispute=async(d:Dispute)=>{
     const note=disputeResolutions[d.id]?.trim()||"";
     if(note.length<5){setError("Add a resolution note of at least 5 characters.");return;}
     const outcome=disputeOutcomes[d.id]||"payable";
     setBusy("resolve:"+d.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("resolve_lokli_supplier_invoice_dispute",{p_dispute_id:d.id,p_outcome:outcome,p_note:note});
-    if(e)setError(e.message);else{setNotice(outcome==="payable"?"Dispute resolved. Invoice is now eligible for payment.":"Credit note is pending. Payment remains locked.");setDisputeResolutions(v=>({...v,[d.id]:""}));await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("resolve_lokli_supplier_invoice_dispute",{p_dispute_id:d.id,p_outcome:outcome,p_note:note});
+      if(e)throw e;
+      setNotice(outcome==="payable"?"Dispute resolved. Invoice is now eligible for payment.":"Credit note is pending. Payment remains locked.");
+      setDisputeResolutions(v=>({...v,[d.id]:""}));await load();
+    }catch(e){setError(e instanceof Error?e.message:"Invoice dispute could not be resolved.");}
+    finally{setBusy(null);}
   };
 
   const record=async(inv:Invoice)=>{
