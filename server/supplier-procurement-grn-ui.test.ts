@@ -7,7 +7,8 @@ describe("supplier GRN retry and quantity visibility", () => {
     expect(source).toContain("receiveRequestIds[d.id]??crypto.randomUUID()");
     expect(source).toContain("p_idempotency_key:requestId");
     expect(source).toContain("setReceiveRequestIds(v=>({...v,[d.id]:requestId}))");
-    expect(source).toContain("if(e)setError(e.message);else{");
+    expect(source).toContain("if(e)throw e;");
+    expect(source).toContain("Retry safely; the same request key will be reused.");
     expect(source).toContain("delete next[d.id]");
   });
 
@@ -32,7 +33,7 @@ describe("supplier GRN retry and quantity visibility", () => {
     expect(source).toContain("x.quantity_received>remaining");
     expect(source).toContain("The total quantity across lots must exactly match the accepted quantity");
     expect(source).toContain("cannot exceed the remaining PO quantity");
-    expect(source).toContain("!/^\\\\d{12}$/.test(eway[po.id].trim())");
+    expect(source).toContain("!/^\\d{12}$/.test(eway[po.id].trim())");
     expect(source).toContain("finally{setBusy(null);}");
   });
 
