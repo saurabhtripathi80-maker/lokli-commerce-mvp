@@ -175,7 +175,8 @@ describe("split delivery batch UI integration", () => {
 
   it("emits the canonical delivered event once the final verified batch closes the order so reserved stock is consumed", () => {
     expect(batchInventoryCompletionMigration).toContain("p_otp is null");
-    expect(batchInventoryCompletionMigration).toContain("p_otp !~ '^[0-9]{6}
+    expect(batchInventoryCompletionMigration).toContain("p_otp is null or p_otp !~");
+    expect(batchInventoryCompletionMigration).toContain("^[0-9]{6}");
     expect(batchInventoryCompletionMigration).toContain("if v_all_delivered then");
     expect(batchInventoryCompletionMigration).toContain("CREATE OR REPLACE FUNCTION private.guard_lokli_order_delivery_completion()");
     expect(batchInventoryCompletionMigration).toContain("All accepted items must be billed before delivery completion.");
