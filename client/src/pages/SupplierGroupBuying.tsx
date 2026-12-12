@@ -63,7 +63,7 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
       if(skuResult.error)setError(skuResult.error.message);setSkus((skuResult.data??[]) as SKU[]);if(!skuChoice&&skuResult.data?.[0])setSkuChoice(skuResult.data[0].id);
       if(campaignResult.error)setError(campaignResult.error.message);const cs=(campaignResult.data??[]) as Campaign[];setCampaigns(cs);
       if(cs.length){const ir=await db.from("supplier_group_buy_items").select("id,campaign_id,sku_id,unit_price_paise,minimum_order_quantity,max_quantity_per_mart,product_skus(id,sku_code,pack_size_label,mrp_paise,products(title))").in("campaign_id",cs.map(c=>c.id));if(ir.error)setError(ir.error.message);setItems((ir.data??[]) as CampaignItem[]);
-        const summariesNext:Record<string,any[]>={};for(const c of cs){const sr=await db.rpc("get_lokli_supplier_group_buy_summary",{p_campaign_id:c.id});if(!sr.error)summariesNext[c.id]=(sr.data??[]) as any[];}setSummaries(summariesNext);
+        const summariesNext:Record<string,any[]>={};for(const c of cs){const sr=await db.rpc("get_lokli_supplier_group_buy_summary",{p_campaign_id:c.id});if(sr.error)throw sr.error;summariesNext[c.id]=(sr.data??[]) as any[];}setSummaries(summariesNext);
       }else{setItems([]);setSummaries({});}
     }else{
       const [activeResult,bookingResult,skuResult]=await Promise.all([
