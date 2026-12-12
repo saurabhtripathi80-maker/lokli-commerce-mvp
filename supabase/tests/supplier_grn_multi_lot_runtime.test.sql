@@ -122,7 +122,7 @@ begin
       jsonb_build_array(jsonb_build_object(
         'dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),
         'quantity_received',5,'quantity_accepted',5,
-        'lots',jsonb_build_array(jsonb_build_object('batch_number','INVALID-LOT','quantity',4)
+        'lots',jsonb_build_array(jsonb_build_object('batch_number','INVALID-LOT','quantity',4))
       )),
       'Rejected GRN rollback test'
     );
