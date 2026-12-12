@@ -94,6 +94,9 @@ select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001'
 
 select is((select status from public.purchase_orders where id='b2200000-0000-4000-8000-000000000006'),'dispatched','authenticated GRN caller sees dispatched PO state');
 
+-- Keep the JWT subject for auth.uid(), but invoke the SECURITY DEFINER RPC
+-- from the migration-test owner so pgTAP's dynamic execution cannot alter role context.
+reset role;
 select lives_ok(
   $$select public.receive_lokli_purchase_order(
     'b2200000-0000-4000-8000-000000000006',
@@ -150,7 +153,6 @@ select is(
   'aggregate on-hand stock equals accepted lot quantity'
 );
 
-set local role authenticated;
 select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
 select is(
   (public.receive_lokli_purchase_order(
