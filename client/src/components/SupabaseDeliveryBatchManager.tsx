@@ -48,10 +48,16 @@ export function SupabaseDeliveryBatchManager({
   const [error, setError] = useState("");
   const loadSequence = useRef(0);
   const loadedScope = useRef("");
+  const currentScope = storeId + ":" + orderId;
+  const currentScopeRef = useRef(currentScope);
+  currentScopeRef.current = currentScope;
 
   const load = useCallback(async () => {
-    const sequence = ++loadSequence.current;
     const scope = storeId + ":" + orderId;
+    // An action started for a previous order may finish after the component has
+    // switched orders. Do not let its recovery refresh invalidate the new load.
+    if (scope !== currentScopeRef.current) return;
+    const sequence = ++loadSequence.current;
     if (scope !== loadedScope.current) {
       loadedScope.current = scope;
       setLines([]); setBatches([]); setQuantities({}); setOtp({}); setProofFiles({});
