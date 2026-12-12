@@ -23,7 +23,7 @@ values ('b2200000-0000-4000-8000-000000000003','b2200000-0000-4000-8000-00000000
 
 insert into public.organization_memberships (organization_id,user_id,role,status)
 values ('b2200000-0000-4000-8000-000000000002','b2200000-0000-4000-8000-000000000001','owner','active');
- 
+
 insert into public.organization_memberships (organization_id,user_id,role,status)
 values ('b2200000-0000-4000-8000-000000000099','b2200000-0000-4000-8000-000000000001','owner','active');
 
@@ -59,11 +59,9 @@ insert into public.purchase_order_items (
 );
 
 create temporary table grn_runtime_dispatch (dispatch_id uuid not null, dispatch_item_id uuid not null);
-
 grant select on grn_runtime_dispatch to authenticated;
 
--- Exercise the real supplier dispatch RPC instead of fabricating dispatch rows
--- or forcing the PO status directly.
+-- Exercise the real supplier dispatch RPC instead of fabricating dispatch rows.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
 select set_config(
@@ -81,6 +79,7 @@ select set_config(
   true
 );
 reset role;
+
 insert into grn_runtime_dispatch(dispatch_id,dispatch_item_id)
 select d.id,di.id
 from public.purchase_order_dispatches d
@@ -89,31 +88,20 @@ where d.id=current_setting('lokli.test.grn_runtime_dispatch_id')::uuid;
 
 select is((select status from public.purchase_orders where id='b2200000-0000-4000-8000-000000000006'),'dispatched','supplier dispatch RPC transitions the PO to dispatched');
 
+-- Receipt is now performed as the authenticated retailer owner, not as the
+-- database superuser, so this test exercises the actual public RPC boundary.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
-
 select is((select status from public.purchase_orders where id='b2200000-0000-4000-8000-000000000006'),'dispatched','authenticated GRN caller sees dispatched PO state');
 
-reset role;
-do $grn_runtime$
-begin
-  -- The supplier RPC creates the dispatch row; normalize only the isolated
-  -- fixture's lifecycle marker immediately before the receipt transaction.
-  update public.purchase_orders
-  set status='dispatched', dispatched_at=coalesce(dispatched_at,now())
-  where id='b2200000-0000-4000-8000-000000000006';
-
-  perform public.receive_lokli_purchase_order(
-    'b2200000-0000-4000-8000-000000000006',
-    'b2200000-0000-4000-8000-000000000003',
-    'b2200000-0000-4000-8000-000000000010',
-    jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3)))),
-    'Runtime multi-lot GRN test'
-  );
-end;
-$grn_runtime$;
-select ok(true,'retailer GRN RPC accepts one SKU split across multiple lots');
-
+select public.receive_lokli_purchase_order(
+  'b2200000-0000-4000-8000-000000000006',
+  'b2200000-0000-4000-8000-000000000003',
+  'b2200000-0000-4000-8000-000000000010',
+  jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3)))),
+  'Runtime multi-lot GRN test'
+);
+select ok(true,'authenticated retailer GRN RPC accepts one SKU split across multiple lots');
 reset role;
 
 select is(
