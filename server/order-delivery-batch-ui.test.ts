@@ -88,6 +88,14 @@ describe("split delivery batch UI integration", () => {
     expect(customerPanel).toContain('target="_blank" rel="noopener noreferrer"');
   });
 
+  it("ignores stale customer delivery batch responses and recovers from proof-loading failures", () => {
+    expect(customerPanel).toContain("const loadSequence = useRef(0)");
+    expect(customerPanel).toContain("if (sequence !== loadSequence.current) return;");
+    expect(customerPanel).toContain("Delivery batches could not be loaded.");
+    expect(customerPanel).toContain("onBatchesChange(orderId, 0)");
+    expect(customerPanel).toContain("setProofUrls({})");
+  });
+
   it("allows managers to cancel only staged batches and releases their allocation", () => {
     expect(retailerManager).toContain('rpc("cancel_lokli_order_delivery_batch"');
     expect(retailerManager).toContain('batch.status === "cancelled"');
