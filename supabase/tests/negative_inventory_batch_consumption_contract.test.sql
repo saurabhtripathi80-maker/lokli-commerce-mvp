@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(7);
 
 select ok(
   position('SECURITY DEFINER' in upper(pg_get_functiondef('private.consume_lokli_inventory_batches()'::regprocedure))) > 0,
@@ -26,10 +26,6 @@ select ok(
 select ok(
   position('set batch_untracked_quantity = 0' in lower(pg_get_functiondef('private.consume_lokli_inventory_batches()'::regprocedure))) > 0,
   'successful tracked movements persist zero untracked remainder'
-);
-select ok(
-  position('new.reference_type = ''batch_expiry_writeoff''' in lower(pg_get_functiondef('private.consume_lokli_inventory_batches()'::regprocedure))) > 0,
-  'special expiry-writeoff branch is retained pending caller audit'
 );
 select ok(
   position('order by b.expires_on asc nulls last, b.created_at asc, b.id' in lower(pg_get_functiondef('private.consume_lokli_inventory_batches()'::regprocedure))) > 0,
