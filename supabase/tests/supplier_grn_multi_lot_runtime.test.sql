@@ -15,6 +15,9 @@ insert into auth.users (
 insert into public.organizations (id,name,organization_type,status,created_by)
 values ('b2200000-0000-4000-8000-000000000002','GRN runtime retailer','retailer','active','b2200000-0000-4000-8000-000000000001');
 
+insert into public.organizations (id,name,organization_type,status,created_by)
+values ('b2200000-0000-4000-8000-000000000099','GRN Runtime Supplier','supplier','active','b2200000-0000-4000-8000-000000000001');
+
 insert into public.stores (id,organization_id,name,status,created_by)
 values ('b2200000-0000-4000-8000-000000000003','b2200000-0000-4000-8000-000000000002','GRN runtime store','active','b2200000-0000-4000-8000-000000000001');
 
