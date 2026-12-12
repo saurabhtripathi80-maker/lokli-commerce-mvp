@@ -161,7 +161,7 @@ select public.receive_lokli_purchase_order(
   jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3))),jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'quantity_received',4,'quantity_accepted',3,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-C','quantity',1),jsonb_build_object('batch_number','LOT-D','quantity',2)))),
   'Runtime multi-lot GRN test'
 );
-select ok(true,'authenticated retailer GRN RPC accepts one SKU split across multiple lots');
+select ok(true,'authenticated retailer GRN RPC accepts multiple SKUs split across multiple lots');
 reset role;
 
 select is(
@@ -207,6 +207,7 @@ select is(
   'aggregate on-hand stock equals accepted lot quantity'
 );
 
+set local role authenticated;
 select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
 select is(
   (public.receive_lokli_purchase_order(
