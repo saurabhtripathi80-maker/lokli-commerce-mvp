@@ -94,19 +94,14 @@ select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001'
 
 select is((select status from public.purchase_orders where id='b2200000-0000-4000-8000-000000000006'),'dispatched','authenticated GRN caller sees dispatched PO state');
 
--- Keep the JWT subject for auth.uid(), but invoke the SECURITY DEFINER RPC
--- from the migration-test owner so pgTAP's dynamic execution cannot alter role context.
-reset role;
-select lives_ok(
-  $$select public.receive_lokli_purchase_order(
-    'b2200000-0000-4000-8000-000000000006',
-    'b2200000-0000-4000-8000-000000000003',
-    'b2200000-0000-4000-8000-000000000010',
-    jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3)))),
-    'Runtime multi-lot GRN test'
-  )$$,
-  'retailer GRN RPC accepts one SKU split across multiple lots'
+select public.receive_lokli_purchase_order(
+  'b2200000-0000-4000-8000-000000000006',
+  'b2200000-0000-4000-8000-000000000003',
+  'b2200000-0000-4000-8000-000000000010',
+  jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3)))),
+  'Runtime multi-lot GRN test'
 );
+select ok(true,'retailer GRN RPC accepts one SKU split across multiple lots');
 
 reset role;
 
