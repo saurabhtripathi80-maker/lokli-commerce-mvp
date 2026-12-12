@@ -37,6 +37,10 @@ const failedAttemptRefreshMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261210084705_refresh_customer_order_after_delivery_failure.sql", import.meta.url),
   "utf8",
 );
+const batchInventoryCompletionMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261212190000_consume_inventory_after_batch_delivery.sql", import.meta.url),
+  "utf8",
+);
 
 describe("split delivery batch UI integration", () => {
   it("protects retailer delivery batch state from stale order changes and invalid partial quantity entries", () => {
@@ -167,6 +171,16 @@ describe("split delivery batch UI integration", () => {
     expect(failedAttemptMigration).toContain("'reallocation_allowed',true");
     expect(failedAttemptMigration).toContain("from public,anon");
     expect(customerOrders).toContain('delivery_batch_failed: "Delivery attempt failed; store will arrange another trip"');
+  });
+
+  it("emits the canonical delivered event once the final verified batch closes the order so reserved stock is consumed", () => {
+    expect(batchInventoryCompletionMigration).toContain("if v_all_delivered then");
+    expect(batchInventoryCompletionMigration).toContain("v_order.store_id,'delivered'");
+    expect(batchInventoryCompletionMigration).toContain("'completion_channel','verified_delivery_batches'");
+    expect(batchInventoryCompletionMigration).toContain("revoke all on function public.complete_lokli_delivery_batch_verified");
+    expect(batchInventoryCompletionMigration).toContain("grant execute on function public.complete_lokli_delivery_batch_verified");
+    expect(batchInventoryCompletionMigration).toContain("end if;");
+    expect(batchInventoryCompletionMigration).not.toContain("event_type='delivery_batch_delivered'");
   });
 
   it("refreshes the customer order subscription after a failed delivery event", () => {
