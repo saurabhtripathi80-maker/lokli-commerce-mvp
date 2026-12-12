@@ -11,7 +11,7 @@ function getSafeNextPath() {
   const candidate = new URLSearchParams(window.location.search).get("next");
   return candidate && candidate.startsWith("/") && !candidate.startsWith("//")
     ? candidate
-    : "/access";
+    : "/";
 }
 
 export default function AuthPage() {
