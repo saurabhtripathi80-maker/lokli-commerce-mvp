@@ -127,7 +127,7 @@ begin
       'Rejected GRN rollback test'
     );
   exception when raise_exception then
-    if sqlerrm <> 'Inventory batch lot quantities must equal the accepted quantity' then
+    if sqlerrm <> 'The sum of lot quantities must exactly equal accepted quantity' then
       raise;
     end if;
     v_rejected := true;
