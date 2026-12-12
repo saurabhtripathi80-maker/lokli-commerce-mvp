@@ -64,18 +64,23 @@ create temporary table grn_runtime_dispatch (dispatch_id uuid not null);
 -- or forcing the PO status directly.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
-insert into grn_runtime_dispatch(dispatch_id)
-select (public.dispatch_lokli_purchase_order(
-  'b2200000-0000-4000-8000-000000000006',
-  'GRN-RT-INVOICE',
-  current_date,
-  null,
-  null,
-  null,
-  '[{"purchase_order_item_id":"b2200000-0000-4000-8000-000000000007","quantity_dispatched":5}]'::jsonb,
-  'Runtime supplier dispatch'
-)->>'dispatch_id')::uuid;
+select set_config(
+  'lokli.test.grn_runtime_dispatch_id',
+  public.dispatch_lokli_purchase_order(
+    'b2200000-0000-4000-8000-000000000006',
+    'GRN-RT-INVOICE',
+    current_date,
+    null,
+    null,
+    null,
+    '[{"purchase_order_item_id":"b2200000-0000-4000-8000-000000000007","quantity_dispatched":5}]'::jsonb,
+    'Runtime supplier dispatch'
+  )->>'dispatch_id',
+  true
+);
 reset role;
+insert into grn_runtime_dispatch(dispatch_id)
+values (current_setting('lokli.test.grn_runtime_dispatch_id')::uuid);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
