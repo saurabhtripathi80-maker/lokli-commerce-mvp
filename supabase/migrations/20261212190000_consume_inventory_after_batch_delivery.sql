@@ -1,6 +1,43 @@
 -- Ensure batch-based order completion emits the canonical delivery event.
 -- The existing event trigger consumes reserved inventory only for event_type='delivered'.
 begin;
+CREATE OR REPLACE FUNCTION private.guard_lokli_order_delivery_completion()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_unbilled integer;
+  v_item_count integer;
+begin
+  if new.status = 'delivered' and old.status is distinct from new.status then
+    select
+      count(*)::integer,
+      count(*) filter (
+        where oi.accepted_quantity > 0
+          and oi.fulfilment_status not in ('billed', 'fulfilled')
+      )::integer
+    into v_item_count, v_unbilled
+    from public.store_order_items oi
+    where oi.store_order_id = new.id
+      and oi.store_id = new.store_id;
+
+    if v_item_count = 0 then
+      raise exception 'An order without item lines cannot be completed as delivered'
+        using errcode = '23514';
+    end if;
+
+    if new.billing_status <> 'billed' or v_unbilled > 0 then
+      raise exception 'All accepted items must be billed before delivery completion.'
+        using errcode = '23514';
+    end if;
+  end if;
+
+  return new;
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.complete_lokli_delivery_batch_verified(p_batch_id uuid, p_otp text, p_proof_storage_path text DEFAULT NULL::text, p_recipient_name text DEFAULT NULL::text, p_note text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -79,15 +116,13 @@ begin
       join public.store_order_delivery_batches b on b.id=bi.batch_id
       where bi.store_order_item_id=oi.id and b.status='delivered'
     ),0) >= oi.accepted_quantity;
+  -- Only accepted quantities are billable and deliverable. Unavailable quantities
+  -- were excluded from the POS bill and must not keep a fulfilled order open.
   select not exists(
     select 1 from public.store_order_items oi
     where oi.store_order_id=v_order.id and oi.store_id=v_order.store_id
       and oi.accepted_quantity > 0 and oi.fulfilment_status <> 'fulfilled'
-  ) and coalesce((
-    select pg_catalog.sum(oi.unavailable_quantity)
-    from public.store_order_items oi
-    where oi.store_order_id=v_order.id and oi.store_id=v_order.store_id
-  ),0)=0 into v_all_delivered;
+  ) into v_all_delivered;
   if v_all_delivered then
     update public.store_orders set status='delivered',delivered_at=pg_catalog.now(),updated_at=pg_catalog.now()
     where id=v_order.id;
