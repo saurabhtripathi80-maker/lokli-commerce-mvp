@@ -174,7 +174,7 @@ describe("split delivery batch UI integration", () => {
     expect(customerOrders).toContain("user?.id !== userId");
     expect(customerOrders).toContain('.eq("recipient_user_id", userId)');
     expect(customerOrders).toContain('Notification could not be marked as read.');
-    expect(customerOrders).toContain("/^\\\\d{6}$/");
+    expect(customerOrders).toContain("/^\\d{6}$/");
     expect(customerOrders).toContain("The delivery service returned an invalid verification code.");
   });
 
