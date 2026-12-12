@@ -101,6 +101,17 @@ describe("Supplier procurement workspace integration", () => {
     expect(supplierPanel).toContain("The total quantity across lots must exactly match the accepted quantity");
   });
 
+  it("protects the supplier payment ledger from stale scope loads and failed network or storage operations", () => {
+    expect(invoicePayments).toContain("const loadSequence=useRef(0)");
+    expect(invoicePayments).toContain("if(sequence!==loadSequence.current)return;");
+    expect(invoicePayments).toContain("Supplier invoice payment records could not be loaded.");
+    expect(invoicePayments).toContain("finally{setBusy(null);}");
+    expect(invoicePayments).toContain("Browser storage is unavailable.");
+    expect(invoicePayments).toContain("Retry using the same payment details; the request key is retained.");
+    expect(invoicePayments).toContain("The ledger write succeeded; storage cleanup is best-effort.");
+    expect(invoicePayments).toContain("Invoice dispute could not be resolved.");
+  });
+
   it("keeps invoice review and payment actions on dedicated RPC workflows", () => {
     expect(reconciliation).toContain('rpc("review_lokli_supplier_tax_invoice"');
     expect(invoicePayments).toContain('rpc("record_lokli_supplier_invoice_payment"');
