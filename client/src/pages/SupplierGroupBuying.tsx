@@ -45,11 +45,13 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
   const productName=(s?:SKU)=>{const p=Array.isArray(s?.products)?s?.products[0]:s?.products;return p?.title??"Catalogue product";};
   const itemSku=(i:CampaignItem)=>Array.isArray(i.product_skus)?i.product_skus[0]:i.product_skus;
   const load=useCallback(async()=>{
-    setLoading(true);setError("");const db=getSupabaseClient();
-    if(!user){setLoading(false);return;}
-    const orgResult=await db.from("organization_memberships").select("organization_id,role,status,organizations(id,name,organization_type,status)").eq("user_id",user.id).eq("status","active").in("role",["owner","admin","manager"]);
-    if(orgResult.error){setError(orgResult.error.message);setLoading(false);return;}
-    const allMemberOrgs=(orgResult.data??[]).flatMap((m:any)=>Array.isArray(m.organizations)?m.organizations:m.organizations?[m.organizations]:[]).filter((o:Org)=>o.organization_type===(mode==="supplier"?"supplier":"retailer")) as Org[];
+    setLoading(true);setError("");
+    try{
+      const db=getSupabaseClient();
+      if(!user)return;
+      const orgResult=await db.from("organization_memberships").select("organization_id,role,status,organizations(id,name,organization_type,status)").eq("user_id",user.id).eq("status","active").in("role",["owner","admin","manager"]);
+      if(orgResult.error)throw orgResult.error;
+      const allMemberOrgs=(orgResult.data??[]).flatMap((m:any)=>Array.isArray(m.organizations)?m.organizations:m.organizations?[m.organizations]:[]).filter((o:Org)=>o.organization_type===(mode==="supplier"?"supplier":"retailer")) as Org[];
     setPendingOrgName(allMemberOrgs.find(o=>o.status==="pending")?.name??"");
     const membershipOrgs=allMemberOrgs.filter(o=>o.status==="active");
     setOrgs(membershipOrgs);if(!selectedOrg&&membershipOrgs[0])setSelectedOrg(membershipOrgs[0].id);
@@ -83,7 +85,11 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
       ]);if(ir.error)setError(ir.error.message);if(br.error)setError(br.error.message);setItems((ir.data??[]) as CampaignItem[]);setRetailerBookingItems((br.data??[]) as RetailerBookingItem[]);}
       else{setItems([]);setRetailerBookingItems([]);}
     }
-    setLoading(false);
+    }catch(error){
+      setError(error instanceof Error?error.message:"The supplier workspace could not be loaded. Please retry.");
+    }finally{
+      setLoading(false);
+    }
   },[user,mode,selectedOrg,skuChoice]);
   useEffect(()=>{void load();},[load]);
   const registerSupplier=async()=>{
