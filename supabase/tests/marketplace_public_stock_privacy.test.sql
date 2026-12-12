@@ -1,5 +1,5 @@
 begin;
-select plan(5);
+select plan(6);
 
 select ok(
   not has_function_privilege('anon', 'public.get_lokli_marketplace_store_catalog(uuid)', 'EXECUTE'),
@@ -7,8 +7,8 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('authenticated', 'public.get_lokli_marketplace_store_catalog(uuid)', 'EXECUTE'),
-  'authenticated legacy clients retain v1 catalogue access'
+  not has_function_privilege('authenticated', 'public.get_lokli_marketplace_store_catalog(uuid)', 'EXECUTE'),
+  'authenticated customers cannot call legacy v1 catalogue RPC with exact stock counts'
 );
 
 select ok(
