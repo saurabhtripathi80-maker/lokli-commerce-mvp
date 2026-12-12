@@ -1,6 +1,6 @@
 begin;
 
-select plan(16);
+select plan(22);
 
 -- Isolated fixtures: all rows are rolled back at the end of this test.
 insert into auth.users (
@@ -17,6 +17,9 @@ values (
   'Lokli batch runtime test', 'retailer', 'active',
   'a1200000-0000-4000-8000-000000000001'
 );
+
+insert into public.organization_memberships (organization_id, user_id, role, status)
+values ('a1200000-0000-4000-8000-000000000002','a1200000-0000-4000-8000-000000000001','owner','active');
 
 insert into public.stores (id, organization_id, name, status, created_by)
 values (
@@ -35,7 +38,8 @@ values
   ('a1200000-0000-4000-8000-000000000012', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-EXPIRY', 'active'),
   ('a1200000-0000-4000-8000-000000000013', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-SALE', 'active'),
   ('a1200000-0000-4000-8000-000000000014', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-SHORT', 'active'),
-  ('a1200000-0000-4000-8000-000000000015', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-ADJUST', 'active');
+  ('a1200000-0000-4000-8000-000000000015', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-ADJUST', 'active'),
+  ('a1200000-0000-4000-8000-000000000016', 'a1200000-0000-4000-8000-000000000004', 'BATCH-RT-RESERVED', 'active');
 
 insert into public.store_inventory (store_id, sku_id, on_hand_quantity, reserved_quantity, reorder_level)
 values
@@ -43,7 +47,8 @@ values
   ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000012', 3, 0, 0),
   ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000013', 3, 0, 0),
   ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000014', 1, 0, 0),
-  ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000015', 2, 0, 0);
+  ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000015', 2, 0, 0),
+  ('a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000016', 4, 3, 0);
 
 -- Damage consumes FIFO across lots and preserves unknown cost as NULL.
 insert into public.inventory_batches (
@@ -123,6 +128,60 @@ $$;
 select ok(not exists (select 1 from public.inventory_movements where id = 'a1200000-0000-4000-8000-000000000034'), 'insufficient batch coverage rejects and rolls back movement');
 select is((select remaining_quantity from public.inventory_batches where id = 'a1200000-0000-4000-8000-000000000028'), 1::numeric, 'failed movement rolls back batch decrement');
 select is((select count(*)::int from public.inventory_batch_consumptions where movement_id = 'a1200000-0000-4000-8000-000000000034'), 0, 'failed movement leaves no consumption ledger rows');
+
+-- Reserved stock must not be written off by a direct authenticated RPC call.
+-- The API must reject both damage and negative adjustment before batch depletion.
+insert into public.inventory_batches (
+  id, store_id, sku_id, batch_number, quantity_received, remaining_quantity
+) values (
+  'a1200000-0000-4000-8000-000000000029',
+  'a1200000-0000-4000-8000-000000000003',
+  'a1200000-0000-4000-8000-000000000016',
+  'RESERVED-LOT', 4, 4
+);
+
+create temporary table reserved_guard_results (
+  damage_rejected boolean not null,
+  adjustment_rejected boolean not null
+);
+
+select set_config('request.jwt.claim.sub','a1200000-0000-4000-8000-000000000001',true);
+do $reserved_guard$
+declare
+  v_damage_rejected boolean := false;
+  v_adjustment_rejected boolean := false;
+begin
+  begin
+    perform public.record_lokli_inventory_movement(
+      'a1200000-0000-4000-8000-000000000003',
+      'a1200000-0000-4000-8000-000000000016',
+      'damage', 2, 'runtime_test', null, 'Reserved stock damage guard'
+    );
+  exception when check_violation then
+    v_damage_rejected := true;
+  end;
+
+  begin
+    perform public.record_lokli_inventory_movement(
+      'a1200000-0000-4000-8000-000000000003',
+      'a1200000-0000-4000-8000-000000000016',
+      'adjustment', -2, 'runtime_test', null, 'Reserved stock adjustment guard'
+    );
+  exception when check_violation then
+    v_adjustment_rejected := true;
+  end;
+
+  insert into reserved_guard_results values (v_damage_rejected, v_adjustment_rejected);
+end;
+$reserved_guard$;
+
+select ok((select damage_rejected from reserved_guard_results), 'direct damage RPC rejects a write-off that would consume reserved stock');
+select ok((select adjustment_rejected from reserved_guard_results), 'direct negative-adjustment RPC rejects a reduction below reserved stock');
+select is((select on_hand_quantity from public.store_inventory where store_id='a1200000-0000-4000-8000-000000000003' and sku_id='a1200000-0000-4000-8000-000000000016'), 4::numeric, 'rejected reserved-stock movements preserve aggregate on-hand quantity');
+select is((select reserved_quantity from public.store_inventory where store_id='a1200000-0000-4000-8000-000000000003' and sku_id='a1200000-0000-4000-8000-000000000016'), 3::numeric, 'rejected reserved-stock movements preserve customer reservations');
+select is((select remaining_quantity from public.inventory_batches where id='a1200000-0000-4000-8000-000000000029'), 4::numeric, 'rejected reserved-stock movements do not deplete the batch');
+select is((select count(*)::int from public.inventory_movements where sku_id='a1200000-0000-4000-8000-000000000016'), 0, 'rejected reserved-stock movements create no movement ledger rows');
+
 
 select * from finish();
 rollback;
