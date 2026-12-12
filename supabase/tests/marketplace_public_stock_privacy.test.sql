@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(5);
 
 select ok(
   not has_function_privilege('anon', 'public.get_lokli_marketplace_store_catalog(uuid)', 'EXECUTE'),
