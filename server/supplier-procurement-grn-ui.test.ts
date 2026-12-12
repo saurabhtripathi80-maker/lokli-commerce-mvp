@@ -24,4 +24,16 @@ describe("supplier GRN retry and quantity visibility", () => {
     expect(source).toContain("Rejected / damaged {qty(damagedFor(dl.id))}");
     expect(source).toContain("Accepted {qty(acceptedFor(dl.id))}");
   });
+  it("guards GRN quantities, batch totals, dispatch limits and stale organization loads", () => {
+    const source = readFileSync("client/src/components/SupplierProcurementPanel.tsx", "utf8");
+    expect(source).toContain("const loadSequence=useRef(0)");
+    expect(source).toContain("if(sequence!==loadSequence.current)return;");
+    expect(source).toContain("quantity_accepted>x.quantity_received");
+    expect(source).toContain("x.quantity_received>remaining");
+    expect(source).toContain("The total quantity across lots must exactly match the accepted quantity");
+    expect(source).toContain("cannot exceed the remaining PO quantity");
+    expect(source).toContain("!/^\\\\d{12}$/.test(eway[po.id].trim())");
+    expect(source).toContain("finally{setBusy(null);}");
+  });
+
 });
