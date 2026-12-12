@@ -84,7 +84,10 @@ describe("split delivery batch UI integration", () => {
     expect(retailerManager).toContain("proofMaxBytes = 5 * 1024 * 1024");
     expect(retailerManager).toContain('p_proof_storage_path: proofPath');
     expect(retailerManager).toContain('accept="image/jpeg,image/png,image/webp"');
-    expect(retailerManager).toContain('storage.from("delivery-proofs").remove');
+    expect(retailerManager).toContain("Never delete proof after an ambiguous response");
+    expect(retailerManager).toContain("uploaded proof was retained safely");
+    expect(retailerManager).toContain('result?.batch_status !== "delivered"');
+    expect(retailerManager).not.toContain('storage.from("delivery-proofs").remove');
   });
 
   it("shows customer-owned delivery proof using short-lived private signed URLs", () => {
