@@ -42,9 +42,15 @@ export function SupplierInvoiceReconciliation({mode,orgs}:{mode:"supplier"|"reta
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const loadSequence=useRef(0);
+  const loadedScope=useRef("");
 
   const load=useCallback(async()=>{
     const sequence=++loadSequence.current;
+    const scope=user?mode+":"+orgs.map(x=>x.id).sort().join(","):"";
+    if(scope!==loadedScope.current){
+      loadedScope.current=scope;
+      setPos([]);setDispatches([]);setPoItems([]);setDispatchItems([]);setInvoices([]);setInvoiceItems([]);setReceiptLines([]);
+    }
     if(!user||!orgs.length){
       setPos([]);setDispatches([]);setPoItems([]);setDispatchItems([]);setInvoices([]);setInvoiceItems([]);setReceiptLines([]);
       setError("");return;
