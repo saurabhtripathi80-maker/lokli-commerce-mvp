@@ -22,7 +22,7 @@ describe("supplier payment retry intent", () => {
   });
 
   it("clears the saved intent only after the RPC succeeds", () => {
-    const success = source.indexOf('if(e)setError(e.message);else{');
+    const success = source.indexOf('if(e)throw e;');
     const clear = source.indexOf('sessionStorage.removeItem(storageKey)', success);
     expect(success).toBeGreaterThan(-1);
     expect(clear).toBeGreaterThan(success);
