@@ -39,6 +39,14 @@ const failedAttemptRefreshMigration = fs.readFileSync(
 );
 
 describe("split delivery batch UI integration", () => {
+  it("protects retailer delivery batch state from stale order changes and invalid partial quantity entries", () => {
+    expect(retailerManager).toContain("const loadSequence = useRef(0)");
+    expect(retailerManager).toContain("if (sequence !== loadSequence.current) return;");
+    expect(retailerManager).toContain("return () => { loadSequence.current += 1; }");
+    expect(retailerManager).toContain("Every entered batch quantity must be a positive number.");
+    expect(retailerManager).toContain("setLines([]); setBatches([]); setQuantities({})");
+  });
+
   it("loads only authorised batch data through the scoped RPC", () => {
     expect(retailerManager).toContain('rpc("get_lokli_order_delivery_batches"');
     expect(customerPanel).toContain('rpc("get_lokli_customer_delivery_batches"');
