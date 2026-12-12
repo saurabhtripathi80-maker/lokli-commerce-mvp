@@ -37,6 +37,15 @@ describe("Supplier-to-retailer procurement security", () => {
     expect(lifecycleGuard).toBeGreaterThan(replayLookup);
   });
 
+  it("validates every GRN dispatch line before returning an idempotent retry", () => {
+    const allLineValidation = grnRetryHardening.indexOf("for v_line in select value from jsonb_array_elements(p_items) loop");
+    const retryLookup = grnRetryHardening.indexOf("select id into v_receipt_id from public.purchase_goods_receipts");
+    const sameDispatchGuard = grnRetryHardening.indexOf("if v_line_dispatch_id is distinct from v_receipt_dispatch_id");
+    expect(allLineValidation).toBeGreaterThan(-1);
+    expect(sameDispatchGuard).toBeGreaterThan(allLineValidation);
+    expect(retryLookup).toBeGreaterThan(sameDispatchGuard);
+  });
+
   it("keeps purchase-order confirmation and dispatch supplier-only", () => {
     const respond = procurement.split("create or replace function private.respond_lokli_purchase_order")[1]?.split("create or replace function private.dispatch_lokli_purchase_order")[0] ?? "";
     const dispatch = procurement.split("create or replace function private.dispatch_lokli_purchase_order")[1]?.split("create or replace function private.receive_lokli_purchase_order")[0] ?? "";
