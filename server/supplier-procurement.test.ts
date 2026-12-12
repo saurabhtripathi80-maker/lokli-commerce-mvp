@@ -7,6 +7,7 @@ const read = (path: string) =>
 
 const procurement = read("../supabase/migrations/20261207000700_supplier_purchase_orders_dispatch_goods_receipts.sql");
 const grnHardening = read("../supabase/migrations/20261207000800_fix_supplier_dispatch_and_grn_idempotency.sql");
+const grnRetryHardening = read("../supabase/migrations/20261212180000_allow_idempotent_grn_retry_after_receipt.sql");
 const invoice = read("../supabase/migrations/20261207001300_supplier_tax_invoice_reconciliation.sql");
 const payment = read("../supabase/migrations/20261207001500_supplier_invoice_payment_ledger.sql");
 const paymentDisputeHardening = read("../supabase/migrations/20261208135641_supplier_invoice_dispute_resolution_and_payment_lock.sql");
@@ -24,6 +25,16 @@ describe("Supplier-to-retailer procurement security", () => {
     expect(procurement).toContain("create policy purchase_orders_read_party");
     expect(procurement).toContain("create policy purchase_goods_receipts_read_party");
     expect(procurement).toContain("revoke insert,update,delete on public.purchase_orders");
+  });
+
+  it("binds GRN receipt retries to the original dispatch and PO delivery store", () => {
+    expect(grnRetryHardening).toContain("v_po.delivery_store_id is distinct from p_store_id");
+    expect(grnRetryHardening).toContain("gr.store_id=p_store_id and gr.dispatch_id=v_receipt_dispatch_id");
+    expect(grnRetryHardening).toContain("Idempotency key has already been used for a different store or dispatch");
+    const replayLookup = grnRetryHardening.indexOf("select id into v_receipt_id from public.purchase_goods_receipts");
+    const lifecycleGuard = grnRetryHardening.indexOf("if v_po.status not in ('dispatched','partially_dispatched','partially_received')");
+    expect(replayLookup).toBeGreaterThan(-1);
+    expect(lifecycleGuard).toBeGreaterThan(replayLookup);
   });
 
   it("keeps purchase-order confirmation and dispatch supplier-only", () => {
