@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Package, RefreshCw, Truck, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
@@ -46,8 +46,18 @@ export function SupabaseDeliveryBatchManager({
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const loadSequence = useRef(0);
+  const loadedScope = useRef("");
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
+    const scope = storeId + ":" + orderId;
+    if (scope !== loadedScope.current) {
+      loadedScope.current = scope;
+      setLines([]); setBatches([]); setQuantities({}); setOtp({}); setProofFiles({});
+      setRecipientNames({}); setDeliveryNotes({}); setNote(""); setBusy(false); setError("");
+      setAssignee(defaultAssignee ?? "");
+    }
     setLoading(true); setError("");
     try {
       const supabase = getSupabaseClient();
@@ -57,6 +67,7 @@ export function SupabaseDeliveryBatchManager({
           .eq("store_id", storeId).eq("store_order_id", orderId).order("created_at"),
         supabase.rpc("get_lokli_order_delivery_batches", { p_store_order_id: orderId }),
       ]);
+      if (sequence !== loadSequence.current) return;
       if (lineResult.error) throw lineResult.error;
       if (batchResult.error) throw batchResult.error;
       const batchRows = (batchResult.data ?? []) as DeliveryBatch[];
@@ -64,13 +75,17 @@ export function SupabaseDeliveryBatchManager({
       setBatches(batchRows);
       onBatchesChange(orderId, batchRows.length);
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Delivery batches could not be loaded.";
-      setError(message);
-    } finally { setLoading(false); }
-  }, [storeId, orderId, onBatchesChange]);
+      if (sequence === loadSequence.current) {
+        const message = e instanceof Error ? e.message : "Delivery batches could not be loaded.";
+        setLines([]); setBatches([]); setError(message); onBatchesChange(orderId, 0);
+      }
+    } finally { if (sequence === loadSequence.current) setLoading(false); }
+  }, [storeId, orderId, onBatchesChange, defaultAssignee]);
 
-  useEffect(() => { setAssignee(defaultAssignee ?? ""); void load(); }, [load, defaultAssignee]);
-
+  useEffect(() => {
+    void load();
+    return () => { loadSequence.current += 1; };
+  }, [load]);
   const allocated = useMemo(() => {
     const totals: Record<string, number> = {};
     for (const batch of batches) {
@@ -82,9 +97,12 @@ export function SupabaseDeliveryBatchManager({
   const remaining = (line: OrderLine) => Math.max(0, Number(line.accepted_quantity) - (allocated[line.id] ?? 0));
   const canCreate = canManage && billingStatus === "billed" && ["ready_for_dispatch", "out_for_delivery"].includes(orderStatus);
   const create = async () => {
-    const selected = lines.map(line => ({ store_order_item_id: line.id, quantity: Number(quantities[line.id] ?? 0) }))
-      .filter(line => Number.isFinite(line.quantity) && line.quantity > 0);
-    if (!selected.length || !assignee) { toast.error("Choose at least one quantity and a delivery team member."); return; }
+    const enteredLines = lines.filter(line => (quantities[line.id] ?? "").trim() !== "");
+    if (!enteredLines.length || !assignee) { toast.error("Choose at least one quantity and a delivery team member."); return; }
+    const selected = enteredLines.map(line => ({ store_order_item_id: line.id, quantity: Number(quantities[line.id]) }));
+    if (selected.some(line => !Number.isFinite(line.quantity) || line.quantity <= 0)) {
+      toast.error("Every entered batch quantity must be a positive number."); return;
+    }
     const invalid = selected.some(line => {
       const source = lines.find(item => item.id === line.store_order_item_id);
       return !source || line.quantity > remaining(source);
