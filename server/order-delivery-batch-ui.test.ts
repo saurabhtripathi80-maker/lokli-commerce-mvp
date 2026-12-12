@@ -47,6 +47,19 @@ describe("split delivery batch UI integration", () => {
     expect(retailerManager).toContain("setLines([]); setBatches([]); setQuantities({})");
   });
 
+  it("refreshes authoritative batch state after ambiguous create, dispatch, cancel and failed-attempt responses", () => {
+    const actionBlocks = [
+      retailerManager.slice(retailerManager.indexOf("const create = async"), retailerManager.indexOf("const dispatch = async")),
+      retailerManager.slice(retailerManager.indexOf("const dispatch = async"), retailerManager.indexOf("const cancelBatch = async")),
+      retailerManager.slice(retailerManager.indexOf("const cancelBatch = async"), retailerManager.indexOf("const failDeliveryAttempt = async")),
+      retailerManager.slice(retailerManager.indexOf("const failDeliveryAttempt = async"), retailerManager.indexOf("const selectProof =")),
+    ];
+    for (const block of actionBlocks) {
+      expect(block).toContain("await load(); onRefresh();");
+      expect(block).toContain("Refreshing delivery state");
+    }
+  });
+
   it("loads only authorised batch data through the scoped RPC", () => {
     expect(retailerManager).toContain('rpc("get_lokli_order_delivery_batches"');
     expect(customerPanel).toContain('rpc("get_lokli_customer_delivery_batches"');
