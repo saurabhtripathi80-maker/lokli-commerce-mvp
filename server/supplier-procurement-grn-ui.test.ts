@@ -32,7 +32,8 @@ describe("supplier GRN retry and quantity visibility", () => {
     expect(source).toContain("quantity_accepted>x.quantity_received");
     expect(source).toContain("x.quantity_received>remaining");
     expect(source).toContain("The total quantity across lots must exactly match the accepted quantity");
-    expect(source).toContain("cannot exceed the remaining PO quantity");
+    expect(source).toContain("cannot exceed that product's remaining PO quantity");
+    expect(source).toContain("const enteredLines=poLines.filter(x=>(dispatchQty[x.id]??\"\").trim()!==\"\")");
     expect(source).toContain("!/^\\d{12}$/.test(eway[po.id].trim())");
     expect(source).toContain("finally{setBusy(null);}");
   });
