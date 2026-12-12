@@ -41,6 +41,7 @@ export default function CustomerCheckout() {
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const loadSequence = useRef(0);
+  const loadedUserId = useRef<string | null>(null);
   const [requestId, setRequestId] = useState(() => {
     try { return sessionStorage.getItem("lokli.checkout.request") || newRequestId(); }
     catch { return newRequestId(); }
@@ -49,9 +50,14 @@ export default function CustomerCheckout() {
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
     if (!user) {
+      loadedUserId.current = null;
       setAddresses([]); setLines([]); setSelectedAddress("");
       setLoading(false); setError("");
       return;
+    }
+    if (loadedUserId.current !== user.id) {
+      loadedUserId.current = user.id;
+      setAddresses([]); setLines([]); setSelectedAddress("");
     }
     setLoading(true); setError("");
     try {
