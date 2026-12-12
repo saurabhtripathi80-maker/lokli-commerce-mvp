@@ -242,18 +242,21 @@ export default function RetailerOnboarding() {
   useEffect(() => {
     let current = true;
     async function loadStoreProfile() {
-      if (!selectedStoreMembership) return;
+      if (!selectedStoreMembership) {
+        setStoreProfileLoading(false);
+        return;
+      }
       setStoreProfileLoading(true);
       setStoreProfileMessage("");
-      const { data, error } = await getSupabaseClient()
-        .from("stores")
-        .select("name,address_line1,address_line2,locality,city,state,postal_code,delivery_radius_km")
-        .eq("id", selectedStoreMembership.store_id)
-        .maybeSingle();
-      if (!current) return;
-      if (error) {
-        setStoreProfileMessage(error.message);
-      } else if (data) {
+      try {
+        const { data, error } = await getSupabaseClient()
+          .from("stores")
+          .select("name,address_line1,address_line2,locality,city,state,postal_code,delivery_radius_km")
+          .eq("id", selectedStoreMembership.store_id)
+          .maybeSingle();
+        if (!current) return;
+        if (error) throw error;
+        if (!data) throw new Error("This mart profile could not be found or you do not have access.");
         setStoreProfileDraft({
           name: data.name ?? "",
           address_line1: data.address_line1 ?? "",
@@ -264,8 +267,11 @@ export default function RetailerOnboarding() {
           postal_code: data.postal_code ?? "",
           delivery_radius_km: data.delivery_radius_km == null ? "5" : String(data.delivery_radius_km),
         });
+      } catch (error) {
+        if (current) setStoreProfileMessage(error instanceof Error ? error.message : "Mart profile could not be loaded.");
+      } finally {
+        if (current) setStoreProfileLoading(false);
       }
-      setStoreProfileLoading(false);
     }
     void loadStoreProfile();
     return () => { current = false; };
