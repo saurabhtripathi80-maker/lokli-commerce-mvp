@@ -132,7 +132,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
       setError("Dispatch quantities must be positive and cannot exceed the remaining PO quantity.");return;
     }
     if(!invoice[po.id]?.trim()||!invoiceDate[po.id]){setError("Supplier invoice number and date are required.");return;}
-    if(eway[po.id]?.trim()&&!/^\\d{12}$/.test(eway[po.id].trim())){setError("E-way bill number must contain exactly 12 digits.");return;}
+    if(eway[po.id]?.trim()&&!/^\d{12}$/.test(eway[po.id].trim())){setError("E-way bill number must contain exactly 12 digits.");return;}
     setBusy(po.id);setError("");setNotice("");
     try{
       const {error:e}=await getSupabaseClient().rpc("dispatch_lokli_purchase_order",{
