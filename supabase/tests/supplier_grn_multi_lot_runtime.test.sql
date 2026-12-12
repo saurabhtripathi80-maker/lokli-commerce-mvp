@@ -1,6 +1,6 @@
 begin;
 
-select plan(9);
+select plan(10);
 
 -- Runtime contract for the public retailer GRN RPC. All fixtures are rolled back.
 insert into auth.users (
@@ -86,6 +86,8 @@ select d.id,di.id
 from public.purchase_order_dispatches d
 join public.purchase_order_dispatch_items di on di.dispatch_id=d.id
 where d.id=current_setting('lokli.test.grn_runtime_dispatch_id')::uuid;
+
+select is((select status from public.purchase_orders where id='b2200000-0000-4000-8000-000000000006'),'dispatched','supplier dispatch RPC transitions the PO to dispatched');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
