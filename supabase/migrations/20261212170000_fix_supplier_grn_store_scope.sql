@@ -79,6 +79,19 @@ begin
     raise exception 'Unsupported inventory movement type' using errcode = '22023';
   end if;
 
+  -- Lock the aggregate SKU row before any batch row. All stock mutations
+  -- therefore acquire locks in the same order (store_inventory -> batches),
+  -- preventing GRN-vs-sale deadlocks while preserving FIFO batch locking.
+  insert into public.store_inventory(store_id, sku_id)
+  values (p_store_id, p_sku_id)
+  on conflict (store_id, sku_id) do nothing;
+
+  select i.id, i.on_hand_quantity, i.reserved_quantity
+  into v_inventory_id, v_on_hand, v_reserved
+  from public.store_inventory i
+  where i.store_id = p_store_id and i.sku_id = p_sku_id
+  for update;
+
   -- Public callers cannot manufacture saleable stock by posting an arbitrary
   -- "inward" movement. The supported receipt paths create the batch first and
   -- then call this RPC inside the same transaction.
@@ -191,16 +204,6 @@ begin
     end if;
     v_reserved_delta := -p_quantity;
   end if;
-
-  insert into public.store_inventory(store_id, sku_id)
-  values (p_store_id, p_sku_id)
-  on conflict (store_id, sku_id) do nothing;
-
-  select i.id, i.on_hand_quantity, i.reserved_quantity
-  into v_inventory_id, v_on_hand, v_reserved
-  from public.store_inventory i
-  where i.store_id = p_store_id and i.sku_id = p_sku_id
-  for update;
 
   if v_on_hand + v_on_hand_delta < 0 then
     raise exception 'Insufficient physical stock for this movement' using errcode = '23514';
