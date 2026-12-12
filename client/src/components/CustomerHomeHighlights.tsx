@@ -62,10 +62,15 @@ export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocati
    }else setDeals([]);
    const storeSlice=storeRows.slice(0,12);
    const catalogResults=await Promise.all(storeSlice.map(async store=>{
-    const result=await db.rpc("get_lokli_marketplace_store_catalog_v2",{p_store_id:store.store_id});
-    return {store,...(result.error?{data:[] as ProductRow[]}:{data:(result.data??[]) as ProductRow[]})};
+    try {
+     const result=await db.rpc("get_lokli_marketplace_store_catalog_v2",{p_store_id:store.store_id});
+     return {store,data:result.error?[] as ProductRow[]:(result.data??[]) as ProductRow[],error:result.error};
+    } catch(error) {
+     return {store,data:[] as ProductRow[],error};
+    }
    }));
    if(!active)return;
+   if(catalogResults.some(result=>Boolean(result.error)))setFailed(true);
    const liveOffers=catalogResults.flatMap(({store,data})=>data.filter(p=>Number(p.available_quantity)>0&&Number(p.mrp_paise)>Number(p.selling_price_paise)).map(p=>({...p,storeName:store.store_name,storeId:store.store_id})));
    liveOffers.sort((a,b)=>new Date(b.offer_created_at).getTime()-new Date(a.offer_created_at).getTime());
    setOffers(liveOffers.slice(0,10));
