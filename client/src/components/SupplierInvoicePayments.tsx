@@ -172,8 +172,12 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   };
   const markReminderRead=async(reminder:Reminder)=>{
     if(reminder.read_at)return;
-    const {error:e}=await getSupabaseClient().from("supplier_invoice_reminders").update({read_at:new Date().toISOString()}).eq("id",reminder.id);
-    if(e)setError(e.message);else setReminders(v=>v.map(x=>x.id===reminder.id?{...x,read_at:new Date().toISOString()}:x));
+    try{
+      const readAt=new Date().toISOString();
+      const {error:e}=await getSupabaseClient().from("supplier_invoice_reminders").update({read_at:readAt}).eq("id",reminder.id);
+      if(e)throw e;
+      setReminders(v=>v.map(x=>x.id===reminder.id?{...x,read_at:readAt}:x));
+    }catch(e){setError(e instanceof Error?e.message:"Reminder could not be marked as read.");}
   };
 
   const saveDue=async(inv:Invoice)=>{
@@ -227,49 +231,56 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
 
   const record=async(inv:Invoice)=>{
     const storageKey="lokli:supplier-payment-idempotency:"+user?.id+":"+inv.id;
-    let intent=paymentIdempotencyKeys.current[inv.id];
-    if(!intent){
-      try{
-        const saved=sessionStorage.getItem(storageKey);
-        if(saved)intent=JSON.parse(saved) as {key:string;amount:string;method:string;date:string;reference:string;note:string};
-      }catch{sessionStorage.removeItem(storageKey);}
-    }
-    if(!intent){
-      intent={
-        key:crypto.randomUUID(),
-        amount:amounts[inv.id]||"",
-        method:paymentMethods[inv.id]||"upi",
-        date:paymentDates[inv.id]||today(),
-        reference:references[inv.id]?.trim()||"",
-        note:notes[inv.id]?.trim()||""
-      };
-      const amount=Math.round(Number(intent.amount||0)*100);
-      if(!Number.isFinite(amount)||amount<=0){setError("Enter a payment amount greater than ₹0.");return;}
-      paymentIdempotencyKeys.current[inv.id]=intent;
-      sessionStorage.setItem(storageKey,JSON.stringify(intent));
-    }else{
-      setAmounts(v=>({...v,[inv.id]:intent!.amount}));
-      setPaymentMethods(v=>({...v,[inv.id]:intent!.method}));
-      setPaymentDates(v=>({...v,[inv.id]:intent!.date}));
-      setReferences(v=>({...v,[inv.id]:intent!.reference}));
-      setNotes(v=>({...v,[inv.id]:intent!.note}));
-    }
-    const amount=Math.round(Number(intent.amount||0)*100);
-    if(!Number.isFinite(amount)||amount<=0){setError("The saved payment attempt has an invalid amount. Review the attempt before retrying.");return;}
     setBusy(inv.id);setError("");setNotice("");
-    const {data,error:e}=await getSupabaseClient().rpc("record_lokli_supplier_invoice_payment",{
-      p_invoice_id:inv.id,p_amount_paise:amount,p_payment_method:intent.method,
-      p_payment_date:intent.date,p_reference_number:intent.reference||null,
-      p_note:intent.note||null,p_idempotency_key:intent.key
-    });
-    if(e)setError(e.message);else{
+    try{
+      let intent=paymentIdempotencyKeys.current[inv.id];
+      if(!intent){
+        try{
+          const saved=sessionStorage.getItem(storageKey);
+          if(saved)intent=JSON.parse(saved) as {key:string;amount:string;method:string;date:string;reference:string;note:string};
+        }catch{
+          try{sessionStorage.removeItem(storageKey);}catch{/* Storage may be unavailable in private browsing. */}
+        }
+      }
+      if(!intent){
+        intent={
+          key:crypto.randomUUID(),
+          amount:amounts[inv.id]||"",
+          method:paymentMethods[inv.id]||"upi",
+          date:paymentDates[inv.id]||today(),
+          reference:references[inv.id]?.trim()||"",
+          note:notes[inv.id]?.trim()||""
+        };
+        const amount=Math.round(Number(intent.amount||0)*100);
+        if(!Number.isFinite(amount)||amount<=0){setError("Enter a payment amount greater than ₹0.");return;}
+        paymentIdempotencyKeys.current[inv.id]=intent;
+        try{sessionStorage.setItem(storageKey,JSON.stringify(intent));}
+        catch{setNotice("Browser storage is unavailable. This payment attempt is protected against duplicate submission while this page remains open; avoid refreshing before it completes.");}
+      }else{
+        paymentIdempotencyKeys.current[inv.id]=intent;
+        setAmounts(v=>({...v,[inv.id]:intent!.amount}));
+        setPaymentMethods(v=>({...v,[inv.id]:intent!.method}));
+        setPaymentDates(v=>({...v,[inv.id]:intent!.date}));
+        setReferences(v=>({...v,[inv.id]:intent!.reference}));
+        setNotes(v=>({...v,[inv.id]:intent!.note}));
+      }
+      const amount=Math.round(Number(intent.amount||0)*100);
+      if(!Number.isFinite(amount)||amount<=0){setError("The saved payment attempt has an invalid amount. Review the attempt before retrying.");return;}
+      const {data,error:e}=await getSupabaseClient().rpc("record_lokli_supplier_invoice_payment",{
+        p_invoice_id:inv.id,p_amount_paise:amount,p_payment_method:intent.method,
+        p_payment_date:intent.date,p_reference_number:intent.reference||null,
+        p_note:intent.note||null,p_idempotency_key:intent.key
+      });
+      if(e)throw e;
       delete paymentIdempotencyKeys.current[inv.id];
-      sessionStorage.removeItem(storageKey);
+      try{sessionStorage.removeItem(storageKey);}catch{/* The ledger write succeeded; storage cleanup is best-effort. */}
       const replayed=(data as {duplicate_request?:boolean}|null)?.duplicate_request===true;
       setNotice(replayed?"This payment was already recorded earlier. The existing ledger entry was recovered; no second entry was created.":"Payment entry recorded in the supplier ledger. No bank transfer was initiated.");
-      setAmounts(v=>({...v,[inv.id]:""}));setReferences(v=>({...v,[inv.id]:""}));setNotes(v=>({...v,[inv.id]:""}));await load();
-    }
-    setBusy(null);
+      setAmounts(v=>({...v,[inv.id]:""}));setReferences(v=>({...v,[inv.id]:""}));setNotes(v=>({...v,[inv.id]:""}));
+      await load();
+    }catch(e){
+      setError(e instanceof Error?e.message:"Payment entry could not be confirmed. Retry using the same payment details; the request key is retained.");
+    }finally{setBusy(null);}
   };
 
   if(!user||!orgs.length)return null;
