@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { CustomerMobileNav } from "@/components/CustomerMobileNav";
 import { CustomerDeliveryBatchPanel } from "@/components/CustomerDeliveryBatchPanel";
@@ -54,9 +54,21 @@ export default function CustomerOrders() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const loadSequence = useRef(0);
+  const loadedUserId = useRef<string | null>(null);
 
   const load = useCallback(async (quiet = false) => {
-    if (!user) { setGroups([]); setOrders([]); setItems([]); setEvents([]); setProposals([]); setLoading(false); return; }
+    const sequence = ++loadSequence.current;
+    if (!user) {
+      loadedUserId.current = null;
+      setGroups([]); setOrders([]); setItems([]); setEvents([]); setProposals([]); setNotifications([]);
+      setLoading(false); setRefreshing(false); setError("");
+      return;
+    }
+    if (loadedUserId.current !== user.id) {
+      loadedUserId.current = user.id;
+      setGroups([]); setOrders([]); setItems([]); setEvents([]); setProposals([]); setNotifications([]); setDeliveryCodes({});
+    }
     if (quiet) setRefreshing(true); else setLoading(true);
     setError("");
     try {
@@ -64,11 +76,13 @@ export default function CustomerOrders() {
       const { data: notificationRows, error: notificationError } = await supabase.from("user_notifications")
         .select("id,title,body,notification_type,target_path,created_at,read_at")
         .eq("recipient_user_id", user.id).order("created_at", { ascending: false }).limit(20);
+      if (sequence !== loadSequence.current) return;
       if (notificationError) throw notificationError;
       setNotifications((notificationRows ?? []) as CustomerNotification[]);
       const { data: groupRows, error: groupError } = await supabase.from("checkout_groups")
         .select("id,checkout_number,payment_status,grand_total_paise,created_at")
         .eq("customer_id", user.id).order("created_at", { ascending: false }).limit(50);
+      if (sequence !== loadSequence.current) return;
       if (groupError) throw groupError;
       const checkoutGroups = (groupRows ?? []) as CheckoutGroup[];
       setGroups(checkoutGroups);
@@ -77,6 +91,7 @@ export default function CustomerOrders() {
       const { data: orderRows, error: orderError } = await supabase.from("store_orders")
         .select("id,checkout_group_id,order_number,status,payment_status,billing_status,grand_total_paise,billed_total_paise,created_at")
         .eq("customer_id", user.id).in("checkout_group_id", groupIds).order("created_at", { ascending: false });
+      if (sequence !== loadSequence.current) return;
       if (orderError) throw orderError;
       const storeOrders = (orderRows ?? []) as StoreOrder[];
       setOrders(storeOrders);
@@ -89,13 +104,14 @@ export default function CustomerOrders() {
       ]);
       if (itemResult.error) throw itemResult.error;
       if (eventResult.error) throw eventResult.error;
+      if (sequence !== loadSequence.current) return;
       if (proposalResult.error) throw proposalResult.error;
       setItems((itemResult.data ?? []) as OrderItem[]);
       setEvents((eventResult.data ?? []) as TimelineEvent[]);
       setProposals((proposalResult.data ?? []) as SubstitutionProposal[]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Order history could not be loaded.");
-    } finally { setLoading(false); setRefreshing(false); }
+      if (sequence === loadSequence.current) setError(e instanceof Error ? e.message : "Order history could not be loaded.");
+    } finally { if (sequence === loadSequence.current) { setLoading(false); setRefreshing(false); } }
   }, [user]);
 
   const markNotificationRead = async (notificationId: string) => {
