@@ -101,7 +101,7 @@ insert into public.inventory_batches (id, store_id, sku_id, batch_number, quanti
 values ('a1200000-0000-4000-8000-000000000027', 'a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000015', 'ADJUST-LOT', 2, 2);
 
 insert into public.inventory_movements (id, store_id, sku_id, movement_type, quantity, on_hand_delta, reserved_delta, created_by, note)
-values ('a1200000-0000-4000-8000-000000000035', 'a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000015', 'adjustment', 1, -1, 0, 'a1200000-0000-4000-8000-000000000001', 'Runtime test: negative physical count adjustment');
+values ('a1200000-0000-4000-8000-000000000035', 'a1200000-0000-4000-8000-000000000003', 'a1200000-0000-4000-8000-000000000015', 'adjustment', -1, -1, 0, 'a1200000-0000-4000-8000-000000000001', 'Runtime test: negative physical count adjustment');
 
 select is((select sum(quantity) from public.inventory_batch_consumptions where movement_id = 'a1200000-0000-4000-8000-000000000035'), 1::numeric, 'negative adjustment records batch consumption');
 
