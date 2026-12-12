@@ -174,6 +174,7 @@ describe("split delivery batch UI integration", () => {
   });
 
   it("emits the canonical delivered event once the final verified batch closes the order so reserved stock is consumed", () => {
+    expect(batchInventoryCompletionMigration).toContain("p_otp is null");
     expect(batchInventoryCompletionMigration).toContain("if v_all_delivered then");
     expect(batchInventoryCompletionMigration).toContain("v_order.store_id,'delivered'");
     expect(batchInventoryCompletionMigration).toContain("'completion_channel','verified_delivery_batches'");
