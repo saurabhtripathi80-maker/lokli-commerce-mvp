@@ -36,15 +36,19 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     let active = true;
     async function loadStores() {
       setStoresLoading(true);
-      const { data, error: queryError } = await getSupabaseClient().rpc("get_lokli_marketplace_stores_v2");
-      if (!active) return;
-      if (queryError) setError(queryError.message);
-      else {
+      setError("");
+      try {
+        const { data, error: queryError } = await getSupabaseClient().rpc("get_lokli_marketplace_stores_v2");
+        if (!active) return;
+        if (queryError) throw queryError;
         const nextStores = (data ?? []) as MarketplaceStore[];
         setStores(nextStores);
         setStoreId(current => current && nextStores.some(store => store.store_id === current) ? current : nextStores[0]?.store_id ?? "");
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Local stores could not be loaded. Please try again.");
+      } finally {
+        if (active) setStoresLoading(false);
       }
-      setStoresLoading(false);
     }
     void loadStores();
     return () => { active = false; };
@@ -55,11 +59,19 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     async function loadCatalog() {
       if (!storeId) { setProducts([]); return; }
       setCatalogLoading(true); setError("");
-      const { data, error: queryError } = await getSupabaseClient().rpc("get_lokli_marketplace_store_catalog_v2", { p_store_id: storeId });
-      if (!active) return;
-      if (queryError) { setError(queryError.message); setProducts([]); }
-      else setProducts((data ?? []) as MarketplaceProduct[]);
-      setCatalogLoading(false);
+      try {
+        const { data, error: queryError } = await getSupabaseClient().rpc("get_lokli_marketplace_store_catalog_v2", { p_store_id: storeId });
+        if (!active) return;
+        if (queryError) throw queryError;
+        setProducts((data ?? []) as MarketplaceProduct[]);
+      } catch (loadError) {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : "Products could not be loaded. Please try again.");
+          setProducts([]);
+        }
+      } finally {
+        if (active) setCatalogLoading(false);
+      }
     }
     void loadCatalog();
     return () => { active = false; };
@@ -69,22 +81,24 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     let active = true;
     async function loadCartCount() {
       if (!user) { setCartCount(0); setAddedQuantities({}); return; }
-      const supabase = getSupabaseClient();
-      const { data: cart, error: cartError } = await supabase.from("carts")
-        .select("id").eq("customer_id", user.id).eq("status", "active").maybeSingle();
-      if (!active) return;
-      if (cartError) { setError(cartError.message); return; }
-      if (!cart) { setCartCount(0); setAddedQuantities({}); return; }
-      const { data, error: itemsError } = await supabase.from("cart_items")
-        .select("sku_id, store_id, quantity").eq("cart_id", cart.id);
-      if (!active) return;
-      if (itemsError) setError(itemsError.message);
-      else {
+      try {
+        const supabase = getSupabaseClient();
+        const { data: cart, error: cartError } = await supabase.from("carts")
+          .select("id").eq("customer_id", user.id).eq("status", "active").maybeSingle();
+        if (!active) return;
+        if (cartError) throw cartError;
+        if (!cart) { setCartCount(0); setAddedQuantities({}); return; }
+        const { data, error: itemsError } = await supabase.from("cart_items")
+          .select("sku_id, store_id, quantity").eq("cart_id", cart.id);
+        if (!active) return;
+        if (itemsError) throw itemsError;
         const items = data ?? [];
         setCartCount(items.reduce((sum, item) => sum + Number(item.quantity), 0));
         setAddedQuantities(Object.fromEntries(items
           .filter(item => item.store_id === storeId)
           .map(item => [item.sku_id, Number(item.quantity)])));
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Your cart could not be loaded.");
       }
     }
     void loadCartCount();
@@ -148,17 +162,22 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     if (!user) { toast.error("Sign in to add products to your live cart."); return; }
     if (addingSku) return;
     setAddingSku(product.sku_id); setError("");
-    const { data, error: addError } = await getSupabaseClient().rpc("add_lokli_cart_item", {
-      p_store_id: storeId, p_sku_id: product.sku_id, p_quantity: 1,
-    });
-    if (addError) toast.error(addError.message);
-    else {
+    try {
+      const { data, error: addError } = await getSupabaseClient().rpc("add_lokli_cart_item", {
+        p_store_id: storeId, p_sku_id: product.sku_id, p_quantity: 1,
+      });
+      if (addError) throw addError;
       const result = data as { item_quantity_total?: number } | null;
       setCartCount(Number(result?.item_quantity_total ?? cartCount + 1));
       setAddedQuantities(current => ({ ...current, [product.sku_id]: (current[product.sku_id] ?? 0) + 1 }));
       toast.success(product.title + " added to your live cart.");
+    } catch (addError) {
+      const message = addError instanceof Error ? addError.message : "This product could not be added to your cart. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setAddingSku(null);
     }
-    setAddingSku(null);
   };
 
   return (
