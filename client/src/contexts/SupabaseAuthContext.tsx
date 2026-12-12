@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { Session, User } from "@supabase/supabase-js";
@@ -101,13 +102,16 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
   const [authorization, setAuthorization] = useState<LokliAuthorizationContext | null>(null);
   const [authorizationLoading, setAuthorizationLoading] = useState(false);
   const [authorizationError, setAuthorizationError] = useState<string | null>(null);
+  const authorizationSequence = useRef(0);
 
   const refreshAuthorization = useCallback(async () => {
+    const sequence = ++authorizationSequence.current;
     setAuthorizationLoading(true);
     setAuthorizationError(null);
     try {
       const supabase = getSupabaseClient();
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sequence !== authorizationSequence.current) return;
       if (sessionError) throw sessionError;
       const session = sessionData.session;
       if (!session) {
@@ -120,6 +124,7 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
         "lokli-auth-context",
         { method: "GET" },
       );
+      if (sequence !== authorizationSequence.current) return;
       if (identityError) throw identityError;
       if (
         identity?.authenticated !== true ||
@@ -131,6 +136,7 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
       const { error: invitationError } = await supabase.rpc("accept_lokli_organization_email_invitations");
       if (invitationError) throw invitationError;
       const { error: storeInvitationError } = await supabase.rpc("accept_lokli_store_email_invitations");
+      if (sequence !== authorizationSequence.current) return;
       if (storeInvitationError) throw storeInvitationError;
 
       const [organizationResult, storeResult] = await Promise.all([
@@ -144,6 +150,7 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
           .eq("user_id", session.user.id),
       ]);
 
+      if (sequence !== authorizationSequence.current) return;
       if (organizationResult.error) throw organizationResult.error;
       if (storeResult.error) throw storeResult.error;
 
@@ -155,12 +162,13 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
         storeMemberships: normalizeStoreMemberships(storeResult.data),
       });
     } catch (error) {
+      if (sequence !== authorizationSequence.current) return;
       const message = error instanceof Error ? error.message : "Could not load account permissions.";
       setAuthorization(null);
       setAuthorizationError(message);
       throw error;
     } finally {
-      setAuthorizationLoading(false);
+      if (sequence === authorizationSequence.current) setAuthorizationLoading(false);
     }
   }, []);
 
@@ -177,8 +185,9 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
 
     const verifySession = async (session: Session | null) => {
       const sequence = ++verificationSequence;
+      const authorizationRequest = ++authorizationSequence.current;
       if (!session) {
-        if (!active || sequence !== verificationSequence) return;
+        if (!active || sequence !== verificationSequence || authorizationRequest !== authorizationSequence.current) return;
         setAuthorization(null);
         setAuthorizationError(null);
         setAuthorizationLoading(false);
@@ -192,7 +201,7 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
           "lokli-auth-context",
           { method: "GET" },
         );
-        if (!active || sequence !== verificationSequence) return;
+        if (!active || sequence !== verificationSequence || authorizationRequest !== authorizationSequence.current) return;
         if (identityError) throw identityError;
         if (identity?.authenticated !== true || identity?.user?.id !== session.user.id) {
           throw new Error("Lokli could not verify this Supabase account.");
@@ -213,7 +222,7 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
             .select("id, store_id, organization_id, role, status, store:stores(id, name, status, locality, city)")
             .eq("user_id", session.user.id),
         ]);
-        if (!active || sequence !== verificationSequence) return;
+        if (!active || sequence !== verificationSequence || authorizationRequest !== authorizationSequence.current) return;
         if (organizationResult.error) throw organizationResult.error;
         if (storeResult.error) throw storeResult.error;
 
@@ -226,12 +235,12 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
         });
         setAuthorizationError(null);
       } catch (error) {
-        if (!active || sequence !== verificationSequence) return;
+        if (!active || sequence !== verificationSequence || authorizationRequest !== authorizationSequence.current) return;
         const message = error instanceof Error ? error.message : "Could not load account permissions.";
         setAuthorization(null);
         setAuthorizationError(message);
       } finally {
-        if (active && sequence === verificationSequence) {
+        if (active && sequence === verificationSequence && authorizationRequest === authorizationSequence.current) {
           setAuthorizationLoading(false);
         }
       }
