@@ -7,7 +7,7 @@ import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 type AuthMode = "sign-in" | "sign-up";
 
 function getSafeNextPath() {
-  if (typeof window === "undefined") return "/access";
+  if (typeof window === "undefined") return "/";
   const candidate = new URLSearchParams(window.location.search).get("next");
   return candidate && candidate.startsWith("/") && !candidate.startsWith("//")
     ? candidate
