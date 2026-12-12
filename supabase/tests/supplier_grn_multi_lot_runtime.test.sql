@@ -60,6 +60,8 @@ insert into public.purchase_order_items (
 
 create temporary table grn_runtime_dispatch (dispatch_id uuid not null);
 
+grant select on grn_runtime_dispatch to authenticated;
+
 -- Exercise the real supplier dispatch RPC instead of fabricating dispatch rows
 -- or forcing the PO status directly.
 set local role authenticated;
