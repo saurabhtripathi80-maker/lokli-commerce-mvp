@@ -87,3 +87,15 @@ The change must preserve:
 - In a separate reviewed migration within the same inventory correction PR, implement positive movement provenance validation. This must explicitly account for the unique `source_movement_id` index and all GRN/manual-inward call sites before it is considered safe.
 - Positive adjustment must be rejected at the database ledger boundary until a reviewed batch-backed adjustment path is defined. UI hiding alone is not an authorization boundary.
 - Do not claim the correction is complete while either migration/test group is missing.
+
+
+## Newly confirmed supplier-GRN multi-lot conflict (2026-12-12)
+
+12. The live supplier PO receiving RPC explicitly accepts multiple lot rows for one accepted SKU quantity and creates one `inventory_batches` row per lot. It then records one `supplier_grn` inward movement for the combined accepted quantity. The live AFTER INSERT trigger `private.link_lokli_grn_batches_to_source_movement()` updates `source_movement_id = new.id` on every matching unlinked batch for that receipt/SKU. Because `inventory_batches_source_movement_uidx` is unique, a receipt line with more than one lot for the same SKU can attempt to assign the same movement ID to multiple batches and fail. This is a concrete compatibility defect in the current supplier-GRN multi-lot path, not merely a future design concern.
+13. The authoritative batch-to-receipt relation already exists through `inventory_batches.goods_receipt_item_id` -> `purchase_goods_receipt_items.id` -> `goods_receipt_id`, with store/SKU and accepted quantity on the receipt item. The unique `source_movement_id` is therefore unsuitable as a one-to-many GRN provenance link. A safe correction must preserve the receipt-item relation and avoid assigning one combined movement ID to multiple lot batches. Before changing the trigger, complete a repository and database dependency check for readers of `source_movement_id`; the bounded GitHub code search returned no matches and is not sufficient to prove there are no callers.
+14. The live generic movement RPC was re-read: it locks the aggregate `store_inventory` row, updates aggregate on-hand, then inserts the ledger movement in the same transaction. This confirms a rejecting ledger trigger can roll back the aggregate change. The function currently still permits positive `adjustment` and generic `return`; those remain release blockers.
+
+## Newly confirmed sequencing gate
+
+- Resolve the supplier-GRN multi-lot / unique source movement conflict before implementing generic inward provenance validation. Do not ship a trigger change until all SQL and application readers of `source_movement_id` are inventoried.
+- The supplier-GRN RPC can accept multiple lots per receipt item; any test suite must include at least two lots for the same SKU and verify both lot rows remain linked to the same receipt item while no unique source-movement collision occurs.
