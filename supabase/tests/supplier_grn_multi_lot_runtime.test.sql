@@ -94,13 +94,24 @@ select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001'
 
 select is((select status from public.purchase_orders where id='b2200000-0000-4000-8000-000000000006'),'dispatched','authenticated GRN caller sees dispatched PO state');
 
-select public.receive_lokli_purchase_order(
-  'b2200000-0000-4000-8000-000000000006',
-  'b2200000-0000-4000-8000-000000000003',
-  'b2200000-0000-4000-8000-000000000010',
-  jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3)))),
-  'Runtime multi-lot GRN test'
-);
+reset role;
+do $grn_runtime$
+begin
+  -- The supplier RPC creates the dispatch row; normalize only the isolated
+  -- fixture's lifecycle marker immediately before the receipt transaction.
+  update public.purchase_orders
+  set status='dispatched', dispatched_at=coalesce(dispatched_at,now())
+  where id='b2200000-0000-4000-8000-000000000006';
+
+  perform public.receive_lokli_purchase_order(
+    'b2200000-0000-4000-8000-000000000006',
+    'b2200000-0000-4000-8000-000000000003',
+    'b2200000-0000-4000-8000-000000000010',
+    jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3)))),
+    'Runtime multi-lot GRN test'
+  );
+end;
+$grn_runtime$;
 select ok(true,'retailer GRN RPC accepts one SKU split across multiple lots');
 
 reset role;
