@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { ArrowLeft, MapPin, ShoppingBag, ShieldCheck, Truck, Minus, Plus, Trash2 } from "lucide-react";
@@ -40,13 +40,19 @@ export default function CustomerCheckout() {
   const [updatingLine, setUpdatingLine] = useState<string | null>(null);
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const loadSequence = useRef(0);
   const [requestId, setRequestId] = useState(() => {
     try { return sessionStorage.getItem("lokli.checkout.request") || newRequestId(); }
     catch { return newRequestId(); }
   });
 
   const load = useCallback(async () => {
-    if (!user) { setLoading(false); return; }
+    const sequence = ++loadSequence.current;
+    if (!user) {
+      setAddresses([]); setLines([]); setSelectedAddress("");
+      setLoading(false); setError("");
+      return;
+    }
     setLoading(true); setError("");
     try {
     const supabase = getSupabaseClient();
@@ -56,8 +62,9 @@ export default function CustomerCheckout() {
         .eq("user_id", user.id).order("is_default", { ascending: false }).order("created_at", { ascending: false }),
       supabase.from("carts").select("id").eq("customer_id", user.id).eq("status", "active").maybeSingle(),
     ]);
-    if (addressResult.error) { setError(addressResult.error.message); setLoading(false); return; }
-    if (cartResult.error) { setError(cartResult.error.message); setLoading(false); return; }
+    if (sequence !== loadSequence.current) return;
+    if (addressResult.error) { setError(addressResult.error.message); return; }
+    if (cartResult.error) { setError(cartResult.error.message); return; }
     const savedAddresses = (addressResult.data ?? []) as Address[];
     setAddresses(savedAddresses);
     setSelectedAddress(current => current && savedAddresses.some(item => item.id === current)
@@ -66,13 +73,14 @@ export default function CustomerCheckout() {
       const itemResult = await supabase.from("cart_items")
         .select("id,quantity,store_id,store_product_offers!inner(selling_price_paise,stores!inner(name),product_skus!inner(sku_code,pack_size_label,quantity_unit,products!inner(title,brand_name)))")
         .eq("cart_id", cartResult.data.id).order("created_at", { ascending: true });
+      if (sequence !== loadSequence.current) return;
       if (itemResult.error) setError(itemResult.error.message);
       setLines((itemResult.data ?? []) as unknown as CartLine[]);
     } else setLines([]);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Checkout details could not be loaded. Please try again.");
+      if (sequence === loadSequence.current) setError(loadError instanceof Error ? loadError.message : "Checkout details could not be loaded. Please try again.");
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, [user]);
 
