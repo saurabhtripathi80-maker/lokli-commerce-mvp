@@ -39,6 +39,7 @@ export default function CustomerGroupBuying() {
   const [error,setError]=useState("");
   const load=useCallback(async()=>{
     setLoading(true);setError("");
+    try {
     const db=getSupabaseClient();
     const now=new Date().toISOString();
     const [campaignResult,bookingResult,addressResult]=await Promise.all([
@@ -91,7 +92,11 @@ export default function CustomerGroupBuying() {
     if(itemResult.error)setError(itemResult.error.message);
     if(offerResult.error)setError(offerResult.error.message);
     setItems((itemResult.data??[]) as CampaignItem[]);setOffers((offerResult.data??[]) as Offer[]);
-    setLoading(false);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load group-buy deals. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   },[user]);
   useEffect(()=>{void load();},[load]);
   const product=(offer:Offer)=>{const sku=Array.isArray(offer.product_skus)?offer.product_skus[0]:offer.product_skus;const p=Array.isArray(sku?.products)?sku?.products[0]:sku?.products;return {sku,p};};
@@ -109,9 +114,14 @@ export default function CustomerGroupBuying() {
     if(!lines.length){setError("Select quantity for at least one product.");return;}
     for(const line of lines){const item=items.find(i=>i.id===line.campaign_item_id)!;const remaining=Number(item.max_quantity_per_customer)-(booked[key(item.id,line.sku_id)]??0);if(line.quantity>remaining){setError("Quantity exceeds the remaining per-customer limit.");return;}}
     setBusy(campaign.id);setError("");
-    const {error:rpcError}=await getSupabaseClient().rpc("book_lokli_market_group_buy",{p_campaign_id:campaign.id,p_items:lines});
-    if(rpcError)setError(rpcError.message);else{setQuantities(current=>{const next={...current};for(const line of lines)next[key(line.campaign_item_id,line.sku_id)]="";return next;});await load();}
-    setBusy(null);
+    try {
+      const {error:rpcError}=await getSupabaseClient().rpc("book_lokli_market_group_buy",{p_campaign_id:campaign.id,p_items:lines});
+      if(rpcError)setError(rpcError.message);else{setQuantities(current=>{const next={...current};for(const line of lines)next[key(line.campaign_item_id,line.sku_id)]="";return next;});await load();}
+    } catch (bookingError) {
+      setError(bookingError instanceof Error ? bookingError.message : "Could not book this group deal. Please try again.");
+    } finally {
+      setBusy(null);
+    }
   };
   const bookingCampaign=(booking:Booking)=>{
     const value=booking.market_group_buy_campaigns;
