@@ -55,6 +55,7 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
       setPos([]);setLines([]);setDispatches([]);setDispatchLines([]);setReceipts([]);setReceiptLines([]);setStores([]);
       setDeliveryStore({});setInvoice({});setInvoiceDate({});setEway({});setTransporter({});setLr({});
       setDispatchQty({});setReceiveQty({});setAcceptedQty({});setLotDrafts({});setReceiveRequestIds({});
+      setBusy(null);setError("");setNotice("");
     }
     if(!user||!orgs.length){
       setPos([]);setLines([]);setDispatches([]);setDispatchLines([]);setReceipts([]);setReceiptLines([]);setStores([]);
@@ -126,10 +127,11 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
   };
   const dispatch=async(po:PO)=>{
     const poLines=lines.filter(x=>x.purchase_order_id===po.id);
-    const payload=poLines.map(x=>({purchase_order_item_id:x.id,quantity_dispatched:Number(dispatchQty[x.id]||0)})).filter(x=>x.quantity_dispatched>0);
-    if(!payload.length){setError("Enter dispatch quantity for at least one product.");return;}
+    const enteredLines=poLines.filter(x=>(dispatchQty[x.id]??"").trim()!=="");
+    if(!enteredLines.length){setError("Enter dispatch quantity for at least one product.");return;}
+    const payload=enteredLines.map(x=>({purchase_order_item_id:x.id,quantity_dispatched:Number(dispatchQty[x.id])}));
     if(payload.some(x=>!Number.isFinite(x.quantity_dispatched)||x.quantity_dispatched<=0||x.quantity_dispatched>Math.max(0,Number(poLines.find(line=>line.id===x.purchase_order_item_id)?.ordered_quantity||0)-dispatchedFor(x.purchase_order_item_id)))){
-      setError("Dispatch quantities must be positive and cannot exceed the remaining PO quantity.");return;
+      setError("Every entered dispatch quantity must be a positive number and cannot exceed that product's remaining PO quantity.");return;
     }
     if(!invoice[po.id]?.trim()||!invoiceDate[po.id]){setError("Supplier invoice number and date are required.");return;}
     if(eway[po.id]?.trim()&&!/^\d{12}$/.test(eway[po.id].trim())){setError("E-way bill number must contain exactly 12 digits.");return;}
