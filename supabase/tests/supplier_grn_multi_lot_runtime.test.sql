@@ -1,6 +1,6 @@
 begin;
 
-select plan(11);
+select plan(16);
 
 -- Runtime contract for the public retailer GRN RPC. All fixtures are rolled back.
 insert into auth.users (
@@ -31,10 +31,14 @@ insert into public.products (id,title,status)
 values ('b2200000-0000-4000-8000-000000000004','GRN runtime product','active');
 
 insert into public.product_skus (id,product_id,sku_code,status)
-values ('b2200000-0000-4000-8000-000000000005','b2200000-0000-4000-8000-000000000004','GRN-RUNTIME-SKU','active');
+values
+ ('b2200000-0000-4000-8000-000000000005','b2200000-0000-4000-8000-000000000004','GRN-RUNTIME-SKU','active'),
+ ('b2200000-0000-4000-8000-000000000008','b2200000-0000-4000-8000-000000000004','GRN-RUNTIME-SKU-2','active');
 
 insert into public.retailer_assortments (retailer_organization_id,sku_id,status)
-values ('b2200000-0000-4000-8000-000000000002','b2200000-0000-4000-8000-000000000005','active');
+values
+ ('b2200000-0000-4000-8000-000000000002','b2200000-0000-4000-8000-000000000005','active'),
+ ('b2200000-0000-4000-8000-000000000002','b2200000-0000-4000-8000-000000000008','active');
 
 insert into public.purchase_orders (
   id,po_number,supplier_organization_id,buyer_organization_id,status,
@@ -58,7 +62,17 @@ insert into public.purchase_order_items (
   'GRN runtime product','GRN-RUNTIME-SKU',5,100,500
 );
 
-create temporary table grn_runtime_dispatch (dispatch_id uuid not null, dispatch_item_id uuid not null);
+insert into public.purchase_order_items (
+  id,purchase_order_id,sku_id,product_name_snapshot,sku_code_snapshot,
+  ordered_quantity,unit_price_paise,taxable_amount_paise
+) values (
+  'b2200000-0000-4000-8000-000000000009',
+  'b2200000-0000-4000-8000-000000000006',
+  'b2200000-0000-4000-8000-000000000008',
+  'GRN runtime product','GRN-RUNTIME-SKU-2',4,200,800
+);
+
+create temporary table grn_runtime_dispatch (purchase_order_item_id uuid not null, dispatch_id uuid not null, dispatch_item_id uuid not null);
 grant select on grn_runtime_dispatch to authenticated;
 
 -- Exercise the real supplier dispatch RPC instead of fabricating dispatch rows.
@@ -73,15 +87,15 @@ select set_config(
     null,
     null,
     null,
-    '[{"purchase_order_item_id":"b2200000-0000-4000-8000-000000000007","quantity_dispatched":5}]'::jsonb,
+    '[{"purchase_order_item_id":"b2200000-0000-4000-8000-000000000007","quantity_dispatched":5},{"purchase_order_item_id":"b2200000-0000-4000-8000-000000000009","quantity_dispatched":4}]'::jsonb,
     'Runtime supplier dispatch'
   )->>'dispatch_id',
   true
 );
 reset role;
 
-insert into grn_runtime_dispatch(dispatch_id,dispatch_item_id)
-select d.id,di.id
+insert into grn_runtime_dispatch(purchase_order_item_id,dispatch_id,dispatch_item_id)
+select di.purchase_order_item_id,d.id,di.id
 from public.purchase_order_dispatches d
 join public.purchase_order_dispatch_items di on di.dispatch_id=d.id
 where d.id=current_setting('lokli.test.grn_runtime_dispatch_id')::uuid;
@@ -98,7 +112,7 @@ select public.receive_lokli_purchase_order(
   'b2200000-0000-4000-8000-000000000006',
   'b2200000-0000-4000-8000-000000000003',
   'b2200000-0000-4000-8000-000000000010',
-  jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3)))),
+  jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3))),jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'quantity_received',4,'quantity_accepted',3,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-C','quantity',1),jsonb_build_object('batch_number','LOT-D','quantity',2)))),
   'Runtime multi-lot GRN test'
 );
 select ok(true,'authenticated retailer GRN RPC accepts one SKU split across multiple lots');
@@ -153,7 +167,7 @@ select is(
     'b2200000-0000-4000-8000-000000000006',
     'b2200000-0000-4000-8000-000000000003',
     'b2200000-0000-4000-8000-000000000010',
-    jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3)))),
+    jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3))),jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'quantity_received',4,'quantity_accepted',3,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-C','quantity',1),jsonb_build_object('batch_number','LOT-D','quantity',2)))),
     'Idempotent retry'
   )->>'duplicate_request'),
   'true',
@@ -176,7 +190,49 @@ select is(
    where store_id='b2200000-0000-4000-8000-000000000003'
      and sku_id='b2200000-0000-4000-8000-000000000005'),
   2,
-  'idempotent retry does not duplicate inventory lots'
+  'idempotent retry does not duplicate first-SKU inventory lots'
+);
+
+select is(
+  (select count(*)::int from public.inventory_batches
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000008'),
+  2,
+  'second SKU also creates two distinct lots in the same GRN'
+);
+
+select is(
+  (select sum(remaining_quantity) from public.inventory_batches
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000008'),
+  3::numeric,
+  'second SKU lot total equals its accepted quantity'
+);
+
+select is(
+  (select count(*)::int from public.inventory_movements
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000008'
+     and movement_type='inward'
+     and reference_type='supplier_grn'),
+  1,
+  'same receipt posts one aggregate inward movement for the second SKU'
+);
+
+select is(
+  (select on_hand_quantity from public.store_inventory
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000008'),
+  3::numeric,
+  'second SKU aggregate on-hand equals accepted lot quantity'
+);
+
+select is(
+  (select count(*)::int from public.inventory_batches
+   where store_id='b2200000-0000-4000-8000-000000000003'
+     and sku_id='b2200000-0000-4000-8000-000000000008'),
+  2,
+  'idempotent retry does not duplicate second-SKU inventory lots'
 );
 
 select * from finish();
