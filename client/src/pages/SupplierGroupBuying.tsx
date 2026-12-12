@@ -87,11 +87,26 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
   },[user,mode,selectedOrg,skuChoice]);
   useEffect(()=>{void load();},[load]);
   const registerSupplier=async()=>{
-    if(!user||newOrgName.trim().length<2){setError("Enter your supplier business name.");return;}
+    const businessName=newOrgName.trim();
+    if(!user){setError("Sign in before registering a supplier organisation.");return;}
+    if(businessName.length<2){setError("Enter your supplier business name.");return;}
     setBusy("register");setError("");
-    const {error:rpcError}=await getSupabaseClient().rpc("create_lokli_organization",{p_name:newOrgName.trim(),p_organization_type:"supplier",p_legal_name:legalName.trim()||null,p_gstin:gstin.trim()||null});
-    if(rpcError)setError(rpcError.message);else{setPendingOrgName(newOrgName.trim());setNewOrgName("");await load();}
-    setBusy(null);
+    try{
+      const {error:rpcError}=await getSupabaseClient().rpc("create_lokli_organization",{
+        p_name:businessName,
+        p_organization_type:"supplier",
+        p_legal_name:legalName.trim()||null,
+        p_gstin:gstin.trim().toUpperCase()||null
+      });
+      if(rpcError)throw rpcError;
+      setPendingOrgName(businessName);
+      setNewOrgName("");
+      await load();
+    }catch(error){
+      setError(error instanceof Error?error.message:"Supplier registration could not be submitted. Please try again.");
+    }finally{
+      setBusy(null);
+    }
   };
   const addSku=()=>{const s=skus.find(x=>x.id===skuChoice);if(!s||drafts.some(x=>x.sku_id===s.id))return;setDrafts(v=>[...v,{sku_id:s.id,label:productName(s)+" · "+(s.pack_size_label??s.sku_code),unit_price:"",minimum:"1",max:""}]);};
   const updateDraft=(id:string,field:"unit_price"|"minimum"|"max",value:string)=>setDrafts(v=>v.map(x=>x.sku_id===id?{...x,[field]:value}:x));
