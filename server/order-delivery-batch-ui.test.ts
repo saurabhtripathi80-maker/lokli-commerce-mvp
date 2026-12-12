@@ -41,6 +41,8 @@ const failedAttemptRefreshMigration = fs.readFileSync(
 describe("split delivery batch UI integration", () => {
   it("protects retailer delivery batch state from stale order changes and invalid partial quantity entries", () => {
     expect(retailerManager).toContain("const loadSequence = useRef(0)");
+    expect(retailerManager).toContain("const currentScopeRef = useRef(currentScope)");
+    expect(retailerManager).toContain("if (scope !== currentScopeRef.current) return;");
     expect(retailerManager).toContain("if (sequence !== loadSequence.current) return;");
     expect(retailerManager).toContain("return () => { loadSequence.current += 1; }");
     expect(retailerManager).toContain("Every entered batch quantity must be a positive number.");
