@@ -32,7 +32,7 @@ function ModuleConnections() {
   const retailerQueue = trpc.platform.adminRetailerOnboarding.useQuery(undefined, { retry: false });
   const customerQueue = trpc.platform.adminCustomerAccountLinks.useQuery(undefined, { retry: false });
   const audit = trpc.platform.adminAuditLogs.useQuery(undefined, { retry: false });
-  const databaseReady = health.data?.databaseConnected === true;
+  const databaseReady = health.data?.databaseConfigured === true;
   const status = (query: { isLoading: boolean; isError: boolean; isSuccess: boolean }) => {
     if (health.isLoading) return "Checking database";
     if (health.isError) return "Health check failed";
@@ -63,7 +63,7 @@ function ModuleConnections() {
       <h2 className="mt-2 text-2xl font-semibold">One control plane, three operating workspaces.</h2>
       <p className="mt-2 max-w-3xl text-sm leading-6 text-[#777281]">Admin reads the existing protected backend services for Customer, Retailer, Supplier, catalogue, promotions and audit. Workspace links preserve each module's own authorization checks.</p>
       <div className="mt-4 rounded-xl border border-[#e4dfed] bg-[#f8f7fb] p-3 text-sm">
-        {health.isLoading ? "Checking the shared application database…" : health.isError ? <span role="alert" className="text-[#8b3d32]">Database health check failed. Module counts are not certified.</span> : databaseReady ? <span className="text-[#315e45]">Shared application database reachable · checked {health.data.checkedAt.toLocaleString("en-IN")}</span> : <span role="alert" className="text-[#8b3d32]">Application database unavailable. Zero values are not treated as live module counts.</span>}
+        {health.isLoading ? "Checking the shared application database…" : health.isError ? <span role="alert" className="text-[#8b3d32]">Database health check failed. Module counts are not certified.</span> : databaseReady ? <span className="text-[#315e45]">Shared application database client configured · checked {health.data.checkedAt.toLocaleString("en-IN")}</span> : <span role="alert" className="text-[#8b3d32]">Application database client is not configured. Zero values are not treated as live module counts.</span>}
       </div>
       <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {modules.map(module => {
