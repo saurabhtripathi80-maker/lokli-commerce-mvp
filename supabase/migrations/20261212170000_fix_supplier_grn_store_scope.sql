@@ -205,7 +205,6 @@ begin
     v_reserved_delta := -p_quantity;
   end if;
 
-
   if v_on_hand + v_on_hand_delta < 0 then
     raise exception 'Insufficient physical stock for this movement' using errcode = '23514';
   end if;
