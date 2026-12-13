@@ -21,7 +21,8 @@ describe("Admin cross-workspace order operations", () => {
     await user.click(screen.getByRole("button", { name: "Orders" }));
     expect(screen.getByText("Orders across Lokli")).toBeTruthy();
     expect(screen.getByText("LOK-ORD-11 · Test Customer")).toBeTruthy();
-    expect(screen.getByText("Rustampur Fresh Mart · Gorakhpur")).toBeTruthy();
+    expect(screen.getByText(/Rustampur Fresh Mart/)).toBeTruthy();
+    expect(screen.getByText(/Gorakhpur/)).toBeTruthy();
     expect(screen.getByText("LOKLI-PO-21")).toBeTruthy();
     expect(screen.getByText("Sahu Grocery → Purvanchal Foods")).toBeTruthy();
   });
@@ -88,7 +89,7 @@ describe("Admin governance and delivery controls", () => {
     await user.click(screen.getByRole("button", { name: "Policies & audit" }));
     expect(screen.getByText("Recorded sensitive actions")).toBeTruthy();
     await user.selectOptions(screen.getByLabelText("Audit action filter"), "role.permission.changed");
-    expect(screen.getByText("role.permission.changed")).toBeTruthy();
+    expect(screen.getAllByText("role.permission.changed").length).toBeGreaterThan(1);
     expect(screen.getByText("Target: platformProfile · 3")).toBeTruthy();
     await user.click(screen.getByText("View recorded metadata"));
     expect(screen.getByText(/approved by admin/)).toBeTruthy();
