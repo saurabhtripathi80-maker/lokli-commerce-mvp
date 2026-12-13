@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Redirect, Route, Switch } from "wouter";
@@ -27,7 +28,7 @@ import SupabaseAdminCatalogueReview from "./components/SupabaseAdminCatalogueRev
 import SupabaseAdminCatalogueImport from "./components/SupabaseAdminCatalogueImport";
 import SupabaseAdminCatalogueImportReview from "./components/SupabaseAdminCatalogueImportReview";
 
-function AdminRouteGate({ children }: { children: React.ReactNode }) {
+function AdminRouteGate({ children }: { children: ReactNode }) {
   const adminSession = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
 
   if (adminSession.isLoading) {
