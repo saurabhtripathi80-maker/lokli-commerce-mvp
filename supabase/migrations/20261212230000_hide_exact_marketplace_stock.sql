@@ -51,8 +51,11 @@ as $function$
   order by spo.created_at desc, p.title, ps.pack_size_label;
 $function$;
 
--- Retire anonymous access to the legacy v1 RPC because it exposes exact available_quantity.
--- Preserve authenticated compatibility until a complete legacy-client inventory and migration plan exist.
-revoke execute on function public.get_lokli_marketplace_store_catalog(uuid) from anon;
+-- The legacy v1 RPC returns exact available_quantity and has no remaining
+-- direct customer-client or server-side caller in this branch. Retire it for
+-- both anonymous and authenticated API roles; customer cart writes continue
+-- through the authoritative add_lokli_cart_item RPC.
+revoke execute on function public.get_lokli_marketplace_store_catalog(uuid) from public, anon, authenticated;
+
 revoke all on function public.get_lokli_marketplace_store_catalog_v2(uuid) from public, anon, authenticated;
 grant execute on function public.get_lokli_marketplace_store_catalog_v2(uuid) to anon, authenticated;
