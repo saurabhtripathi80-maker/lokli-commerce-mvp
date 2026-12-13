@@ -7,8 +7,8 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('authenticated', 'public.get_lokli_marketplace_store_catalog(uuid)', 'EXECUTE'),
-  'authenticated legacy v1 access remains compatible pending caller inventory and migration plan'
+  not has_function_privilege('authenticated', 'public.get_lokli_marketplace_store_catalog(uuid)', 'EXECUTE'),
+  'authenticated users cannot call the legacy exact-stock v1 catalogue RPC'
 );
 
 select ok(
