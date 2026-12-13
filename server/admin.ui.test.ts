@@ -10,7 +10,7 @@ import { suggestLines } from "@/components/PurchaseInvoiceOCRIntake";
 const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("@/components/PlatformTopbar", () => ({ PlatformTopbar: () => createElement("div", { "data-testid": "admin-topbar" }) }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: toastSuccess }) }));
-vi.mock("@/lib/trpc", () => ({ trpc: { platform: { addressSearch: { useQuery: () => ({ data: [] }) }, saveAnalyticsExport: { useMutation: () => ({ mutate: vi.fn() }) }, adminControlTower: { useQuery: () => ({ data: { gmvMinor: 1250000, orderCount: 42, activeCustomers: 186, activeRetailers: 12, activeManufacturers: 4, activeDeliveryPartners: 6, cancellationRate: 0.04, averageOrderValueMinor: 29762, deliverySuccessRate: 0.91, platformRevenueMinor: 25000, outstandingSettlementsMinor: 0, newRegistrations: 8, activeStores: 14, availableProducts: 18, totalProducts: 22, openSupportTickets: 5, unreadNotifications: 3 } }) }, adminCatalog: { useQuery: () => ({ data: [{ skuId: 1, productHandle: "maggi-2-minute-noodles", canonicalTitle: "Maggi 2-Minute Noodles", brand: "Nestlé", category: "Instant Food", skuCode: "MAGGI-70G", barcode: "890123", packSize: "70g", mrpMinor: 1400, gstRate: 12, lifecycle: "active", merchandisingBadge: null }] }) }, adminLocalBrands: { useQuery: () => ({ data: [{ id: 1, name: "Purvanchal Foods", city: "Gorakhpur", companyType: "manufacturer", gstin: "09AA", status: "active", productCount: 3, verificationStatus: "GST verified", fssaiStatus: "Review required", story: "A local maker story.", storeAvailability: "Connected stores" }] }) }, adminSuppliers: { useQuery: () => ({ data: [{ id: 2, name: "Purvanchal Foods", city: "Gorakhpur", gstin: "09AA", status: "active", catalogItems: 3, linkedRetailers: 4 }] }) }, adminOffers: { useQuery: () => ({ data: [{ id: 1, title: "Staples weekend", offerType: "percentage", productHandle: "maggi-2-minute-noodles", discountValue: 10, minQuantity: 1, status: "active" }] }) }, adminAiSignalOutcomes: { useQuery: () => ({ data: [] }) } }, retailer: { offers: { useQuery: () => ({ data: [{ id: 1, title: "Staples weekend", offerType: "percentage", productHandle: "maggi-2-minute-noodles", discountValue: 10, minQuantity: 1, status: "active" }] }) } } } }));
+vi.mock("@/lib/trpc", () => ({ trpc: { platform: { addressSearch: { useQuery: () => ({ data: [] }) }, adminModuleHealth: { useQuery: () => ({ data: { databaseConfigured: true, checkedAt: new Date("2026-12-13T10:00:00Z") }, isLoading: false, isError: false, isSuccess: true }) }, adminRetailerOnboarding: { useQuery: () => ({ data: { pendingCompanies: [{ companyId: 7, companyName: "Sahu Grocery · Gorakhpur", city: "Gorakhpur", companyStatus: "pending", storeId: 9, storeName: "Sahu Grocery", storeStatus: "active" }], unassignedUsers: [] }, isLoading: false, isError: false, isSuccess: true }) }, adminCustomerAccountLinks: { useQuery: () => ({ data: [], isLoading: false, isError: false, isSuccess: true }) }, adminAuditLogs: { useQuery: () => ({ data: [{ id: 8820, actorUserId: 7, actorRole: "admin", actionType: "role.permission.changed", entityType: "platformProfile", entityId: "3", beforeState: null, afterState: null, metadata: JSON.stringify({ reason: "approved by admin" }), createdAt: new Date("2026-12-13T10:42:00Z") }], isLoading: false, isError: false, isSuccess: true }) }, saveAnalyticsExport: { useMutation: () => ({ mutate: vi.fn() }) }, adminControlTower: { useQuery: () => ({ data: { gmvMinor: 1250000, orderCount: 42, activeCustomers: 186, activeRetailers: 12, activeManufacturers: 4, activeDeliveryPartners: 6, cancellationRate: 0.04, averageOrderValueMinor: 29762, deliverySuccessRate: 0.91, platformRevenueMinor: 25000, outstandingSettlementsMinor: 0, newRegistrations: 8, activeStores: 14, availableProducts: 18, totalProducts: 22, openSupportTickets: 5, unreadNotifications: 3 } }) }, adminCatalog: { useQuery: () => ({ data: [{ skuId: 1, productHandle: "maggi-2-minute-noodles", canonicalTitle: "Maggi 2-Minute Noodles", brand: "Nestlé", category: "Instant Food", skuCode: "MAGGI-70G", barcode: "890123", packSize: "70g", mrpMinor: 1400, gstRate: 12, lifecycle: "active", merchandisingBadge: null }] }) }, adminLocalBrands: { useQuery: () => ({ data: [{ id: 1, name: "Purvanchal Foods", city: "Gorakhpur", companyType: "manufacturer", gstin: "09AA", status: "active", productCount: 3, verificationStatus: "GST verified", fssaiStatus: "Review required", story: "A local maker story.", storeAvailability: "Connected stores" }] }) }, adminSuppliers: { useQuery: () => ({ data: [{ id: 2, name: "Purvanchal Foods", city: "Gorakhpur", gstin: "09AA", status: "active", catalogItems: 3, linkedRetailers: 4 }] }) }, adminOffers: { useQuery: () => ({ data: [{ id: 1, title: "Staples weekend", offerType: "percentage", productHandle: "maggi-2-minute-noodles", discountValue: 10, minQuantity: 1, status: "active" }] }) }, adminAiSignalOutcomes: { useQuery: () => ({ data: [] }) } }, retailer: { offers: { useQuery: () => ({ data: [{ id: 1, title: "Staples weekend", offerType: "percentage", productHandle: "maggi-2-minute-noodles", discountValue: 10, minQuantity: 1, status: "active" }] }) } } } }));
 
 afterEach(() => cleanup());
 
@@ -48,7 +48,7 @@ describe("Admin control center", () => {
     const user = userEvent.setup();
     render(createElement(AdminHub));
     await user.click(screen.getByRole("button", { name: "Manage profiles" }));
-    expect(screen.getByText("Separate controls for every side of LOKLI.")).toBeTruthy();
+    expect(screen.getByText("Review real supplier, retailer and customer records.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Retailer" }));
     expect(screen.getByText("Sahu Grocery · Gorakhpur")).toBeTruthy();
     expect(screen.queryByText("Purvanchal Foods Pvt Ltd")).toBeNull();
@@ -69,19 +69,16 @@ describe("Admin control center", () => {
 });
 
 describe("Admin governance and delivery controls", () => {
-  it("filters audit logs, opens a change drawer, and exports visible events", async () => {
+  it("renders recorded audit events and filters them by action", async () => {
     const user = userEvent.setup();
     render(createElement(AdminHub));
     await user.click(screen.getByRole("button", { name: "Policies & audit" }));
-    expect(screen.getByText("Trace every sensitive change.")).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText("Audit action type"), "Permission");
-    await user.click(screen.getByRole("button", { name: /Role permission changed/ }));
-    expect(screen.getByText("Operations admin → Finance admin")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Close detail" }));
-    vi.stubGlobal("URL", { createObjectURL: () => "blob:test", revokeObjectURL: vi.fn() });
-    toastSuccess.mockClear();
-    await user.click(screen.getByRole("button", { name: "Export CSV" }));
-    expect(toastSuccess).toHaveBeenCalledWith("Audit logs exported as CSV.");
+    expect(screen.getByText("Recorded sensitive actions")).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText("Audit action filter"), "role.permission.changed");
+    expect(screen.getByText("role.permission.changed")).toBeTruthy();
+    expect(screen.getByText("Target: platformProfile · 3")).toBeTruthy();
+    await user.click(screen.getByText("View recorded metadata"));
+    expect(screen.getByText(/approved by admin/)).toBeTruthy();
   });
 
   it("refreshes delivery status and escalates a delayed SLA", async () => {
