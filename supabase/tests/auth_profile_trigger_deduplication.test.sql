@@ -25,9 +25,9 @@ select ok(
 
 select ok(
   position('raw_user_meta_data' in pg_get_functiondef('public.handle_new_auth_user()'::regprocedure)) > 0
-  and position("'full_name'" in pg_get_functiondef('public.handle_new_auth_user()'::regprocedure)) > 0
-  and position("'name'" in pg_get_functiondef('public.handle_new_auth_user()'::regprocedure)) > 0
-  and position("'customer'" in pg_get_functiondef('public.handle_new_auth_user()'::regprocedure)) > 0,
+  and position('full_name' in pg_get_functiondef('public.handle_new_auth_user()'::regprocedure)) > 0
+  and position('name' in pg_get_functiondef('public.handle_new_auth_user()'::regprocedure)) > 0
+  and position('customer' in pg_get_functiondef('public.handle_new_auth_user()'::regprocedure)) > 0,
   'canonical profile handler supports display-name fallbacks and safe customer default'
 );
 
