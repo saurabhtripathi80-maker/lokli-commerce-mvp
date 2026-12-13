@@ -56,7 +56,7 @@ export function registerOAuthRoutes(app: Express) {
       const cookieOptions = getSessionCookieOptions(req);
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
 
-      const safeNextPath = typeof nextPath === "string" && nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/";
+      const safeNextPath = typeof nextPath === "string" && nextPath.startsWith("/") && !nextPath.startsWith("//") && !nextPath.includes("\\") && !/[\\r\\n]/.test(nextPath) ? nextPath : "/";
       res.redirect(302, safeNextPath);
     } catch (error) {
       console.error("[OAuth] Callback failed", error);
