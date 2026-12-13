@@ -11,11 +11,7 @@ const card = "rounded-[24px] border border-[#dfdae9] bg-white p-5";
 const action = "rounded-full border border-[#cbc4dc] bg-white px-3 py-2 text-xs font-semibold text-[#4f4873] transition hover:bg-[#f5f3fa]";
 const primary = "rounded-full bg-[#4f4873] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#39335d]";
 
-const users = [
-  ["Manufacturer", "Purvanchal Foods Pvt Ltd", "GSTIN verified · 14 active SKUs", "Healthy"],
-  ["Retailer", "Sahu Grocery · Gorakhpur", "KYC review · 3 delivery exceptions", "Needs review"],
-  ["Customer", "Ramesh Verma", "Consent active · ₹1,420 credit due", "Monitored"],
-];
+const users: string[][] = [];
 
 export default function AdminHub() {
   const [section, setSection] = useState<AdminSection>("Overview");
@@ -28,6 +24,7 @@ export default function AdminHub() {
 
 
 function ModuleConnections() {
+  const health = trpc.platform.adminModuleHealth.useQuery(undefined, { retry: false, refetchInterval: 30000 });
   const tower = trpc.platform.adminControlTower.useQuery(undefined, { retry: false, refetchInterval: 30000 });
   const catalog = trpc.platform.adminCatalog.useQuery(undefined, { retry: false });
   const suppliers = trpc.platform.adminSuppliers.useQuery(undefined, { retry: false });
@@ -35,32 +32,47 @@ function ModuleConnections() {
   const retailerQueue = trpc.platform.adminRetailerOnboarding.useQuery(undefined, { retry: false });
   const customerQueue = trpc.platform.adminCustomerAccountLinks.useQuery(undefined, { retry: false });
   const audit = trpc.platform.adminAuditLogs.useQuery(undefined, { retry: false });
+  const databaseReady = health.data?.databaseConnected === true;
+  const status = (query: { isLoading: boolean; isError: boolean; isSuccess: boolean }) => {
+    if (health.isLoading) return "Checking database";
+    if (health.isError) return "Health check failed";
+    if (!databaseReady) return "Database unavailable";
+    if (query.isLoading) return "Loading";
+    if (query.isError) return "Connection error";
+    return query.isSuccess ? "Connected" : "Not verified";
+  };
+  const retailerQueueCount = retailerQueue.data
+    ? retailerQueue.data.pendingCompanies.length + retailerQueue.data.unassignedUsers.length
+    : undefined;
   const modules = [
-    { name: "Customer", description: "Customer profiles, orders, loyalty and group buying", count: tower.data?.activeCustomers, query: tower, href: "/customer", action: "Open customer module" },
-    { name: "Retailer / Local Mart", description: "Stores, POS, inventory, orders and purchasing", count: tower.data?.activeRetailers, query: tower, href: "/retailer", action: "Open retailer workspace" },
-    { name: "Supplier / Distributor", description: "Supplier records, catalogue and retailer links", count: suppliers.data?.length, query: suppliers, href: "/supplier", action: "Open supplier workspace" },
+    { name: "Customer", description: "Customer profiles, order activity, loyalty and group-buy visibility", count: tower.data?.activeCustomers, query: tower, href: "/customer", action: "Open customer module" },
+    { name: "Retailer / Local Mart", description: "Retailer network, stores, POS, inventory and purchase flow", count: tower.data?.activeRetailers, query: tower, href: "/retailer", action: "Open retailer workspace" },
+    { name: "Supplier / Distributor", description: "Supplier records, catalogue terms and linked retailer demand", count: suppliers.data?.length, query: suppliers, href: "/supplier", action: "Open supplier workspace" },
     { name: "Product catalogue", description: "Canonical products and catalogue lifecycle", count: catalog.data?.length, query: catalog, href: "/admin/catalogue", action: "Manage catalogue" },
     { name: "Promotions & group offers", description: "Store offers and promotion records", count: offers.data?.length, query: offers, href: "/retailer/promotions", action: "Open promotions" },
   ] as const;
-  const status = (query: { isLoading: boolean; isError: boolean; isSuccess: boolean }) => query.isLoading ? "Loading" : query.isError ? "Connection error" : query.isSuccess ? "Connected" : "Not verified";
   const queueRows = [
-    { label: "Retailer onboarding links", query: retailerQueue, count: retailerQueue.data?.length },
+    { label: "Retailer onboarding candidates", query: retailerQueue, count: retailerQueueCount, detail: retailerQueue.data ? `${retailerQueue.data.pendingCompanies.length} pending retailer companies · ${retailerQueue.data.unassignedUsers.length} unassigned accounts` : undefined },
     { label: "Customer account links", query: customerQueue, count: customerQueue.data?.length },
     { label: "Admin audit events", query: audit, count: audit.data?.length },
   ];
+  const queryStatus = (query: { isLoading: boolean; isError: boolean; isSuccess: boolean }) => status(query);
   return <section className="mt-6 space-y-5">
     <article className={card}>
       <p className="mono-face text-[10px] uppercase tracking-[.14em] text-[#766d96]">Cross-module administration</p>
       <h2 className="mt-2 text-2xl font-semibold">One control plane, three operating workspaces.</h2>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-[#777281]">These connection checks read existing protected Admin APIs. Counts are shown only when the relevant API returns successfully; errors and empty results are not presented as live data. Opening a workspace does not bypass that workspace's own permissions.</p>
-      {tower.isError && <p role="alert" className="mt-4 rounded-xl bg-[#fff1ef] p-3 text-sm text-[#8b3d32]">Platform metrics could not be loaded. Customer and retailer connection counts are unverified.</p>}
+      <p className="mt-2 max-w-3xl text-sm leading-6 text-[#777281]">Admin reads the existing protected backend services for Customer, Retailer, Supplier, catalogue, promotions and audit. Workspace links preserve each module's own authorization checks.</p>
+      <div className="mt-4 rounded-xl border border-[#e4dfed] bg-[#f8f7fb] p-3 text-sm">
+        {health.isLoading ? "Checking the shared application database…" : health.isError ? <span role="alert" className="text-[#8b3d32]">Database health check failed. Module counts are not certified.</span> : databaseReady ? <span className="text-[#315e45]">Shared application database reachable · checked {health.data.checkedAt.toLocaleString("en-IN")}</span> : <span role="alert" className="text-[#8b3d32]">Application database unavailable. Zero values are not treated as live module counts.</span>}
+      </div>
       <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {modules.map(module => {
-          const state = status(module.query);
+          const state = queryStatus(module.query);
+          const verified = databaseReady && module.query.isSuccess;
           return <article className="rounded-2xl border border-[#e4dfed] bg-[#f8f7fb] p-4" key={module.name}>
-            <div className="flex items-start justify-between gap-2"><h3 className="text-sm font-semibold">{module.name}</h3><span className={state === "Connected" ? "rounded-full bg-[#e6f1e5] px-2 py-1 text-[10px] font-semibold text-[#315e45]" : state === "Connection error" ? "rounded-full bg-[#fff1ef] px-2 py-1 text-[10px] font-semibold text-[#8b3d32]" : "rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-[#706d7c]"}>{state}</span></div>
+            <div className="flex items-start justify-between gap-2"><h3 className="text-sm font-semibold">{module.name}</h3><span className={state === "Connected" ? "rounded-full bg-[#e6f1e5] px-2 py-1 text-[10px] font-semibold text-[#315e45]" : state.includes("error") || state.includes("unavailable") ? "rounded-full bg-[#fff1ef] px-2 py-1 text-[10px] font-semibold text-[#8b3d32]" : "rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-[#706d7c]"}>{state}</span></div>
             <p className="mt-2 min-h-10 text-xs leading-5 text-[#777281]">{module.description}</p>
-            <p className="mt-3 text-2xl font-semibold tabular-nums">{module.query.isSuccess ? Number(module.count ?? 0).toLocaleString("en-IN") : "—"}</p>
+            <p className="mt-3 text-2xl font-semibold tabular-nums">{verified ? Number(module.count ?? 0).toLocaleString("en-IN") : "—"}</p>
             <a href={module.href} className="mt-3 inline-flex rounded-full bg-[#4f4873] px-3 py-2 text-xs font-semibold text-white">{module.action}</a>
           </article>;
         })}
@@ -70,15 +82,17 @@ function ModuleConnections() {
       <p className="mono-face text-[10px] uppercase tracking-[.14em] text-[#766d96]">Cross-module queues and governance</p>
       <div className="mt-4 grid gap-3 md:grid-cols-3">
         {queueRows.map(item => {
-          const state = status(item.query);
+          const state = queryStatus(item.query);
+          const verified = databaseReady && item.query.isSuccess;
           return <div className="rounded-xl bg-[#f5f3fa] p-4" key={item.label}>
             <p className="text-sm font-semibold">{item.label}</p>
-            <p className="mt-2 text-xl font-semibold tabular-nums">{item.query.isSuccess ? Number(item.count ?? 0).toLocaleString("en-IN") : "—"}</p>
+            <p className="mt-2 text-xl font-semibold tabular-nums">{verified ? Number(item.count ?? 0).toLocaleString("en-IN") : "—"}</p>
             <p className="mt-1 text-xs text-[#777281]">{state}{item.query.isError ? " · API unavailable" : ""}</p>
+            {item.detail && <p className="mt-2 text-xs text-[#777281]">{item.detail}</p>}
           </div>;
         })}
       </div>
-      <p className="mt-4 text-xs leading-5 text-[#777281]">This is an Admin-side read-only integration view. It does not create memberships, change roles, approve payments, or modify customer, retailer, supplier, or inventory records.</p>
+      <p className="mt-4 text-xs leading-5 text-[#777281]">Read-only integration check. Membership provisioning and finance actions remain explicit workflows; this screen does not silently change customer, retailer, supplier, payment or inventory records.</p>
     </article>
   </section>;
 }
