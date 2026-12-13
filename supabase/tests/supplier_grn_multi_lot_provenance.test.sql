@@ -1,6 +1,6 @@
 begin;
 
-select plan(6);
+select plan(8);
 
 select ok(
   exists (
@@ -51,6 +51,18 @@ select ok(
    from pg_proc
    where oid = 'private.link_lokli_grn_batches_to_source_movement()'::regprocedure),
   'trigger function retains SECURITY DEFINER and an empty search_path'
+);
+
+
+select ok(
+  position('from public.store_inventory i' in lower(pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)))
+    < position('from public.inventory_batches b' in lower(pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure))),
+  'inventory aggregate row is locked before any batch row to keep stock mutation lock order consistent'
+);
+
+select ok(
+  position('order by (poi.sku_id)' in lower(pg_get_functiondef('private.receive_lokli_purchase_order(uuid,uuid,uuid,jsonb,text)'::regprocedure))) > 0,
+  'multi-SKU GRN receipt lines are processed in deterministic SKU order to avoid opposite-order row-lock deadlocks'
 );
 
 select * from finish();
