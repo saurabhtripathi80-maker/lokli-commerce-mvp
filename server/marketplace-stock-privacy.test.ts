@@ -10,18 +10,21 @@ const customerHighlights = fs.readFileSync(
   "utf8",
 );
 
-function readClientSourceFiles(directory: URL): string[] {
+function readSourceFiles(directory: URL, includeTests = true): string[] {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const entryUrl = new URL(`${entry.name}${entry.isDirectory() ? "/" : ""}`, directory);
-    if (entry.isDirectory()) return readClientSourceFiles(entryUrl);
-    if (/\.(?:ts|tsx|js|jsx)$/.test(entry.name)) {
-      return [fs.readFileSync(entryUrl, "utf8")];
-    }
-    return [];
+    if (entry.isDirectory()) return readSourceFiles(entryUrl, includeTests);
+    if (!/\.(?:ts|tsx|js|jsx)$/.test(entry.name)) return [];
+    if (!includeTests && /\.(?:test|spec)\./.test(entry.name)) return [];
+    return [fs.readFileSync(entryUrl, "utf8")];
   });
 }
 
-const clientSourceFiles = readClientSourceFiles(new URL("../client/src/", import.meta.url));
+const clientSourceFiles = readSourceFiles(new URL("../client/src/", import.meta.url));
+const backendProductionSourceFiles = [
+  ...readSourceFiles(new URL("./", import.meta.url), false),
+  ...readSourceFiles(new URL("../supabase/functions/", import.meta.url), false),
+];
 
 describe("customer marketplace stock privacy", () => {
   it("does not request, display, or gate customer UI using exact inventory quantities", () => {
@@ -39,5 +42,11 @@ describe("customer marketplace stock privacy", () => {
   it("has no direct customer-client callers of the legacy exact-stock catalogue RPC", () => {
     const legacyCallerPattern = /\.rpc\(\s*["']get_lokli_marketplace_store_catalog["']/;
     expect(clientSourceFiles.some(source => legacyCallerPattern.test(source))).toBe(false);
+  });
+
+  it("has no legacy exact-stock catalogue RPC references in backend or Edge Function production source", () => {
+    expect(
+      backendProductionSourceFiles.some(source => source.includes("get_lokli_marketplace_store_catalog")),
+    ).toBe(false);
   });
 });
