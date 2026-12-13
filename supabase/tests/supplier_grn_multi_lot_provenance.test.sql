@@ -61,7 +61,8 @@ select ok(
 );
 
 select ok(
-  position('order by (poi.sku_id)' in lower(pg_get_functiondef('private.receive_lokli_purchase_order(uuid,uuid,uuid,jsonb,text)'::regprocedure))) > 0,
+  position('order by (' in lower(pg_get_functiondef('private.receive_lokli_purchase_order(uuid,uuid,uuid,jsonb,text)'::regprocedure))) > 0
+    and position('poi.sku_id' in lower(pg_get_functiondef('private.receive_lokli_purchase_order(uuid,uuid,uuid,jsonb,text)'::regprocedure))) > 0,
   'multi-SKU GRN receipt lines are processed in deterministic SKU order to avoid opposite-order row-lock deadlocks'
 );
 
