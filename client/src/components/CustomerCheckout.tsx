@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { ArrowLeft, MapPin, ShoppingBag, ShieldCheck, Truck, Minus, Plus, Trash2 } from "lucide-react";
@@ -40,14 +40,27 @@ export default function CustomerCheckout() {
   const [updatingLine, setUpdatingLine] = useState<string | null>(null);
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const loadSequence = useRef(0);
+  const loadedUserId = useRef<string | null>(null);
   const [requestId, setRequestId] = useState(() => {
     try { return sessionStorage.getItem("lokli.checkout.request") || newRequestId(); }
     catch { return newRequestId(); }
   });
 
   const load = useCallback(async () => {
-    if (!user) { setLoading(false); return; }
+    const sequence = ++loadSequence.current;
+    if (!user) {
+      loadedUserId.current = null;
+      setAddresses([]); setLines([]); setSelectedAddress("");
+      setLoading(false); setError("");
+      return;
+    }
+    if (loadedUserId.current !== user.id) {
+      loadedUserId.current = user.id;
+      setAddresses([]); setLines([]); setSelectedAddress("");
+    }
     setLoading(true); setError("");
+    try {
     const supabase = getSupabaseClient();
     const [addressResult, cartResult] = await Promise.all([
       supabase.from("customer_addresses")
@@ -55,8 +68,9 @@ export default function CustomerCheckout() {
         .eq("user_id", user.id).order("is_default", { ascending: false }).order("created_at", { ascending: false }),
       supabase.from("carts").select("id").eq("customer_id", user.id).eq("status", "active").maybeSingle(),
     ]);
-    if (addressResult.error) { setError(addressResult.error.message); setLoading(false); return; }
-    if (cartResult.error) { setError(cartResult.error.message); setLoading(false); return; }
+    if (sequence !== loadSequence.current) return;
+    if (addressResult.error) { setError(addressResult.error.message); return; }
+    if (cartResult.error) { setError(cartResult.error.message); return; }
     const savedAddresses = (addressResult.data ?? []) as Address[];
     setAddresses(savedAddresses);
     setSelectedAddress(current => current && savedAddresses.some(item => item.id === current)
@@ -65,10 +79,15 @@ export default function CustomerCheckout() {
       const itemResult = await supabase.from("cart_items")
         .select("id,quantity,store_id,store_product_offers!inner(selling_price_paise,stores!inner(name),product_skus!inner(sku_code,pack_size_label,quantity_unit,products!inner(title,brand_name)))")
         .eq("cart_id", cartResult.data.id).order("created_at", { ascending: true });
+      if (sequence !== loadSequence.current) return;
       if (itemResult.error) setError(itemResult.error.message);
       setLines((itemResult.data ?? []) as unknown as CartLine[]);
     } else setLines([]);
-    setLoading(false);
+    } catch (loadError) {
+      if (sequence === loadSequence.current) setError(loadError instanceof Error ? loadError.message : "Checkout details could not be loaded. Please try again.");
+    } finally {
+      if (sequence === loadSequence.current) setLoading(false);
+    }
   }, [user]);
 
   useEffect(() => { void load(); }, [load]);
@@ -80,13 +99,18 @@ export default function CustomerCheckout() {
   const updateCartLine = async (lineId: string, quantity: number) => {
     if (updatingLine) return;
     setUpdatingLine(lineId); setError("");
-    const { error: updateError } = await getSupabaseClient().rpc("update_lokli_cart_item", {
-      p_cart_item_id: lineId, p_quantity: quantity,
-    });
-    if (updateError) setError(updateError.message);
-    setQuantityDrafts(current => { const next = { ...current }; delete next[lineId]; return next; });
-    await load();
-    setUpdatingLine(null);
+    try {
+      const { error: updateError } = await getSupabaseClient().rpc("update_lokli_cart_item", {
+        p_cart_item_id: lineId, p_quantity: quantity,
+      });
+      if (updateError) throw updateError;
+      setQuantityDrafts(current => { const next = { ...current }; delete next[lineId]; return next; });
+      await load();
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : "Your cart could not be updated. Please try again.");
+    } finally {
+      setUpdatingLine(null);
+    }
   };
 
   const saveAddress = async () => {
@@ -95,10 +119,15 @@ export default function CustomerCheckout() {
       setError("Please enter recipient name, valid 10-digit Indian mobile, full address and 6-digit PIN code."); return;
     }
     setAddressSaving(true); setError("");
-    const { data, error: saveError } = await getSupabaseClient().from("customer_addresses").insert({ user_id: user.id, ...newAddress, label: newAddress.label.trim() || "Home", address_line2: newAddress.address_line2.trim() || null, landmark: newAddress.landmark.trim() || null, delivery_instructions: newAddress.delivery_instructions.trim() || null, is_default: addresses.length === 0 }).select("id,label,recipient_name,phone,address_line1,address_line2,landmark,locality,city,state,postal_code,delivery_instructions,is_default").single();
-    if (saveError) setError(saveError.message);
-    else if (data) { setAddresses(current => [...current, data as Address]); setSelectedAddress(data.id); setShowAddressForm(false); setNewAddress({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" }); }
-    setAddressSaving(false);
+    try {
+      const { data, error: saveError } = await getSupabaseClient().from("customer_addresses").insert({ user_id: user.id, ...newAddress, label: newAddress.label.trim() || "Home", address_line2: newAddress.address_line2.trim() || null, landmark: newAddress.landmark.trim() || null, delivery_instructions: newAddress.delivery_instructions.trim() || null, is_default: addresses.length === 0 }).select("id,label,recipient_name,phone,address_line1,address_line2,landmark,locality,city,state,postal_code,delivery_instructions,is_default").single();
+      if (saveError) throw saveError;
+      if (data) { setAddresses(current => [...current, data as Address]); setSelectedAddress(data.id); setShowAddressForm(false); setNewAddress({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" }); }
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Delivery address could not be saved. Please try again.");
+    } finally {
+      setAddressSaving(false);
+    }
   };
 
   const placeOrder = async () => {

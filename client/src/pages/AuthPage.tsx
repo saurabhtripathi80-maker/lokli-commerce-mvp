@@ -7,11 +7,11 @@ import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 type AuthMode = "sign-in" | "sign-up";
 
 function getSafeNextPath() {
-  if (typeof window === "undefined") return "/access";
+  if (typeof window === "undefined") return "/";
   const candidate = new URLSearchParams(window.location.search).get("next");
   return candidate && candidate.startsWith("/") && !candidate.startsWith("//")
     ? candidate
-    : "/access";
+    : "/";
 }
 
 export default function AuthPage() {
@@ -44,7 +44,7 @@ export default function AuthPage() {
       }
 
       if (result.needsEmailConfirmation) {
-        setSuccessMessage("Account request received. Please check your email and confirm your address, then return here to sign in.");
+        setSuccessMessage("Account request received. Please check your email and confirm your address, then return here to login.");
         setMode("sign-in");
         setPassword("");
         return;
@@ -64,6 +64,8 @@ export default function AuthPage() {
     try {
       const result = await signOut();
       if (result.error) setErrorMessage(result.error);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Sign out failed. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -86,7 +88,7 @@ export default function AuthPage() {
               Your local commerce network starts here.
             </h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-[#657067]">
-              Create an account or sign in to access your own Lokli workspace. Retailer accounts use real Supabase authentication and store-scoped permissions.
+              Create an account or login to access your own Lokli workspace. Retailer accounts use real Supabase authentication and store-scoped permissions.
             </p>
             <div className="mt-8 flex items-center gap-3 text-sm text-[#607068]">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-[#e2ece0] text-[#315e45]">
@@ -113,7 +115,7 @@ export default function AuthPage() {
               </div>
             ) : user ? (
               <div className="py-5">
-                <p className="mono-face text-[10px] uppercase tracking-[.18em] text-[#66806a]">Signed in</p>
+                <p className="mono-face text-[10px] uppercase tracking-[.18em] text-[#66806a]">Logged in</p>
                 <h2 className="mt-3 text-2xl font-semibold tracking-[-.04em]">Welcome to Lokli</h2>
                 <p className="mt-3 break-all text-sm text-[#66736a]">{user.email}</p>
                 <p className="mt-5 rounded-2xl bg-[#f4f5ed] p-4 text-sm leading-6 text-[#66736a]">
@@ -131,7 +133,7 @@ export default function AuthPage() {
               <>
                 <div className="flex rounded-full bg-[#f1f2e9] p-1">
                   <button type="button" onClick={() => { setMode("sign-in"); setErrorMessage(""); setSuccessMessage(""); }} className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition ${mode === "sign-in" ? "bg-white text-[#203e31] shadow-sm" : "text-[#718075]"}`}>
-                    Sign in
+                    Login
                   </button>
                   <button type="button" onClick={() => { setMode("sign-up"); setErrorMessage(""); setSuccessMessage(""); }} className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition ${mode === "sign-up" ? "bg-white text-[#203e31] shadow-sm" : "text-[#718075]"}`}>
                     Create account
@@ -142,7 +144,7 @@ export default function AuthPage() {
                   {mode === "sign-in" ? "Welcome back" : "Create your Lokli account"}
                 </h2>
                 <p className="mt-2 text-sm text-[#738075]">
-                  {mode === "sign-in" ? "Use your email and password to sign in." : "Start with your name, email, and a secure password."}
+                  {mode === "sign-in" ? "Use your email and password to login." : "Start with your name, email, and a secure password."}
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -166,7 +168,7 @@ export default function AuthPage() {
 
                   <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-full bg-[#203e31] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2c513f] disabled:cursor-not-allowed disabled:opacity-60">
                     {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {mode === "sign-in" ? "Sign in" : "Create account"}
+                    {mode === "sign-in" ? "Login" : "Create account"}
                     {!busy && <ArrowRight className="h-4 w-4" />}
                   </button>
                 </form>

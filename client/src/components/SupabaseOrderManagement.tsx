@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Clock3, MessageCircle, PackageCheck, RefreshCw, Search, Truck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -50,6 +50,8 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [note, setNote] = useState("");
+  const loadSequence = useRef(0);
+  const loadedStoreId = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -60,12 +62,18 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
   const [substitutionBusy, setSubstitutionBusy] = useState(false);
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
+    if (loadedStoreId.current !== storeId) {
+      loadedStoreId.current = storeId;
+      setOrders([]); setItems([]); setEvents([]); setGroupBuyingOrderIds(new Set()); setSelectedId(null);
+    }
     setLoading(true); setErrorMessage("");
     try {
       const supabase = getSupabaseClient();
       const { data, error } = await supabase.from("store_orders")
         .select("id,order_number,status,payment_status,billing_status,item_subtotal_paise,grand_total_paise,tax_total_paise,delivery_address_snapshot,customer_note,created_at,accepted_at,delivered_at")
         .eq("store_id", storeId).order("created_at", { ascending: false }).limit(100);
+      if (sequence !== loadSequence.current) return;
       if (error) throw error;
       const rows = (data ?? []) as StoreOrder[];
       setOrders(rows);
@@ -77,6 +85,7 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
         supabase.rpc("get_lokli_order_timeline", { p_store_order_ids: ids }),
         supabase.from("market_group_buy_bookings").select("store_order_id").in("store_order_id", ids),
       ]);
+      if (sequence !== loadSequence.current) return;
       if (itemResult.error) throw itemResult.error;
       if (eventResult.error) throw eventResult.error;
       setItems((itemResult.data ?? []) as OrderItem[]);
@@ -86,9 +95,11 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
       setGroupBuyingOrderIds(new Set((groupBookingResult.data ?? []).map(row => row.store_order_id).filter((id): id is string => typeof id === "string")));
       setSelectedId(current => current && ids.includes(current) ? current : ids[0]);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Store orders could not be loaded.";
-      setErrorMessage(message); toast.error(message);
-    } finally { setLoading(false); }
+      if (sequence === loadSequence.current) {
+        const message = error instanceof Error ? error.message : "Store orders could not be loaded.";
+        setErrorMessage(message); toast.error(message);
+      }
+    } finally { if (sequence === loadSequence.current) setLoading(false); }
   }, [storeId]);
 
   useEffect(() => {

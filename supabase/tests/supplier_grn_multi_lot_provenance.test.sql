@@ -53,6 +53,7 @@ select ok(
   'trigger function retains SECURITY DEFINER and an empty search_path'
 );
 
+
 select ok(
   position('from public.store_inventory i' in lower(pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure)))
     < position('from public.inventory_batches b' in lower(pg_get_functiondef('public.record_lokli_inventory_movement(uuid,uuid,text,numeric,text,uuid,text)'::regprocedure))),

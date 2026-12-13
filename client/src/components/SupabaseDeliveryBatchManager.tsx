@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Package, RefreshCw, Truck, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
@@ -46,8 +46,24 @@ export function SupabaseDeliveryBatchManager({
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const loadSequence = useRef(0);
+  const loadedScope = useRef("");
+  const currentScope = storeId + ":" + orderId;
+  const currentScopeRef = useRef(currentScope);
+  currentScopeRef.current = currentScope;
 
   const load = useCallback(async () => {
+    const scope = storeId + ":" + orderId;
+    // An action started for a previous order may finish after the component has
+    // switched orders. Do not let its recovery refresh invalidate the new load.
+    if (scope !== currentScopeRef.current) return;
+    const sequence = ++loadSequence.current;
+    if (scope !== loadedScope.current) {
+      loadedScope.current = scope;
+      setLines([]); setBatches([]); setQuantities({}); setOtp({}); setProofFiles({});
+      setRecipientNames({}); setDeliveryNotes({}); setNote(""); setBusy(false); setError("");
+      setAssignee(defaultAssignee ?? "");
+    }
     setLoading(true); setError("");
     try {
       const supabase = getSupabaseClient();
@@ -57,6 +73,7 @@ export function SupabaseDeliveryBatchManager({
           .eq("store_id", storeId).eq("store_order_id", orderId).order("created_at"),
         supabase.rpc("get_lokli_order_delivery_batches", { p_store_order_id: orderId }),
       ]);
+      if (sequence !== loadSequence.current) return;
       if (lineResult.error) throw lineResult.error;
       if (batchResult.error) throw batchResult.error;
       const batchRows = (batchResult.data ?? []) as DeliveryBatch[];
@@ -64,13 +81,17 @@ export function SupabaseDeliveryBatchManager({
       setBatches(batchRows);
       onBatchesChange(orderId, batchRows.length);
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Delivery batches could not be loaded.";
-      setError(message);
-    } finally { setLoading(false); }
-  }, [storeId, orderId, onBatchesChange]);
+      if (sequence === loadSequence.current) {
+        const message = e instanceof Error ? e.message : "Delivery batches could not be loaded.";
+        setLines([]); setBatches([]); setError(message); onBatchesChange(orderId, 0);
+      }
+    } finally { if (sequence === loadSequence.current) setLoading(false); }
+  }, [storeId, orderId, onBatchesChange, defaultAssignee]);
 
-  useEffect(() => { setAssignee(defaultAssignee ?? ""); void load(); }, [load, defaultAssignee]);
-
+  useEffect(() => {
+    void load();
+    return () => { loadSequence.current += 1; };
+  }, [load]);
   const allocated = useMemo(() => {
     const totals: Record<string, number> = {};
     for (const batch of batches) {
@@ -82,9 +103,12 @@ export function SupabaseDeliveryBatchManager({
   const remaining = (line: OrderLine) => Math.max(0, Number(line.accepted_quantity) - (allocated[line.id] ?? 0));
   const canCreate = canManage && billingStatus === "billed" && ["ready_for_dispatch", "out_for_delivery"].includes(orderStatus);
   const create = async () => {
-    const selected = lines.map(line => ({ store_order_item_id: line.id, quantity: Number(quantities[line.id] ?? 0) }))
-      .filter(line => Number.isFinite(line.quantity) && line.quantity > 0);
-    if (!selected.length || !assignee) { toast.error("Choose at least one quantity and a delivery team member."); return; }
+    const enteredLines = lines.filter(line => (quantities[line.id] ?? "").trim() !== "");
+    if (!enteredLines.length || !assignee) { toast.error("Choose at least one quantity and a delivery team member."); return; }
+    const selected = enteredLines.map(line => ({ store_order_item_id: line.id, quantity: Number(quantities[line.id]) }));
+    if (selected.some(line => !Number.isFinite(line.quantity) || line.quantity <= 0)) {
+      toast.error("Every entered batch quantity must be a positive number."); return;
+    }
     const invalid = selected.some(line => {
       const source = lines.find(item => item.id === line.store_order_item_id);
       return !source || line.quantity > remaining(source);
@@ -98,7 +122,10 @@ export function SupabaseDeliveryBatchManager({
       if (error) throw error;
       toast.success("Delivery batch created.");
       setQuantities({}); setNote(""); await load(); onRefresh();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Delivery batch could not be created."); }
+    } catch (e) {
+      toast.error((e instanceof Error ? e.message : "Delivery batch could not be created.") + " Refreshing delivery state to check whether the request was saved.");
+      await load(); onRefresh();
+    }
     finally { setBusy(false); }
   };
 
@@ -109,7 +136,10 @@ export function SupabaseDeliveryBatchManager({
       if (error) throw error;
       toast.success("Batch dispatched. Customer can now generate its delivery OTP.");
       await load(); onRefresh();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Batch could not be dispatched."); }
+    } catch (e) {
+      toast.error((e instanceof Error ? e.message : "Batch could not be dispatched.") + " Refreshing delivery state to check whether the request was saved.");
+      await load(); onRefresh();
+    }
     finally { setBusy(false); }
   };
 
@@ -127,7 +157,8 @@ export function SupabaseDeliveryBatchManager({
       await load();
       onRefresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Delivery batch could not be cancelled.");
+      toast.error((e instanceof Error ? e.message : "Delivery batch could not be cancelled.") + " Refreshing delivery state to reconcile the result.");
+      await load(); onRefresh();
     } finally { setBusy(false); }
   };
 
@@ -155,7 +186,8 @@ export function SupabaseDeliveryBatchManager({
       await load();
       onRefresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Delivery attempt could not be recorded.");
+      toast.error((e instanceof Error ? e.message : "Delivery attempt could not be recorded.") + " Refreshing delivery state to reconcile the result.");
+      await load(); onRefresh();
     } finally { setBusy(false); }
   };
 
@@ -202,20 +234,27 @@ export function SupabaseDeliveryBatchManager({
         p_recipient_name: recipient || null, p_note: deliveryNote || null,
       });
       if (error) throw error;
-      const result = data as { error?: string; order_fully_delivered?: boolean };
+      const result = data as { error?: string; batch_status?: string; order_fully_delivered?: boolean } | null;
       if (result?.error) throw new Error(result.error);
-      toast.success(result?.order_fully_delivered ? "All batches delivered. Order completed." : "This delivery batch is verified.");
+      if (result?.batch_status !== "delivered") {
+        throw new Error("Delivery confirmation could not be verified. Refresh the order before trying again.");
+      }
+      toast.success(result.order_fully_delivered ? "All batches delivered. Order completed." : "This delivery batch is verified.");
       setOtp(current => ({ ...current, [batchId]: "" }));
       setProofFiles(current => ({ ...current, [batchId]: null }));
       setRecipientNames(current => ({ ...current, [batchId]: "" }));
       setDeliveryNotes(current => ({ ...current, [batchId]: "" }));
       await load(); onRefresh();
     } catch (e) {
-      if (proofPath) {
-        const { error: cleanupError } = await supabase.storage.from("delivery-proofs").remove([proofPath]);
-        if (cleanupError) console.warn("Unlinked delivery proof cleanup failed.", cleanupError.message);
-      }
-      toast.error(e instanceof Error ? e.message : "Delivery verification failed.");
+      // A timed-out RPC may already have committed delivery and linked this object.
+      // Never delete proof after an ambiguous response: that could erase the evidence
+      // referenced by a successfully delivered batch. Refresh to reconcile server state.
+      const message = e instanceof Error ? e.message : "Delivery verification failed.";
+      toast.error(proofPath
+        ? message + " The uploaded proof was retained safely; refresh the order before retrying."
+        : message);
+      await load();
+      onRefresh();
     } finally { setBusy(false); }
   };
 

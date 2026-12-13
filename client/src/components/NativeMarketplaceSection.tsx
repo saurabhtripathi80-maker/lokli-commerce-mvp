@@ -12,7 +12,7 @@ type MarketplaceStore = {
 type MarketplaceProduct = {
   sku_id: string; title: string; brand: string | null; category: string | null;
   pack_size: string | null; sku_code: string; selling_price_paise: number;
-  mrp_paise: number; available_quantity: number; image_path: string | null;
+  mrp_paise: number; image_path: string | null;
 };
 const productImageUrl = (path: string | null) => path ? getSupabaseClient().storage.from("product-media").getPublicUrl(path).data.publicUrl : null;
 const money = (minor: number) => new Intl.NumberFormat("en-IN", {
@@ -36,15 +36,19 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     let active = true;
     async function loadStores() {
       setStoresLoading(true);
-      const { data, error: queryError } = await getSupabaseClient().rpc("get_lokli_marketplace_stores_v2");
-      if (!active) return;
-      if (queryError) setError(queryError.message);
-      else {
+      setError("");
+      try {
+        const { data, error: queryError } = await getSupabaseClient().rpc("get_lokli_marketplace_stores_v2");
+        if (!active) return;
+        if (queryError) throw queryError;
         const nextStores = (data ?? []) as MarketplaceStore[];
         setStores(nextStores);
         setStoreId(current => current && nextStores.some(store => store.store_id === current) ? current : nextStores[0]?.store_id ?? "");
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Local stores could not be loaded. Please try again.");
+      } finally {
+        if (active) setStoresLoading(false);
       }
-      setStoresLoading(false);
     }
     void loadStores();
     return () => { active = false; };
@@ -55,11 +59,19 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     async function loadCatalog() {
       if (!storeId) { setProducts([]); return; }
       setCatalogLoading(true); setError("");
-      const { data, error: queryError } = await getSupabaseClient().rpc("get_lokli_marketplace_store_catalog_v2", { p_store_id: storeId });
-      if (!active) return;
-      if (queryError) { setError(queryError.message); setProducts([]); }
-      else setProducts((data ?? []) as MarketplaceProduct[]);
-      setCatalogLoading(false);
+      try {
+        const { data, error: queryError } = await getSupabaseClient().rpc("get_lokli_marketplace_store_catalog_v2", { p_store_id: storeId });
+        if (!active) return;
+        if (queryError) throw queryError;
+        setProducts((data ?? []) as MarketplaceProduct[]);
+      } catch (loadError) {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : "Products could not be loaded. Please try again.");
+          setProducts([]);
+        }
+      } finally {
+        if (active) setCatalogLoading(false);
+      }
     }
     void loadCatalog();
     return () => { active = false; };
@@ -69,22 +81,24 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     let active = true;
     async function loadCartCount() {
       if (!user) { setCartCount(0); setAddedQuantities({}); return; }
-      const supabase = getSupabaseClient();
-      const { data: cart, error: cartError } = await supabase.from("carts")
-        .select("id").eq("customer_id", user.id).eq("status", "active").maybeSingle();
-      if (!active) return;
-      if (cartError) { setError(cartError.message); return; }
-      if (!cart) { setCartCount(0); setAddedQuantities({}); return; }
-      const { data, error: itemsError } = await supabase.from("cart_items")
-        .select("sku_id, store_id, quantity").eq("cart_id", cart.id);
-      if (!active) return;
-      if (itemsError) setError(itemsError.message);
-      else {
+      try {
+        const supabase = getSupabaseClient();
+        const { data: cart, error: cartError } = await supabase.from("carts")
+          .select("id").eq("customer_id", user.id).eq("status", "active").maybeSingle();
+        if (!active) return;
+        if (cartError) throw cartError;
+        if (!cart) { setCartCount(0); setAddedQuantities({}); return; }
+        const { data, error: itemsError } = await supabase.from("cart_items")
+          .select("sku_id, store_id, quantity").eq("cart_id", cart.id);
+        if (!active) return;
+        if (itemsError) throw itemsError;
         const items = data ?? [];
         setCartCount(items.reduce((sum, item) => sum + Number(item.quantity), 0));
         setAddedQuantities(Object.fromEntries(items
           .filter(item => item.store_id === storeId)
           .map(item => [item.sku_id, Number(item.quantity)])));
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Your cart could not be loaded.");
       }
     }
     void loadCartCount();
@@ -148,17 +162,22 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     if (!user) { toast.error("Sign in to add products to your live cart."); return; }
     if (addingSku) return;
     setAddingSku(product.sku_id); setError("");
-    const { data, error: addError } = await getSupabaseClient().rpc("add_lokli_cart_item", {
-      p_store_id: storeId, p_sku_id: product.sku_id, p_quantity: 1,
-    });
-    if (addError) toast.error(addError.message);
-    else {
+    try {
+      const { data, error: addError } = await getSupabaseClient().rpc("add_lokli_cart_item", {
+        p_store_id: storeId, p_sku_id: product.sku_id, p_quantity: 1,
+      });
+      if (addError) throw addError;
       const result = data as { item_quantity_total?: number } | null;
       setCartCount(Number(result?.item_quantity_total ?? cartCount + 1));
       setAddedQuantities(current => ({ ...current, [product.sku_id]: (current[product.sku_id] ?? 0) + 1 }));
       toast.success(product.title + " added to your live cart.");
+    } catch (addError) {
+      const message = addError instanceof Error ? addError.message : "This product could not be added to your cart. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setAddingSku(null);
     }
-    setAddingSku(null);
   };
 
   return (
@@ -188,10 +207,10 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
           {error && storeId ? <p role="alert" className="mt-3 rounded-xl bg-[#fff1ee] p-3 text-xs text-[#a34d45]">{error}</p> : null}
           {!catalogLoading && !error && visibleProducts.length === 0 ? <div className="mt-4 rounded-2xl bg-[#f7f8fc] p-6 text-center text-xs text-[#77839a]">No published products match this search. Try another name or category.</div> : null}
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{visibleProducts.map((product,index) => { const saving=Math.max(0,Number(product.mrp_paise)-Number(product.selling_price_paise)); const discount=Number(product.mrp_paise)>0?Math.round(saving/Number(product.mrp_paise)*100):0; const imageUrl=productImageUrl(product.image_path); return <article key={product.sku_id} className="group flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-[#e8ebf2] bg-white transition duration-200 hover:-translate-y-1 hover:border-[#d3cff0] hover:shadow-[0_15px_35px_rgba(30,42,70,.09)]">
-            <div className={`relative grid h-28 place-items-center overflow-hidden sm:h-32 ${["bg-[#edf5e8]","bg-[#f1edff]","bg-[#eaf4fb]","bg-[#fff1e8]"][index%4]}`}><div aria-hidden="true" className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-white/55 blur-xl" /><Package className="relative h-10 w-10 text-[#647c83] transition duration-300 group-hover:scale-110" strokeWidth={1.25} />{imageUrl?<img src={imageUrl} alt={product.title} loading="lazy" className="absolute inset-0 h-full w-full object-contain p-3 mix-blend-multiply transition duration-300 group-hover:scale-105" onError={event=>{event.currentTarget.style.display="none";}} />:null}{discount>0?<span className="absolute left-2.5 top-2.5 rounded-full bg-[#17223a] px-2 py-1 text-[8px] font-extrabold text-[#d7ff9c]">{discount}% OFF</span>:null}<span className="absolute bottom-2 right-2 rounded-full bg-white/75 px-2 py-1 text-[8px] font-bold text-[#69758c] backdrop-blur">{Number(product.available_quantity)} available</span></div>
+            <div className={`relative grid h-28 place-items-center overflow-hidden sm:h-32 ${["bg-[#edf5e8]","bg-[#f1edff]","bg-[#eaf4fb]","bg-[#fff1e8]"][index%4]}`}><div aria-hidden="true" className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-white/55 blur-xl" /><Package className="relative h-10 w-10 text-[#647c83] transition duration-300 group-hover:scale-110" strokeWidth={1.25} />{imageUrl?<img src={imageUrl} alt={product.title} loading="lazy" className="absolute inset-0 h-full w-full object-contain p-3 mix-blend-multiply transition duration-300 group-hover:scale-105" onError={event=>{event.currentTarget.style.display="none";}} />:null}{discount>0?<span className="absolute left-2.5 top-2.5 rounded-full bg-[#17223a] px-2 py-1 text-[8px] font-extrabold text-[#d7ff9c]">{discount}% OFF</span>:null}<span className="absolute bottom-2 right-2 rounded-full bg-white/75 px-2 py-1 text-[8px] font-bold text-[#69758c] backdrop-blur">In stock</span></div>
             <div className="flex flex-1 flex-col p-3"><p className="truncate text-[9px] font-bold uppercase tracking-[.12em] text-[#8b95a9]">{product.brand||product.category||"Local pick"}</p><h4 className="mt-1 line-clamp-2 min-h-10 text-[12px] font-extrabold leading-5 text-[#202c46] sm:text-[13px]">{product.title}</h4><p className="mt-0.5 truncate text-[9px] text-[#929bb0]">{product.pack_size||product.sku_code||"Standard pack"}</p>
               <div className="mt-auto flex items-end justify-between gap-1 pt-3"><div className="min-w-0"><p className="text-sm font-black tracking-tight text-[#26324c]">{money(product.selling_price_paise)}</p>{product.mrp_paise>product.selling_price_paise?<p className="text-[9px] text-[#9ba3b1] line-through">{money(product.mrp_paise)}</p>:null}</div><span className="text-[8px] font-bold text-[#6d8e55]">In store</span></div>
-              <button type="button" onClick={()=>void addToCart(product)} disabled={!user||addingSku===product.sku_id||Number(product.available_quantity)<1||(addedQuantities[product.sku_id]??0)>=Number(product.available_quantity)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#202c46] px-2 py-2.5 text-[10px] font-extrabold text-white transition hover:bg-[#4c4d85] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45">{!user?"Sign in to add":addingSku===product.sku_id?"Adding…":(addedQuantities[product.sku_id]??0)>=Number(product.available_quantity)?"Stock limit reached":addedQuantities[product.sku_id]?"Add another · "+addedQuantities[product.sku_id]+" in cart":"Add to cart"} <ArrowUpRight className="h-3 w-3" /></button></div>
+              <button type="button" onClick={()=>void addToCart(product)} disabled={!user||addingSku===product.sku_id} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#202c46] px-2 py-2.5 text-[10px] font-extrabold text-white transition hover:bg-[#4c4d85] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45">{!user?"Sign in to add":addingSku===product.sku_id?"Adding…":addedQuantities[product.sku_id]?"Add another · "+addedQuantities[product.sku_id]+" in cart":"Add to cart"} <ArrowUpRight className="h-3 w-3" /></button></div>
           </article>;})}</div>
         </> : null}
       </div>

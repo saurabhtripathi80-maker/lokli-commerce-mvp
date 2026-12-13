@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, MapPin, RefreshCw, Truck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -27,11 +27,19 @@ export function SupabaseRetailerDelivery({storeId,storeName,canManage}:{storeId:
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [batchCounts,setBatchCounts]=useState<Record<string,number>>({});
+  const loadSequence=useRef(0);
+  const loadedStoreId=useRef<string|null>(null);
   const onBatchesChange=useCallback((orderId:string,count:number)=>{
     setBatchCounts(current=>current[orderId]===count?current:{...current,[orderId]:count});
   },[]);
 
   const load=useCallback(async()=>{
+    const sequence=++loadSequence.current;
+    if(loadedStoreId.current!==storeId){
+      loadedStoreId.current=storeId;
+      setOrders([]);setTeam([]);setSelectedId("");setAssignee("");setNote("");setConfirmation("");
+      setDeliveryOtp("");setRecipientName("");setProofFile(null);setBatchCounts({});
+    }
     setLoading(true);setError("");
     try {
       const supabase=getSupabaseClient();
@@ -39,13 +47,14 @@ export function SupabaseRetailerDelivery({storeId,storeName,canManage}:{storeId:
         supabase.rpc("get_lokli_delivery_queue",{p_store_id:storeId}),
         canManage?supabase.rpc("get_lokli_delivery_team",{p_store_id:storeId}):Promise.resolve({data:[],error:null})
       ]);
+      if(sequence!==loadSequence.current)return;
       if(results[0].error)throw results[0].error;
       if(results[1].error)throw results[1].error;
       const rows=(results[0].data??[]) as DeliveryOrder[];
       setOrders(rows);setTeam((results[1].data??[]) as DeliveryMember[]);
       setSelectedId(current=>current&&rows.some(x=>x.store_order_id===current)?current:(rows[0]?.store_order_id??""));
-    } catch(e) {const message=e instanceof Error?e.message:"Could not load delivery queue.";setError(message);toast.error(message);}
-    finally {setLoading(false);}
+    } catch(e) {if(sequence===loadSequence.current){const message=e instanceof Error?e.message:"Could not load delivery queue.";setError(message);toast.error(message);}}
+    finally {if(sequence===loadSequence.current)setLoading(false);}
   },[storeId,canManage]);
   useEffect(()=>{
     void load();

@@ -29,15 +29,28 @@ begin
  if not found then raise exception 'Purchase order not found'; end if;
  select organization_id into v_store_org from public.stores where id=p_store_id and status not in ('suspended','archived');
  if v_store_org is distinct from v_po.buyer_organization_id then raise exception 'Receiving store must belong to the buying retailer organisation'; end if;
+ if v_po.delivery_store_id is distinct from p_store_id then
+  raise exception 'Receiving store must match the delivery store selected on the purchase order';
+ end if;
  if not private.has_store_permission(p_store_id,'inventory.adjust') then raise exception 'Inventory inward permission required for this store' using errcode='42501'; end if;
- select id into v_receipt_id from public.purchase_goods_receipts where purchase_order_id=v_po.id and idempotency_key=p_idempotency_key;
- if v_receipt_id is not null then return jsonb_build_object('goods_receipt_id',v_receipt_id,'duplicate_request',true); end if;
- if v_po.status not in ('dispatched','partially_dispatched','partially_received') then raise exception 'Supplier must dispatch goods before receiving'; end if;
 
  select di.dispatch_id into v_receipt_dispatch_id
  from public.purchase_order_dispatch_items di join public.purchase_order_dispatches d on d.id=di.dispatch_id
  where di.id=(p_items->0->>'dispatch_item_id')::uuid and d.purchase_order_id=v_po.id;
  if v_receipt_dispatch_id is null then raise exception 'Dispatch line not found for this purchase order'; end if;
+
+ select id into v_receipt_id from public.purchase_goods_receipts
+ where purchase_order_id=v_po.id and idempotency_key=p_idempotency_key;
+ if v_receipt_id is not null then
+  if not exists(
+   select 1 from public.purchase_goods_receipts gr
+   where gr.id=v_receipt_id and gr.store_id=p_store_id and gr.dispatch_id=v_receipt_dispatch_id
+  ) then
+   raise exception 'Idempotency key has already been used for a different store or dispatch';
+  end if;
+  return jsonb_build_object('goods_receipt_id',v_receipt_id,'duplicate_request',true);
+ end if;
+ if v_po.status not in ('dispatched','partially_dispatched','partially_received') then raise exception 'Supplier must dispatch goods before receiving'; end if;
 
  insert into public.purchase_goods_receipts(grn_number,purchase_order_id,dispatch_id,store_id,idempotency_key,note,received_by)
  values(private.next_lokli_document_number('GRN'),v_po.id,v_receipt_dispatch_id,p_store_id,p_idempotency_key,

@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useState} from "react";
+import React,{useCallback,useEffect,useRef,useState} from "react";
 import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {CheckCircle2,ClipboardList,PackageCheck,Truck} from "lucide-react";
@@ -44,64 +44,109 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
   const [busy,setBusy]=useState<string|null>(null);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+  const loadSequence=useRef(0);
+  const loadedScope=useRef("");
 
   const load=useCallback(async()=>{
-    if(!user||!orgs.length){setPos([]);setLines([]);setDispatches([]);setDispatchLines([]);setReceipts([]);setReceiptLines([]);setStores([]);return;}
-    const db=getSupabaseClient();
-    const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
-    const poResult=await db.from("purchase_orders").select("*").in(field,orgs.map(o=>o.id)).order("created_at",{ascending:false}).limit(200);
-    if(poResult.error){setError(poResult.error.message);return;}
-    const poRows=(poResult.data??[]) as PO[];setPos(poRows);
-    if(mode==="retailer"){
-      const sr=await db.from("stores").select("id,organization_id,name,locality,city,address_line1,state,postal_code").in("organization_id",orgs.map(o=>o.id)).eq("status","active").order("name");
-      if(!sr.error){const ss=(sr.data??[]) as Store[];setStores(ss);}
+    const sequence=++loadSequence.current;
+    const scope=user?mode+":"+orgs.map(o=>o.id).sort().join(","):"";
+    if(scope!==loadedScope.current){
+      loadedScope.current=scope;
+      setPos([]);setLines([]);setDispatches([]);setDispatchLines([]);setReceipts([]);setReceiptLines([]);setStores([]);
+      setDeliveryStore({});setInvoice({});setInvoiceDate({});setEway({});setTransporter({});setLr({});
+      setDispatchQty({});setReceiveQty({});setAcceptedQty({});setLotDrafts({});setReceiveRequestIds({});
+      setBusy(null);setError("");setNotice("");
     }
-    const ids=poRows.map(x=>x.id);
-    if(!ids.length){setLines([]);setDispatches([]);setDispatchLines([]);setReceipts([]);setReceiptLines([]);return;}
-    const [li,di,ri]=await Promise.all([
-      db.from("purchase_order_items").select("*").in("purchase_order_id",ids),
-      db.from("purchase_order_dispatches").select("*").in("purchase_order_id",ids).order("dispatched_at",{ascending:false}),
-      db.from("purchase_goods_receipts").select("*").in("purchase_order_id",ids).order("received_at",{ascending:false})
-    ]);
-    if(li.error)setError(li.error.message);if(di.error)setError(di.error.message);if(ri.error)setError(ri.error.message);
-    setLines((li.data??[]) as POLine[]);setDispatches((di.data??[]) as Dispatch[]);setReceipts((ri.data??[]) as Receipt[]);
-    const dids=(di.data??[]).map((x:any)=>x.id),rids=(ri.data??[]).map((x:any)=>x.id);
-    const [dil,ril]=await Promise.all([
-      dids.length?db.from("purchase_order_dispatch_items").select("*").in("dispatch_id",dids):Promise.resolve({data:[],error:null}),
-      rids.length?db.from("purchase_goods_receipt_items").select("*").in("goods_receipt_id",rids):Promise.resolve({data:[],error:null})
-    ]);
-    if(dil.error)setError(dil.error.message);if(ril.error)setError(ril.error.message);
-    setDispatchLines((dil.data??[]) as DispatchLine[]);setReceiptLines((ril.data??[]) as ReceiptLine[]);
+    if(!user||!orgs.length){
+      setPos([]);setLines([]);setDispatches([]);setDispatchLines([]);setReceipts([]);setReceiptLines([]);setStores([]);
+      setError("");return;
+    }
+    try{
+      const db=getSupabaseClient();
+      const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
+      const poResult=await db.from("purchase_orders").select("*").in(field,orgs.map(o=>o.id)).order("created_at",{ascending:false}).limit(200);
+      if(sequence!==loadSequence.current)return;
+      if(poResult.error)throw poResult.error;
+      const poRows=(poResult.data??[]) as PO[];setPos(poRows);
+      let storeRows:Store[]=[];
+      if(mode==="retailer"){
+        const sr=await db.from("stores").select("id,organization_id,name,locality,city,address_line1,state,postal_code").in("organization_id",orgs.map(o=>o.id)).eq("status","active").order("name");
+        if(sequence!==loadSequence.current)return;
+        if(sr.error)throw sr.error;
+        storeRows=(sr.data??[]) as Store[];setStores(storeRows);
+      }else setStores([]);
+      const ids=poRows.map(x=>x.id);
+      if(!ids.length){
+        setLines([]);setDispatches([]);setDispatchLines([]);setReceipts([]);setReceiptLines([]);setError("");return;
+      }
+      const [li,di,ri]=await Promise.all([
+        db.from("purchase_order_items").select("*").in("purchase_order_id",ids),
+        db.from("purchase_order_dispatches").select("*").in("purchase_order_id",ids).order("dispatched_at",{ascending:false}),
+        db.from("purchase_goods_receipts").select("*").in("purchase_order_id",ids).order("received_at",{ascending:false})
+      ]);
+      if(sequence!==loadSequence.current)return;
+      if(li.error||di.error||ri.error)throw li.error||di.error||ri.error;
+      const dispatchRows=(di.data??[]) as Dispatch[], receiptRows=(ri.data??[]) as Receipt[];
+      setLines((li.data??[]) as POLine[]);setDispatches(dispatchRows);setReceipts(receiptRows);
+      const dids=dispatchRows.map(x=>x.id),rids=receiptRows.map(x=>x.id);
+      const [dil,ril]=await Promise.all([
+        dids.length?db.from("purchase_order_dispatch_items").select("*").in("dispatch_id",dids):Promise.resolve({data:[],error:null}),
+        rids.length?db.from("purchase_goods_receipt_items").select("*").in("goods_receipt_id",rids):Promise.resolve({data:[],error:null})
+      ]);
+      if(sequence!==loadSequence.current)return;
+      if(dil.error||ril.error)throw dil.error||ril.error;
+      setDispatchLines((dil.data??[]) as DispatchLine[]);setReceiptLines((ril.data??[]) as ReceiptLine[]);
+      setError("");
+    }catch(e){
+      if(sequence===loadSequence.current)setError(e instanceof Error?e.message:"Purchase orders and GRN records could not be loaded.");
+    }
   },[user,mode,orgs]);
   useEffect(()=>{void load();},[load]);
 
   const respond=async(po:PO,action:"confirm"|"reject")=>{
     setBusy(po.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("respond_lokli_purchase_order",{p_purchase_order_id:po.id,p_action:action,p_note:null});
-    if(e)setError(e.message);else{setNotice(action==="confirm"?"Purchase order confirmed.":"Purchase order rejected.");await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("respond_lokli_purchase_order",{p_purchase_order_id:po.id,p_action:action,p_note:null});
+      if(e)throw e;
+      setNotice(action==="confirm"?"Purchase order confirmed.":"Purchase order rejected.");
+      await load();
+    }catch(e){setError(e instanceof Error?e.message:"Purchase order response could not be saved.");}
+    finally{setBusy(null);}
   };
   const saveDeliveryStore=async(po:PO)=>{
     const selected=deliveryStore[po.id]||po.delivery_store_id||"";
     if(!selected){setError("Choose a delivery store for this purchase order.");return;}
     setBusy("shipto:"+po.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("set_lokli_purchase_order_delivery_store",{p_purchase_order_id:po.id,p_store_id:selected});
-    if(e)setError(e.message);else{setNotice("PO delivery address saved. Supplier can now confirm the order.");await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("set_lokli_purchase_order_delivery_store",{p_purchase_order_id:po.id,p_store_id:selected});
+      if(e)throw e;
+      setNotice("PO delivery address saved. Supplier can now confirm the order.");
+      await load();
+    }catch(e){setError(e instanceof Error?e.message:"Delivery store could not be saved.");}
+    finally{setBusy(null);}
   };
   const dispatch=async(po:PO)=>{
     const poLines=lines.filter(x=>x.purchase_order_id===po.id);
-    const payload=poLines.map(x=>({purchase_order_item_id:x.id,quantity_dispatched:Number(dispatchQty[x.id]||0)})).filter(x=>x.quantity_dispatched>0);
-    if(!payload.length){setError("Enter dispatch quantity for at least one product.");return;}
+    const enteredLines=poLines.filter(x=>(dispatchQty[x.id]??"").trim()!=="");
+    if(!enteredLines.length){setError("Enter dispatch quantity for at least one product.");return;}
+    const payload=enteredLines.map(x=>({purchase_order_item_id:x.id,quantity_dispatched:Number(dispatchQty[x.id])}));
+    if(payload.some(x=>!Number.isFinite(x.quantity_dispatched)||x.quantity_dispatched<=0||x.quantity_dispatched>Math.max(0,Number(poLines.find(line=>line.id===x.purchase_order_item_id)?.ordered_quantity||0)-dispatchedFor(x.purchase_order_item_id)))){
+      setError("Every entered dispatch quantity must be a positive number and cannot exceed that product's remaining PO quantity.");return;
+    }
     if(!invoice[po.id]?.trim()||!invoiceDate[po.id]){setError("Supplier invoice number and date are required.");return;}
+    if(eway[po.id]?.trim()&&!/^\d{12}$/.test(eway[po.id].trim())){setError("E-way bill number must contain exactly 12 digits.");return;}
     setBusy(po.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("dispatch_lokli_purchase_order",{
-      p_purchase_order_id:po.id,p_supplier_invoice_number:invoice[po.id].trim(),p_supplier_invoice_date:invoiceDate[po.id],
-      p_eway_bill_number:eway[po.id]?.trim()||null,p_transporter_name:transporter[po.id]?.trim()||null,p_lr_number:lr[po.id]?.trim()||null,
-      p_items:payload,p_note:null
-    });
-    if(e)setError(e.message);else{setNotice("Dispatch recorded. Retailer can now create a Goods Receipt (GRN).");await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("dispatch_lokli_purchase_order",{
+        p_purchase_order_id:po.id,p_supplier_invoice_number:invoice[po.id].trim(),p_supplier_invoice_date:invoiceDate[po.id],
+        p_eway_bill_number:eway[po.id]?.trim()||null,p_transporter_name:transporter[po.id]?.trim()||null,p_lr_number:lr[po.id]?.trim()||null,
+        p_items:payload,p_note:null
+      });
+      if(e)throw e;
+      setNotice("Dispatch recorded. Retailer can now create a Goods Receipt (GRN).");
+      await load();
+    }catch(e){setError(e instanceof Error?e.message:"Purchase order dispatch could not be saved.");}
+    finally{setBusy(null);}
   };
   const receive=async(po:PO,d:Dispatch)=>{
     const receivingStoreId=po.delivery_store_id||"";
@@ -113,16 +158,23 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
       return {dispatch_item_id:x.id,quantity_received:Number(receiveQty[x.id]||0),quantity_accepted:accepted,lots:accepted>0?lots:[]};
     }).filter(x=>x.quantity_received>0);
     if(!payload.length){setError("Enter received quantity for at least one dispatched product.");return;}
-    if(payload.some(x=>x.quantity_accepted>0&&(!x.lots.length||x.lots.some(l=>!l.batch_number||l.quantity<=0)))){setError("Each accepted lot needs a batch number and a positive quantity.");return;}
+    if(payload.some(x=>{
+      const dispatched=Number(dispatchLines.find(line=>line.id===x.dispatch_item_id)?.quantity_dispatched||0);
+      const remaining=Math.max(0,dispatched-receivedFor(x.dispatch_item_id));
+      return !Number.isFinite(x.quantity_received)||x.quantity_received<=0||x.quantity_received>remaining||
+        !Number.isFinite(x.quantity_accepted)||x.quantity_accepted<0||x.quantity_accepted>x.quantity_received;
+    })){setError("Received quantity must be positive and within the outstanding dispatch quantity. Accepted quantity must be between zero and received quantity.");return;}
+    if(payload.some(x=>x.quantity_accepted>0&&(!x.lots.length||x.lots.some(l=>!Number.isFinite(l.quantity)||l.quantity<=0||!l.batch_number)))){setError("Each accepted lot needs a batch number and a positive quantity.");return;}
     if(payload.some(x=>x.quantity_accepted>0&&Math.abs(x.lots.reduce((n,l)=>n+l.quantity,0)-x.quantity_accepted)>0.000001)){setError("The total quantity across lots must exactly match the accepted quantity for each product.");return;}
     if(payload.some(x=>x.lots.some(l=>l.manufactured_on&&l.expires_on&&l.expires_on<l.manufactured_on))){setError("Expiry date cannot be earlier than manufacturing date.");return;}
     setBusy(d.id);setError("");setNotice("");
     const requestId=receiveRequestIds[d.id]??crypto.randomUUID();
     setReceiveRequestIds(v=>({...v,[d.id]:requestId}));
-    const {error:e}=await getSupabaseClient().rpc("receive_lokli_purchase_order",{
-      p_purchase_order_id:po.id,p_store_id:receivingStoreId,p_idempotency_key:requestId,p_items:payload,p_note:null
-    });
-    if(e)setError(e.message);else{
+    try{
+      const {error:e}=await getSupabaseClient().rpc("receive_lokli_purchase_order",{
+        p_purchase_order_id:po.id,p_store_id:receivingStoreId,p_idempotency_key:requestId,p_items:payload,p_note:null
+      });
+      if(e)throw e;
       setNotice("Goods Receipt saved. Accepted quantities have been added to store inventory.");
       setReceiveRequestIds(v=>{const next={...v};delete next[d.id];return next;});
       const lineIds=dispatchLines.filter(x=>x.dispatch_id===d.id).map(x=>x.id);
@@ -130,8 +182,8 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
       setAcceptedQty(v=>{const next={...v};lineIds.forEach(id=>delete next[id]);return next;});
       setLotDrafts(v=>{const next={...v};lineIds.forEach(id=>delete next[id]);return next;});
       await load();
-    }
-    setBusy(null);
+    }catch(e){setError(e instanceof Error?e.message:"Goods Receipt could not be confirmed. Retry safely; the same request key will be reused.");}
+    finally{setBusy(null);}
   };
 
   const dispatchedFor=(lineId:string)=>dispatchLines.filter(x=>x.purchase_order_item_id===lineId).reduce((n,x)=>n+Number(x.quantity_dispatched),0);

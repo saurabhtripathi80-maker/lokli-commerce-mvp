@@ -242,18 +242,21 @@ export default function RetailerOnboarding() {
   useEffect(() => {
     let current = true;
     async function loadStoreProfile() {
-      if (!selectedStoreMembership) return;
+      if (!selectedStoreMembership) {
+        setStoreProfileLoading(false);
+        return;
+      }
       setStoreProfileLoading(true);
       setStoreProfileMessage("");
-      const { data, error } = await getSupabaseClient()
-        .from("stores")
-        .select("name,address_line1,address_line2,locality,city,state,postal_code,delivery_radius_km")
-        .eq("id", selectedStoreMembership.store_id)
-        .maybeSingle();
-      if (!current) return;
-      if (error) {
-        setStoreProfileMessage(error.message);
-      } else if (data) {
+      try {
+        const { data, error } = await getSupabaseClient()
+          .from("stores")
+          .select("name,address_line1,address_line2,locality,city,state,postal_code,delivery_radius_km")
+          .eq("id", selectedStoreMembership.store_id)
+          .maybeSingle();
+        if (!current) return;
+        if (error) throw error;
+        if (!data) throw new Error("This mart profile could not be found or you do not have access.");
         setStoreProfileDraft({
           name: data.name ?? "",
           address_line1: data.address_line1 ?? "",
@@ -264,8 +267,11 @@ export default function RetailerOnboarding() {
           postal_code: data.postal_code ?? "",
           delivery_radius_km: data.delivery_radius_km == null ? "5" : String(data.delivery_radius_km),
         });
+      } catch (error) {
+        if (current) setStoreProfileMessage(error instanceof Error ? error.message : "Mart profile could not be loaded.");
+      } finally {
+        if (current) setStoreProfileLoading(false);
       }
-      setStoreProfileLoading(false);
     }
     void loadStoreProfile();
     return () => { current = false; };
@@ -425,8 +431,14 @@ export default function RetailerOnboarding() {
       if (!Array.isArray(data) || data.length !== 1 || !data[0]?.organization_id || !data[0]?.store_id) {
         throw new Error("Lokli could not confirm the new store. Refresh your account before trying again.");
       }
-      await refreshAuthorization();
+      // The database transaction is confirmed at this point. Do not report creation
+      // as failed if the subsequent client-side permission refresh is unavailable.
       setCreated(true);
+      try {
+        await refreshAuthorization();
+      } catch {
+        setErrorMessage("Your organisation and first store were created successfully, but account permissions could not refresh. Reload this page before making further changes; do not submit the setup form again.");
+      }
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Store setup could not be completed. Please try again.");
     } finally { setBusy(false); }
@@ -450,9 +462,15 @@ export default function RetailerOnboarding() {
       });
       if (error) throw error;
       if (!Array.isArray(data) || data.length !== 1 || !data[0]?.store_id) throw new Error("Lokli could not confirm the new store.");
-      await refreshAuthorization();
+      // The store insert is confirmed. Keep the success state even if refreshing
+      // the membership cache fails, so the user is not prompted to create it twice.
       setAdditionalStoreCreated(true);
       setAdditionalStoreName("");
+      try {
+        await refreshAuthorization();
+      } catch {
+        setErrorMessage("The new store was created successfully, but account permissions could not refresh. Reload this page before making further changes; do not submit the store form again.");
+      }
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "The additional store could not be created.");
     } finally { setBusy(false); }
@@ -483,6 +501,7 @@ export default function RetailerOnboarding() {
                 <h2 className="mt-4 text-2xl font-semibold">Retailer setup submitted</h2>
                 <p className="mt-3 text-sm leading-6 text-[#66736a]">Your organisation and first store have been saved in Supabase. You are recorded as the owner. The organisation is pending review and the store is in draft status, so it is not yet visible to customers.</p>
                 <p className="mt-5 rounded-2xl bg-[#f4f5ed] p-4 text-sm text-[#66736a]">Your secure retailer workspace is ready for setup. You can configure products, inventory, team access and store operations now. Customer discovery remains disabled until Lokli activates the store.</p>
+                {errorMessage ? <p role="status" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-800">{errorMessage}</p> : null}
                 <Link href="/retailer" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Open retailer workspace <ArrowRight className="h-4 w-4" /></Link>
               </div>
             ) : existingRetailer ? (

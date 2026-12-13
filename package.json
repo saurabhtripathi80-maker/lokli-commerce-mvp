@@ -106,7 +106,7 @@
     }
   },
   "scripts": {
-    "build": "vite build && esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
+    "build": "pnpm check && vite build && esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
     "check": "tsc --noEmit",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "dev": "NODE_ENV=development tsx watch server/_core/index.ts",
@@ -116,5 +116,8 @@
   },
   "type": "module",
   "version": "1.0.0",
-  "description": "Lokli local commerce platform MVP"
+  "description": "Lokli local commerce platform MVP",
+  "engines": {
+    "node": "22.x"
+  }
 }

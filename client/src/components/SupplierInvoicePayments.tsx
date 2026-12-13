@@ -39,32 +39,55 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const paymentIdempotencyKeys=useRef<Record<string,{key:string;amount:string;method:string;date:string;reference:string;note:string}>>({});
+  const loadSequence=useRef(0);
+  const loadedScope=useRef("");
 
   const load=useCallback(async()=>{
-    if(!user||!orgs.length){setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
-    const db=getSupabaseClient();
-    const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
-    const pr=await db.from("purchase_orders").select("id,po_number,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot,payment_mode_snapshot,credit_days_snapshot,cash_discount_percent_snapshot,cash_discount_within_days_snapshot,trade_discount_percent_snapshot").in(field,orgs.map(x=>x.id));
-    if(pr.error){setError(pr.error.message);return;}
-    const p=(pr.data??[]) as PO[];setPos(p);
-    const ids=p.map(x=>x.id);
-    if(!ids.length){setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
-    const ir=await db.from("purchase_supplier_invoices").select("id,purchase_order_id,invoice_number,invoice_date,invoice_total_paise,paid_amount_paise,payment_status,reconciliation_status,due_date").in("purchase_order_id",ids).order("invoice_date",{ascending:false});
-    if(ir.error){setError(ir.error.message);return;}
-    const inv=(ir.data??[]) as Invoice[];setInvoices(inv);
-    const iids=inv.map(x=>x.id);
-    if(!iids.length){setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);return;}
-    const pay=await db.from("purchase_supplier_invoice_payments").select("*").in("invoice_id",iids).order("payment_date",{ascending:false}).order("created_at",{ascending:false});
-    if(pay.error){setError(pay.error.message);return;}
-    setPayments((pay.data??[]) as Payment[]);
-    const [rr,ds,ns]=await Promise.all([
-      db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false}),
-      db.from("supplier_invoice_disputes").select("id,invoice_id,status,reason,supplier_response,resolution_note,created_at,responded_at,resolved_at").in("invoice_id",iids).order("created_at",{ascending:false}),
-      db.from("supplier_invoice_adjustment_notes").select("id,invoice_id,total_amount_paise,status").in("invoice_id",iids).in("status",["issued","applied"])
-    ]);
-    if(rr.error)setError(rr.error.message);else setReminders((rr.data??[]) as Reminder[]);
-    if(ds.error)setError(ds.error.message);else setDisputes((ds.data??[]) as Dispute[]);
-    if(ns.error)setError(ns.error.message);else setAdjustmentNotes((ns.data??[]) as AdjustmentNote[]);
+    const sequence=++loadSequence.current;
+    const scope=user?mode+":"+orgs.map(x=>x.id).sort().join(","):"";
+    if(scope!==loadedScope.current){
+      loadedScope.current=scope;
+      setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);
+      setBusy(null);setError("");setNotice("");
+      paymentIdempotencyKeys.current={};
+    }
+    if(!user||!orgs.length){
+      setPos([]);setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);
+      return;
+    }
+    try{
+      const db=getSupabaseClient();
+      const field=mode==="supplier"?"supplier_organization_id":"buyer_organization_id";
+      const pr=await db.from("purchase_orders").select("id,po_number,supplier_organization_id,buyer_organization_id,supplier_name_snapshot,buyer_name_snapshot,payment_mode_snapshot,credit_days_snapshot,cash_discount_percent_snapshot,cash_discount_within_days_snapshot,trade_discount_percent_snapshot").in(field,orgs.map(x=>x.id));
+      if(sequence!==loadSequence.current)return;
+      if(pr.error)throw pr.error;
+      const p=(pr.data??[]) as PO[];setPos(p);
+      const ids=p.map(x=>x.id);
+      if(!ids.length){setInvoices([]);setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);setError("");return;}
+      const ir=await db.from("purchase_supplier_invoices").select("id,purchase_order_id,invoice_number,invoice_date,invoice_total_paise,paid_amount_paise,payment_status,reconciliation_status,due_date").in("purchase_order_id",ids).order("invoice_date",{ascending:false});
+      if(sequence!==loadSequence.current)return;
+      if(ir.error)throw ir.error;
+      const inv=(ir.data??[]) as Invoice[];setInvoices(inv);
+      const iids=inv.map(x=>x.id);
+      if(!iids.length){setPayments([]);setReminders([]);setDisputes([]);setAdjustmentNotes([]);setError("");return;}
+      const pay=await db.from("purchase_supplier_invoice_payments").select("*").in("invoice_id",iids).order("payment_date",{ascending:false}).order("created_at",{ascending:false});
+      if(sequence!==loadSequence.current)return;
+      if(pay.error)throw pay.error;
+      setPayments((pay.data??[]) as Payment[]);
+      const [rr,ds,ns]=await Promise.all([
+        db.from("supplier_invoice_reminders").select("id,invoice_id,sender_user_id,recipient_user_id,title,body,created_at,read_at").in("invoice_id",iids).order("created_at",{ascending:false}),
+        db.from("supplier_invoice_disputes").select("id,invoice_id,status,reason,supplier_response,resolution_note,created_at,responded_at,resolved_at").in("invoice_id",iids).order("created_at",{ascending:false}),
+        db.from("supplier_invoice_adjustment_notes").select("id,invoice_id,total_amount_paise,status").in("invoice_id",iids).in("status",["issued","applied"])
+      ]);
+      if(sequence!==loadSequence.current)return;
+      if(rr.error||ds.error||ns.error)throw rr.error||ds.error||ns.error;
+      setReminders((rr.data??[]) as Reminder[]);
+      setDisputes((ds.data??[]) as Dispute[]);
+      setAdjustmentNotes((ns.data??[]) as AdjustmentNote[]);
+      setError("");
+    }catch(e){
+      if(sequence===loadSequence.current)setError(e instanceof Error?e.message:"Supplier invoice payment records could not be loaded.");
+    }
   },[user,mode,orgs]);
   useEffect(()=>{void load();},[load]);
 
@@ -139,95 +162,125 @@ export function SupplierInvoicePayments({mode,orgs}:{mode:"supplier"|"retailer";
 
   const sendReminder=async(inv:Invoice)=>{
     setBusy("reminder:"+inv.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("send_lokli_supplier_invoice_reminder",{p_invoice_id:inv.id,p_note:reminderNotes[inv.id]?.trim()||null});
-    if(e)setError(e.message);else{setNotice("In-app payment reminder sent to active retailer owners/managers. No WhatsApp or SMS was sent.");setReminderNotes(v=>({...v,[inv.id]:""}));await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("send_lokli_supplier_invoice_reminder",{p_invoice_id:inv.id,p_note:reminderNotes[inv.id]?.trim()||null});
+      if(e)throw e;
+      setNotice("In-app payment reminder sent to active retailer owners/managers. No WhatsApp or SMS was sent.");
+      setReminderNotes(v=>({...v,[inv.id]:""}));await load();
+    }catch(e){setError(e instanceof Error?e.message:"Payment reminder could not be sent.");}
+    finally{setBusy(null);}
   };
   const markReminderRead=async(reminder:Reminder)=>{
     if(reminder.read_at)return;
-    const {error:e}=await getSupabaseClient().from("supplier_invoice_reminders").update({read_at:new Date().toISOString()}).eq("id",reminder.id);
-    if(e)setError(e.message);else setReminders(v=>v.map(x=>x.id===reminder.id?{...x,read_at:new Date().toISOString()}:x));
+    try{
+      const readAt=new Date().toISOString();
+      const {error:e}=await getSupabaseClient().from("supplier_invoice_reminders").update({read_at:readAt}).eq("id",reminder.id);
+      if(e)throw e;
+      setReminders(v=>v.map(x=>x.id===reminder.id?{...x,read_at:readAt}:x));
+    }catch(e){setError(e instanceof Error?e.message:"Reminder could not be marked as read.");}
   };
 
   const saveDue=async(inv:Invoice)=>{
     const due=dueDates[inv.id]||inv.due_date||"";
     if(!due){setError("Select a payment due date.");return;}
     setBusy("due:"+inv.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("set_lokli_supplier_invoice_due_date",{p_invoice_id:inv.id,p_due_date:due});
-    if(e)setError(e.message);else{setNotice("Supplier invoice due date saved.");await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("set_lokli_supplier_invoice_due_date",{p_invoice_id:inv.id,p_due_date:due});
+      if(e)throw e;
+      setNotice("Supplier invoice due date saved.");await load();
+    }catch(e){setError(e instanceof Error?e.message:"Invoice due date could not be saved.");}
+    finally{setBusy(null);}
   };
   const openDispute=async(inv:Invoice)=>{
     const reason=disputeReasons[inv.id]?.trim()||"";
     if(reason.length<5){setError("Explain the invoice issue in at least 5 characters.");return;}
     setBusy("dispute:"+inv.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("open_lokli_supplier_invoice_dispute",{p_invoice_id:inv.id,p_reason:reason});
-    if(e)setError(e.message);else{setNotice("Invoice dispute opened. Supplier can now respond; payment is locked until resolution.");setDisputeReasons(v=>({...v,[inv.id]:""}));await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("open_lokli_supplier_invoice_dispute",{p_invoice_id:inv.id,p_reason:reason});
+      if(e)throw e;
+      setNotice("Invoice dispute opened. Supplier can now respond; payment is locked until resolution.");
+      setDisputeReasons(v=>({...v,[inv.id]:""}));await load();
+    }catch(e){setError(e instanceof Error?e.message:"Invoice dispute could not be opened.");}
+    finally{setBusy(null);}
   };
   const respondDispute=async(d:Dispute)=>{
     const response=disputeResponses[d.id]?.trim()||"";
     if(response.length<5){setError("Enter a supplier response of at least 5 characters.");return;}
     setBusy("respond:"+d.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("respond_lokli_supplier_invoice_dispute",{p_dispute_id:d.id,p_response:response});
-    if(e)setError(e.message);else{setNotice("Supplier response submitted to the retailer.");setDisputeResponses(v=>({...v,[d.id]:""}));await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("respond_lokli_supplier_invoice_dispute",{p_dispute_id:d.id,p_response:response});
+      if(e)throw e;
+      setNotice("Supplier response submitted to the retailer.");
+      setDisputeResponses(v=>({...v,[d.id]:""}));await load();
+    }catch(e){setError(e instanceof Error?e.message:"Supplier dispute response could not be submitted.");}
+    finally{setBusy(null);}
   };
   const resolveDispute=async(d:Dispute)=>{
     const note=disputeResolutions[d.id]?.trim()||"";
     if(note.length<5){setError("Add a resolution note of at least 5 characters.");return;}
     const outcome=disputeOutcomes[d.id]||"payable";
     setBusy("resolve:"+d.id);setError("");setNotice("");
-    const {error:e}=await getSupabaseClient().rpc("resolve_lokli_supplier_invoice_dispute",{p_dispute_id:d.id,p_outcome:outcome,p_note:note});
-    if(e)setError(e.message);else{setNotice(outcome==="payable"?"Dispute resolved. Invoice is now eligible for payment.":"Credit note is pending. Payment remains locked.");setDisputeResolutions(v=>({...v,[d.id]:""}));await load();}
-    setBusy(null);
+    try{
+      const {error:e}=await getSupabaseClient().rpc("resolve_lokli_supplier_invoice_dispute",{p_dispute_id:d.id,p_outcome:outcome,p_note:note});
+      if(e)throw e;
+      setNotice(outcome==="payable"?"Dispute resolved. Invoice is now eligible for payment.":"Credit note is pending. Payment remains locked.");
+      setDisputeResolutions(v=>({...v,[d.id]:""}));await load();
+    }catch(e){setError(e instanceof Error?e.message:"Invoice dispute could not be resolved.");}
+    finally{setBusy(null);}
   };
 
   const record=async(inv:Invoice)=>{
     const storageKey="lokli:supplier-payment-idempotency:"+user?.id+":"+inv.id;
-    let intent=paymentIdempotencyKeys.current[inv.id];
-    if(!intent){
-      try{
-        const saved=sessionStorage.getItem(storageKey);
-        if(saved)intent=JSON.parse(saved) as {key:string;amount:string;method:string;date:string;reference:string;note:string};
-      }catch{sessionStorage.removeItem(storageKey);}
-    }
-    if(!intent){
-      intent={
-        key:crypto.randomUUID(),
-        amount:amounts[inv.id]||"",
-        method:paymentMethods[inv.id]||"upi",
-        date:paymentDates[inv.id]||today(),
-        reference:references[inv.id]?.trim()||"",
-        note:notes[inv.id]?.trim()||""
-      };
-      const amount=Math.round(Number(intent.amount||0)*100);
-      if(!Number.isFinite(amount)||amount<=0){setError("Enter a payment amount greater than ₹0.");return;}
-      paymentIdempotencyKeys.current[inv.id]=intent;
-      sessionStorage.setItem(storageKey,JSON.stringify(intent));
-    }else{
-      setAmounts(v=>({...v,[inv.id]:intent!.amount}));
-      setPaymentMethods(v=>({...v,[inv.id]:intent!.method}));
-      setPaymentDates(v=>({...v,[inv.id]:intent!.date}));
-      setReferences(v=>({...v,[inv.id]:intent!.reference}));
-      setNotes(v=>({...v,[inv.id]:intent!.note}));
-    }
-    const amount=Math.round(Number(intent.amount||0)*100);
-    if(!Number.isFinite(amount)||amount<=0){setError("The saved payment attempt has an invalid amount. Review the attempt before retrying.");return;}
     setBusy(inv.id);setError("");setNotice("");
-    const {data,error:e}=await getSupabaseClient().rpc("record_lokli_supplier_invoice_payment",{
-      p_invoice_id:inv.id,p_amount_paise:amount,p_payment_method:intent.method,
-      p_payment_date:intent.date,p_reference_number:intent.reference||null,
-      p_note:intent.note||null,p_idempotency_key:intent.key
-    });
-    if(e)setError(e.message);else{
+    try{
+      let intent=paymentIdempotencyKeys.current[inv.id];
+      if(!intent){
+        try{
+          const saved=sessionStorage.getItem(storageKey);
+          if(saved)intent=JSON.parse(saved) as {key:string;amount:string;method:string;date:string;reference:string;note:string};
+        }catch{
+          try{sessionStorage.removeItem(storageKey);}catch{/* Storage may be unavailable in private browsing. */}
+        }
+      }
+      if(!intent){
+        intent={
+          key:crypto.randomUUID(),
+          amount:amounts[inv.id]||"",
+          method:paymentMethods[inv.id]||"upi",
+          date:paymentDates[inv.id]||today(),
+          reference:references[inv.id]?.trim()||"",
+          note:notes[inv.id]?.trim()||""
+        };
+        const amount=Math.round(Number(intent.amount||0)*100);
+        if(!Number.isFinite(amount)||amount<=0){setError("Enter a payment amount greater than ₹0.");return;}
+        paymentIdempotencyKeys.current[inv.id]=intent;
+        try{sessionStorage.setItem(storageKey,JSON.stringify(intent));}
+        catch{setNotice("Browser storage is unavailable. This payment attempt is protected against duplicate submission while this page remains open; avoid refreshing before it completes.");}
+      }else{
+        paymentIdempotencyKeys.current[inv.id]=intent;
+        setAmounts(v=>({...v,[inv.id]:intent!.amount}));
+        setPaymentMethods(v=>({...v,[inv.id]:intent!.method}));
+        setPaymentDates(v=>({...v,[inv.id]:intent!.date}));
+        setReferences(v=>({...v,[inv.id]:intent!.reference}));
+        setNotes(v=>({...v,[inv.id]:intent!.note}));
+      }
+      const amount=Math.round(Number(intent.amount||0)*100);
+      if(!Number.isFinite(amount)||amount<=0){setError("The saved payment attempt has an invalid amount. Review the attempt before retrying.");return;}
+      const {data,error:e}=await getSupabaseClient().rpc("record_lokli_supplier_invoice_payment",{
+        p_invoice_id:inv.id,p_amount_paise:amount,p_payment_method:intent.method,
+        p_payment_date:intent.date,p_reference_number:intent.reference||null,
+        p_note:intent.note||null,p_idempotency_key:intent.key
+      });
+      if(e)throw e;
       delete paymentIdempotencyKeys.current[inv.id];
-      sessionStorage.removeItem(storageKey);
+      try{sessionStorage.removeItem(storageKey);}catch{/* The ledger write succeeded; storage cleanup is best-effort. */}
       const replayed=(data as {duplicate_request?:boolean}|null)?.duplicate_request===true;
       setNotice(replayed?"This payment was already recorded earlier. The existing ledger entry was recovered; no second entry was created.":"Payment entry recorded in the supplier ledger. No bank transfer was initiated.");
-      setAmounts(v=>({...v,[inv.id]:""}));setReferences(v=>({...v,[inv.id]:""}));setNotes(v=>({...v,[inv.id]:""}));await load();
-    }
-    setBusy(null);
+      setAmounts(v=>({...v,[inv.id]:""}));setReferences(v=>({...v,[inv.id]:""}));setNotes(v=>({...v,[inv.id]:""}));
+      await load();
+    }catch(e){
+      setError(e instanceof Error?e.message:"Payment entry could not be confirmed. Retry using the same payment details; the request key is retained.");
+    }finally{setBusy(null);}
   };
 
   if(!user||!orgs.length)return null;

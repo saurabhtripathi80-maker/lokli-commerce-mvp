@@ -7,7 +7,8 @@ describe("supplier GRN retry and quantity visibility", () => {
     expect(source).toContain("receiveRequestIds[d.id]??crypto.randomUUID()");
     expect(source).toContain("p_idempotency_key:requestId");
     expect(source).toContain("setReceiveRequestIds(v=>({...v,[d.id]:requestId}))");
-    expect(source).toContain("if(e)setError(e.message);else{");
+    expect(source).toContain("if(e)throw e;");
+    expect(source).toContain("Retry safely; the same request key will be reused.");
     expect(source).toContain("delete next[d.id]");
   });
 
@@ -24,4 +25,17 @@ describe("supplier GRN retry and quantity visibility", () => {
     expect(source).toContain("Rejected / damaged {qty(damagedFor(dl.id))}");
     expect(source).toContain("Accepted {qty(acceptedFor(dl.id))}");
   });
+  it("guards GRN quantities, batch totals, dispatch limits and stale organization loads", () => {
+    const source = readFileSync("client/src/components/SupplierProcurementPanel.tsx", "utf8");
+    expect(source).toContain("const loadSequence=useRef(0)");
+    expect(source).toContain("if(sequence!==loadSequence.current)return;");
+    expect(source).toContain("quantity_accepted>x.quantity_received");
+    expect(source).toContain("x.quantity_received>remaining");
+    expect(source).toContain("The total quantity across lots must exactly match the accepted quantity");
+    expect(source).toContain("cannot exceed that product's remaining PO quantity");
+    expect(source).toContain("const enteredLines=poLines.filter(x=>(dispatchQty[x.id]??\"\").trim()!==\"\")");
+    expect(source).toContain("!/^\\d{12}$/.test(eway[po.id].trim())");
+    expect(source).toContain("finally{setBusy(null);}");
+  });
+
 });

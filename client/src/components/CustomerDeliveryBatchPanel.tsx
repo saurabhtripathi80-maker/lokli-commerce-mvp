@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock3, Image as ImageIcon, Truck } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -23,39 +23,62 @@ export function CustomerDeliveryBatchPanel({ orderId, onBatchesChange }: { order
   const [proofErrors, setProofErrors] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
+    setBatches([]);
+    setProofUrls({});
+    setProofErrors({});
+    setCodes({});
     setError("");
-    const supabase = getSupabaseClient();
-    const { data, error: rpcError } = await supabase.rpc("get_lokli_customer_delivery_batches", { p_store_order_id: orderId });
-    if (rpcError) { setError(rpcError.message); return; }
-    const rows = (data ?? []) as CustomerBatch[];
-    setBatches(rows);
-    onBatchesChange(orderId, rows.length);
+    try {
+      const supabase = getSupabaseClient();
+      const { data, error: rpcError } = await supabase.rpc("get_lokli_customer_delivery_batches", { p_store_order_id: orderId });
+      if (sequence !== loadSequence.current) return;
+      if (rpcError) throw rpcError;
+      const rows = (data ?? []) as CustomerBatch[];
+      setBatches(rows);
+      onBatchesChange(orderId, rows.length);
 
-    const proofResults = await Promise.all(rows
-      .filter(batch => Boolean(batch.proof_storage_path))
-      .map(async batch => {
-        const { data: signed, error: signedError } = await supabase.storage
-          .from("delivery-proofs")
-          .createSignedUrl(batch.proof_storage_path as string, 300);
-        return { batchId: batch.id, url: signed?.signedUrl ?? "", error: signedError?.message ?? "" };
-      }));
-    setProofUrls(Object.fromEntries(proofResults.filter(result => result.url).map(result => [result.batchId, result.url])));
-    setProofErrors(Object.fromEntries(proofResults.filter(result => result.error).map(result => [result.batchId, "Proof photo is temporarily unavailable."])));
+      const proofResults = await Promise.all(rows
+        .filter(batch => Boolean(batch.proof_storage_path))
+        .map(async batch => {
+          const { data: signed, error: signedError } = await supabase.storage
+            .from("delivery-proofs")
+            .createSignedUrl(batch.proof_storage_path as string, 300);
+          return { batchId: batch.id, url: signed?.signedUrl ?? "", error: signedError?.message ?? "" };
+        }));
+      if (sequence !== loadSequence.current) return;
+      setProofUrls(Object.fromEntries(proofResults.filter(result => result.url).map(result => [result.batchId, result.url])));
+      setProofErrors(Object.fromEntries(proofResults.filter(result => result.error).map(result => [result.batchId, "Proof photo is temporarily unavailable."])));
+    } catch (e) {
+      if (sequence === loadSequence.current) {
+        setBatches([]);
+        setProofUrls({});
+        setProofErrors({});
+        setError(e instanceof Error ? e.message : "Delivery batches could not be loaded.");
+        onBatchesChange(orderId, 0);
+      }
+    }
   }, [orderId, onBatchesChange]);
-
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { loadSequence.current += 1; };
+  }, [load]);
 
   const generate = async (batchId: string) => {
+    const sequence = loadSequence.current;
     setBusyId(batchId); setError("");
     try {
       const { data, error: rpcError } = await getSupabaseClient().rpc("issue_lokli_delivery_batch_otp", { p_batch_id: batchId });
+      if (sequence !== loadSequence.current) return;
       if (rpcError) throw rpcError;
       const result = data as { code: string; expires_at: string };
       setCodes(current => ({ ...current, [batchId]: { code: result.code, expiresAt: result.expires_at } }));
-    } catch (e) { setError(e instanceof Error ? e.message : "Delivery code could not be generated."); }
-    finally { setBusyId(null); }
+    } catch (e) {
+      if (sequence === loadSequence.current) setError(e instanceof Error ? e.message : "Delivery code could not be generated.");
+    } finally { if (sequence === loadSequence.current) setBusyId(null); }
   };
 
   if (!batches.length && !error) return null;
