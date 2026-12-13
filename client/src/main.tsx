@@ -7,7 +7,7 @@ import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
 import { PlatformRoleProvider } from "./contexts/PlatformRoleContext";
-import { getSupabaseClient } from "./lib/supabase";
+import { getTrpcAuthHeaders } from "./lib/trpc-auth-headers";
 import { SupabaseAuthProvider } from "./contexts/SupabaseAuthContext";
 import "./index.css";
 
@@ -46,31 +46,7 @@ const trpcClient = trpc.createClient({
       url: "/api/trpc",
       transformer: superjson,
       async headers() {
-        const headers: Record<string, string> = {};
-        // Preserve the legacy Manus fallback under its existing Authorization header.
-        // Supabase identity is sent separately so the two token types can never
-        // be confused or used to impersonate one another.
-        try {
-          const raw = sessionStorage.getItem("manus-cookie");
-          if (raw) {
-            const prefix = `${COOKIE_NAME}=`;
-            const pair = raw.split(";").find(s => s.trim().startsWith(prefix));
-            const token = pair?.trim().slice(prefix.length);
-            if (token) headers.Authorization = `Bearer ${token}`;
-          }
-        } catch {
-          // sessionStorage unavailable
-        }
-
-        try {
-          const { data, error } = await getSupabaseClient().auth.getSession();
-          if (!error && data.session?.access_token) {
-            headers["x-lokli-supabase-token"] = data.session.access_token;
-          }
-        } catch {
-          // Supabase may be unconfigured on a local/preview environment.
-        }
-        return headers;
+        return getTrpcAuthHeaders();
       },
       fetch(input, init) {
         return globalThis.fetch(input, {
