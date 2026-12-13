@@ -11,6 +11,7 @@ import { listCustomerAccountLinkCandidates, listRetailerOnboardingCandidates, pr
 const alertKeys = ["orders", "purchase-orders", "production", "distribution"] as const;
 
 export const platformRouter = router({
+  adminModuleHealth: adminProcedure.query(async () => ({ databaseConnected: Boolean(await getDb()), checkedAt: new Date() })),
   adminControlTower: adminProcedure.input(z.object({ periodStart: z.coerce.date().optional(), periodEnd: z.coerce.date().optional(), city: z.string().trim().max(128).optional(), storeId: z.number().int().positive().optional(), categoryId: z.number().int().positive().optional() }).optional()).query(({ input }) => getAdminControlTowerSnapshot(input ?? {})),
   adminCatalog: adminProcedure.input(z.object({ search: z.string().trim().max(128).optional(), categoryId: z.number().int().positive().optional(), lifecycle: z.enum(["draft", "active", "out_of_stock", "discontinued"]).optional() }).optional()).query(({ input }) => listAdminCatalog(input ?? {})),
   adminLocalBrands: adminProcedure.input(z.object({ search: z.string().trim().max(128).optional() }).optional()).query(({ input }) => listAdminLocalBrands(input ?? {})),
