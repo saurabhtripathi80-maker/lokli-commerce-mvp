@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { commerceOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches, supplierCatalog, companies, platformProfiles, stores, retailCustomers, supportTickets, auditLogs, aiSignalOutcomes, storeProductOffers, customerCarts, customerCartStores, customerCartLines } from "../drizzle/schema";
+import { commerceOrders, nativeStoreOrders, commerceProducts, deliveryEvents, demandEvents, InsertUser, inventorySignals, ledgerEntries, paymentEvents, platformNotifications, posRefunds, posSessions, posTransactionLines, posTransactions, productCategories, productSkus, purchaseOrderLines, purchaseOrders, retailerAssortments, retailerInventoryBalances, retailOffers, users, workspaceMemberships, productionBatches, supplierCatalog, companies, platformProfiles, stores, retailCustomers, supportTickets, auditLogs, aiSignalOutcomes, storeProductOffers, customerCarts, customerCartStores, customerCartLines } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { nanoid } from "nanoid";
 
@@ -91,6 +91,54 @@ export async function recordAiSignalOutcome(input: { signalType: string; entityT
 }
 
 export async function listAdminSuppliers(input: { search?: string } = {}) { const db = await getDb(); if (!db) return []; const filters = [inArray(companies.companyType, ["manufacturer", "brand", "distributor"]), ...(input.search ? [sql`${companies.name} like ${`%${input.search}%`}`] : [])]; return db.select({ id: companies.id, name: companies.name, city: companies.city, gstin: companies.gstin, status: companies.status, catalogItems: sql<number>`(select count(*) from supplierCatalog sc where sc.supplierCompanyId = ${companies.id} and sc.active = 1)`, linkedRetailers: sql<number>`(select count(distinct ra.retailerCompanyId) from retailerAssortments ra inner join productSkus ps on ps.id = ra.skuId inner join supplierCatalog sc on sc.productHandle = ps.productHandle where sc.supplierCompanyId = ${companies.id})` }).from(companies).where(and(...filters)).orderBy(companies.name).limit(100); }
+
+export async function listAdminOrderOperations() {
+  const db = await getDb();
+  if (!db) return { customerOrders: [], legacyOrders: [], purchaseOrders: [] };
+  const [customerOrders, legacyOrders, purchaseOrderRows] = await Promise.all([
+    db.select({
+      id: nativeStoreOrders.id,
+      orderReference: nativeStoreOrders.orderReference,
+      customerName: nativeStoreOrders.customerName,
+      storeId: nativeStoreOrders.storeId,
+      storeName: stores.name,
+      city: stores.city,
+      orderStatus: nativeStoreOrders.orderStatus,
+      paymentMethod: nativeStoreOrders.paymentMethod,
+      paymentStatus: nativeStoreOrders.paymentStatus,
+      totalMinor: nativeStoreOrders.totalMinor,
+      currencyCode: nativeStoreOrders.currencyCode,
+      createdAt: nativeStoreOrders.createdAt,
+    }).from(nativeStoreOrders).leftJoin(stores, eq(stores.id, nativeStoreOrders.storeId)).orderBy(desc(nativeStoreOrders.createdAt)).limit(100),
+    db.select({
+      id: commerceOrders.id,
+      orderReference: commerceOrders.orderReference,
+      productHandle: commerceOrders.productHandle,
+      quantity: commerceOrders.quantity,
+      orderStatus: commerceOrders.orderStatus,
+      paymentStatus: commerceOrders.paymentStatus,
+      deliveryStatus: commerceOrders.deliveryStatus,
+      amountMinor: commerceOrders.amountMinor,
+      currencyCode: commerceOrders.currencyCode,
+      createdAt: commerceOrders.createdAt,
+    }).from(commerceOrders).orderBy(desc(commerceOrders.createdAt)).limit(100),
+    db.select({
+      id: purchaseOrders.id,
+      purchaseOrderNumber: purchaseOrders.purchaseOrderNumber,
+      retailerCompanyId: purchaseOrders.retailerCompanyId,
+      supplierCompanyId: purchaseOrders.supplierCompanyId,
+      retailerName: sql<string>`(select name from companies where id = ${purchaseOrders.retailerCompanyId} limit 1)`,
+      supplierName: sql<string>`(select name from companies where id = ${purchaseOrders.supplierCompanyId} limit 1)`,
+      status: purchaseOrders.status,
+      confirmationStatus: purchaseOrders.confirmationStatus,
+      totalMinor: purchaseOrders.totalMinor,
+      currencyCode: purchaseOrders.currencyCode,
+      expectedAt: purchaseOrders.expectedAt,
+      createdAt: purchaseOrders.createdAt,
+    }).from(purchaseOrders).orderBy(desc(purchaseOrders.createdAt)).limit(100),
+  ]);
+  return { customerOrders, legacyOrders, purchaseOrders: purchaseOrderRows };
+}
 
 export async function listRecentAuditLogs(limit = 100) { const db = await getDb(); if (!db) return []; return db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(limit); }
 export async function listAiSignalOutcomes(limit = 100) { const db = await getDb(); if (!db) return []; return db.select().from(aiSignalOutcomes).orderBy(desc(aiSignalOutcomes.createdAt)).limit(limit); }
