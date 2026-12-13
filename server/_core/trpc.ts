@@ -10,7 +10,11 @@ const t = initTRPC.context<TrpcContext>().create({
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 const rateLimit = t.middleware(async opts => {
   const { ctx, next, path } = opts;
-  const identity = ctx.user?.id ? `user:${ctx.user.id}` : `ip:${ctx.req?.ip ?? "unknown"}`;
+  const identity = ctx.authUser?.id
+    ? `supabase:${ctx.authUser.id}`
+    : ctx.user?.id
+      ? `legacy:${ctx.user.id}`
+      : `ip:${ctx.req?.ip ?? "unknown"}`;
   const key = `${identity}:${path}`;
   const now = Date.now();
   const current = rateBuckets.get(key);
