@@ -65,3 +65,17 @@ The advisor also reports multiple-permissive-policy and index/performance adviso
 - Live migration lineage remains a separate reconciliation gate; do not blindly replay branch migrations into the shared project.
 
 This triage separates actual exposure from advisor warnings and records which changes are already present in branch code versus still absent from the live database.
+
+
+## 7. Follow-up SECURITY DEFINER definition audit (read-only, 2026-12-13)
+
+A second catalog-level audit inspected all 83 public-schema SECURITY DEFINER functions that are executable by `authenticated`:
+
+- 79 of 83 function definitions explicitly reference `auth.uid()`.
+- All 83 pin an explicit empty `search_path` (`SET search_path TO ''`).
+- The four definitions without a literal `auth.uid()` reference are exactly the four anonymous-callable marketplace functions listed in section 2: the two catalogue RPC versions and two public store-directory RPC versions.
+- The four public functions are not evidence of 4 additional unrelated authenticated-only functions; they are the same public marketplace surface already called out above.
+
+This is a useful narrowing of the review, not a complete authorization proof. A literal `auth.uid()` reference does not by itself prove correct resource ownership, active membership, store/organization matching, role checks, or replay safety. Each RPC still needs behavioral tests against guessed IDs, cross-store and cross-organization access, suspended memberships/resources, and idempotency/replay cases. No EXECUTE grants were changed.
+
+Observation timestamp from the Supabase advisor snapshot: 2026-12-13 16:50 UTC. This remains a read-only snapshot, not a live remediation.
