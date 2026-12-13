@@ -1,9 +1,8 @@
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
-import { createClient, type SupabaseClient, type User as SupabaseUser } from "@supabase/supabase-js";
+import type { SupabaseClient, User as SupabaseUser } from "@supabase/supabase-js";
 import type { User } from "../../drizzle/schema";
 import { sdk } from "./sdk";
-
-const SUPABASE_TOKEN_HEADER = "x-lokli-supabase-token";
+import { authenticateSupabaseRequest } from "./supabase-auth";
 
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
