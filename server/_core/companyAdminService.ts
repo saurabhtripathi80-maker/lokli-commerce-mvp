@@ -1,21 +1,11 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getSupabaseServiceClient } from "./supabaseService";
 
 /**
- * Privileged Company Admin operations only. This client must never be imported
- * by browser code or used for ordinary participant requests.
+ * Compatibility wrapper for Company Admin code. Privileged operations remain
+ * server-only; the shared client helper is never imported by browser code.
  */
 export function getCompanyAdminServiceClient(
   env: NodeJS.ProcessEnv = process.env,
-): SupabaseClient | null {
-  const url = env.SUPABASE_URL?.trim() || env.VITE_SUPABASE_URL?.trim();
-  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !serviceRoleKey) return null;
-
-  return createClient(url, serviceRoleKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-      detectSessionInUrl: false,
-    },
-  });
+) {
+  return getSupabaseServiceClient(env);
 }
