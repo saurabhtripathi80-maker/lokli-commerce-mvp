@@ -4,7 +4,7 @@ import { analyticsExports, creditFacilityRequests, loyaltyBalances, loyaltyProgr
 import { getAdminControlTowerSnapshot, getDb, listAdminCatalog, listAdminLocalBrands, listAdminSuppliers, listAdminOrderOperations, listAiSignalOutcomes, listRecentAuditLogs, listPlatformNotifications, markAllPlatformNotificationsRead, markPlatformNotificationRead, recordAiSignalOutcome, recordAuditLog } from "../db";
 import { getCustomerLoyalty, redeemCustomerPoints } from "../loyalty";
 import { makeRequest, type GeocodingResult } from "../_core/map";
-import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
+import { adminProcedure, companyAdminProcedure, protectedProcedure, router } from "../_core/trpc";
 import { assertRetailCustomerAccess, requireCustomerRecord, requireRetailerScope } from "../_core/retailerAccess";
 import { listCustomerAccountLinkCandidates, listRetailerOnboardingCandidates, provisionCustomerMembership, provisionRetailerMembership } from "../_core/retailerOnboarding";
 
@@ -12,7 +12,12 @@ const alertKeys = ["orders", "purchase-orders", "production", "distribution"] as
 
 export const platformRouter = router({
   adminOrderOperations: adminProcedure.query(() => listAdminOrderOperations()),
-  adminModuleHealth: adminProcedure.query(async () => ({ databaseConfigured: Boolean(await getDb()), checkedAt: new Date() })),
+  adminModuleHealth: companyAdminProcedure.query(async ({ ctx }) => {
+    if (ctx.companyAdminGrant?.staffRole !== "super_admin") {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Only the Company Super Admin can view platform health." });
+    }
+    return { databaseConfigured: Boolean(await getDb()), checkedAt: new Date() };
+  }),
   adminControlTower: adminProcedure.input(z.object({ periodStart: z.coerce.date().optional(), periodEnd: z.coerce.date().optional(), city: z.string().trim().max(128).optional(), storeId: z.number().int().positive().optional(), categoryId: z.number().int().positive().optional() }).optional()).query(({ input }) => getAdminControlTowerSnapshot(input ?? {})),
   adminCatalog: adminProcedure.input(z.object({ search: z.string().trim().max(128).optional(), categoryId: z.number().int().positive().optional(), lifecycle: z.enum(["draft", "active", "out_of_stock", "discontinued"]).optional() }).optional()).query(({ input }) => listAdminCatalog(input ?? {})),
   adminLocalBrands: adminProcedure.input(z.object({ search: z.string().trim().max(128).optional() }).optional()).query(({ input }) => listAdminLocalBrands(input ?? {})),
