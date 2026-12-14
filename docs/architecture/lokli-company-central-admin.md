@@ -152,19 +152,32 @@ Exit: no runtime dependency on Manus OAuth for any workspace or platform operati
 
 ## Verification and security follow-up — 2026-12-14
 
-- CI run #2500 exposed a stale test import of the retired `AdminHub`; the old Admin UI tests were replaced with explicit fail-closed Company Central Admin access-boundary tests while preserving the retailer WhatsApp and invoice OCR parser coverage.
-- The first replacement test run exposed a missing React runtime import in the new page and a malformed newline in the OCR fixture. Both were corrected on the feature branch.
-- Latest CI runs #2506 (push) and #2507 (PR) are still in progress at the time of this update; type-check has passed on the push run, while unit tests and isolated DB migration replay are still running. Do not infer success until jobs conclude.
-- Vercel status for the prior source checkpoint reported success, but the latest commit's Preview status remains pending.
-- A fresh read-only Supabase schema inspection found `private.lokli_document_counters` has RLS disabled. This is a security warning. Do not auto-enable RLS: doing so without a verified access policy may break the document-numbering path. It requires separate ownership/access-path analysis and a reviewed migration.
-- No production DB change was made.
+- Latest source commit checked: `751a388963a05db33a0f80e074fd59426c2b7213`.
+- GitHub Actions push run #2508: both jobs passed — Type-check/tests/build and Supabase migrations/procurement DB tests.
+- GitHub Actions pull-request run #2509: both jobs passed — same two jobs.
+- Vercel commit status for this exact SHA: success; deployment completed for project `lokli-ecommerce-mvp`.
+- These results verify the current branch build and isolated migration/test pipeline. They do not prove all-workspace authenticated E2E, production DB migration, or the unfinished Company Admin capabilities.
+- The earlier CI failures (stale AdminHub test import, missing React runtime import, malformed OCR fixture newline) were corrected before this green checkpoint.
+- No live Supabase migration, account grant, auth setting/secret change, PR merge, or production deployment was performed.
+
+### Read-only Supabase security review
+
+- `private.lokli_document_counters` has RLS disabled, but the live privilege check shows `anon` and `authenticated` do not have SELECT permission on the table. The private schema itself is not usable by `anon`; authenticated has schema USAGE but no table SELECT.
+- The only function found referencing this counter table is `private.next_lokli_document_number(text)`, a SECURITY DEFINER helper that is not executable by `anon`, `authenticated`, or `service_role` directly.
+- The helper is called by the authenticated-facing `public.create_lokli_manual_purchase_order(...)` SECURITY DEFINER RPC. That public RPC requires a separate input/authorization review; its existence does not make the counter table directly readable through the Data API.
+- Conclusion: the RLS-disabled table is not currently directly exposed to anon/authenticated by table grants. Do not enable RLS blindly or change the numbering function until the caller's intended authorization and clean-install migration path are reviewed.
+- Supabase project advisors also report 83 authenticated-executable SECURITY DEFINER functions in the exposed public schema, plus an auth leaked-password-protection warning, two duplicate permissive SELECT-policy findings, and one RLS init-plan performance finding. These require function-by-function intent and authorization review; do not revoke all EXECUTE grants or rewrite policies in bulk because some RPCs are intentional business operations.
+- Auth leaked-password protection is currently disabled. Enabling it is an Auth project setting change and remains pending separate approval.
+- No production schema or Auth settings were changed during this inspection.
 
 ## Day 3–4 completion gate
 
-Day 3–4 remains **in progress**. The old Admin UI retirement and front-end access-boundary tests are not a substitute for the remaining Supabase identity migration. Required before completion:
-1. Add a private, non-exposed company Admin grant registry with deny-by-default policies and an auditable server-side grant/revocation path.
+Day 3–4 remains **in progress — not complete**. The green CI and Vercel deployment validate the latest branch checkpoint, not the outstanding identity migration. Required before completion:
+
+1. Add a private, non-exposed company Admin grant registry with deny-by-default access and an auditable server-side grant/revocation path, using a CLI-generated migration and isolated replay.
 2. Implement a Supabase-verified server-side Admin resolver; never trust `profiles.role`, user metadata, email matching, or browser flags.
-3. Create the first company-owned Admin principal only after the company has established and independently verified the intended Supabase account UUID. No account is to be promoted by guesswork.
-4. Migrate the Admin router procedures to the new resolver and replace legacy integer actor IDs only where a verified identity link exists.
-5. Keep remaining legacy procedures and Manus OAuth until all dependent routes are migrated; then remove them with all-workspace regression coverage.
+3. Establish and independently verify the intended company-owned Supabase account UUID. No account is to be promoted by guesswork; no credentials or OTPs should be shared in chat.
+4. Migrate Admin procedures to the new resolver and replace legacy integer actor IDs only where a verified identity link exists.
+5. Keep remaining legacy procedures and Manus OAuth until every dependent route is migrated; then remove them with all-workspace regression coverage.
 6. Validate sign-in, logout, token refresh/expiry, revoked grants, ordinary-user denial, and store/organization isolation for Customer, Retailer, Supplier and Company Admin.
+7. Review exposed SECURITY DEFINER RPCs individually, harden the specific functions whose authorization is insufficient, and separately approve any Auth project setting changes.
