@@ -279,3 +279,35 @@ Latest source head: `ac73f791c3bba8ad7ec2df7f70e3b1b1cfb643f4`.
 
 
 Vercel preview verification: deployment `dpl_GhANmiivYmSHHJ3UXMyR9qm1N4aT` is READY for the exact tested application commit `ac73f791c3bba8ad7ec2df7f70e3b1b1cfb643f4` in project `lokli-ecommerce-mvp`. No production target was set and no production deployment was performed.
+
+
+## One-time first Super Admin invitation bootstrap — 2026-12-14
+
+A secure branch-only bootstrap path has now been implemented.
+
+### Flow
+1. The server requires all of: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL`, and a high-entropy `LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN` of at least 32 characters.
+2. A public tRPC mutation accepts the bootstrap token and compares it in constant time. The configured company email is read only from server environment; the caller cannot choose a target email.
+3. A service-role-only RPC prepares a private, one-time email allowlist, only while the bootstrap latch is unused and no active Super Admin exists.
+4. Supabase Auth Admin `inviteUserByEmail` sends an invitation to the configured mailbox.
+5. A `BEFORE INSERT` trigger on `auth.users` consumes the allowlist only for Auth invitations (not ordinary public signups) and sets trusted `raw_app_meta_data.lokli_identity_type=company_staff` before the existing profile and wallet AFTER INSERT triggers execute.
+6. The server verifies the returned Auth user's app metadata marker, then calls the audited one-time grant RPC with actor `null` to create the first Super Admin grant. The bootstrap latch is consumed in the same database transaction as the grant and audit event.
+
+### Safety conditions
+- The email is fixed in server environment and cannot be supplied by the caller.
+- The bootstrap token is compared with a constant-time comparison and is never logged.
+- The allowlist table is private, RLS-enabled, and has no direct DML grants to API roles.
+- Only a server-role RPC can prepare the allowlist; only Auth Admin invitations can consume it.
+- User-editable `raw_user_meta_data` is never consulted for company identity.
+- If the invitation returns without the trusted marker, the endpoint refuses to grant Admin.
+- The endpoint refuses an already-used bootstrap latch. The invitation target must be a fresh Auth email, not an existing participant account.
+- After successful bootstrap, the owner should remove the bootstrap token and email environment variables from the deployment. The database latch remains consumed.
+
+### Deployment prerequisites — not yet configured
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (server-only; never a VITE_ variable)
+- `LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL` (official company-controlled mailbox)
+- `LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN` (random secret, at least 32 characters)
+- Optional `APP_BASE_URL`, which must already be in Supabase Auth's allowed redirect URLs.
+
+No environment variables were changed and the bootstrap mutation has not been called. No account or grant was created. The branch migration must pass CI and be reconciled with live migration history before any live apply.
