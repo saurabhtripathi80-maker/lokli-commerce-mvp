@@ -1,7 +1,7 @@
 # Lokli Company Central Admin — Product and Security Architecture
 
 Date: 2026-12-14
-Status: Approved product direction; implementation pending
+Status: Approved product direction; initial legacy-UI retirement and fail-closed Central Admin entry committed on feature branch; privileged backend implementation pending
 Branch: `feature/supabase-unified-auth-no-manus-2026-12-14`
 
 ## Product decision
@@ -135,3 +135,16 @@ Exit: no runtime dependency on Manus OAuth for any workspace or platform operati
 - Do not expose private grants or service-role credentials to the client.
 - Do not perform live database migrations, role grants, account restrictions, financial adjustments, merge, or production deployment without the required separate approval.
 - Do not claim a KPI, dispute, or control workflow is operational until backed by real data and tested server-side authorization.
+
+
+## Implementation checkpoint — 2026-12-14
+
+- Removed the legacy AdminHub and AdminControls page files from the active feature branch.
+- Removed the old AdminRouteGate and Manus OAuth startLogin dependency from the Admin root route.
+- Removed the public homepage's legacy Admin Portal links.
+- Added a distinct `/company-admin` entry page that explains the company control-plane purpose and fails closed. A normal Supabase login is explicitly not treated as an Admin grant.
+- Legacy `/admin` and the known legacy subroutes redirect to `/company-admin`.
+- Customer, Retailer and Supplier route definitions were not changed by this retirement.
+- The old backend Admin procedures and their authorization guard are intentionally retained for now. They still have dependencies and cannot be safely deleted until their business operations are migrated to the private company-grant resolver and regression-tested.
+- This is a branch-only UI retirement checkpoint, not a completed Admin product. Private grant registry, company-owner bootstrap, Supabase-only Admin resolver, KPI target management, real dispute workflows, platform matrix, audit workflow integration, and all-workspace authenticated E2E remain pending.
+- No live Supabase migration, account grant, production environment change, merge, or deployment was performed.
