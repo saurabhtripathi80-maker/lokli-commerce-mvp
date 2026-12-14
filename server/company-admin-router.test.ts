@@ -84,4 +84,34 @@ describe("Company Central Admin governance API", () => {
     const { caller } = callerFor("support_disputes_admin", ["disputes.read"]);
     await expect(caller.auditEvents({ limit: 20 })).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
+  it("does not allow delegated staff.manage users to grant staff", async () => {
+    const { caller } = callerFor("operations_admin", ["staff.manage"]);
+    await expect(caller.grantStaff({
+      userId: "22222222-2222-4222-8222-222222222222",
+      staffRole: "support_disputes_admin",
+      permissions: ["disputes.read"],
+      reason: "Support team access",
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("fails closed when the server-only Supabase service credential is absent", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    const { caller } = callerFor("super_admin", []);
+    await expect(caller.grantStaff({
+      userId: "22222222-2222-4222-8222-222222222222",
+      staffRole: "support_disputes_admin",
+      permissions: ["disputes.read"],
+      reason: "Support team access",
+    })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+  });
+
+  it("does not allow delegated staff.manage users to revoke staff", async () => {
+    const { caller } = callerFor("operations_admin", ["staff.manage"]);
+    await expect(caller.revokeStaff({
+      userId: "22222222-2222-4222-8222-222222222222",
+      reason: "Access no longer required",
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
 });
