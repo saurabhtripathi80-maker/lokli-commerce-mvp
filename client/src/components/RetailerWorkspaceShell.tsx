@@ -9,7 +9,7 @@ import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/com
 import type { LokliStoreMembership } from "@/contexts/SupabaseAuthContext";
 
 const items = [
-  { label: "Dashboard", href: "/retailer", icon: LayoutDashboard, roles: ["owner","admin","manager","cashier","stock_manager","viewer"] },
+  { label: "Dashboard", href: "/retailer", icon: LayoutDashboard, roles: ["owner","admin","manager","cashier","stock_manager","viewer","setup"] },
   { label: "POS / Billing", href: "/retailer/pos", icon: ReceiptText, roles: ["owner","admin","manager","cashier"] },
   { label: "Cash Register", href: "/retailer/cash-register", icon: WalletCards, roles: ["owner","admin","manager","cashier"] },
   { label: "Orders", href: "/retailer/orders", icon: ClipboardList, roles: ["owner","admin","manager","cashier"] },
@@ -28,7 +28,7 @@ const items = [
   { label: "Transactions", href: "/retailer/transactions", icon: Activity, roles: ["owner","admin","manager","cashier"] },
   { label: "Products", href: "/retailer/products", icon: Boxes, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Team & access", href: "/retailer/settings", icon: UsersRound, roles: ["owner","admin","manager"] },
-  { label: "Settings", href: "/retailer/settings", icon: Settings, roles: ["owner","admin","manager","cashier","stock_manager","viewer"] },
+  { label: "Settings", href: "/retailer/settings", icon: Settings, roles: ["owner","admin","manager","cashier","stock_manager","viewer","setup"] },
 ] as const;
 
 function Navigation({ role, onNavigate }: { role: string; onNavigate?: () => void }) {
@@ -54,7 +54,7 @@ export function RetailerWorkspaceShell({ children, membership, organizationAdmin
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [path] = useLocation();
-  const role = organizationAdmin ? "owner" : membership?.role ?? "owner";
+  const role = organizationAdmin ? "owner" : membership?.role ?? "setup";
   const current = items.find(item => item.href === path)?.label ?? (path === "/retailer" ? "Dashboard" : "Retailer workspace");
   const addInventory = path === "/retailer/inventory";
   const sidebar = <div className="flex h-full flex-col bg-white">
