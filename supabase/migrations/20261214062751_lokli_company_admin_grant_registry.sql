@@ -172,6 +172,18 @@ end;
 $function$;
 
 
+-- One-time bootstrap latch: revoking the last Super Admin must never reopen
+-- first-admin bootstrap. The row is writable only by the function owner.
+create table if not exists private.company_admin_bootstrap_state (
+  singleton boolean primary key default true check (singleton),
+  completed_at timestamptz,
+  completed_for uuid references auth.users(id)
+);
+insert into private.company_admin_bootstrap_state(singleton)
+values (true) on conflict (singleton) do nothing;
+alter table private.company_admin_bootstrap_state enable row level security;
+revoke all on table private.company_admin_bootstrap_state from public, anon, authenticated, service_role;
+
 -- Privileged grant changes are performed only through these audited server RPCs.
 -- The service-role key must remain server-side. Direct table DML is intentionally
 -- not granted to service_role, reducing the chance of unaudited mutations.
@@ -191,6 +203,7 @@ declare
   v_before jsonb;
   v_after jsonb;
   v_target_metadata jsonb;
+  v_bootstrap_completed_at timestamptz;
 begin
   if coalesce(auth.role(), '') <> 'service_role' then
     raise exception 'Service role required' using errcode = '42501';
@@ -217,12 +230,11 @@ begin
   end if;
 
   if p_actor_user_id is null then
-    if p_staff_role <> 'super_admin'
-      or exists (
-        select 1 from private.company_admin_grants
-        where staff_role = 'super_admin' and grant_status = 'active' and revoked_at is null
-      )
-    then
+    select completed_at into v_bootstrap_completed_at
+    from private.company_admin_bootstrap_state
+    where singleton = true
+    for update;
+    if p_staff_role <> 'super_admin' or v_bootstrap_completed_at is not null then
       raise exception 'First Super Admin bootstrap is not available' using errcode = '42501';
     end if;
   elsif not exists (
@@ -266,9 +278,18 @@ begin
     actor_user_id, target_user_id, action, reason, before_state, after_state
   ) values (
     p_actor_user_id, p_target_user_id,
-    case when v_before is null then 'company_admin.grant' else 'company_admin.regrant' end,
+    case when p_actor_user_id is null then 'company_admin.bootstrap' when v_before is null then 'company_admin.grant' else 'company_admin.regrant' end,
     btrim(p_reason), v_before, v_after
   );
+
+  if p_actor_user_id is null then
+    update private.company_admin_bootstrap_state
+    set completed_at = now(), completed_for = p_target_user_id
+    where singleton = true and completed_at is null;
+    if not found then
+      raise exception 'First Super Admin bootstrap was already consumed' using errcode = '42501';
+    end if;
+  end if;
 
   return p_target_user_id;
 end;
