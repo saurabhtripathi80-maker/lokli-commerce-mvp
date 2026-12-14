@@ -87,3 +87,27 @@ export function RetailerWorkspaceShell({ children, membership, organizationAdmin
     </div>
   </div>;
 }
+
+import { useEffect } from "react";
+import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
+import { useLocation } from "wouter";
+
+export function RetailerWorkspaceRouteFrame({ children }: { children: ReactNode }) {
+  const { user, loading, authorization, authorizationLoading, authorizationError } = useOptionalSupabaseAuth();
+  const [, setLocation] = useLocation();
+  const retailerOrganizationIds = new Set((authorization?.organizationMemberships ?? [])
+    .filter(m => m.status === "active" && m.organization?.some(o => o.organization_type === "retailer" && ["pending", "active"].includes(o.status)))
+    .map(m => m.organization_id));
+  const membership = authorization?.storeMemberships.find(m => m.status === "active" && retailerOrganizationIds.has(m.organization_id) && ["draft", "active"].includes(m.store?.[0]?.status ?? ""));
+  const organizationAdmin = authorization?.organizationMemberships.some(m => m.status === "active" && ["owner", "admin"].includes(m.role) && m.organization?.some(o => o.organization_type === "retailer" && ["pending", "active"].includes(o.status))) ?? false;
+
+  useEffect(() => {
+    if (!loading && !user) setLocation("/auth?next=/retailer");
+  }, [loading, user, setLocation]);
+
+  if (loading || authorizationLoading) return <div className="grid min-h-screen place-items-center bg-[#f4f6f1] text-sm text-[#526258]">Verifying your secure retailer workspace…</div>;
+  if (!user) return <div className="grid min-h-screen place-items-center bg-[#f4f6f1] text-sm text-[#526258]">Opening secure sign-in…</div>;
+  if (authorizationError) return <div className="mx-auto max-w-xl p-8 text-[#20382c]"><h1 className="text-2xl font-semibold">We could not verify your retailer access</h1><p className="mt-3 text-sm text-[#68736a]">{authorizationError}</p><a className="mt-5 inline-flex rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white" href="/auth?next=/retailer">Sign in again</a></div>;
+
+  return <RetailerWorkspaceShell membership={membership} organizationAdmin={organizationAdmin} storeName={membership?.store?.[0]?.name ?? "Your mart"} email={user.email ?? ""}>{children}</RetailerWorkspaceShell>;
+}
