@@ -81,7 +81,7 @@ function Router() {
     <Route path="/retailer/payments" component={() => <RetailerHub params={{}} initialView="Payments" />} />
     <Route path="/retailer/delivery" component={() => <RetailerHub params={{}} initialView="Delivery" />} />
     <Route path="/retailer/analytics" component={() => <RetailerHub params={{}} initialView="Reports" />} />
-    <Route path="/retailer/settings" component={RetailerOnboarding} />
+    <Route path="/retailer/settings" component={() => <RetailerWorkspaceRouteFrame><RetailerOnboarding /></RetailerWorkspaceRouteFrame>} />
     <Route path="/retailer/promotions" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />
     <Route path="/retailer" component={RetailerHub} />
     <Route path="/customer/settings" component={SupabaseCustomerSettings} />
