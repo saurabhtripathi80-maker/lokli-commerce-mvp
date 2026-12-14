@@ -1,0 +1,80 @@
+# Supabase migration inventory: participant and retailer protected routes
+
+Checkpoint: 2026-12-14
+Branch: `feature/supabase-unified-auth-no-manus-2026-12-14`
+PR: #50 (Draft; unmerged)
+
+## Why this inventory matters
+
+The Company Admin migration register covers 23 legacy Admin-gated procedures. Separately, the participant/retailer application still has 29 routes guarded by the legacy `protectedProcedure` and backed by a MySQL `ctx.user`. These routes are not Company Admin APIs and must not be moved behind Company Admin grants. They must be migrated to canonical Supabase user identity plus the existing organization/store membership and RLS boundaries.
+
+The verified identity-link bridge is transitional compatibility only. It does not make new Supabase-only accounts fully independent of the legacy MySQL identity system.
+
+## Inventory: platform participant routes (10)
+
+| Route | Existing behavior | Required migration guardrail |
+|---|---|---|
+| `platform.addressSearch` | Geocoding lookup | Supabase authenticated session; rate limit; no participant data access |
+| `platform.notifications` | Reads notifications for `ctx.user.id` | Resolve recipient from verified Supabase identity; own-user only |
+| `platform.markNotificationRead` | Marks one notification read | Enforce notification recipient ownership in SQL/RPC |
+| `platform.markAllNotificationsRead` | Marks caller's notifications read | Enforce recipient ownership in SQL/RPC |
+| `platform.notificationCounts` | Reads per-user alert counts | Own-user only; server-derived identity |
+| `platform.saveNotificationCounts` | Writes per-user alert counts | Own-user only; validate allowed keys and idempotency |
+| `platform.customerRewardNotifications` | Reads reward notifications for caller | Own-user only; avoid leaking another customer's data |
+| `platform.configurePartnerRule` | Configures loyalty partner rule | Verify active retailer/org role and beneficiary relationship; audit |
+| `platform.customerLoyalty` | Reads customer loyalty summary | Verify customer identity and linked store/customer relationship |
+| `platform.redeemLoyalty` | Creates loyalty redemption | Verify beneficiary ownership, eligible item and balance atomically; idempotency |
+
+## Inventory: retailer workspace routes (19)
+
+| Route | Existing behavior | Required migration guardrail |
+|---|---|---|
+| `retailer.myRole` | Reads caller's retailer membership role | Replace MySQL user lookup with active Supabase org/store membership; never accept role from client |
+| `retailer.assortment` | Reads store assortment | Enforce selected active store membership and RLS |
+| `retailer.saveAssortment` | Saves store assortment | Enforce store membership, product provenance and write permission in DB |
+| `retailer.clearAssortment` | Clears assortment | Restrict to authorized store role; audited destructive operation |
+| `retailer.storeCatalogueOffers` | Reads store catalogue offers | Enforce active store membership and store scope |
+| `retailer.saveStoreCatalogueOffer` | Saves store catalogue offer | Enforce store-scoped write permission and validation |
+| `retailer.dashboardSnapshot` | Reads retailer dashboard metrics | Scope every aggregate to selected authorized store/org |
+| `retailer.inventoryBalances` | Reads inventory balances | Store-scoped; preserve batch/expiry and stock privacy rules |
+| `retailer.purchaseRecommendations` | Reads purchasing recommendations | Scope to authorized store and supplier relationship |
+| `retailer.purchaseOrders` | Reads purchase orders | Enforce active retailer organization/store participant checks |
+| `retailer.generatePurchaseOrder` | Creates purchase order | Validate supplier relationship, store, assortment, price and idempotency |
+| `retailer.confirmPurchaseOrder` | Confirms PO | Verify authorized retailer role and allowed state transition |
+| `retailer.updatePurchaseOrderStatus` | Updates PO status | Enforce state machine, actor role, supplier/retailer party and audit |
+| `retailer.receiveStock` | Receives PO stock | Preserve GRN, batch, expiry, invoice and inventory ledger invariants |
+| `retailer.posTransactions` | Reads POS transactions | Store-scoped; protect customer and payment details |
+| `retailer.offers` | Reads retailer offers | Store-scoped; no cross-store offer disclosure |
+| `retailer.createPromotion` | Creates promotion | Store role permission, dates/discount validation and audit |
+| `retailer.completePosSale` | Completes POS sale | Atomic stock/payment/ledger operations; idempotency and open-shift controls |
+| `retailer.refundPosSale` | Refunds POS sale | Refund permission, payment reconciliation, reason, state checks and audit |
+
+## Migration sequencing
+
+1. **Canonical identity helper:** create a server-only helper that resolves a Supabase UUID to an active profile and membership context. Do not accept user IDs, role names, store IDs or organization IDs as proof of authority.
+2. **Read-only participant routes:** notifications, address lookup, membership role and scoped dashboard/catalogue reads. Validate self-only and store/org scoping.
+3. **Retailer write routes:** assortment, offers, promotions, purchase orders. Keep existing state machines and use Supabase RPCs/RLS for enforcement.
+4. **Inventory/POS/financially sensitive routes:** stock receipt, POS sale, refunds and loyalty redemption. Migrate only with transaction-level tests for stock, batch, ledger, payment, idempotency and authorization invariants.
+5. **Remove transitional legacy context:** only after every consumer has moved to Supabase identity and no active client depends on the legacy cookie or MySQL `ctx.user`.
+
+## Mandatory acceptance tests
+
+- Supabase-only participant can use only their own permitted routes.
+- No session, expired session, malformed session and revoked membership are denied.
+- A customer cannot call retailer operations.
+- A retailer cannot read or mutate another store without active membership.
+- Multiple-store owners can select only stores with active membership; no arbitrary store ID is trusted.
+- Cross-organization supplier/retailer relationships are checked at the database boundary.
+- Stock, GRN, batch expiry, POS, refund, loyalty and payment ledgers remain atomic and idempotent.
+- Legacy cookie alone does not silently override a valid linked Supabase identity.
+- Company Staff identity never resolves into a participant profile or store/org membership.
+- Existing flows are regression-tested before each legacy fallback is removed.
+
+## Current status
+
+- Confirmed from `server/routers/platform.ts`: 10 participant `protectedProcedure` routes.
+- Confirmed from `server/routers/retailer.ts`: 19 retailer `protectedProcedure` routes.
+- Total: 29 non-Admin legacy-protected routes, separate from the 23 legacy Admin-protected routes.
+- These 29 are not declared migrated. They still use legacy MySQL context and require route-by-route Supabase identity/data-source migration.
+- Supplier workspace uses direct Supabase queries/RPCs and is not included in this tRPC route count; its RLS and authenticated runtime paths still require E2E verification.
+- No live migration, secret change, account link, PR merge or production deployment is authorized by this register.
