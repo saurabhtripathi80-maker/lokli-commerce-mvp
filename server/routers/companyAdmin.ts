@@ -27,6 +27,84 @@ const kpiTargetInput = z.object({
 });
 
 export const companyAdminRouter = router({
+  bootstrapFirstSuperAdmin: publicProcedure
+    .input(z.object({ bootstrapToken: z.string().min(32).max(512) }))
+    .mutation(async ({ input }) => {
+      const expectedToken = process.env.LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN?.trim() ?? "";
+      const email = process.env.LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase() ?? "";
+      if (expectedToken.length < 32 || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "The one-time Company Admin bootstrap is not configured on the server.",
+        });
+      }
+
+      const supplied = Buffer.from(input.bootstrapToken);
+      const expected = Buffer.from(expectedToken);
+      if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Company Admin bootstrap authorization failed." });
+      }
+
+      const serviceClient = getCompanyAdminServiceClient();
+      if (!serviceClient) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Server-side Supabase service credentials are not configured.",
+        });
+      }
+
+      const { error: prepareError } = await serviceClient.rpc("prepare_lokli_company_admin_bootstrap", {
+        p_email: email,
+      });
+      if (prepareError) {
+        if (prepareError.code === "42501") {
+          throw new TRPCError({ code: "CONFLICT", message: "The one-time Company Admin bootstrap is already used or unavailable." });
+        }
+        if (prepareError.code === "22023") {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "The configured Company Admin email is invalid." });
+        }
+        console.error("[Company Admin] Bootstrap preparation failed:", prepareError.message);
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to prepare Company Admin invitation." });
+      }
+
+      const inviteOptions = process.env.APP_BASE_URL?.trim()
+        ? { redirectTo: new URL("/auth?next=/company-admin", process.env.APP_BASE_URL.trim()).toString() }
+        : undefined;
+      const { data: inviteData, error: inviteError } = await serviceClient.auth.admin.inviteUserByEmail(email, inviteOptions);
+      if (inviteError || !inviteData.user) {
+        console.error("[Company Admin] Bootstrap invitation failed:", inviteError?.message ?? "No Auth user returned");
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "The Company Admin invitation could not be sent. The configured email may already have an Auth account; review it before retrying.",
+        });
+      }
+
+      if (inviteData.user.app_metadata?.lokli_identity_type !== "company_staff") {
+        console.error("[Company Admin] Bootstrap identity marker missing; no grant was created.");
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "The invited identity did not receive the required company-staff marker. No Admin grant was created.",
+        });
+      }
+
+      const { error: grantError } = await serviceClient.rpc("grant_lokli_company_admin", {
+        p_target_user_id: inviteData.user.id,
+        p_staff_role: "super_admin",
+        p_permissions: [],
+        p_reason: "Initial Lokli Company Central Admin bootstrap",
+        p_actor_user_id: null,
+      });
+      if (grantError) {
+        console.error("[Company Admin] Initial Super Admin grant failed:", grantError.message);
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "The invitation was sent, but the initial Super Admin grant could not be completed. Contact the platform owner before retrying.",
+        });
+      }
+
+      return { inviteSent: true };
+    }),
+
   access: companyAdminProcedure.query(({ ctx }) => ctx.companyAdminGrant),
 
   kpiTargets: companyAdminPermissionProcedure("kpi.read").query(async ({ ctx }) => {
