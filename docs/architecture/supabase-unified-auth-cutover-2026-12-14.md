@@ -171,3 +171,17 @@ Interpretation:
 **Not completed and not represented as complete:** actual Supabase Admin grant implementation, legacy-to-Supabase identity linking, migration of the 52 legacy-protected procedures, Admin UI cutover, end-to-end sign-in tests using real workspace identities, and Manus OAuth removal.
 
 These are intentionally deferred because the current verified Admin identity is not yet linked to a Supabase UUID and the route data-access/tenant-scope migration must be implemented and tested together. The current green CI run validates the existing repository and migration suite; it does not prove the unfinished workspace cutover.
+
+
+### Workspace-by-workspace authentication evidence (source inspection)
+
+- **Customer:** the shared `SupabaseAuthProvider` manages the Supabase session; customer account/settings surfaces use the Supabase identity and user-scoped data access. This confirms a Supabase sign-in path exists, not that every customer API has been migrated.
+- **Retailer:** Supabase-backed catalogue pages resolve active store and organization memberships and use caller-scoped Supabase queries. The legacy Retailer tRPC router still uses `protectedProcedure` and therefore requires the legacy MySQL session. Retailer authentication is currently mixed.
+- **Supplier:** the Supplier workspace reads active organization memberships through the caller's Supabase session and applies supplier/retailer organization-type checks in the UI, with database RLS still required as the enforcement boundary. This does not prove every supplier mutation or purchase-order path is fully authorized end-to-end.
+- **Admin:** the homepage has a separate Admin Portal entry. Both Admin routes are gated by legacy `auth.me`; the Admin Login button starts Manus OAuth. Admin API procedures still use the legacy `adminProcedure`. Admin has not been migrated to Supabase.
+- **Shared client transport:** the tRPC client attaches Supabase auth headers through `getTrpcAuthHeaders`, while legacy session cookies are still sent with requests. Server context verifies the two identities independently.
+- **Global unauthorized handling:** the client still starts Manus OAuth for the legacy unauthenticated error. Removing this handler before route migration would cause existing legacy-protected flows to fail.
+
+### Correct Day 1–2 completion boundary
+
+The Day 1–2 target is complete as an **audit, architecture decision, dependency inventory, and baseline verification**. It is not an implementation or launch milestone. The evidence above confirms that the three user workspaces do not yet share one complete backend authorization model and that Admin remains dependent on Manus/legacy identity. No claim of end-to-end workspace login testing is made from source inspection alone.
