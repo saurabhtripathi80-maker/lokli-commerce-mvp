@@ -341,12 +341,12 @@ export default function CompanyCentralAdmin() {
             <div className="flex items-center gap-2 font-semibold text-[#775c28]"><LockKeyhole className="h-4 w-4" /> Supabase is not configured</div>
             <p className="mt-2 text-sm text-[#746b5a]">Company Admin requires the configured Supabase authentication service.</p>
           </div>
-        ) : !user ? (
+        ) : (!user || access.error || !canAccess) ? (
           <div className="mt-8 rounded-2xl border border-[#eadfc8] bg-[#fbf7ed] p-6">
             <div className="flex items-center gap-2 font-semibold text-[#775c28]"><LockKeyhole className="h-4 w-4" /> Sign-in required</div>
             <p className="mt-2 text-sm text-[#746b5a]">Sign-in alone does not grant Company Admin permissions.</p>
-            <Link href="/auth?next=/company-admin" className="mt-5 inline-flex rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Sign in to Lokli</Link>
-            <details className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4">
+            <Link href="/company-admin" className="mt-5 inline-flex rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Sign in to Lokli</Link>
+            <details open className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4">
               <summary className="cursor-pointer text-sm font-semibold text-[#315e45]">First-time company setup</summary>
               <p className="mt-3 text-xs leading-5 text-[#788279]">This is a one-time setup for the Lokli company owner only. The Admin email is fixed and cannot be changed. Choose the account password here; the password is sent securely to Supabase Auth and is not stored in Lokli. A server-side one-time bootstrap token is also required. Customer, Retailer and Supplier accounts cannot use this setup.</p>
               <form onSubmit={event => { event.preventDefault(); setBootstrapMessage(""); if (bootstrapPassword !== bootstrapPasswordConfirm) { setBootstrapMessage("The passwords do not match."); return; } bootstrap.mutate({ bootstrapToken, password: bootstrapPassword }); }} className="mt-4 space-y-3">
@@ -366,13 +366,6 @@ export default function CompanyCentralAdmin() {
                 {bootstrapMessage && <p role="status" className="text-xs text-[#617267]">{bootstrapMessage}</p>}
               </form>
             </details>
-          </div>
-        ) : access.error || !canAccess ? (
-          <div className="mt-8 rounded-2xl border border-[#eadfc8] bg-[#fbf7ed] p-6">
-            <div className="flex items-center gap-2 font-semibold text-[#775c28]"><LockKeyhole className="h-4 w-4" /> Company access not granted</div>
-            <p className="mt-2 text-sm leading-6 text-[#746b5a]">
-              This account is not registered in Lokli’s private company staff authorization registry. Customer, Retailer and Supplier accounts cannot promote themselves into this workspace.
-            </p>
           </div>
         ) : (
           <div className="mt-8 space-y-6">
