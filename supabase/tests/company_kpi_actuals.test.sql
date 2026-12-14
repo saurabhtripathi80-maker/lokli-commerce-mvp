@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(8);
 
 select ok(
   has_function_privilege('authenticated','public.get_lokli_company_kpi_actuals()','EXECUTE')
