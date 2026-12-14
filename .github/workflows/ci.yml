@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Company Central Admin governance RPCs and KPI target security tests are validated in both jobs.
   validate:
     name: Type-check, tests and build
     runs-on: ubuntu-latest
