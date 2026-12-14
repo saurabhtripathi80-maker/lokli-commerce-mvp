@@ -62,7 +62,10 @@ function Router() {
     <Route path="/customer" component={CustomerHome} />
     <Route path="/company-admin" component={CompanyCentralAdmin} />
     <Route path="/admin" component={() => <Redirect to="/company-admin" />} />
-    <Route path="/admin/:rest*" component={() => <Redirect to="/company-admin" />} />
+    <Route path="/admin/controls" component={() => <Redirect to="/company-admin" />} />
+    <Route path="/admin/catalogue/import/review" component={() => <Redirect to="/company-admin" />} />
+    <Route path="/admin/catalogue/import" component={() => <Redirect to="/company-admin" />} />
+    <Route path="/admin/catalogue" component={() => <Redirect to="/company-admin" />} />
     <Route path="/shop" component={() => <Redirect to="/customer" />} />
     <Route path="/customer/benefits" component={() => <Redirect to="/customer/loyalty" />} />
     <Route path="/shop/:handle" component={() => <Redirect to="/customer" />} />
