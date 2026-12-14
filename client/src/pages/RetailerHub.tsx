@@ -104,7 +104,7 @@ function SecureRetailerWorkspaceContent({ membership, organizationAdmin, email, 
   if (initialView === "Dashboard" && membership && allowed.includes("Dashboard")) {
     return <SupabaseRetailerDashboard
       storeId={membership.store_id}
-      storeName={store.name ?? "Your store"}
+      storeName={store?.name ?? "Your store"}
       canViewReports={organizationAdmin || ["owner", "admin", "manager"].includes(membership.role)}
     />;
   }
