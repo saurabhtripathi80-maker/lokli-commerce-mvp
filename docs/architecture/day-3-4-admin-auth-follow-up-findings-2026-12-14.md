@@ -77,3 +77,28 @@ The deployment that was READY immediately before the environment-variable correc
 The same shared Supabase auth provider is mounted above all routes in `client/src/main.tsx`; Customer, Retailer, and Supplier all depend on it. Therefore the missing branch-specific build variables explain all three symptoms without introducing separate credentials per workspace.
 
 No login credentials were entered or tested. End-to-end login still requires a legitimate test account and a fresh deployment after the environment update.
+
+
+## Current consolidated verification — 2026-12-14 (PR #50 checkpoint)
+
+This section supersedes earlier "latest recheck" statements above where the recorded commit, CI run, PR state, or Preview URL differs. Earlier entries are retained as historical checkpoints.
+
+- Current feature branch head at this checkpoint: `252cbd97d81d6f75a0a427e6eb1aefcec87bf05f`.
+- Draft PR #50 is open against `feature/workspace-anchor-supabase-preview-2026-12-12`: https://github.com/saurabhtripathi80-maker/lokli-commerce-mvp/pull/50
+- PR-triggered GitHub Actions run #2463 (`49217204846`) completed successfully. Both jobs passed: `Type-check, tests and build`, and `Supabase migrations and procurement DB tests`. The database job started isolated local Supabase, replayed every existing migration from an empty database, and ran the database security regression tests.
+- Vercel Preview deployment `dpl_BzvFqMbhWN2Sgc2tBa8coEKLQPHn` is `READY` for this branch and head commit. Preview URL: https://lokli-ecommerce-1gh9s2eoj-saurabhtripathi80-1991s-projects.vercel.app
+- Latest Preview fetch returned HTTP 200 for both `/` and `/customer`. This is route delivery verification only, not authenticated application E2E.
+- PR #50 currently has no review threads or submitted reviews at this checkpoint.
+
+## Day 3–4 exit decision — still blocked, not complete
+
+CI success and a READY Preview do not establish authenticated or authorized operation. The following work remains mandatory before Day 3–4 can be accepted:
+
+1. Establish a trusted, independently verifiable link between the existing legacy Admin identity and that person's Supabase Auth UUID. Never infer this link from email, phone, display name, or user-editable metadata.
+2. Implement the private, auditable platform Admin grant registry and server-only grant resolver using the supported Supabase CLI migration workflow. Fail closed; do not grant the current customer profile Admin.
+3. Migrate the main Admin route and all Admin-protected APIs only after the identity/grant model is verified. Preserve catalogue RLS and RPC checks.
+4. Migrate remaining legacy-protected routes while preserving store, organization, and role boundaries.
+5. Add and pass tests for no self-promotion, legacy-only/Supabase-only access boundaries, grant revocation, cross-store/org denial, login/logout/session refresh/expired sessions, and all three user workspaces plus Admin.
+6. Retire Manus OAuth and legacy auth context only after no protected route depends on them and the full regression suite passes.
+
+No live database write/migration, Admin grant, role promotion, auth configuration/secret change, PR merge, or Production deployment was performed for this checkpoint. Keep PR #50 in Draft until the above gates are satisfied.
