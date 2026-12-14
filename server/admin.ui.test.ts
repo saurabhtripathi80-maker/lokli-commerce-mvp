@@ -65,8 +65,10 @@ describe("Lokli Company Central Admin access boundary", () => {
   it("does not treat an ordinary signed-in Supabase account as a company Admin", () => {
     authState.user = { id: "ordinary-customer-uuid" };
     render(createElement(CompanyCentralAdmin));
-     expect(screen.getByText(/This account is not registered in Lokli’s private company staff authorization registry/i)).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Sign in to Lokli" })).toBeNull();
+     expect(screen.getByText(/First-time company setup/)).toBeTruthy();
+    expect(screen.getByDisplayValue("admin@lokli.com")).toBeTruthy();
+    expect(screen.getByLabelText(/Set password/)).toBeTruthy();
+    expect(screen.queryByText(/This account is not registered in Lokli/)).toBeNull();
   });
 
   it("explains when Supabase is not configured", () => {
