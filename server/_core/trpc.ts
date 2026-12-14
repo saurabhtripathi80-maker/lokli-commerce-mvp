@@ -45,7 +45,7 @@ const requireUser = t.middleware(async opts => {
 export const protectedProcedure = t.procedure.use(rateLimit).use(requireUser);
 
 // Supabase-backed routes must opt in explicitly. This keeps the legacy
-// Manus/MySQL identity contract unchanged while new routes use verified UUIDs
+// MySQL identity contract remains stable while linked Supabase sessions resolve through the private mapping
 // and a request-scoped client carrying the caller's JWT (so PostgreSQL RLS applies).
 const requireSupabaseUser = t.middleware(async opts => {
   const { ctx, next } = opts;
