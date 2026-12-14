@@ -214,6 +214,103 @@ export const companyAdminRouter = router({
     return Array.isArray(data) ? data : [];
   }),
 
+  disputes: companyAdminProcedure
+    .input(z.object({
+      status: z.enum(["open","under_review","awaiting_response","resolved","closed"]).optional(),
+      limit: z.number().int().min(1).max(200).default(100),
+    }).optional())
+    .query(async ({ ctx, input }) => {
+      const { supabase, grant } = requireCompanyAdminSession(ctx);
+      if (grant.staffRole !== "super_admin"
+        && !grant.permissions.includes("support.disputes.read")
+        && !grant.permissions.includes("support.disputes.manage")) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Company dispute read permission is required." });
+      }
+      const { data, error } = await supabase.rpc("list_lokli_platform_disputes", {
+        p_status: input?.status ?? null,
+        p_limit: input?.limit ?? 100,
+      });
+      if (error) {
+        if (error.code === "42501") throw new TRPCError({ code: "FORBIDDEN", message: "Company dispute read permission is required." });
+        if (error.code === "22023") throw new TRPCError({ code: "BAD_REQUEST", message: "The dispute status filter is invalid." });
+        console.error("[Company Admin] Dispute queue lookup failed:", error.message);
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to load the Company dispute queue." });
+      }
+      return Array.isArray(data) ? data : [];
+    }),
+
+  disputeMessages: companyAdminProcedure
+    .input(z.object({ disputeId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const { supabase, grant } = requireCompanyAdminSession(ctx);
+      if (grant.staffRole !== "super_admin"
+        && !grant.permissions.includes("support.disputes.read")
+        && !grant.permissions.includes("support.disputes.manage")) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Company dispute read permission is required." });
+      }
+      const { data, error } = await supabase.rpc("get_lokli_platform_dispute_messages", {
+        p_dispute_id: input.disputeId,
+      });
+      if (error) {
+        if (error.code === "42501") throw new TRPCError({ code: "FORBIDDEN", message: "Company dispute read permission is required." });
+        console.error("[Company Admin] Dispute messages lookup failed:", error.message);
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to load dispute messages." });
+      }
+      return Array.isArray(data) ? data : [];
+    }),
+
+  updateDispute: companyAdminPermissionProcedure("support.disputes.manage")
+    .input(z.object({
+      disputeId: z.string().uuid(),
+      status: z.enum(["open","under_review","awaiting_response","resolved","closed"]),
+      priority: z.enum(["low","normal","high","urgent"]),
+      assignedAdminUserId: z.string().uuid().nullable(),
+      resolutionNote: z.string().max(2000).optional().default(""),
+      internalNote: z.string().max(5000).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const { supabase } = requireCompanyAdminSession(ctx);
+      const { data, error } = await supabase.rpc("admin_update_lokli_platform_dispute", {
+        p_dispute_id: input.disputeId,
+        p_status: input.status,
+        p_priority: input.priority,
+        p_assigned_admin_user_id: input.assignedAdminUserId,
+        p_resolution_note: input.resolutionNote || null,
+        p_internal_note: input.internalNote || null,
+      });
+      if (error) {
+        if (error.code === "42501") throw new TRPCError({ code: "FORBIDDEN", message: "This case action is not permitted. Supplier invoice financial disputes must follow their existing resolution workflow." });
+        if (error.code === "22023") throw new TRPCError({ code: "BAD_REQUEST", message: "Check the case status, assignment and resolution note." });
+        if (error.code === "P0002") throw new TRPCError({ code: "NOT_FOUND", message: "The dispute case was not found." });
+        console.error("[Company Admin] Dispute update failed:", error.message);
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to update the dispute case." });
+      }
+      return data;
+    }),
+
+  addDisputeMessage: companyAdminPermissionProcedure("support.disputes.manage")
+    .input(z.object({
+      disputeId: z.string().uuid(),
+      message: z.string().trim().min(2).max(5000),
+      visibility: z.enum(["participants","internal"]).default("participants"),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const { supabase } = requireCompanyAdminSession(ctx);
+      const { data, error } = await supabase.rpc("admin_add_lokli_platform_dispute_message", {
+        p_dispute_id: input.disputeId,
+        p_message: input.message,
+        p_visibility: input.visibility,
+      });
+      if (error) {
+        if (error.code === "42501") throw new TRPCError({ code: "FORBIDDEN", message: "Company dispute management permission is required." });
+        if (error.code === "22023") throw new TRPCError({ code: "BAD_REQUEST", message: "Check the message text and visibility." });
+        if (error.code === "P0002") throw new TRPCError({ code: "NOT_FOUND", message: "The dispute case was not found." });
+        console.error("[Company Admin] Dispute message failed:", error.message);
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to add the dispute message." });
+      }
+      return { messageId: data as string };
+    }),
+
   auditEvents: companyAdminPermissionProcedure("audit.read")
     .input(z.object({ limit: z.number().int().min(1).max(200).default(100) }).optional())
     .query(async ({ ctx, input }) => {
