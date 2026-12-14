@@ -146,7 +146,7 @@ export default function AuthPage() {
                   {isCompanyAdminLogin ? "Company Admin sign in" : mode === "sign-in" ? "Welcome back" : "Create your Lokli account"}
                 </h2>
                 <p className="mt-2 text-sm text-[#738075]">
-                  {isCompanyAdminLogin ? "Use the email address and password for your company staff invitation." : mode === "sign-in" ? "Use your email and password to login." : "Start with your name, email, and a secure password."}
+                  {isCompanyAdminLogin ? "Use admin@lokli.com and the password created during first-time company setup." : mode === "sign-in" ? "Use your email and password to login." : "Start with your name, email, and a secure password."}
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
