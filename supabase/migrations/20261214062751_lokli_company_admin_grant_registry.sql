@@ -35,7 +35,7 @@ comment on table private.company_admin_grants is
 
 alter table private.company_admin_grants enable row level security;
 
-revoke all on table private.company_admin_grants from public, anon, authenticated;
+revoke all on table private.company_admin_grants from public, anon, authenticated, service_role;
 grant usage on schema private to service_role;
 grant select on table private.company_admin_grants to service_role; -- mutations go through audited RPCs only
 
@@ -55,7 +55,7 @@ comment on table private.company_admin_audit_events is
   'Append-only audit trail for company staff grants, revocations, policy changes, and privileged operations.';
 
 alter table private.company_admin_audit_events enable row level security;
-revoke all on table private.company_admin_audit_events from public, anon, authenticated;
+revoke all on table private.company_admin_audit_events from public, anon, authenticated, service_role;
 grant select on table private.company_admin_audit_events to service_role; -- inserts go through audited RPCs only
 
 create or replace function private.reject_company_admin_audit_mutation()
