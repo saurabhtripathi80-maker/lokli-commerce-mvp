@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { companyAdminPermissionProcedure, companyAdminProcedure, router } from "../_core/trpc";
+import { getCompanyAdminServiceClient } from "../_core/companyAdminService";
 
 const kpiTargetInput = z.object({
   metricKey: z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,79}$/),
@@ -47,6 +48,64 @@ export const companyAdminRouter = router({
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to save the KPI target." });
       }
       return { id: data as string };
+    }),
+
+  grantStaff: companyAdminProcedure
+    .input(z.object({
+      userId: z.string().uuid(),
+      staffRole: z.enum(["operations_admin", "support_disputes_admin", "finance_admin", "catalogue_admin", "analytics_kpi_admin", "auditor"]),
+      permissions: z.array(z.string().trim().min(1).max(120)).max(50),
+      reason: z.string().trim().min(5).max(1000),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      if (ctx.companyAdminGrant.staffRole !== "super_admin") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Only the company Super Admin can grant staff access." });
+      }
+      const serviceClient = getCompanyAdminServiceClient();
+      if (!serviceClient) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Server-side Supabase service credentials are not configured." });
+      }
+      const { data, error } = await serviceClient.rpc("grant_lokli_company_admin", {
+        p_target_user_id: input.userId,
+        p_staff_role: input.staffRole,
+        p_permissions: input.permissions,
+        p_reason: input.reason,
+        p_actor_user_id: ctx.authUser.id,
+      });
+      if (error) {
+        if (error.code === "42501") throw new TRPCError({ code: "FORBIDDEN", message: "The target must be a verified company staff identity and the actor must be an active Super Admin." });
+        if (error.code === "22023" || error.code === "23514") throw new TRPCError({ code: "BAD_REQUEST", message: "The staff grant details are invalid." });
+        console.error("[Company Admin] Staff grant failed:", error.message);
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to grant company staff access." });
+      }
+      return { userId: data as string };
+    }),
+
+  revokeStaff: companyAdminProcedure
+    .input(z.object({
+      userId: z.string().uuid(),
+      reason: z.string().trim().min(5).max(1000),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      if (ctx.companyAdminGrant.staffRole !== "super_admin") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Only the company Super Admin can revoke staff access." });
+      }
+      const serviceClient = getCompanyAdminServiceClient();
+      if (!serviceClient) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Server-side Supabase service credentials are not configured." });
+      }
+      const { data, error } = await serviceClient.rpc("revoke_lokli_company_admin", {
+        p_target_user_id: input.userId,
+        p_reason: input.reason,
+        p_actor_user_id: ctx.authUser.id,
+      });
+      if (error) {
+        if (error.code === "42501") throw new TRPCError({ code: "FORBIDDEN", message: "The actor must be an active Super Admin; the last active Super Admin cannot be revoked." });
+        if (error.code === "22023") throw new TRPCError({ code: "BAD_REQUEST", message: "The revocation details are invalid." });
+        console.error("[Company Admin] Staff revocation failed:", error.message);
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to revoke company staff access." });
+      }
+      return { revoked: data === true };
     }),
 
   staff: companyAdminPermissionProcedure("staff.manage").query(async ({ ctx }) => {
