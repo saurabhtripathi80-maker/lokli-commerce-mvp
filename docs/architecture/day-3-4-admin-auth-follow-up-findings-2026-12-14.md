@@ -152,3 +152,22 @@ Verification on commit `2124b0b71dd59dee145c65fa560013b75cd242d3`:
 - Vercel Preview was READY; root, `/customer`, `/retailer`, `/supplier`, and `/admin` returned HTTP 200. These are route-delivery checks only, not authenticated E2E.
 
 The migration is committed and CI-verified but has not been applied to the live Supabase project. The Admin grant registry, trusted legacy-to-Supabase identity link, main Admin/API cutover, remaining legacy route migration, authenticated E2E, and Manus OAuth retirement remain incomplete. Do not change the existing Admin authorization gate until those blockers are resolved.
+
+
+## Admin login deployment error — 2026-12-14 follow-up
+
+The current Admin gate in `client/src/App.tsx` still calls `startLogin("/admin")` from `client/src/const.ts`. That helper requires both `VITE_OAUTH_PORTAL_URL` and `VITE_APP_ID`; when either is absent it returns `false`, producing the visible message:
+
+> Platform Login is not configured in this deployment. Please check the OAuth portal URL and App ID settings.
+
+A read-only Vercel environment-variable inventory for project `lokli-ecommerce-mvp` and branch `feature/supabase-unified-auth-no-manus-2026-12-14` showed the two Supabase browser settings (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) but no legacy OAuth portal/App ID variables. This explains the exact deployment error. The inventory was read without decrypting values.
+
+The current branch Preview deployment is READY at:
+`https://lokli-ecommerce-epz55mf2w-saurabhtripathi80-1991s-projects.vercel.app`
+It is built from code commit `2124b0b71dd59dee145c65fa560013b75cd242d3`. A READY deployment proves build/deploy status only, not Admin login.
+
+Do not resolve this by adding Manus OAuth environment variables: that would restore the legacy dependency rather than complete the approved Supabase migration. Do not change `AdminRouteGate` to accept any Supabase user or a client-provided role. The current live Supabase evidence still shows one active customer profile and no Admin profile; no verified legacy Admin ↔ Supabase UUID mapping or private grant registry is yet available. Therefore Admin login cannot safely be cut over until the private, auditable grant/link model is implemented and the existing authorized Admin identity is verified.
+
+Latest CI recheck: workflow run `49222386816` completed successfully. Both the app type-check/tests/build job and isolated Supabase migrations/database security test job passed. This verifies the code/migration test suite, not Admin E2E authentication.
+
+No Vercel environment values, live Supabase data, role grants, migrations, OAuth settings, merge, or production deployment were changed.
