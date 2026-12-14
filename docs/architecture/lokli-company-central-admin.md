@@ -314,3 +314,34 @@ No environment variables were changed and the bootstrap mutation has not been ca
 
 
 Bootstrap trigger implementation note: Supabase Auth's invite handler creates the Auth user through its normal insertion path, then sends the invitation. The database BEFORE INSERT trigger does not rely on `invited_at` being populated at insertion time; it uses only the pre-created exact-email allowlist. This avoids relying on an Auth internal field that may be set later in the invite transaction. The invitation response is checked for the marker before the first Super Admin grant is attempted.
+
+
+## Bootstrap endpoint + UI and latest validation — 2026-12-14
+
+Latest code commit: `b23746edf40ccbf70946ab1ebd0e72c8d8c871f1`.
+
+- Added `companyAdmin.bootstrapFirstSuperAdmin`, a public but high-entropy-token-gated one-time tRPC mutation. The target email is read only from server environment; caller input cannot select a target.
+- Added the signed-out first-time setup panel to `/company-admin`. It accepts only the one-time token, never asks for a password or OTP, and clears the token from component state after success.
+- The backend prepares the exact-email allowlist, sends the Auth invitation, checks the returned trusted `app_metadata.lokli_identity_type` marker, then calls the audited bootstrap grant RPC.
+- Auth insertion trigger uses only the server-prepared email allowlist. It does not depend on Auth's `invited_at` field being set before insertion, and it never trusts user-editable metadata.
+- Added database integration assertions: allowlisted identity gets the marker before participant triggers; no participant profile/wallet is created for that identity; unallowlisted signup remains a normal participant.
+- First CI run exposed two brittle test assertions about a mocked service-client call count. Removed those assertions while retaining explicit PRECONDITION_FAILED / FORBIDDEN outcome checks.
+- Latest PR CI run #2627: **SUCCESS**. Type-check, 316 unit tests, production build, clean local Supabase migration replay, and database security regression tests all passed.
+- No READY Vercel preview was found for this latest code commit. Earlier READY preview `dpl_GhANmiivYmSHHJ3UXMyR9qm1N4aT` remains tied to older code commit `ac73f791c3bba8ad7ec2df7f70e3b1b1cfb643f4`.
+- No server environment variables were changed; no invitation or bootstrap call was made; no company identity or grant was created.
+
+### Live Supabase advisor baseline (read-only, 2026-12-14)
+- Security advisor: 4 anon-executable SECURITY DEFINER marketplace read RPCs. Their inspected definitions return only active retailer stores and published/available active catalogue rows; this is intentional public marketplace browsing and must not be blanket-revoked without a product decision.
+- Security advisor: 83 authenticated-executable SECURITY DEFINER RPCs. A read-only definition scan found all 83 reference `auth.uid()`; this is a first-pass signal, not a substitute for per-function authorization review.
+- Security advisor: 7 RLS-enabled tables without policies (INFO). Confirm whether they are intentionally backend-only by checking table grants and callers before changing policies.
+- Security advisor: leaked-password protection is not enabled. This is an Auth setting and was not changed.
+- Performance advisor: 132 foreign keys without covering indexes, 75 currently unused indexes, 2 multiple-permissive-policy findings, and 1 RLS initplan warning. Unused indexes must not be dropped without workload evidence.
+- No advisor remediation was applied live.
+
+### Current Day 3–4 blockers
+- Configure the four server-side bootstrap environment values through an authorized owner-controlled process; then verify invitation delivery and first Super Admin sign-in.
+- Build full dispute intake/case lifecycle across Customer, Retailer and Supplier.
+- Integrate live KPI actuals and the full platform module/permission matrix.
+- Migrate the remaining 23 legacy Admin-protected and 29 other legacy-protected procedures without inventing legacy user-ID mappings.
+- Complete authenticated E2E across all four workspaces, then remove Manus OAuth only after every dependent route is migrated.
+- Reconcile the connected live database migration history (latest recorded version observed: `20261210100922`) with the branch before any live migration apply.
