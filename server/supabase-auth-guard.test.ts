@@ -17,6 +17,7 @@ function context(overrides: Partial<TrpcContext> = {}): TrpcContext {
     user: null,
     authUser: null,
     supabase: null,
+    companyAdminGrant: null,
     ...overrides,
   };
 }
