@@ -53,7 +53,7 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   const activeStoreMembership = authorization?.storeMemberships.find(
     m => m.status === "active"
       && retailerOrganizationIds.has(m.organization_id)
-      && ["draft", "active"].includes(m.store?.[0]?.status ?? ""),
+      && ["draft", "pending", "active"].includes(m.store?.[0]?.status ?? ""),
   );
   const activeOrganizationAdmin = authorization?.organizationMemberships.some(
     m => m.status === "active"
