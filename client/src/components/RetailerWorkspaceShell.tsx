@@ -3,9 +3,9 @@ import { Link, useLocation } from "wouter";
 import {
   Activity, BarChart3, Boxes, CreditCard, FileText, LayoutDashboard, Menu,
   PackagePlus, ReceiptText, Settings, ShoppingCart, Store, Truck, UsersRound,
-  WalletCards, Percent, ClipboardList, Users, X
+  WalletCards, Percent, ClipboardList, Users
 } from "lucide-react";
-import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { LokliStoreMembership } from "@/contexts/SupabaseAuthContext";
 
 const items = [
