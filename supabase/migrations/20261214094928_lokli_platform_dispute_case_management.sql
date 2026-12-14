@@ -37,7 +37,11 @@ create table if not exists private.platform_disputes (
   ),
   constraint platform_disputes_distinct_parties check (
     claimant_user_id is distinct from respondent_user_id
-    and claimant_organization_id is distinct from respondent_organization_id
+    and (
+      claimant_organization_id is null
+      or respondent_organization_id is null
+      or claimant_organization_id <> respondent_organization_id
+    )
   )
 );
 
@@ -265,7 +269,7 @@ begin
     join public.organization_memberships m on m.organization_id = o.id
     where o.id = v_claimant_org and o.status = 'active'
       and m.user_id = v_actor and m.status = 'active';
-    if v_claimant_role not in ('retailer','supplier') then
+    if coalesce(v_claimant_role,'') not in ('retailer','supplier') then
       raise exception 'An active retailer or supplier organization membership is required' using errcode = '42501';
     end if;
   else
@@ -503,8 +507,8 @@ begin
   if v_actor is null or not private.has_platform_dispute_permission(v_actor,'support.disputes.manage') then
     raise exception 'Company dispute management permission required' using errcode = '42501';
   end if;
-  if p_status not in ('open','under_review','awaiting_response','resolved','closed')
-    or p_priority not in ('low','normal','high','urgent')
+  if p_status is null or p_status not in ('open','under_review','awaiting_response','resolved','closed')
+    or p_priority is null or p_priority not in ('low','normal','high','urgent')
   then
     raise exception 'Invalid dispute status or priority' using errcode = '22023';
   end if;
@@ -531,15 +535,15 @@ begin
     end if;
   end if;
 
-  update private.platform_disputes
+  update private.platform_disputes d
   set status=p_status,
       priority=p_priority,
       assigned_admin_user_id=p_assigned_admin_user_id,
       resolution_note=case when p_status in ('resolved','closed') then left(btrim(p_resolution_note),2000) else null end,
       resolved_at=case when p_status in ('resolved','closed') then now() else null end,
       updated_at=now()
-  where id=p_dispute_id
-  returning to_jsonb(private.platform_disputes.*) into v_after;
+  where d.id=p_dispute_id
+  returning to_jsonb(d) into v_after;
 
   insert into private.platform_dispute_events(dispute_id,actor_user_id,event_type,before_state,after_state)
   values(p_dispute_id,v_actor,'case.admin_updated',to_jsonb(v_case),v_after);
