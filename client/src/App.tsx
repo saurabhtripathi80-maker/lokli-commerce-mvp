@@ -6,7 +6,6 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import AuthPage from "./pages/AuthPage";
 import CompanyCentralAdmin from "./pages/CompanyCentralAdmin";
 import PlatformSupportCenter from "./pages/PlatformSupportCenter";
-import LegacyIdentityLinkPage from "./pages/LegacyIdentityLinkPage";
 import CustomerHome from "./pages/CustomerHome";
 import SupabaseCustomerSettings from "./components/SupabaseCustomerSettings";
 import CustomerLoyalty from "./pages/CustomerLoyalty";
@@ -28,7 +27,6 @@ function Router() {
     <Route path="/" component={Home} />
     <Route path="/access" component={() => <Redirect to="/" />} />
     <Route path="/auth" component={AuthPage} />
-    <Route path="/auth/link-legacy" component={LegacyIdentityLinkPage} />
     <Route path="/support" component={PlatformSupportCenter} />
     <Route path="/retailer/onboarding" component={RetailerOnboarding} />
     {/* Legacy manufacturer URLs now route into the retailer-owned Supplier Network and insights. */}
