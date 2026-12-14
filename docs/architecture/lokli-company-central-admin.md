@@ -148,3 +148,23 @@ Exit: no runtime dependency on Manus OAuth for any workspace or platform operati
 - The old backend Admin procedures and their authorization guard are intentionally retained for now. They still have dependencies and cannot be safely deleted until their business operations are migrated to the private company-grant resolver and regression-tested.
 - This is a branch-only UI retirement checkpoint, not a completed Admin product. Private grant registry, company-owner bootstrap, Supabase-only Admin resolver, KPI target management, real dispute workflows, platform matrix, audit workflow integration, and all-workspace authenticated E2E remain pending.
 - No live Supabase migration, account grant, production environment change, merge, or deployment was performed.
+
+
+## Verification and security follow-up — 2026-12-14
+
+- CI run #2500 exposed a stale test import of the retired `AdminHub`; the old Admin UI tests were replaced with explicit fail-closed Company Central Admin access-boundary tests while preserving the retailer WhatsApp and invoice OCR parser coverage.
+- The first replacement test run exposed a missing React runtime import in the new page and a malformed newline in the OCR fixture. Both were corrected on the feature branch.
+- Latest CI runs #2506 (push) and #2507 (PR) are still in progress at the time of this update; type-check has passed on the push run, while unit tests and isolated DB migration replay are still running. Do not infer success until jobs conclude.
+- Vercel status for the prior source checkpoint reported success, but the latest commit's Preview status remains pending.
+- A fresh read-only Supabase schema inspection found `private.lokli_document_counters` has RLS disabled. This is a security warning. Do not auto-enable RLS: doing so without a verified access policy may break the document-numbering path. It requires separate ownership/access-path analysis and a reviewed migration.
+- No production DB change was made.
+
+## Day 3–4 completion gate
+
+Day 3–4 remains **in progress**. The old Admin UI retirement and front-end access-boundary tests are not a substitute for the remaining Supabase identity migration. Required before completion:
+1. Add a private, non-exposed company Admin grant registry with deny-by-default policies and an auditable server-side grant/revocation path.
+2. Implement a Supabase-verified server-side Admin resolver; never trust `profiles.role`, user metadata, email matching, or browser flags.
+3. Create the first company-owned Admin principal only after the company has established and independently verified the intended Supabase account UUID. No account is to be promoted by guesswork.
+4. Migrate the Admin router procedures to the new resolver and replace legacy integer actor IDs only where a verified identity link exists.
+5. Keep remaining legacy procedures and Manus OAuth until all dependent routes are migrated; then remove them with all-workspace regression coverage.
+6. Validate sign-in, logout, token refresh/expiry, revoked grants, ordinary-user denial, and store/organization isolation for Customer, Retailer, Supplier and Company Admin.
