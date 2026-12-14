@@ -36,6 +36,13 @@ type AuditEvent = {
   created_at: string;
 };
 
+const emptyStaffGrantForm = {
+  userId: "",
+  staffRole: "operations_admin" as const,
+  permissions: "",
+  reason: "",
+};
+
 const emptyKpiForm = {
   metricKey: "",
   displayName: "",
@@ -73,6 +80,21 @@ export default function CompanyCentralAdmin() {
   const staff = trpc.companyAdmin.staff.useQuery(undefined, { enabled: canAccess && canManageStaff, retry: false });
   const audit = trpc.companyAdmin.auditEvents.useQuery({ limit: 50 }, { enabled: canAccess && canReadAudit, retry: false });
   const utils = trpc.useUtils();
+  const grantStaff = trpc.companyAdmin.grantStaff.useMutation({
+    onSuccess: async () => {
+      await Promise.all([utils.companyAdmin.staff.invalidate(), utils.companyAdmin.auditEvents.invalidate()]);
+      setStaffGrantForm(emptyStaffGrantForm);
+      setStaffMessage("Company staff grant saved and audited.");
+    },
+    onError: error => setStaffMessage(error.message),
+  });
+  const revokeStaff = trpc.companyAdmin.revokeStaff.useMutation({
+    onSuccess: async () => {
+      await Promise.all([utils.companyAdmin.staff.invalidate(), utils.companyAdmin.auditEvents.invalidate()]);
+      setStaffMessage("Company staff access revoked and audited.");
+    },
+    onError: error => setStaffMessage(error.message),
+  });
   const saveTarget = trpc.companyAdmin.saveKpiTarget.useMutation({
     onSuccess: async () => {
       await utils.companyAdmin.kpiTargets.invalidate();
@@ -83,6 +105,8 @@ export default function CompanyCentralAdmin() {
     onError: (error) => setFormMessage(error.message),
   });
 
+  const [staffGrantForm, setStaffGrantForm] = useState(emptyStaffGrantForm);
+  const [staffMessage, setStaffMessage] = useState("");
   const [form, setForm] = useState(emptyKpiForm);
   const [editingMetricKey, setEditingMetricKey] = useState<string | null>(null);
   const [formMessage, setFormMessage] = useState("");
@@ -99,6 +123,17 @@ export default function CompanyCentralAdmin() {
       isActive: target.is_active,
     });
     setFormMessage("");
+  };
+
+  const submitStaffGrant = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setStaffMessage("");
+    grantStaff.mutate({
+      userId: staffGrantForm.userId.trim(),
+      staffRole: staffGrantForm.staffRole,
+      permissions: staffGrantForm.permissions.split(",").map(value => value.trim()).filter(Boolean),
+      reason: staffGrantForm.reason.trim(),
+    });
   };
 
   const submitTarget = (event: React.FormEvent<HTMLFormElement>) => {
@@ -219,9 +254,36 @@ export default function CompanyCentralAdmin() {
             {canManageStaff && (
               <Panel title="Company staff access" icon={<Users className="h-5 w-5" />}>
                 {staff.isLoading ? <p className="text-sm text-[#788279]">Loading staff grants…</p> : staff.error ? <p className="text-sm text-red-700">{staff.error.message}</p> : (staff.data as StaffGrant[] | undefined)?.length ? (
-                  <div className="space-y-3">{(staff.data as StaffGrant[]).map(grant => <div key={grant.user_id} className="flex flex-col gap-1 rounded-xl border border-[#edf0e9] p-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold capitalize">{grant.staff_role.replaceAll("_", " ")}</p><p className="font-mono text-xs text-[#788279]">{grant.user_id}</p></div><span className="text-xs text-[#617267]">{grant.grant_status} · {grant.permissions.join(", ") || "No delegated permissions"}</span></div>)}</div>
+                  <div className="space-y-3">{(staff.data as StaffGrant[]).map(grant => <div key={grant.user_id} className="flex flex-col gap-1 rounded-xl border border-[#edf0e9] p-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold capitalize">{grant.staff_role.replaceAll("_", " ")}</p><p className="font-mono text-xs text-[#788279]">{grant.user_id}</p></div><div className="flex items-center gap-3"><span className="text-xs text-[#617267]">{grant.grant_status} · {grant.permissions.join(", ") || "No delegated permissions"}</span>{role === "super_admin" && grant.grant_status === "active" && <button type="button" disabled={revokeStaff.isPending} onClick={() => { const reason = window.prompt("Reason for revoking this staff access (minimum 5 characters):"); if (reason && reason.trim().length >= 5) { setStaffMessage(""); revokeStaff.mutate({ userId: grant.user_id, reason: reason.trim() }); } }} className="text-xs font-semibold text-red-700 underline disabled:opacity-50">Revoke</button>}</div></div>)}</div>
                 ) : <p className="text-sm text-[#788279]">No staff grants found.</p>}
-                <p className="mt-3 text-xs text-[#788279]">Grant and revoke actions will be enabled after the controlled server-side staff provisioning endpoint is wired and tested.</p>
+                {role === "super_admin" && (
+                  <form onSubmit={submitStaffGrant} className="mt-5 grid grid-cols-1 gap-3 rounded-xl bg-[#f7f8f2] p-4 sm:grid-cols-2">
+                    <label className="text-xs font-medium text-[#617267] sm:col-span-2">Existing company staff Auth UUID
+                      <input required type="text" pattern="[0-9a-fA-F-]{36}" value={staffGrantForm.userId} onChange={event => setStaffGrantForm(value => ({ ...value, userId: event.target.value }))} placeholder="UUID of a pre-provisioned company_staff identity" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 font-mono text-sm text-[#203e31]" />
+                    </label>
+                    <label className="text-xs font-medium text-[#617267]">Staff role
+                      <select value={staffGrantForm.staffRole} onChange={event => setStaffGrantForm(value => ({ ...value, staffRole: event.target.value as typeof emptyStaffGrantForm.staffRole }))} className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]">
+                        <option value="operations_admin">Operations Admin</option>
+                        <option value="support_disputes_admin">Support &amp; Disputes Admin</option>
+                        <option value="finance_admin">Finance Admin</option>
+                        <option value="catalogue_admin">Catalogue Admin</option>
+                        <option value="analytics_kpi_admin">Analytics &amp; KPI Admin</option>
+                        <option value="auditor">Auditor</option>
+                      </select>
+                    </label>
+                    <label className="text-xs font-medium text-[#617267]">Permissions (comma separated)
+                      <input value={staffGrantForm.permissions} onChange={event => setStaffGrantForm(value => ({ ...value, permissions: event.target.value }))} placeholder="kpi.read, audit.read" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                    </label>
+                    <label className="text-xs font-medium text-[#617267] sm:col-span-2">Reason
+                      <input required minLength={5} maxLength={1000} value={staffGrantForm.reason} onChange={event => setStaffGrantForm(value => ({ ...value, reason: event.target.value }))} placeholder="Why this staff access is required" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                    </label>
+                    <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+                      <button disabled={grantStaff.isPending} type="submit" className="rounded-full bg-[#203e31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{grantStaff.isPending ? "Saving…" : "Grant staff access"}</button>
+                      {staffMessage && <span role="status" className="text-xs text-[#617267]">{staffMessage}</span>}
+                    </div>
+                  </form>
+                )}
+                <p className="mt-3 text-xs leading-5 text-[#788279]">The target UUID must already belong to an Auth identity created by the trusted server with <code>app_metadata.lokli_identity_type=company_staff</code>. This form cannot convert a Customer, Retailer or Supplier account. First-company identity provisioning remains a separate bootstrap task.</p>
               </Panel>
             )}
 
