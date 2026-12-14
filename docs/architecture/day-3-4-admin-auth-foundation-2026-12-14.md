@@ -124,3 +124,14 @@ The existing Admin Portal remains a separate `/admin` workspace with its own Adm
 - Repository changes are on the existing feature branch only.
 - Latest commit CI run: pending at the time of this update; no successful result claimed.
 - No live database changes, role grants, merge, or deployment.
+
+
+## Follow-on route consistency correction — 2026-12-14
+
+A further route audit found that the direct Retailer Products, Offers, Supplier Bulk Deals, and Settings routes bypassed the shared retailer shell even though the primary RetailerHub routes used it. These routes now render inside a shared Supabase-authenticated route frame with the same responsive sidebar and store identity header.
+
+The retailer membership selector now accepts an active store membership whose store lifecycle status is `pending`, in addition to `draft` and `active`. This preserves the verified membership boundary while allowing a retailer owner to reach the dashboard during store activation review. Marketplace publication remains controlled separately by store lifecycle status and existing RLS checks.
+
+CI run #2448 passed on the prior checkpoint, including type-check, tests, build, empty-database migration replay, and database security regression tests. The latest route consistency commits have a new CI run #2453 queued; do not treat that new commit as verified until both jobs complete successfully.
+
+The remaining Admin cutover is still blocked by the absent private grant table and missing verified Supabase identity link for the existing Admin. No Manus removal or Supabase Admin privilege grant is authorized by this UI checkpoint.
