@@ -4,6 +4,12 @@ import type { User } from "../../drizzle/schema";
 import { sdk } from "./sdk";
 import { authenticateSupabaseRequest } from "./supabase-auth";
 
+export type CompanyAdminGrant = {
+  userId: string;
+  staffRole: string;
+  permissions: string[];
+};
+
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
   res: CreateExpressContextOptions["res"];
@@ -12,6 +18,8 @@ export type TrpcContext = {
   // Verified Supabase identity and caller-scoped client for newly migrated routes.
   authUser: SupabaseUser | null;
   supabase: SupabaseClient | null;
+  // Populated only by the private-registry Company Admin middleware.
+  companyAdminGrant: CompanyAdminGrant | null;
 };
 
 export async function createContext(
@@ -35,5 +43,6 @@ export async function createContext(
     user,
     authUser,
     supabase,
+    companyAdminGrant: null,
   };
 }
