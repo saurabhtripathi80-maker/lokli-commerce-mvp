@@ -192,3 +192,23 @@ Day 3–4 remains **in progress — not complete**. The green CI and Vercel depl
 5. Keep remaining legacy procedures and Manus OAuth until every dependent route is migrated; then remove them with all-workspace regression coverage.
 6. Validate sign-in, logout, token refresh/expiry, revoked grants, ordinary-user denial, and store/organization isolation for Customer, Retailer, Supplier and Company Admin.
 7. Review exposed SECURITY DEFINER RPCs individually, harden the specific functions whose authorization is insufficient, and separately approve any Auth project setting changes.
+
+## Company identity isolation implementation checkpoint — 2026-12-14
+
+Read-only inspection of the live `lokli-dev` Auth signup triggers found that both the legacy and canonical profile handlers currently create a `public.profiles` row with the default `customer` role, and the wallet trigger creates a participant wallet for every new Auth user. The live database still has both profile triggers at this checkpoint. Therefore, merely creating a separate Auth user would still accidentally create participant-side records.
+
+Branch-only implementation added:
+- A private `private.company_admin_grants` registry keyed only by `auth.users.id`, with explicit company staff roles, permissions, grant status, grant reason, and revocation metadata.
+- A private append-only company Admin audit table; browser roles cannot read or mutate either private table. The server service role is the only non-owner data principal with registry access.
+- A self-only `public.get_lokli_company_admin_grant()` RPC that accepts no user ID argument and resolves only `auth.uid()`. Anonymous execution is revoked; authenticated callers can receive only their own grant.
+- The canonical and legacy profile-creation trigger functions and the wallet-creation trigger now skip participant profile/wallet creation only when the server-managed `auth.users.raw_app_meta_data.lokli_identity_type` equals `company_staff`. Client-editable `raw_user_meta_data` is never trusted for this decision.
+- A new `companyAdminProcedure` validates the verified Supabase UUID against the private grant response on every request, rejects lookup errors and malformed/unknown grants, and fails closed. `companyAdminPermissionProcedure(permission)` adds explicit delegated-permission checks; Super Admin is the only role that passes all permission gates.
+- Added SQL and tRPC tests for private registry access, self-only grant lookup, server-marked staff trigger bypass, wallet bypass, ordinary-user denial, UUID mismatch, malformed grant denial, delegated permission denial/allow, and Super Admin access.
+- The old legacy `adminProcedure` remains separate and unchanged until each legacy Admin endpoint is safely migrated; this avoids breaking existing backend consumers or silently mapping integer legacy identities to company UUIDs.
+
+Important provisioning boundary:
+- Do not create the company principal through ordinary public signup or the Supabase dashboard's normal user creation path unless its server-managed `app_metadata` is set before the Auth insert triggers execute. Otherwise the current participant profile/wallet triggers will create participant records.
+- The eventual bootstrap must use a controlled server-side Supabase Admin API flow, set `app_metadata.lokli_identity_type = company_staff` at user creation, verify the resulting immutable UUID, then grant the company role through the audited server-only path.
+- No real account was created, no grant row inserted, no live migration applied, and no service-role secret was read or changed.
+
+The grant registry and resolver are branch-only and still require current CI completion. This is not Day 3–4 completion: company-owner UUID verification/bootstrap, actual Admin API migration, operational KPI/dispute/matrix modules, legacy route migration, and all-workspace authenticated E2E remain pending.
