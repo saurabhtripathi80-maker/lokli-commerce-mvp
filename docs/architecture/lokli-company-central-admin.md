@@ -267,7 +267,7 @@ Latest source head: `ac73f791c3bba8ad7ec2df7f70e3b1b1cfb643f4`.
 - Added router tests for KPI read/write permissions, staff listing/audit permission checks, delegated role denial for grant/revoke, and missing server credential failure.
 - Updated Company Central Admin UI tests for the authenticated dashboard and fail-closed participant access.
 - GitHub Actions run #2590: **SUCCESS**. Type-check, all unit tests, production build, fresh local Supabase migration replay, and database security regression tests all passed.
-- No live migration, company identity creation, staff grant, secret change, PR merge, or deployment occurred.
+- No live migration, company identity creation, staff grant, secret change, PR merge, or production deployment occurred. Vercel automatically produced a READY preview for code commit `ac73f791c3bba8ad7ec2df7f70e3b1b1cfb643f4` in project `lokli-ecommerce-mvp`; this is a preview, not production.
 
 ### Remaining Day 3–4 blockers
 - First company-owned Supabase identity and one-time Super Admin bootstrap endpoint.
@@ -276,3 +276,6 @@ Latest source head: `ac73f791c3bba8ad7ec2df7f70e3b1b1cfb643f4`.
 - Migrate all remaining legacy protected procedures and workspace auth paths without guessing legacy user ID mappings.
 - Authenticated E2E for Customer, Retailer, Supplier and Company Admin including session refresh/expiry, revocation and tenant isolation.
 - Remove Manus OAuth only after all legacy API consumers have migrated and passed regression tests.
+
+
+Vercel preview verification: deployment `dpl_GhANmiivYmSHHJ3UXMyR9qm1N4aT` is READY for the exact tested application commit `ac73f791c3bba8ad7ec2df7f70e3b1b1cfb643f4` in project `lokli-ecommerce-mvp`. No production target was set and no production deployment was performed.
