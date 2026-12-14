@@ -420,7 +420,7 @@ export default function CompanyCentralAdmin() {
                   {bootstrapMessage && <p role="status" className="text-xs text-[#617267]">{bootstrapMessage}</p>}
                 </form>
               </details>
-            ) : null}
+            )}
           </div>
         ) : (
           <div className="mt-8 space-y-6">
