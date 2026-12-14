@@ -1,3 +1,4 @@
+import React from "react";
 import { Link } from "wouter";
 import { ArrowLeft, LockKeyhole, ShieldCheck } from "lucide-react";
 import { LokliMark } from "@/components/LokliMark";
