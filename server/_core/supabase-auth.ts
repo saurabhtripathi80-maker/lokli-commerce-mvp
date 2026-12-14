@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient, type User as SupabaseUser } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient, type AuthUser as SupabaseUser } from "@supabase/supabase-js";
 import type { Request } from "express";
 
 const SUPABASE_TOKEN_HEADER = "x-lokli-supabase-token";
