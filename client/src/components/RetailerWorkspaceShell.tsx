@@ -90,7 +90,6 @@ export function RetailerWorkspaceShell({ children, membership, organizationAdmin
 
 import { useEffect } from "react";
 import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
-import { useLocation } from "wouter";
 
 export function RetailerWorkspaceRouteFrame({ children }: { children: ReactNode }) {
   const { user, loading, authorization, authorizationLoading, authorizationError } = useOptionalSupabaseAuth();
