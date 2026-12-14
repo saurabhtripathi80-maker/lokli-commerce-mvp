@@ -23,6 +23,7 @@ vi.mock("@/lib/trpc", () => {
       companyAdmin: {
         access: { useQuery: query },
         kpiTargets: { useQuery: query },
+        kpiActuals: { useQuery: query },
         staff: { useQuery: query },
         auditEvents: { useQuery: query },
         disputes: { useQuery: query },
@@ -36,6 +37,7 @@ vi.mock("@/lib/trpc", () => {
       },
       useUtils: () => ({ companyAdmin: {
         kpiTargets: { invalidate: vi.fn() },
+        kpiActuals: { invalidate: vi.fn() },
         staff: { invalidate: vi.fn() },
         auditEvents: { invalidate: vi.fn() },
         disputes: { invalidate: vi.fn() },
