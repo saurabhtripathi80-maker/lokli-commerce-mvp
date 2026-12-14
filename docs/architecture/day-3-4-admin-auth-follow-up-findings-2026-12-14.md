@@ -102,3 +102,16 @@ CI success and a READY Preview do not establish authenticated or authorized oper
 6. Retire Manus OAuth and legacy auth context only after no protected route depends on them and the full regression suite passes.
 
 No live database write/migration, Admin grant, role promotion, auth configuration/secret change, PR merge, or Production deployment was performed for this checkpoint. Keep PR #50 in Draft until the above gates are satisfied.
+
+
+## Additional live profile privilege verification — 2026-12-14
+
+A read-only inspection of the live `lokli-dev` project checked both RLS policies and PostgreSQL column-level privileges for `public.profiles`:
+
+- RLS is enabled. The `profile_select_own` and `profile_update_own` policies scope a signed-in user to the row where `id = auth.uid()`.
+- The `authenticated` role has SELECT on profile fields, including `role` and `account_status`, but its UPDATE column grants are limited to `avatar_path`, `full_name`, `phone`, and `updated_at`.
+- There is no UPDATE column grant for `role` or `account_status`. Therefore the normal authenticated Data API update path cannot self-promote a profile or activate a suspended account, even though the row-level UPDATE policy is scoped to the user's own row.
+- The live function definitions remain unchanged: `private.is_platform_admin()` is `SECURITY DEFINER` with an empty search path and currently authorizes only an active profile whose role is `admin`; `public.is_lokli_platform_admin()` is a `SECURITY INVOKER` wrapper.
+- This is a useful verified guardrail, not the intended final Admin model. There is still no private grant registry or independently verified legacy-identity link. Existing admin authorization remains split between the legacy main Admin/API path and the Supabase profile-role catalogue path.
+
+This check was read-only. No profile, role, account status, grants, schema, or function was changed. The future migration must preserve the no-self-promotion guarantee and add auditable server-managed grants without exposing the private registry to browser roles.
