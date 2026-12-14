@@ -18,6 +18,10 @@ function callerFor(
     if (name === "upsert_lokli_company_kpi_target") return { data: "kpi-target-uuid", error: null };
     if (name === "list_lokli_company_admin_staff") return { data: [], error: null };
     if (name === "list_lokli_company_admin_audit_events") return { data: [], error: null };
+    if (name === "list_lokli_platform_disputes") return { data: [{ id: "case-uuid", status: "open" }], error: null };
+    if (name === "get_lokli_platform_dispute_messages") return { data: [{ id: "message-uuid", visibility: "participants" }], error: null };
+    if (name === "admin_update_lokli_platform_dispute") return { data: { id: "case-uuid", status: args?.p_status }, error: null };
+    if (name === "admin_add_lokli_platform_dispute_message") return { data: "message-uuid", error: null };
     return { data: null, error: { code: "PGRST202", message: "Unknown RPC" } };
   });
   const ctx: TrpcContext = {
@@ -108,6 +112,83 @@ describe("Company Central Admin governance API", () => {
       permissions: ["disputes.read"],
       reason: "Support team access",
     })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+  });
+
+  it("allows dispute readers to load the central case queue", async () => {
+    const { caller, rpc } = callerFor("support_disputes_admin", ["support.disputes.read"]);
+    await expect(caller.disputes({ limit: 25 })).resolves.toEqual([{ id: "case-uuid", status: "open" }]);
+    expect(rpc).toHaveBeenCalledWith("list_lokli_platform_disputes", { p_status: null, p_limit: 25 });
+  });
+
+  it("allows dispute managers to load the queue without a separate read permission", async () => {
+    const { caller } = callerFor("support_disputes_admin", ["support.disputes.manage"]);
+    await expect(caller.disputes()).resolves.toHaveLength(1);
+  });
+
+  it("denies the central dispute queue when the staff grant has no dispute permission", async () => {
+    const { caller } = callerFor("analytics_kpi_admin", ["kpi.read"]);
+    await expect(caller.disputes()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("loads dispute conversation messages only for authorized dispute staff", async () => {
+    const { caller, rpc } = callerFor("support_disputes_admin", ["support.disputes.read"]);
+    await expect(caller.disputeMessages({ disputeId: "11111111-1111-4111-8111-111111111111" }))
+      .resolves.toEqual([{ id: "message-uuid", visibility: "participants" }]);
+    expect(rpc).toHaveBeenCalledWith("get_lokli_platform_dispute_messages", {
+      p_dispute_id: "11111111-1111-4111-8111-111111111111",
+    });
+  });
+
+  it("requires support.disputes.manage to update a case", async () => {
+    const { caller } = callerFor("support_disputes_admin", ["support.disputes.read"]);
+    await expect(caller.updateDispute({
+      disputeId: "11111111-1111-4111-8111-111111111111",
+      status: "under_review",
+      priority: "high",
+      assignedAdminUserId: null,
+      resolutionNote: "",
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("sends case updates through the audited database RPC", async () => {
+    const { caller, rpc } = callerFor("support_disputes_admin", ["support.disputes.manage"]);
+    await expect(caller.updateDispute({
+      disputeId: "11111111-1111-4111-8111-111111111111",
+      status: "under_review",
+      priority: "high",
+      assignedAdminUserId: null,
+      resolutionNote: "",
+      internalNote: "Review started",
+    })).resolves.toEqual({ id: "case-uuid", status: "under_review" });
+    expect(rpc).toHaveBeenCalledWith("admin_update_lokli_platform_dispute", expect.objectContaining({
+      p_dispute_id: "11111111-1111-4111-8111-111111111111",
+      p_status: "under_review",
+      p_priority: "high",
+      p_internal_note: "Review started",
+    }));
+  });
+
+  it("requires support.disputes.manage to add a participant or internal message", async () => {
+    const { caller } = callerFor("support_disputes_admin", ["support.disputes.read"]);
+    await expect(caller.addDisputeMessage({
+      disputeId: "11111111-1111-4111-8111-111111111111",
+      message: "Lokli support has received your case.",
+      visibility: "participants",
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("adds a dispute message through the audited database RPC", async () => {
+    const { caller, rpc } = callerFor("support_disputes_admin", ["support.disputes.manage"]);
+    await expect(caller.addDisputeMessage({
+      disputeId: "11111111-1111-4111-8111-111111111111",
+      message: "Lokli support has received your case.",
+      visibility: "participants",
+    })).resolves.toEqual({ messageId: "message-uuid" });
+    expect(rpc).toHaveBeenCalledWith("admin_add_lokli_platform_dispute_message", {
+      p_dispute_id: "11111111-1111-4111-8111-111111111111",
+      p_message: "Lokli support has received your case.",
+      p_visibility: "participants",
+    });
   });
 
   it("does not allow delegated staff.manage users to revoke staff", async () => {
