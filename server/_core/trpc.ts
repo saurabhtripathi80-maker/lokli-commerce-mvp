@@ -132,3 +132,15 @@ export const adminProcedure = t.procedure.use(rateLimit).use(
     });
   }),
 );
+
+export const companyAdminPermissionProcedure = (permission: string) =>
+  companyAdminProcedure.use(t.middleware(async opts => {
+    const { ctx, next } = opts;
+    if (
+      ctx.companyAdminGrant.staffRole !== "super_admin" &&
+      !ctx.companyAdminGrant.permissions.includes(permission)
+    ) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "This Company Admin permission is not granted." });
+    }
+    return next({ ctx });
+  }));
