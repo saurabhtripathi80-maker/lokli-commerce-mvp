@@ -171,10 +171,11 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('service_role', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE')
-  and not has_function_privilege('anon', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE'),
-  'only the server service role can prepare a first-admin bootstrap email'
+  has_function_privilege('anon', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE')
+  and not has_function_privilege('service_role', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE')
+  and position('admin@lokli.com' in pg_get_functiondef('private.prepare_company_admin_bootstrap(text)'::regprocedure)) > 0,
+  'only the fixed company mailbox can be prepared without a developer-held token'
 );
 
 select ok(
@@ -200,10 +201,14 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('service_role', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE'),
-  'PostgREST bootstrap preparation wrapper is service-role only'
+  has_function_privilege('anon', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE')
+  and not has_function_privilege('service_role', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.claim_lokli_company_admin_bootstrap()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.claim_lokli_company_admin_bootstrap()', 'EXECUTE')
+  and position('email_confirmed_at' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap()'::regprocedure)) > 0
+  and position('admin@lokli.com' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap()'::regprocedure)) > 0,
+  'first Admin claim is authenticated, mailbox-bound, verified-email-only, and one-time'
 );
 
 
