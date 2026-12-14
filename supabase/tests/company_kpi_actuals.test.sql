@@ -28,6 +28,11 @@ insert into private.company_admin_grants(user_id,staff_role,permissions,grant_re
 values ('99999999-9999-4999-8999-999999999999','analytics_kpi_admin',
   array['kpi.read']::text[],'KPI actuals regression test access');
 
+create temporary table company_kpi_actuals_baseline on commit drop as
+select
+  (select count(*)::numeric from public.organizations where organization_type='retailer' and status='active') as active_retailers,
+  (select count(*)::numeric from public.organizations where organization_type='supplier' and status='active') as active_suppliers;
+
 insert into public.organizations(id,name,organization_type,status,created_by)
 values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','KPI Active Retailer','retailer','active','aaaaaaaa-1111-4111-8111-111111111111'),
@@ -45,12 +50,12 @@ select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
 select is(
   (select actual_value from public.get_lokli_company_kpi_actuals() where metric_key='retailers.active'),
-  1::numeric,
+  (select active_retailers + 1 from company_kpi_actuals_baseline),
   'active retailer actual counts only active retailer organizations'
 );
 select is(
   (select actual_value from public.get_lokli_company_kpi_actuals() where metric_key='suppliers.active'),
-  1::numeric,
+  (select active_suppliers + 1 from company_kpi_actuals_baseline),
   'active supplier actual counts only active supplier organizations'
 );
 select ok(
