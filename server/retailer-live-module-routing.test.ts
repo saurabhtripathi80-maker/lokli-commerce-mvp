@@ -7,9 +7,9 @@ const catalogue = fs.readFileSync(new URL("../client/src/components/SupabaseReta
 
 describe("Retailer live module routing", () => {
   it("routes Products, Offers and Brand Discovery to the Supabase catalogue workspace", () => {
-    expect(app).toContain('<Route path="/retailer/products" component={SupabaseRetailerCataloguePage} />');
-    expect(app).toContain('<Route path="/retailer/promotions" component={SupabaseRetailerCataloguePage} />');
-    expect(app).toContain('<Route path="/retailer/brands" component={SupabaseRetailerCataloguePage} />');
+    expect(app).toContain('<Route path="/retailer/products" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />');
+    expect(app).toContain('<Route path="/retailer/promotions" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />');
+    expect(app).toContain('<Route path="/retailer/brands" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />');
     expect(catalogue).toContain('db.rpc("search_lokli_master_catalogue"');
     expect(catalogue).toContain('db.from("store_product_offers")');
   });
