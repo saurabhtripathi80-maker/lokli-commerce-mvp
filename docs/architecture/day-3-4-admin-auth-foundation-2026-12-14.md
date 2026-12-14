@@ -135,3 +135,24 @@ The retailer membership selector now accepts an active store membership whose st
 CI run #2448 passed on the prior checkpoint, including type-check, tests, build, empty-database migration replay, and database security regression tests. The latest route consistency commits have a new CI run #2453 queued; do not treat that new commit as verified until both jobs complete successfully.
 
 The remaining Admin cutover is still blocked by the absent private grant table and missing verified Supabase identity link for the existing Admin. No Manus removal or Supabase Admin privilege grant is authorized by this UI checkpoint.
+
+
+## Final Day 3–4 verification checkpoint — 2026-12-14
+
+CI run #2458 on commit `35d116e632d7555c829ae49b34d27de215a9f9ce` completed successfully:
+- Type-check, automated tests, and application build passed.
+- Isolated Supabase startup and replay of all repository migrations from an empty database passed.
+- Database security regression tests passed.
+
+The Supabase live-project inspection was read-only. It returned one profile and that profile's role is `customer`; no Admin profile was present. A targeted catalog query found no matching Admin grant, identity-link, or Admin-audit table in the inspected `public` and `private` schemas. This confirms that a live Supabase Admin grant registry is not currently available to support a safe Supabase-only Admin cutover.
+
+The Admin UI remains a separate `/admin` route and the existing Admin API guard remains the legacy `adminProcedure`. It is not accurate to claim that Admin authentication is already independent of Manus. No Admin privilege was granted, no live schema was changed, and no legacy OAuth dependency was removed.
+
+Day 3–4 verification outcome:
+- Retailer route/navigation changes: CI-verified on the tested commit.
+- Admin separation in the application route structure: present.
+- Supabase Admin grant registry and verified legacy-to-Supabase Admin identity link: not implemented.
+- Supabase-only Admin login and Manus removal: not complete.
+- Live deployment and real-user end-to-end validation: not performed.
+
+The remaining Admin identity/grant foundation requires a CLI-generated, reviewed migration, local replay, server-only audited grant operations, and explicit verification of the current Admin identity. The GitHub-only file workflow used for this checkpoint cannot run `supabase migration new` or perform local migration development; do not invent a migration timestamp or apply live DDL as a substitute.
