@@ -392,3 +392,54 @@ Latest code commit: `b23746edf40ccbf70946ab1ebd0e72c8d8c871f1`.
 - Authenticated E2E across Customer, Retailer, Supplier and Company Admin remains pending.
 - Manus OAuth removal remains blocked until every legacy dependent route is migrated and regression-tested.
 - The live migration history must be reconciled with the branch before any production migration is considered.
+
+
+## Verified Supabase-to-legacy identity bridge — 2026-12-14
+
+### Why this bridge exists
+The remaining legacy routers still expect a MySQL `users.id` integer. There is no trustworthy UUID-to-integer mapping in the current data. Email, phone, display name, or user-editable metadata must never be used to infer one.
+
+### Explicit dual-session linking
+- Added private `legacy_identity_links` with one-to-one unique constraints on Supabase UUID and legacy MySQL integer ID.
+- The mapping is immutable and has a separate append-only audit event table. Browser roles and service_role have no direct table access or DML.
+- A self-only authenticated RPC returns the current Supabase user's own mapping; it accepts no user ID argument.
+- A server-only service-role RPC creates the mapping. The server derives the Supabase UUID from the verified Supabase session and the MySQL integer ID from the independently verified existing legacy session. The browser cannot supply either ID.
+- The link UI displays both verified account identities and requires explicit confirmation. It does not match by email/phone and refuses Company Staff identities.
+- If a user has not verified the existing legacy account, the page asks them to complete that separate verification before linking. The legacy OAuth path remains transitional until all dependent APIs have been migrated.
+- No identity links have been created and the server service-role credential has not been configured.
+
+### Legacy route compatibility
+- Added `db.getUserById` and a private-link resolver in `createContext`.
+- For an unlinked user with a valid legacy cookie, existing legacy access remains unchanged.
+- For a linked Supabase session, the private mapping is authoritative and the corresponding MySQL user row is loaded for existing protected procedures.
+- A Company Staff Supabase identity never resolves to a participant MySQL user.
+- If a mapping exists but its MySQL row cannot be loaded, the context fails closed.
+- If the link lookup is temporarily unavailable, an independently verified legacy cookie continues to work; no identity is inferred.
+- This bridge does not yet migrate the 23 legacy Admin-protected procedures to Company Admin grants, nor does it create MySQL compatibility identities for brand-new Supabase-only users. Those remain explicit migration tasks.
+
+### Migration and tests
+- CLI-generated migration: `20261214100102_lokli_legacy_identity_link_bridge.sql`.
+- Regression suite: `supabase/tests/legacy_identity_link_bridge.test.sql` (15 assertions).
+- Context tests cover mapping resolution, mapping precedence over a mismatched cookie, Company Staff separation, lookup failure fallback, and missing legacy-row fail-closed behavior.
+- Auth router tests cover explicit dual-session linking, no caller-supplied IDs, missing legacy session, Company Staff denial, missing service credentials and duplicate-link conflicts.
+
+### Latest CI validation
+- Latest code commit: `b753928eda5a89f4acb28214857e8c9623a31e8e`.
+- GitHub Actions push run #2707: **SUCCESS**.
+  - Type-check: passed.
+  - Unit tests: 53 test files, 337 tests passed.
+  - Production build: passed.
+  - Fresh isolated Supabase migration replay: passed.
+  - All 18 SQL test files and 333 database assertions: passed.
+- Vercel project `lokli-ecommerce-mvp` has no deployment record for this exact code commit; no current-head preview is claimed.
+- No live Supabase migration, production secret change, account link, PR merge, or production deployment occurred.
+
+### Remaining Day 3–4 blockers
+- Company-controlled first Super Admin invitation and sign-in verification.
+- Configure server-only Supabase service credentials and official company mailbox through an owner-controlled process.
+- Link existing legacy users only after they verify both sessions; migrate new Supabase-only user paths without relying indefinitely on MySQL compatibility.
+- Migrate the 23 legacy Admin-protected procedures to private Company Admin grants and audit controls.
+- Finish live KPI actuals and the complete module/permission matrix.
+- Complete authenticated E2E across Customer, Retailer, Supplier and Company Admin, including link/revocation and tenant-isolation tests.
+- Remove Manus OAuth only after every remaining dependency is migrated and verified.
+- Reconcile live Supabase migration history before any live apply.
