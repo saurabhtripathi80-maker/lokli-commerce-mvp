@@ -34,13 +34,13 @@ export const authRouter = router({
   }),
 
   legacyLinkSession: supabaseProtectedProcedure.query(({ ctx }) => ({
-    hasLegacySession: Boolean(ctx.user && ctx.user.id > 0 && !ctx.user.isCron),
+    hasLegacySession: Boolean(ctx.user && ctx.user.id > 0),
     legacyDisplayName: ctx.user?.name ?? null,
     legacyEmail: ctx.user?.email ?? null,
   })),
 
   linkLegacyIdentity: supabaseProtectedProcedure.mutation(async ({ ctx }) => {
-    if (!ctx.user || !Number.isSafeInteger(ctx.user.id) || ctx.user.id <= 0 || ctx.user.isCron) {
+    if (!ctx.user || !Number.isSafeInteger(ctx.user.id) || ctx.user.id <= 0) {
       throw new TRPCError({
         code: "UNAUTHORIZED",
         message: "Verify your existing Lokli account first, then return here to link it.",
