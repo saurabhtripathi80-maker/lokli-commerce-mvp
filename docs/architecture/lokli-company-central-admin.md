@@ -230,3 +230,26 @@ A follow-up security review identified that the initial registry migration grant
 This is still branch-only. The SQL functions are not yet wired to an application server endpoint, and no service-role key was read, created, or changed. The first company-owned Auth identity has not been created. The account provisioning path must set trusted app metadata before Auth insert triggers run, then pass the resulting verified UUID to the one-time bootstrap function through a controlled backend-only operation.
 
 The latest application authorization middleware still resolves grants on each request and denies missing/malformed grants. The legacy Admin API surface remains separate and unchanged. KPI targets, real dispute workflows, platform matrix UI, staff management UI, full route migration, and all-workspace authenticated E2E are not complete.
+
+
+## Company Admin governance API and KPI target slice — 2026-12-14
+
+A CLI-generated migration `20261214071646_lokli_company_admin_server_rpc.sql` adds the public PostgREST wrappers and protected governance read/write functions required by the application. The wrappers for grant/revoke remain service-role-only; browser sessions cannot invoke them.
+
+### Implemented on the feature branch
+- Public server-only grant/revoke wrappers delegate to the private audited grant/revoke functions. This addresses the fact that PostgREST normally exposes only configured API schemas and the original functions live in the private schema.
+- Added private `company_kpi_targets` storage with RLS and no direct table grants to browser roles or service_role.
+- Added caller-bound RPCs to list and upsert KPI targets. Each checks the active private Company Admin grant using `auth.uid()`; updates require `kpi.manage`, reads require `kpi.read` (Super Admin bypasses delegated permissions).
+- KPI target mutations append before/after state to the private Company Admin audit log.
+- Added staff-grant listing restricted to active `staff.manage` grants and audit-event listing restricted to active `audit.read` grants.
+- Added tRPC endpoints for verified Company Admin access, KPI target list/save, staff list, and audit list. All use the verified Supabase session and permission middleware; no service-role key is used by these request-scoped endpoints.
+- Replaced the former placeholder Company Central Admin screen with an authenticated dashboard view for KPI target setup, staff-grant visibility, and audit-event visibility. It explicitly labels KPI targets as targets only; live actual-versus-target data integration is still pending.
+- Added UI access-boundary updates and router tests for delegated permissions.
+
+### Important boundaries
+- Grant/revoke RPC wrappers are not yet wired to an application service; the dashboard currently displays staff grants but does not create/revoke them.
+- The first company-owned Supabase Auth identity has not been created. The server-marked company-staff identity must exist before the one-time bootstrap grant is possible.
+- No disputes intake/case lifecycle or platform module matrix has been implemented yet.
+- KPI actuals are not presented as if they were live. The current page stores targets only; metric source reconciliation and reporting remain a separate task.
+- No live database migration, account creation, grant, secret/config change, PR merge, or deployment has occurred.
+- CI for the latest application + migration head must pass before this new slice is considered verified.
