@@ -69,6 +69,15 @@ type PlatformDisputeMessage = {
   created_at: string;
 };
 
+type KpiActual = {
+  metric_key: string;
+  actual_value: number | string | null;
+  actual_unit: string | null;
+  source_status: "live" | "not_supported";
+  period_start: string;
+  period_end: string;
+};
+
 const companyPermissionGroups = [
   {
     title: "Company governance",
@@ -136,6 +145,7 @@ export default function CompanyCentralAdmin() {
   const canManageDisputes = role === "super_admin" || permissions.includes("support.disputes.manage");
 
   const targets = trpc.companyAdmin.kpiTargets.useQuery(undefined, { enabled: canAccess && canReadKpis, retry: false });
+  const kpiActuals = trpc.companyAdmin.kpiActuals.useQuery(undefined, { enabled: canAccess && canReadKpis, retry: false });
   const staff = trpc.companyAdmin.staff.useQuery(undefined, { enabled: canAccess && canManageStaff, retry: false });
   const audit = trpc.companyAdmin.auditEvents.useQuery({ limit: 50 }, { enabled: canAccess && canReadAudit, retry: false });
   const disputes = trpc.companyAdmin.disputes.useQuery({ limit: 100 }, { enabled: canAccess && canReadDisputes, retry: false });
@@ -204,7 +214,7 @@ export default function CompanyCentralAdmin() {
   });
   const saveTarget = trpc.companyAdmin.saveKpiTarget.useMutation({
     onSuccess: async () => {
-      await utils.companyAdmin.kpiTargets.invalidate();
+      await Promise.all([utils.companyAdmin.kpiTargets.invalidate(), utils.companyAdmin.kpiActuals.invalidate()]);
       setForm(emptyKpiForm);
       setEditingMetricKey(null);
       setFormMessage("KPI target saved and audit event recorded.");
@@ -364,7 +374,8 @@ export default function CompanyCentralAdmin() {
                 {canManageKpis && (
                   <form onSubmit={submitTarget} className="mb-6 grid grid-cols-1 gap-3 rounded-xl bg-[#f7f8f2] p-4 sm:grid-cols-2 lg:grid-cols-4">
                     <label className="text-xs font-medium text-[#617267]">Metric key
-                      <input required pattern="[a-z][a-z0-9_.-]{1,79}" disabled={Boolean(editingMetricKey)} value={form.metricKey} onChange={event => setForm(value => ({ ...value, metricKey: event.target.value }))} placeholder="retailer.activation" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                      <input required pattern="[a-z][a-z0-9_.-]{1,79}" disabled={Boolean(editingMetricKey)} value={form.metricKey} onChange={event => setForm(value => ({ ...value, metricKey: event.target.value }))} placeholder="retailers.active" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                      <span className="mt-1 block text-[10px] leading-4 text-[#8a948b]">Live keys: orders.count, gmv.inr, customers.active, retailers.active, suppliers.active, disputes.open, disputes.resolved, orders.delivered, orders.cancelled. Other keys remain target-only.</span>
                     </label>
                     <label className="text-xs font-medium text-[#617267]">Display name
                       <input required minLength={2} maxLength={120} value={form.displayName} onChange={event => setForm(value => ({ ...value, displayName: event.target.value }))} placeholder="Active retailers" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
@@ -396,8 +407,21 @@ export default function CompanyCentralAdmin() {
                 {targets.isLoading ? <p className="text-sm text-[#788279]">Loading KPI targets…</p> : targets.error ? <p className="text-sm text-red-700">{targets.error.message}</p> : targets.data?.length ? (
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[620px] text-left text-sm">
-                      <thead className="text-xs text-[#788279]"><tr><th className="pb-2">KPI</th><th className="pb-2">Target</th><th className="pb-2">Period</th><th className="pb-2">Status</th>{canManageKpis && <th className="pb-2">Action</th>}</tr></thead>
-                      <tbody>{(targets.data as KpiTarget[]).map(target => <tr key={target.id} className="border-t border-[#edf0e9]"><td className="py-3"><p className="font-medium text-[#203e31]">{target.display_name}</p><p className="text-xs text-[#788279]">{target.metric_key}</p></td><td className="py-3 tabular-nums">{Number(target.target_value).toLocaleString()} {target.unit}</td><td className="py-3 capitalize">{target.period}</td><td className="py-3">{target.is_active ? "Active" : "Paused"}</td>{canManageKpis && <td className="py-3"><button type="button" onClick={() => editTarget(target)} className="text-xs font-semibold text-[#315e45] underline">Edit</button></td>}</tr>)}</tbody>
+                      <thead className="text-xs text-[#788279]"><tr><th className="pb-2">KPI</th><th className="pb-2">Actual</th><th className="pb-2">Target</th><th className="pb-2">Progress</th><th className="pb-2">Period</th><th className="pb-2">Status</th>{canManageKpis && <th className="pb-2">Action</th>}</tr></thead>
+                      <tbody>{(targets.data as KpiTarget[]).map(target => {
+                        const actual = (kpiActuals.data as KpiActual[] | undefined)?.find(item => item.metric_key === target.metric_key);
+                        const actualValue = actual?.actual_value === null || actual?.actual_value === undefined ? null : Number(actual.actual_value);
+                        const progress = actualValue !== null && Number(target.target_value) > 0 ? Math.round((actualValue / Number(target.target_value)) * 100) : null;
+                        return <tr key={target.id} className="border-t border-[#edf0e9]">
+                          <td className="py-3"><p className="font-medium text-[#203e31]">{target.display_name}</p><p className="text-xs text-[#788279]">{target.metric_key}</p></td>
+                          <td className="py-3 tabular-nums">{actual?.source_status === "live" && actualValue !== null ? `${actualValue.toLocaleString(undefined,{maximumFractionDigits:2})} ${actual.actual_unit ?? ""}` : actual?.source_status === "not_supported" ? <span className="text-[10px] text-[#8a948b]">No live source</span> : kpiActuals.isLoading ? "Loading…" : "—"}</td>
+                          <td className="py-3 tabular-nums">{Number(target.target_value).toLocaleString()} {target.unit}</td>
+                          <td className="py-3 tabular-nums">{progress === null ? "—" : `${progress}%`}</td>
+                          <td className="py-3 capitalize">{target.period}</td>
+                          <td className="py-3">{target.is_active ? "Active" : "Paused"}</td>
+                          {canManageKpis && <td className="py-3"><button type="button" onClick={() => editTarget(target)} className="text-xs font-semibold text-[#315e45] underline">Edit</button></td>}
+                        </tr>;
+                      })}</tbody>
                     </table>
                   </div>
                 ) : <p className="text-sm text-[#788279]">No KPI targets have been configured yet.</p>}
