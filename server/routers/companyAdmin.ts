@@ -2,6 +2,18 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { companyAdminPermissionProcedure, companyAdminProcedure, router } from "../_core/trpc";
 import { getCompanyAdminServiceClient } from "../_core/companyAdminService";
+import type { TrpcContext } from "../_core/context";
+
+function requireCompanyAdminSession(ctx: TrpcContext) {
+  if (!ctx.authUser || !ctx.supabase || !ctx.companyAdminGrant) {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "A verified Company Admin session is required." });
+  }
+  return {
+    authUser: ctx.authUser,
+    supabase: ctx.supabase,
+    grant: ctx.companyAdminGrant,
+  };
+}
 
 const kpiTargetInput = z.object({
   metricKey: z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,79}$/),
@@ -17,7 +29,8 @@ export const companyAdminRouter = router({
   access: companyAdminProcedure.query(({ ctx }) => ctx.companyAdminGrant),
 
   kpiTargets: companyAdminPermissionProcedure("kpi.read").query(async ({ ctx }) => {
-    const { data, error } = await ctx.supabase.rpc("list_lokli_company_kpi_targets");
+    const { supabase } = requireCompanyAdminSession(ctx);
+    const { data, error } = await supabase.rpc("list_lokli_company_kpi_targets");
     if (error) {
       console.error("[Company Admin] KPI target lookup failed:", error.message);
       throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to load company KPI targets." });
@@ -28,7 +41,8 @@ export const companyAdminRouter = router({
   saveKpiTarget: companyAdminPermissionProcedure("kpi.manage")
     .input(kpiTargetInput)
     .mutation(async ({ ctx, input }) => {
-      const { data, error } = await ctx.supabase.rpc("upsert_lokli_company_kpi_target", {
+      const { supabase } = requireCompanyAdminSession(ctx);
+      const { data, error } = await supabase.rpc("upsert_lokli_company_kpi_target", {
         p_metric_key: input.metricKey,
         p_display_name: input.displayName,
         p_description: input.description,
@@ -58,7 +72,8 @@ export const companyAdminRouter = router({
       reason: z.string().trim().min(5).max(1000),
     }))
     .mutation(async ({ ctx, input }) => {
-      if (ctx.companyAdminGrant.staffRole !== "super_admin") {
+      const { authUser, grant } = requireCompanyAdminSession(ctx);
+      if (grant.staffRole !== "super_admin") {
         throw new TRPCError({ code: "FORBIDDEN", message: "Only the company Super Admin can grant staff access." });
       }
       const serviceClient = getCompanyAdminServiceClient();
@@ -70,7 +85,7 @@ export const companyAdminRouter = router({
         p_staff_role: input.staffRole,
         p_permissions: input.permissions,
         p_reason: input.reason,
-        p_actor_user_id: ctx.authUser.id,
+        p_actor_user_id: authUser.id,
       });
       if (error) {
         if (error.code === "42501") throw new TRPCError({ code: "FORBIDDEN", message: "The target must be a verified company staff identity and the actor must be an active Super Admin." });
@@ -87,7 +102,8 @@ export const companyAdminRouter = router({
       reason: z.string().trim().min(5).max(1000),
     }))
     .mutation(async ({ ctx, input }) => {
-      if (ctx.companyAdminGrant.staffRole !== "super_admin") {
+      const { authUser, grant } = requireCompanyAdminSession(ctx);
+      if (grant.staffRole !== "super_admin") {
         throw new TRPCError({ code: "FORBIDDEN", message: "Only the company Super Admin can revoke staff access." });
       }
       const serviceClient = getCompanyAdminServiceClient();
@@ -97,7 +113,7 @@ export const companyAdminRouter = router({
       const { data, error } = await serviceClient.rpc("revoke_lokli_company_admin", {
         p_target_user_id: input.userId,
         p_reason: input.reason,
-        p_actor_user_id: ctx.authUser.id,
+        p_actor_user_id: authUser.id,
       });
       if (error) {
         if (error.code === "42501") throw new TRPCError({ code: "FORBIDDEN", message: "The actor must be an active Super Admin; the last active Super Admin cannot be revoked." });
@@ -109,7 +125,8 @@ export const companyAdminRouter = router({
     }),
 
   staff: companyAdminPermissionProcedure("staff.manage").query(async ({ ctx }) => {
-    const { data, error } = await ctx.supabase.rpc("list_lokli_company_admin_staff");
+    const { supabase } = requireCompanyAdminSession(ctx);
+    const { data, error } = await supabase.rpc("list_lokli_company_admin_staff");
     if (error) {
       if (error.code === "42501") throw new TRPCError({ code: "FORBIDDEN", message: "Staff management permission is required." });
       console.error("[Company Admin] Staff listing failed:", error.message);
@@ -121,7 +138,8 @@ export const companyAdminRouter = router({
   auditEvents: companyAdminPermissionProcedure("audit.read")
     .input(z.object({ limit: z.number().int().min(1).max(200).default(100) }).optional())
     .query(async ({ ctx, input }) => {
-      const { data, error } = await ctx.supabase.rpc("list_lokli_company_admin_audit_events", {
+      const { supabase } = requireCompanyAdminSession(ctx);
+      const { data, error } = await supabase.rpc("list_lokli_company_admin_audit_events", {
         p_limit: input?.limit ?? 100,
       });
       if (error) {
