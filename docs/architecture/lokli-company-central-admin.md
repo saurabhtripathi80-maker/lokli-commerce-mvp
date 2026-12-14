@@ -290,7 +290,7 @@ A secure branch-only bootstrap path has now been implemented.
 2. A public tRPC mutation accepts the bootstrap token and compares it in constant time. The configured company email is read only from server environment; the caller cannot choose a target email.
 3. A service-role-only RPC prepares a private, one-time email allowlist, only while the bootstrap latch is unused and no active Super Admin exists.
 4. Supabase Auth Admin `inviteUserByEmail` sends an invitation to the configured mailbox.
-5. A `BEFORE INSERT` trigger on `auth.users` consumes the allowlist only for Auth invitations (not ordinary public signups) and sets trusted `raw_app_meta_data.lokli_identity_type=company_staff` before the existing profile and wallet AFTER INSERT triggers execute.
+5. A `BEFORE INSERT` trigger on `auth.users` matches only the exact server-prepared company mailbox and sets trusted `raw_app_meta_data.lokli_identity_type=company_staff` before the existing profile and wallet AFTER INSERT triggers execute. No other public signup can claim this marker. A fresh, unused company mailbox is required.
 6. The server verifies the returned Auth user's app metadata marker, then calls the audited one-time grant RPC with actor `null` to create the first Super Admin grant. The bootstrap latch is consumed in the same database transaction as the grant and audit event.
 
 ### Safety conditions
@@ -311,3 +311,6 @@ A secure branch-only bootstrap path has now been implemented.
 - Optional `APP_BASE_URL`, which must already be in Supabase Auth's allowed redirect URLs.
 
 No environment variables were changed and the bootstrap mutation has not been called. No account or grant was created. The branch migration must pass CI and be reconciled with live migration history before any live apply.
+
+
+Bootstrap trigger implementation note: Supabase Auth's invite handler creates the Auth user through its normal insertion path, then sends the invitation. The database BEFORE INSERT trigger does not rely on `invited_at` being populated at insertion time; it uses only the pre-created exact-email allowlist. This avoids relying on an Auth internal field that may be set later in the invite transaction. The invitation response is checked for the marker before the first Super Admin grant is attempted.
