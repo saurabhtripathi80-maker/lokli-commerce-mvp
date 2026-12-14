@@ -528,8 +528,7 @@ begin
   if v_case.source_dispute_id is not null and p_status in ('resolved','closed') then
     if not exists (
       select 1 from public.supplier_invoice_disputes sd
-      where sd.id=v_case.source_dispute_id
-        and (sd.status='resolved_payable' or (p_status='closed' and sd.status='credit_note_pending'))
+      where sd.id=v_case.source_dispute_id and sd.status='resolved_payable'
     ) then
       raise exception 'Supplier invoice financial disputes must be resolved through the existing retailer/supplier workflow' using errcode = '42501';
     end if;
@@ -552,7 +551,9 @@ begin
     actor_user_id,target_user_id,action,reason,before_state,after_state
   ) values (
     v_actor,v_case.claimant_user_id,'company_admin.dispute.update',
-    coalesce(nullif(left(btrim(p_resolution_note),1000),''),'Platform dispute case updated'),
+    case when nullif(btrim(p_resolution_note),'') is null
+      then 'Platform dispute case updated'
+      else 'Case update: ' || left(btrim(p_resolution_note),970) end,
     to_jsonb(v_case),v_after
   );
 
@@ -601,7 +602,7 @@ begin
   insert into private.platform_dispute_events(dispute_id,actor_user_id,event_type,after_state)
   values(p_dispute_id,v_actor,'case.admin_message_added',jsonb_build_object('visibility',p_visibility));
   insert into private.company_admin_audit_events(actor_user_id,target_user_id,action,reason,after_state)
-  select v_actor,d.claimant_user_id,'company_admin.dispute.message',left(btrim(p_message),1000),
+  select v_actor,d.claimant_user_id,'company_admin.dispute.message','Company Admin message: '||left(btrim(p_message),970),
     jsonb_build_object('dispute_id',p_dispute_id,'visibility',p_visibility)
   from private.platform_disputes d where d.id=p_dispute_id;
   return v_message_id;
