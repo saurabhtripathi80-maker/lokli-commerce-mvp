@@ -43,13 +43,15 @@ A fresh read-only query of `public.profiles` returned exactly one profile: role 
 - Keep both existing authorization paths fail-closed while implementing a private, auditable grant registry and verified identity link through the supported migration workflow.
 - The catalogue database RLS/RPC checks must remain in place and be covered by tests independently of route-level UI gating.
 
-## Verification checkpoint
+## Verification checkpoint (latest recheck: 2026-12-14)
 
-- Existing feature branch remains 23 commits ahead of its base and 0 behind at the last comparison.
-- CI run #2459 on commit `25de3bdc33bef6acc72d4ea4dd847e37d804d18b` completed successfully.
-- Both CI jobs passed: application type-check/tests/build and isolated Supabase migration replay/database security tests.
-- Vercel reported a successful deployment status for that commit; this is not evidence that a production alias is serving it.
-- No matching PR was found for this branch at the last search.
+- Feature branch `feature/supabase-unified-auth-no-manus-2026-12-14` is 25 commits ahead of base `feature/workspace-anchor-supabase-preview-2026-12-12` and 0 behind.
+- Latest commit: `2e01cd92349564bde88bf04c47424425665ddac2` (`docs(auth): record preview Supabase environment fix`).
+- GitHub Actions run #2461 (`49215448284`) on that exact commit completed successfully. Both jobs passed: application type-check/tests/build and isolated Supabase migration replay/database security tests. Every listed step in both jobs completed successfully.
+- Vercel deployment `dpl_DZ97wCrsCSSgLkHxmGzbevFAyu4P` for that exact branch and commit is `READY` as a Preview deployment. Preview URL: `https://lokli-ecommerce-f5jn1ra40-saurabhtripathi80-1991s-projects.vercel.app`.
+- A recent Vercel runtime-error query for this deployment returned no matching error/fatal log records in the requested 30-minute window. This is not an application login test and does not prove there were user requests.
+- Direct page inspection through the available web reader was unavailable, and no authenticated Customer/Retailer/Supplier/Admin E2E session was performed.
+- No matching PR was found for this branch in the latest branch-name search.
 - No live database change, Admin grant, role promotion, merge, OAuth removal, or production deployment was performed.
 
 ## Day 3–4 exit status remains
