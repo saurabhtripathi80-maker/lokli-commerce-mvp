@@ -208,7 +208,9 @@ export default function CompanyCentralAdmin() {
   const bootstrap = trpc.companyAdmin.bootstrapFirstSuperAdmin.useMutation({
     onSuccess: () => {
       setBootstrapToken("");
-      setBootstrapMessage("Invitation sent to the configured company mailbox. Verify the invitation email before signing in.");
+      setBootstrapPassword("");
+      setBootstrapPasswordConfirm("");
+      setBootstrapMessage("The first Company Admin account was created. Sign in with admin@lokli.com and the password you just set.");
     },
     onError: error => setBootstrapMessage(error.message),
   });
@@ -223,6 +225,8 @@ export default function CompanyCentralAdmin() {
   });
 
   const [bootstrapToken, setBootstrapToken] = useState("");
+  const [bootstrapPassword, setBootstrapPassword] = useState("");
+  const [bootstrapPasswordConfirm, setBootstrapPasswordConfirm] = useState("");
   const [bootstrapMessage, setBootstrapMessage] = useState("");
   const [staffGrantForm, setStaffGrantForm] = useState(emptyStaffGrantForm);
   const [staffMessage, setStaffMessage] = useState("");
@@ -344,12 +348,21 @@ export default function CompanyCentralAdmin() {
             <Link href="/auth?next=/company-admin" className="mt-5 inline-flex rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Sign in to Lokli</Link>
             <details className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4">
               <summary className="cursor-pointer text-sm font-semibold text-[#315e45]">First-time company setup</summary>
-              <p className="mt-3 text-xs leading-5 text-[#788279]">Only the authorized Lokli platform owner should use this one-time setup. The company mailbox and server-side bootstrap secret must already be configured. This does not accept a Customer, Retailer or Supplier account.</p>
-              <form onSubmit={event => { event.preventDefault(); setBootstrapMessage(""); bootstrap.mutate({ bootstrapToken }); }} className="mt-4 space-y-3">
+              <p className="mt-3 text-xs leading-5 text-[#788279]">This is a one-time setup for the Lokli company owner only. The Admin email is fixed and cannot be changed. Choose the account password here; the password is sent securely to Supabase Auth and is not stored in Lokli. A server-side one-time bootstrap token is also required. Customer, Retailer and Supplier accounts cannot use this setup.</p>
+              <form onSubmit={event => { event.preventDefault(); setBootstrapMessage(""); if (bootstrapPassword !== bootstrapPasswordConfirm) { setBootstrapMessage("The passwords do not match."); return; } bootstrap.mutate({ bootstrapToken, password: bootstrapPassword }); }} className="mt-4 space-y-3">
+                <label className="block text-xs font-medium text-[#617267]">Company Admin email
+                  <input readOnly value="admin@lokli.com" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-[#f7f8f2] px-3 py-2 text-sm text-[#203e31]" />
+                </label>
+                <label className="block text-xs font-medium text-[#617267]">Set password (minimum 12 characters)
+                  <input required type="password" autoComplete="new-password" minLength={12} maxLength={128} value={bootstrapPassword} onChange={event => setBootstrapPassword(event.target.value)} placeholder="Create a strong password" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                </label>
+                <label className="block text-xs font-medium text-[#617267]">Confirm password
+                  <input required type="password" autoComplete="new-password" minLength={12} maxLength={128} value={bootstrapPasswordConfirm} onChange={event => setBootstrapPasswordConfirm(event.target.value)} placeholder="Enter the same password again" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                </label>
                 <label className="block text-xs font-medium text-[#617267]">One-time company bootstrap token
                   <input required type="password" autoComplete="off" minLength={32} maxLength={512} value={bootstrapToken} onChange={event => setBootstrapToken(event.target.value)} placeholder="Paste the server-configured one-time token" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 font-mono text-sm text-[#203e31]" />
                 </label>
-                <button disabled={bootstrap.isPending || bootstrapToken.length < 32} type="submit" className="rounded-full bg-[#203e31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{bootstrap.isPending ? "Sending invitation…" : "Send first Company Admin invitation"}</button>
+                <button disabled={bootstrap.isPending || bootstrapToken.length < 32 || bootstrapPassword.length < 12 || bootstrapPassword !== bootstrapPasswordConfirm} type="submit" className="rounded-full bg-[#203e31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{bootstrap.isPending ? "Creating secure Admin account…" : "Create first Company Admin account"}</button>
                 {bootstrapMessage && <p role="status" className="text-xs text-[#617267]">{bootstrapMessage}</p>}
               </form>
             </details>
