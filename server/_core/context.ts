@@ -1,5 +1,5 @@
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
-import type { SupabaseClient, User as SupabaseUser } from "@supabase/supabase-js";
+import type { SupabaseClient, AuthUser as SupabaseUser } from "@supabase/supabase-js";
 import type { User } from "../../drizzle/schema";
 import { sdk } from "./sdk";
 import { authenticateSupabaseRequest } from "./supabase-auth";
