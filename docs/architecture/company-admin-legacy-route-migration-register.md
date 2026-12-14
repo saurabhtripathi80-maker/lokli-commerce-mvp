@@ -15,7 +15,7 @@ The new Company Admin permission middleware is not a drop-in replacement for the
 | Existing route | Existing operation / data path | Migration destination | Required guardrails |
 |---|---|---|---|
 | `platform.adminOrderOperations` | Read order operations via `listAdminOrderOperations()` | Company operations view | Read-only; define canonical order source and redact participant fields not needed for operations |
-| `platform.adminModuleHealth` | Reports legacy DB configured state and timestamp | Company platform health | Server-side health probes only; never expose credentials or connection strings |
+| `platform.adminModuleHealth` | Reports legacy DB configured state and timestamp | Company platform health | **MIGRATED:** requires a verified Company Admin Supabase session and `super_admin` role; exposes only configured boolean and check timestamp; never exposes credentials or connection strings |
 | `platform.adminControlTower` | Aggregated snapshot via `getAdminControlTowerSnapshot()` | KPI/operations dashboard | Rebuild on canonical Supabase sources; document metric grain, period and units |
 | `platform.adminCatalog` | Catalogue via `listAdminCatalog()` | Catalogue governance | Requires a separately enforced catalogue permission and audited changes; not currently grantable |
 | `platform.adminLocalBrands` | Local brand list via `listAdminLocalBrands()` | Catalogue governance | Read scope and brand ownership must be explicit |
@@ -59,8 +59,10 @@ The new Company Admin permission middleware is not a drop-in replacement for the
 
 ## Current status
 
+Migration progress: **1 of 23 routes migrated** (health probe only). This is an API authorization migration, not a replacement of the underlying legacy database or a full Admin module migration.
+
 - Inventory is confirmed from `server/routers/platform.ts` and `server/_core/systemRouter.ts`.
-- The 22 platform routes and one system route still use the legacy Admin gate; none are declared migrated by this register.
+- `platform.adminModuleHealth` is migrated to `companyAdminProcedure` and restricted to `super_admin`; it exposes only a boolean configured status and timestamp. The remaining 21 platform routes and one system route still use the legacy Admin gate.
 - The new Company Admin grant registry, audited staff management, KPI APIs and dispute APIs exist on the branch, but they do not yet replace these 23 routes.
 - Do not remove Manus OAuth or the legacy Admin middleware until all legacy-protected consumers and account-linking paths have passed the acceptance gate.
 - No live database migration, account grant, identity link, secret change, PR merge or production deployment is authorized by this document.
