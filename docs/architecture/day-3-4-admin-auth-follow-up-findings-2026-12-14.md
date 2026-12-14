@@ -115,3 +115,17 @@ A read-only inspection of the live `lokli-dev` project checked both RLS policies
 - This is a useful verified guardrail, not the intended final Admin model. There is still no private grant registry or independently verified legacy-identity link. Existing admin authorization remains split between the legacy main Admin/API path and the Supabase profile-role catalogue path.
 
 This check was read-only. No profile, role, account status, grants, schema, or function was changed. The future migration must preserve the no-self-promotion guarantee and add auditable server-managed grants without exposing the private registry to browser roles.
+
+
+## Live Supabase Security Advisor review — 2026-12-14
+
+The live Security Advisor returned these categories during this read-only checkpoint:
+
+- **7 public tables with RLS enabled and no policies.** This is deny-by-default for API row access, not automatically a defect. Their intended server/RPC-only use and grants must be confirmed before changing policies.
+- **4 public SECURITY DEFINER marketplace read RPCs callable by `anon`.** The definitions were inspected. They use an empty `search_path` and return only published/available products or active retailer store directory fields, filtered to active stores and active retailer organizations. This appears to be the intentional public customer marketplace read surface. Keep it narrowly scoped and add explicit regression tests; do not revoke it blindly.
+- **83 public SECURITY DEFINER RPCs callable by `authenticated`.** The Advisor category is a warning, not proof that each function is exploitable. These functions implement the app's authenticated workflows; each must be reviewed for caller identity, tenant/store scope, input validation, fixed search path, and execute grants. No blanket revoke or security-mode conversion was performed because that could break core customer/retailer/supplier operations.
+- **Leaked-password protection is disabled** in Supabase Auth. This is a project Auth setting and was not changed during this branch-only/read-only work.
+
+This Advisor pass surfaced a follow-up security-review queue; it does not justify claiming every warning is a vulnerability or that the entire database is security-clean. Keep the marketplace RPCs as a deliberate public surface, review authenticated privileged RPCs individually, and evaluate the Auth setting change separately with approval and login regression tests.
+
+No live database or Auth configuration was changed by this review.
