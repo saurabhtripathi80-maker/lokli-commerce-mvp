@@ -69,10 +69,34 @@ type PlatformDisputeMessage = {
   created_at: string;
 };
 
+const companyPermissionGroups = [
+  {
+    title: "Company governance",
+    items: [
+      { key: "staff.manage", label: "Manage staff access", detail: "Grant and revoke delegated Company Admin roles." },
+      { key: "audit.read", label: "Read audit trail", detail: "View recorded Company Admin actions." },
+    ],
+  },
+  {
+    title: "KPI governance",
+    items: [
+      { key: "kpi.read", label: "Read KPI targets", detail: "View company KPI definitions and targets." },
+      { key: "kpi.manage", label: "Manage KPI targets", detail: "Create and update company KPI targets." },
+    ],
+  },
+  {
+    title: "Support & disputes",
+    items: [
+      { key: "support.disputes.read", label: "Read dispute cases", detail: "View participant cases and conversations." },
+      { key: "support.disputes.manage", label: "Manage dispute cases", detail: "Assign, update, reply and add internal case notes." },
+    ],
+  },
+] as const;
+
 const emptyStaffGrantForm = {
   userId: "",
   staffRole: "operations_admin" as const,
-  permissions: "",
+  permissions: [] as string[],
   reason: "",
 };
 
@@ -251,7 +275,7 @@ export default function CompanyCentralAdmin() {
     grantStaff.mutate({
       userId: staffGrantForm.userId.trim(),
       staffRole: staffGrantForm.staffRole,
-      permissions: staffGrantForm.permissions.split(",").map(value => value.trim()).filter(Boolean),
+      permissions: staffGrantForm.permissions,
       reason: staffGrantForm.reason.trim(),
     });
   };
@@ -402,9 +426,31 @@ export default function CompanyCentralAdmin() {
                         <option value="auditor">Auditor</option>
                       </select>
                     </label>
-                    <label className="text-xs font-medium text-[#617267]">Permissions (comma separated)
-                      <input value={staffGrantForm.permissions} onChange={event => setStaffGrantForm(value => ({ ...value, permissions: event.target.value }))} placeholder="kpi.read, audit.read" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
-                    </label>
+                    <div className="sm:col-span-2">
+                      <p className="text-xs font-semibold text-[#526258]">Company permission matrix</p>
+                      <p className="mt-1 text-[10px] leading-5 text-[#788279]">Only permissions backed by a working API are selectable. Super Admin retains full access and is not granted through this delegated staff form.</p>
+                      <div className="mt-3 grid gap-3 md:grid-cols-3">
+                        {companyPermissionGroups.map(group => (
+                          <fieldset key={group.title} className="rounded-xl border border-[#e7ece4] p-3">
+                            <legend className="px-1 text-[10px] font-semibold text-[#315e45]">{group.title}</legend>
+                            <div className="space-y-3">
+                              {group.items.map(permission => (
+                                <label key={permission.key} className="flex items-start gap-2 text-xs text-[#526258]">
+                                  <input type="checkbox" checked={staffGrantForm.permissions.includes(permission.key)} onChange={event => setStaffGrantForm(value => ({
+                                    ...value,
+                                    permissions: event.target.checked
+                                      ? [...value.permissions, permission.key]
+                                      : value.permissions.filter(item => item !== permission.key),
+                                  }))} className="mt-0.5 accent-[#315e45]" />
+                                  <span><span className="block font-semibold">{permission.label}</span><span className="mt-0.5 block text-[10px] leading-4 text-[#788279]">{permission.detail}</span><code className="mt-1 block text-[9px] text-[#8a948b]">{permission.key}</code></span>
+                                </label>
+                              ))}
+                            </div>
+                          </fieldset>
+                        ))}
+                      </div>
+                      <p className="mt-3 rounded-lg bg-[#f7f8f2] p-3 text-[10px] leading-5 text-[#788279]">Finance settlement, catalogue governance, platform configuration and direct module-control permissions remain unavailable until their corresponding APIs and audit controls are implemented. They cannot be granted from this screen.</p>
+                    </div>
                     <label className="text-xs font-medium text-[#617267] sm:col-span-2">Reason
                       <input required minLength={5} maxLength={1000} value={staffGrantForm.reason} onChange={event => setStaffGrantForm(value => ({ ...value, reason: event.target.value }))} placeholder="Why this staff access is required" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
                     </label>
