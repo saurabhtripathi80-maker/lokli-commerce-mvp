@@ -69,7 +69,7 @@ describe("Purchase invoice OCR line parser", () => {
       id: "sku-1", sku_code: "MAGGI-70G", barcode: null, pack_size_label: "70g",
       quantity_unit: "pack", product_id: "product-1", title: "Maggi Noodles", brand_name: "Maggi",
     }];
-    const rows = suggestLines("Page 1\\nMaggi Noodles 2 12.50 5% 1.25", catalogue);
+    const rows = suggestLines("Page 1\nMaggi Noodles 2 12.50 5% 1.25", catalogue);
     expect(rows).toHaveLength(1);
     expect(rows[0].sku_id).toBe("sku-1");
     expect(rows[0].quantity).toBe("2");
