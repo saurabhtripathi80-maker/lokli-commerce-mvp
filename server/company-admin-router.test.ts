@@ -15,6 +15,7 @@ function callerFor(
       return { data: { user_id: "company-staff-uuid", staff_role: staffRole, permissions }, error: null };
     }
     if (name === "list_lokli_company_kpi_targets") return { data: [], error: null };
+    if (name === "get_lokli_company_kpi_actuals") return { data: [{ metric_key: "retailers.active", actual_value: 2 }], error: null };
     if (name === "upsert_lokli_company_kpi_target") return { data: "kpi-target-uuid", error: null };
     if (name === "list_lokli_company_admin_staff") return { data: [], error: null };
     if (name === "list_lokli_company_admin_audit_events") return { data: [], error: null };
@@ -44,6 +45,22 @@ describe("Company Central Admin governance API", () => {
       staffRole: "analytics_kpi_admin",
       permissions: ["kpi.read"],
     });
+  });
+
+  it("loads source-backed KPI actuals for kpi.read staff", async () => {
+    const { caller, rpc } = callerFor("analytics_kpi_admin", ["kpi.read"]);
+    await expect(caller.kpiActuals()).resolves.toEqual([{ metric_key: "retailers.active", actual_value: 2 }]);
+    expect(rpc).toHaveBeenCalledWith("get_lokli_company_kpi_actuals");
+  });
+
+  it("allows KPI managers to read actuals without a separate kpi.read permission", async () => {
+    const { caller } = callerFor("analytics_kpi_admin", ["kpi.manage"]);
+    await expect(caller.kpiActuals()).resolves.toHaveLength(1);
+  });
+
+  it("denies live KPI actuals when the private grant has no KPI permission", async () => {
+    const { caller } = callerFor("support_disputes_admin", ["support.disputes.read"]);
+    await expect(caller.kpiActuals()).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it("loads KPI targets only after the Company Admin grant is verified", async () => {
