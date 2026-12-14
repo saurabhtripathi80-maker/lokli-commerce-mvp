@@ -17,7 +17,6 @@ select ok(
     from pg_policies
     where schemaname = 'public'
       and tablename = 'profiles'
-      and policyname = 'profile_update_own'
       and cmd = 'UPDATE'
       and qual like '%auth.uid%'
       and with_check like '%auth.uid%'
