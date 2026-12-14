@@ -53,13 +53,20 @@ const input = "mt-1 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2
 
 export default function PlatformSupportCenter() {
   const { user, loading: authLoading } = useSupabaseAuth();
+  const supportQuery = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+  const rawReferenceId = supportQuery.get("referenceId") ?? "";
+  const referenceType = supportQuery.get("referenceType") === "store_order"
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawReferenceId)
+    ? "store_order"
+    : null;
+  const referenceId = referenceType ? rawReferenceId : null;
   const [organizations, setOrganizations] = useState<OrganizationOption[]>([]);
   const [selectedOrganization, setSelectedOrganization] = useState("");
   const [cases, setCases] = useState<SupportCase[]>([]);
   const [selectedCaseId, setSelectedCaseId] = useState("");
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [category, setCategory] = useState<(typeof categories)[number][0]>("order");
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState(referenceType ? "Order issue" : "");
   const [description, setDescription] = useState("");
   const [reply, setReply] = useState("");
   const [loading, setLoading] = useState(true);
@@ -144,9 +151,9 @@ export default function PlatformSupportCenter() {
         p_category: category,
         p_subject: subject.trim(),
         p_description: description.trim(),
-        p_claimant_organization_id: selectedOrganization || null,
-        p_reference_type: null,
-        p_reference_id: null,
+        p_claimant_organization_id: referenceType ? null : selectedOrganization || null,
+        p_reference_type: referenceType,
+        p_reference_id: referenceId,
       });
       if (rpcError) throw rpcError;
       if (typeof data !== "string") throw new Error("The support service returned an invalid case reference.");
@@ -207,12 +214,18 @@ export default function PlatformSupportCenter() {
               <section className={panel}>
                 <div className="flex items-center justify-between gap-2"><h2 className="text-base font-semibold">Open a support case</h2><button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#617267] disabled:opacity-50"><RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />Refresh</button></div>
                 <form onSubmit={submitCase} className="mt-4 space-y-3">
-                  <label className="block text-xs font-semibold text-[#617267]">Raise this as
-                    <select value={selectedOrganization} onChange={event => setSelectedOrganization(event.target.value)} className={input}>
-                      <option value="">Customer / personal account</option>
-                      {organizations.map(org => <option key={org.id} value={org.id}>{org.organization_type === "retailer" ? "Retailer" : "Supplier"} · {org.name}</option>)}
-                    </select>
-                  </label>
+                  {referenceType ? (
+                    <div className="rounded-xl border border-[#dce3d8] bg-[#f7f8f2] p-3 text-xs text-[#617267]">
+                      This case will be linked to your selected Lokli store order. The server checks that you are a customer or an authorized member of that retailer before accepting it.
+                    </div>
+                  ) : (
+                    <label className="block text-xs font-semibold text-[#617267]">Raise this as
+                      <select value={selectedOrganization} onChange={event => setSelectedOrganization(event.target.value)} className={input}>
+                        <option value="">Customer / personal account</option>
+                        {organizations.map(org => <option key={org.id} value={org.id}>{org.organization_type === "retailer" ? "Retailer" : "Supplier"} · {org.name}</option>)}
+                      </select>
+                    </label>
+                  )}
                   <label className="block text-xs font-semibold text-[#617267]">Category
                     <select value={category} onChange={event => setCategory(event.target.value as typeof category)} className={input}>
                       {categories.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
@@ -238,7 +251,7 @@ export default function PlatformSupportCenter() {
                       </button>)}
                     </div>
                     {selectedCase ? <div className="min-w-0 rounded-xl border border-[#e7ece4] p-3">
-                      <p className="font-mono text-[10px] text-[#788279]">{selectedCase.case_number}</p><h3 className="mt-1 text-sm font-semibold">{selectedCase.subject}</h3><p className="mt-2 text-xs leading-5 text-[#68756b]">{selectedCase.category.replaceAll("_"," ")} · {selectedCase.claimant_organization_name ?? "Personal account"}</p>
+                      <p className="font-mono text-[10px] text-[#788279]">{selectedCase.case_number}</p><h3 className="mt-1 text-sm font-semibold">{selectedCase.subject}</h3><p className="mt-2 text-xs leading-5 text-[#68756b]">{selectedCase.category.replaceAll("_"," ")} · {selectedCase.claimant_organization_name ?? "Personal account"}{selectedCase.reference_type ? ` · Linked ${selectedCase.reference_type.replaceAll("_"," ")}` : ""}</p>
                       <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
                         {messagesLoading ? <p className="text-xs text-[#788279]">Loading conversation…</p> : messages.map(message => <div key={message.id} className="rounded-lg bg-[#f7f8f2] p-3"><div className="flex justify-between gap-2"><span className="text-[10px] font-semibold capitalize text-[#617267]">{message.author_role.replaceAll("_"," ")}</span><time className="text-[10px] text-[#8a948b]">{new Date(message.created_at).toLocaleString()}</time></div><p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-[#526258]">{message.body}</p></div>)}
                       </div>
