@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(13);
 
 select ok(
   exists (
@@ -87,6 +87,19 @@ select ok(
   and position('lokli_identity_type' in pg_get_functiondef('private.grant_company_admin(uuid,text,text[],text,uuid)'::regprocedure)) > 0
   and position('last active Super Admin' in pg_get_functiondef('private.revoke_company_admin(uuid,text,uuid)'::regprocedure)) > 0,
   'grant RPC requires a server-marked staff identity and revocation protects the last Super Admin'
+);
+
+
+select ok(
+  exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'private'
+      and c.relname = 'company_admin_bootstrap_state'
+      and c.relrowsecurity
+  )
+  and not has_table_privilege('service_role', 'private.company_admin_bootstrap_state', 'UPDATE'),
+  'one-time bootstrap latch is private and cannot be reset directly by the service role'
 );
 
 select * from finish();
