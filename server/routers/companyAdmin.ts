@@ -28,7 +28,10 @@ const kpiTargetInput = z.object({
 
 export const companyAdminRouter = router({
   bootstrapFirstSuperAdmin: publicProcedure
-    .input(z.object({ bootstrapToken: z.string().min(32).max(512) }))
+    .input(z.object({
+      bootstrapToken: z.string().min(32).max(512),
+      password: z.string().min(12).max(128),
+    }))
     .mutation(async ({ input }) => {
       const expectedToken = process.env.LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN?.trim() ?? "";
       const email = "admin@lokli.com";
@@ -67,19 +70,24 @@ export const companyAdminRouter = router({
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to prepare Company Admin invitation." });
       }
 
-      const inviteOptions = process.env.APP_BASE_URL?.trim()
-        ? { redirectTo: new URL("/auth?next=/company-admin", process.env.APP_BASE_URL.trim()).toString() }
-        : undefined;
-      const { data: inviteData, error: inviteError } = await serviceClient.auth.admin.inviteUserByEmail(email, inviteOptions);
-      if (inviteError || !inviteData.user) {
-        console.error("[Company Admin] Bootstrap invitation failed:", inviteError?.message ?? "No Auth user returned");
+      // The company owner chooses the initial password once, during this protected
+      // bootstrap. The password is sent only to Supabase Auth over the server-side
+      // Admin API; it is never logged, persisted by Lokli, or returned to the client.
+      const { data: createData, error: createError } = await serviceClient.auth.admin.createUser({
+        email,
+        password: input.password,
+        email_confirm: true,
+        app_metadata: { lokli_identity_type: "company_staff" },
+      });
+      if (createError || !createData.user) {
+        console.error("[Company Admin] Bootstrap account creation failed:", createError?.message ?? "No Auth user returned");
         throw new TRPCError({
           code: "CONFLICT",
-          message: "The Company Admin invitation could not be sent. The configured email may already have an Auth account; review it before retrying.",
+          message: "The initial Company Admin account could not be created. The email may already have an Auth account; review it before retrying.",
         });
       }
 
-      if (inviteData.user.app_metadata?.lokli_identity_type !== "company_staff") {
+      if (createData.user.app_metadata?.lokli_identity_type !== "company_staff") {
         console.error("[Company Admin] Bootstrap identity marker missing; no grant was created.");
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
@@ -88,7 +96,7 @@ export const companyAdminRouter = router({
       }
 
       const { error: grantError } = await serviceClient.rpc("grant_lokli_company_admin", {
-        p_target_user_id: inviteData.user.id,
+        p_target_user_id: createData.user.id,
         p_staff_role: "super_admin",
         p_permissions: [],
         p_reason: "Initial Lokli Company Central Admin bootstrap",
