@@ -210,6 +210,7 @@ begin
   end if;
 
   if p_target_user_id is null
+    or p_staff_role is null
     or p_staff_role not in (
       'super_admin', 'operations_admin', 'support_disputes_admin',
       'finance_admin', 'catalogue_admin', 'analytics_kpi_admin', 'auditor'
