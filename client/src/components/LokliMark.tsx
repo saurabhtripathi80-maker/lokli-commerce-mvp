@@ -1,3 +1,4 @@
+import React from "react";
 import { Link } from "wouter";
 
 export function LokliMark({ inverse = false }: { inverse?: boolean }) {
