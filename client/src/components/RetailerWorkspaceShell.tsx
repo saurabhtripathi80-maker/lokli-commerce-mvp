@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import {
   Activity, BarChart3, Boxes, CreditCard, FileText, LayoutDashboard, Menu,
   PackagePlus, ReceiptText, Settings, ShoppingCart, Store, Truck, UsersRound,
-  WalletCards, Percent, ClipboardList, Users
+  WalletCards, Percent, ClipboardList, Users, LifeBuoy
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { LokliStoreMembership } from "@/contexts/SupabaseAuthContext";
@@ -28,6 +28,7 @@ const items = [
   { label: "Transactions", href: "/retailer/transactions", icon: Activity, roles: ["owner","admin","manager","cashier"] },
   { label: "Products", href: "/retailer/products", icon: Boxes, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Team & access", href: "/retailer/settings", icon: UsersRound, roles: ["owner","admin","manager"] },
+  { label: "Help & disputes", href: "/support", icon: LifeBuoy, roles: ["owner","admin","manager","cashier","stock_manager","viewer","setup"] },
   { label: "Settings", href: "/retailer/settings", icon: Settings, roles: ["owner","admin","manager","cashier","stock_manager","viewer","setup"] },
 ] as const;
 
