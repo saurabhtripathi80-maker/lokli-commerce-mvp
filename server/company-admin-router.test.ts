@@ -271,7 +271,7 @@ describe("Company Central Admin governance API", () => {
       rpc,
       auth: { admin: { createUser } },
     });
-    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: token, password: "Strong-Admin-Pass-2026" })).resolves.toEqual({ inviteSent: true });
+    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: token, password: "Strong-Admin-Pass-2026" })).resolves.toEqual({ accountCreated: true });
     expect(rpc).toHaveBeenNthCalledWith(1, "prepare_lokli_company_admin_bootstrap", { p_email: "admin@lokli.com" });
     expect(createUser).toHaveBeenCalledWith({
       email: "admin@lokli.com",
