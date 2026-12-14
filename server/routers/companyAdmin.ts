@@ -31,7 +31,7 @@ export const companyAdminRouter = router({
     .input(z.object({ bootstrapToken: z.string().min(32).max(512) }))
     .mutation(async ({ input }) => {
       const expectedToken = process.env.LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN?.trim() ?? "";
-      const email = process.env.LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase() ?? "";
+      const email = "admin@lokli.com";
       if (expectedToken.length < 32 || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
