@@ -26,6 +26,8 @@ vi.mock("@/lib/trpc", () => {
         staff: { useQuery: query },
         auditEvents: { useQuery: query },
         saveKpiTarget: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
+        grantStaff: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
+        revokeStaff: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
       },
       useUtils: () => ({ companyAdmin: { kpiTargets: { invalidate: vi.fn() } } }),
     },
