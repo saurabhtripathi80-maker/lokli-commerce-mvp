@@ -1,0 +1,34 @@
+name: Generate Company Admin Migration Filename
+
+on:
+  push:
+    branches:
+      - feature/supabase-unified-auth-no-manus-2026-12-14
+    paths:
+      - .github/workflows/generate-admin-grant-migration.yml
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+      - name: Generate migration filename with Supabase CLI
+        run: |
+          mkdir -p supabase/migrations
+          supabase migration new lokli_company_admin_grant_registry
+          FILE="$(find supabase/migrations -maxdepth 1 -type f -name '*_lokli_company_admin_grant_registry.sql' -print -quit)"
+          test -n "$FILE"
+          echo "Generated migration: $FILE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$FILE"
+          git commit -m "chore(db): create CLI-generated company admin migration"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
