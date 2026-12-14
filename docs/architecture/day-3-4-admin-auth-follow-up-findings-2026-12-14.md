@@ -55,3 +55,23 @@ A fresh read-only query of `public.profiles` returned exactly one profile: role 
 ## Day 3–4 exit status remains
 
 The audit and safe design work are complete; the actual Admin cutover is not. Required blockers remain: supported CLI-generated migration workflow, private grant registry migration and local replay, independently verified legacy Admin identity-to-Supabase UUID link, server-side grant resolver, regression tests for both Admin paths, and end-to-end staging verification with a legitimate Admin test identity.
+
+
+## Preview Supabase configuration diagnosis and correction
+
+The deployed client reads exactly these browser-safe Vite variables in `client/src/lib/supabase.ts`:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+The Vercel project `lokli-ecommerce-mvp` previously had these values scoped to other preview branches (including the older `feature/supabase-auth-foundation` and workspace-preview branches), but neither variable was scoped to the current branch `feature/supabase-unified-auth-no-manus-2026-12-14`. Since Vite embeds `VITE_*` values at build time, this branch's preview bundle was built without them. That directly explains the Customer configuration message and the shared AuthPage "Sign-in is not configured" state seen by Retailer/Supplier.
+
+A branch-specific Vercel Preview configuration was added for the current feature branch:
+- `VITE_SUPABASE_URL` points to the existing Lokli development Supabase project.
+- `VITE_SUPABASE_PUBLISHABLE_KEY` uses the existing public publishable key (not a service-role/secret key).
+- Both variables are Preview-only and branch-scoped to this feature branch; Production settings were not changed.
+
+The deployment that was READY immediately before the environment-variable correction may still contain the old build-time environment. A fresh preview build after this commit is required to validate the corrected bundle. Do not treat a READY deployment created before the env update as proof that the variables were embedded.
+
+The same shared Supabase auth provider is mounted above all routes in `client/src/main.tsx`; Customer, Retailer, and Supplier all depend on it. Therefore the missing branch-specific build variables explain all three symptoms without introducing separate credentials per workspace.
+
+No login credentials were entered or tested. End-to-end login still requires a legitimate test account and a fresh deployment after the environment update.
