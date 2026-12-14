@@ -73,9 +73,10 @@ as $function$
 declare
   v_allowed_email text;
 begin
-  -- Only Auth Admin invitations may consume the allowlist. A public signup
-  -- cannot claim a company identity merely by knowing the email address.
-  if new.email is null or new.invited_at is null then
+  -- Only the exact server-prepared company mailbox can consume the allowlist.
+  -- Auth Admin invitations use this path, and a prior unconfirmed signup for
+  -- that same mailbox is still safe: only its mailbox owner can verify it.
+  if new.email is null then
     return new;
   end if;
 
