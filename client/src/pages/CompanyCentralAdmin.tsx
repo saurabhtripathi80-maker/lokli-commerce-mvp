@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, LockKeyhole, ShieldCheck, Target, Users, ClipboardList, RefreshCw } from "lucide-react";
+import { ArrowLeft, LockKeyhole, ShieldCheck, Target, Users, ClipboardList, RefreshCw, MessageCircle } from "lucide-react";
 import { LokliMark } from "@/components/LokliMark";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { trpc } from "@/lib/trpc";
@@ -33,6 +33,39 @@ type AuditEvent = {
   target_user_id: string | null;
   action: string;
   reason: string;
+  created_at: string;
+};
+
+type PlatformDispute = {
+  id: string;
+  case_number: string;
+  claimant_user_id: string;
+  claimant_role: string;
+  claimant_organization_id: string | null;
+  claimant_organization_name: string | null;
+  respondent_user_id: string | null;
+  respondent_organization_id: string | null;
+  respondent_organization_name: string | null;
+  category: string;
+  subject: string;
+  description: string;
+  reference_type: string | null;
+  reference_id: string | null;
+  source_dispute_id: string | null;
+  status: "open" | "under_review" | "awaiting_response" | "resolved" | "closed";
+  priority: "low" | "normal" | "high" | "urgent";
+  assigned_admin_user_id: string | null;
+  resolution_note: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type PlatformDisputeMessage = {
+  id: string;
+  author_user_id: string | null;
+  author_role: string;
+  visibility: "participants" | "internal";
+  body: string;
   created_at: string;
 };
 
@@ -75,10 +108,29 @@ export default function CompanyCentralAdmin() {
   const canReadKpis = role === "super_admin" || permissions.includes("kpi.read") || canManageKpis;
   const canManageStaff = role === "super_admin" || permissions.includes("staff.manage");
   const canReadAudit = role === "super_admin" || permissions.includes("audit.read");
+  const canReadDisputes = role === "super_admin" || permissions.includes("support.disputes.read") || permissions.includes("support.disputes.manage");
+  const canManageDisputes = role === "super_admin" || permissions.includes("support.disputes.manage");
 
   const targets = trpc.companyAdmin.kpiTargets.useQuery(undefined, { enabled: canAccess && canReadKpis, retry: false });
   const staff = trpc.companyAdmin.staff.useQuery(undefined, { enabled: canAccess && canManageStaff, retry: false });
   const audit = trpc.companyAdmin.auditEvents.useQuery({ limit: 50 }, { enabled: canAccess && canReadAudit, retry: false });
+  const disputes = trpc.companyAdmin.disputes.useQuery({ limit: 100 }, { enabled: canAccess && canReadDisputes, retry: false });
+  const [selectedDisputeId, setSelectedDisputeId] = useState("");
+  const selectedDispute = (disputes.data as PlatformDispute[] | undefined)?.find(item => item.id === selectedDisputeId)
+    ?? (disputes.data as PlatformDispute[] | undefined)?.[0]
+    ?? null;
+  const disputeMessages = trpc.companyAdmin.disputeMessages.useQuery(
+    { disputeId: selectedDispute?.id ?? "" },
+    { enabled: canAccess && canReadDisputes && Boolean(selectedDispute?.id), retry: false },
+  );
+  const [disputeStatus, setDisputeStatus] = useState<PlatformDispute["status"]>("open");
+  const [disputePriority, setDisputePriority] = useState<PlatformDispute["priority"]>("normal");
+  const [disputeAssignee, setDisputeAssignee] = useState("");
+  const [disputeResolutionNote, setDisputeResolutionNote] = useState("");
+  const [disputeInternalNote, setDisputeInternalNote] = useState("");
+  const [disputeReply, setDisputeReply] = useState("");
+  const [disputeReplyVisibility, setDisputeReplyVisibility] = useState<"participants" | "internal">("participants");
+  const [disputeMessage, setDisputeMessage] = useState("");
   const utils = trpc.useUtils();
   const grantStaff = trpc.companyAdmin.grantStaff.useMutation({
     onSuccess: async () => {
@@ -94,6 +146,30 @@ export default function CompanyCentralAdmin() {
       setStaffMessage("Company staff access revoked and audited.");
     },
     onError: error => setStaffMessage(error.message),
+  });
+  const updateDispute = trpc.companyAdmin.updateDispute.useMutation({
+    onSuccess: async () => {
+      await Promise.all([
+        utils.companyAdmin.disputes.invalidate(),
+        utils.companyAdmin.disputeMessages.invalidate(),
+        utils.companyAdmin.auditEvents.invalidate(),
+      ]);
+      setDisputeInternalNote("");
+      setDisputeMessage("Case updated. The action and internal note are audited.");
+    },
+    onError: error => setDisputeMessage(error.message),
+  });
+  const addDisputeMessage = trpc.companyAdmin.addDisputeMessage.useMutation({
+    onSuccess: async () => {
+      await Promise.all([
+        utils.companyAdmin.disputes.invalidate(),
+        utils.companyAdmin.disputeMessages.invalidate(),
+        utils.companyAdmin.auditEvents.invalidate(),
+      ]);
+      setDisputeReply("");
+      setDisputeMessage("Case message added and audited.");
+    },
+    onError: error => setDisputeMessage(error.message),
   });
   const bootstrap = trpc.companyAdmin.bootstrapFirstSuperAdmin.useMutation({
     onSuccess: () => {
@@ -119,6 +195,41 @@ export default function CompanyCentralAdmin() {
   const [form, setForm] = useState(emptyKpiForm);
   const [editingMetricKey, setEditingMetricKey] = useState<string | null>(null);
   const [formMessage, setFormMessage] = useState("");
+
+  useEffect(() => {
+    if (!selectedDispute) return;
+    setDisputeStatus(selectedDispute.status);
+    setDisputePriority(selectedDispute.priority);
+    setDisputeAssignee(selectedDispute.assigned_admin_user_id ?? "");
+    setDisputeResolutionNote(selectedDispute.resolution_note ?? "");
+    setDisputeInternalNote("");
+    setDisputeMessage("");
+  }, [selectedDispute?.id, selectedDispute?.status, selectedDispute?.priority, selectedDispute?.assigned_admin_user_id, selectedDispute?.resolution_note]);
+
+  const submitDisputeUpdate = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedDispute) return;
+    setDisputeMessage("");
+    updateDispute.mutate({
+      disputeId: selectedDispute.id,
+      status: disputeStatus,
+      priority: disputePriority,
+      assignedAdminUserId: disputeAssignee.trim() || null,
+      resolutionNote: disputeResolutionNote.trim(),
+      internalNote: disputeInternalNote.trim() || undefined,
+    });
+  };
+
+  const submitDisputeMessage = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedDispute || !disputeReply.trim()) return;
+    setDisputeMessage("");
+    addDisputeMessage.mutate({
+      disputeId: selectedDispute.id,
+      message: disputeReply.trim(),
+      visibility: disputeReplyVisibility,
+    });
+  };
 
   const editTarget = (target: KpiTarget) => {
     setEditingMetricKey(target.metric_key);
@@ -303,7 +414,94 @@ export default function CompanyCentralAdmin() {
                     </div>
                   </form>
                 )}
-                <p className="mt-3 text-xs leading-5 text-[#788279]">The target UUID must already belong to an Auth identity created by the trusted server with <code>app_metadata.lokli_identity_type=company_staff</code>. This form cannot convert a Customer, Retailer or Supplier account. First-company identity provisioning remains a separate bootstrap task.</p>
+                <p className="mt-3 text-xs leading-5 text-[#788279]">The target UUID must already belong to an Auth identity created by the trusted server with <code>app_metadata.lokli_identity_type=company_staff</code>. This form cannot convert a Customer, Retailer or Supplier account. The first-company invitation flow is implemented but still requires owner-controlled server configuration.</p>
+              </Panel>
+            )}
+
+            {canReadDisputes && (
+              <Panel title="Platform disputes & support cases" icon={<MessageCircle className="h-5 w-5" />}>
+                <p className="mb-4 text-xs leading-5 text-[#788279]">Customer, Retailer and Supplier cases appear here. Supplier invoice disputes are mirrored from the existing financial workflow; this queue does not bypass invoice payment locks or retailer/supplier settlement.</p>
+                {disputes.isLoading ? <p className="text-sm text-[#788279]">Loading platform cases…</p> : disputes.error ? <p role="alert" className="text-sm text-red-700">{disputes.error.message}</p> : (disputes.data as PlatformDispute[] | undefined)?.length ? (
+                  <div className="grid gap-4 xl:grid-cols-[.8fr_1.2fr]">
+                    <div className="max-h-[560px] space-y-2 overflow-y-auto pr-1">
+                      {(disputes.data as PlatformDispute[]).map(item => (
+                        <button key={item.id} type="button" onClick={() => setSelectedDisputeId(item.id)} className={`w-full rounded-xl border p-3 text-left transition ${selectedDispute?.id === item.id ? "border-[#6c9275] bg-[#edf4e9]" : "border-[#e7ece4] bg-white hover:bg-[#f7f8f2]"}`}>
+                          <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-[10px] text-[#788279]">{item.case_number}</span><span className="rounded-full bg-[#f2f4ef] px-2 py-1 text-[10px] capitalize text-[#617267]">{item.status.replaceAll("_"," ")}</span></div>
+                          <p className="mt-2 text-sm font-semibold text-[#203e31]">{item.subject}</p>
+                          <p className="mt-1 text-[11px] capitalize text-[#788279]">{item.claimant_role} · {item.category.replaceAll("_"," ")} · {item.priority}</p>
+                          <p className="mt-1 text-[10px] text-[#8a948b]">{item.claimant_organization_name ?? "Customer"}{item.respondent_organization_name ? ` ↔ ${item.respondent_organization_name}` : ""}</p>
+                        </button>
+                      ))}
+                    </div>
+                    {selectedDispute ? (
+                      <div className="min-w-0 rounded-xl border border-[#e7ece4] p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div><p className="font-mono text-[10px] text-[#788279]">{selectedDispute.case_number}</p><h3 className="mt-1 text-base font-semibold text-[#203e31]">{selectedDispute.subject}</h3></div>
+                          <span className="rounded-full bg-[#f2f4ef] px-2.5 py-1 text-[10px] capitalize">{selectedDispute.status.replaceAll("_"," ")}</span>
+                        </div>
+                        <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[#526258]">{selectedDispute.description}</p>
+                        <div className="mt-3 grid gap-2 rounded-lg bg-[#f7f8f2] p-3 text-[10px] text-[#617267] sm:grid-cols-2">
+                          <p>From: {selectedDispute.claimant_role} · {selectedDispute.claimant_organization_name ?? "Customer"}</p>
+                          <p>To: {selectedDispute.respondent_organization_name ?? (selectedDispute.respondent_user_id ? "Customer account" : "Lokli Support")}</p>
+                          <p>Reference: {selectedDispute.reference_type ?? "General"} {selectedDispute.reference_id ? `· ${selectedDispute.reference_id}` : ""}</p>
+                          <p>Assigned: {selectedDispute.assigned_admin_user_id ?? "Unassigned"}</p>
+                        </div>
+                        <div className="mt-4">
+                          <p className="mb-2 text-xs font-semibold text-[#526258]">Conversation & internal notes</p>
+                          {disputeMessages.isLoading ? <p className="text-xs text-[#788279]">Loading messages…</p> : disputeMessages.error ? <p className="text-xs text-red-700">{disputeMessages.error.message}</p> : (disputeMessages.data as PlatformDisputeMessage[] | undefined)?.length ? (
+                            <div className="max-h-64 space-y-2 overflow-y-auto">
+                              {(disputeMessages.data as PlatformDisputeMessage[]).map(message => (
+                                <div key={message.id} className={`rounded-lg p-3 ${message.visibility === "internal" ? "border border-dashed border-[#d7c7a2] bg-[#fff9eb]" : "bg-[#f7f8f2]"}`}>
+                                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[10px] font-semibold capitalize text-[#617267]">{message.author_role.replaceAll("_"," ")} · {message.visibility === "internal" ? "Internal note" : "Participant message"}</span><time className="text-[10px] text-[#8a948b]">{new Date(message.created_at).toLocaleString()}</time></div>
+                                  <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-[#526258]">{message.body}</p>
+                                </div>
+                              ))}
+                            </div>
+                          ) : <p className="text-xs text-[#788279]">No case messages yet.</p>}
+                        </div>
+                        {canManageDisputes && (
+                          <>
+                            <form onSubmit={submitDisputeUpdate} className="mt-4 grid gap-3 rounded-lg bg-[#f7f8f2] p-3 sm:grid-cols-2">
+                              <label className="text-[10px] font-semibold text-[#617267]">Case status
+                                <select value={disputeStatus} onChange={event => setDisputeStatus(event.target.value as PlatformDispute["status"])} className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white p-2 text-xs">
+                                  <option value="open">Open</option><option value="under_review">Under review</option><option value="awaiting_response">Awaiting response</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
+                                </select>
+                              </label>
+                              <label className="text-[10px] font-semibold text-[#617267]">Priority
+                                <select value={disputePriority} onChange={event => setDisputePriority(event.target.value as PlatformDispute["priority"])} className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white p-2 text-xs">
+                                  <option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option>
+                                </select>
+                              </label>
+                              <label className="text-[10px] font-semibold text-[#617267] sm:col-span-2">Assigned Company Admin UUID (optional)
+                                <input value={disputeAssignee} onChange={event => setDisputeAssignee(event.target.value)} placeholder="Active Company Admin staff UUID" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white p-2 font-mono text-xs" />
+                              </label>
+                              <label className="text-[10px] font-semibold text-[#617267] sm:col-span-2">Resolution note (required to resolve or close)
+                                <textarea rows={2} maxLength={2000} value={disputeResolutionNote} onChange={event => setDisputeResolutionNote(event.target.value)} className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white p-2 text-xs" />
+                              </label>
+                              <label className="text-[10px] font-semibold text-[#617267] sm:col-span-2">Internal note (not visible to participants)
+                                <textarea rows={2} maxLength={5000} value={disputeInternalNote} onChange={event => setDisputeInternalNote(event.target.value)} className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white p-2 text-xs" />
+                              </label>
+                              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+                                <button type="submit" disabled={updateDispute.isPending} className="rounded-full bg-[#203e31] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{updateDispute.isPending ? "Saving…" : "Save case update"}</button>
+                              </div>
+                            </form>
+                            <form onSubmit={submitDisputeMessage} className="mt-3 space-y-2">
+                              <label className="block text-[10px] font-semibold text-[#617267]">Send a message or internal note
+                                <textarea required minLength={2} maxLength={5000} rows={2} value={disputeReply} onChange={event => setDisputeReply(event.target.value)} className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white p-2 text-xs" />
+                              </label>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <select value={disputeReplyVisibility} onChange={event => setDisputeReplyVisibility(event.target.value as "participants" | "internal")} className="rounded-lg border border-[#dce3d8] bg-white p-2 text-xs"><option value="participants">Visible to participants</option><option value="internal">Internal only</option></select>
+                                <button type="submit" disabled={addDisputeMessage.isPending || !disputeReply.trim()} className="rounded-full border border-[#dce3d8] px-4 py-2 text-xs font-semibold text-[#315e45] disabled:opacity-50">{addDisputeMessage.isPending ? "Sending…" : "Add message"}</button>
+                                {disputeMessage && <span role="status" className="text-[10px] text-[#617267]">{disputeMessage}</span>}
+                              </div>
+                            </form>
+                          </>
+                        )}
+                        {!canManageDisputes && disputeMessage ? <p role="status" className="mt-2 text-xs text-[#617267]">{disputeMessage}</p> : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : <p className="text-sm text-[#788279]">No platform support cases have been filed.</p>}
               </Panel>
             )}
 
@@ -316,7 +514,7 @@ export default function CompanyCentralAdmin() {
             )}
 
             <div className="flex items-center justify-between rounded-xl border border-[#dce3d8] bg-white p-4 text-xs text-[#788279]">
-              <span>Operational KPI actuals, disputes and full module matrix remain in the next integration stage.</span>
+              <span>Live KPI actuals and the complete platform module matrix remain in the next integration stage.</span>
               <button type="button" onClick={() => { void access.refetch(); void targets.refetch(); void staff.refetch(); void audit.refetch(); }} className="inline-flex items-center gap-2 font-semibold text-[#315e45]"><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
             </div>
           </div>
