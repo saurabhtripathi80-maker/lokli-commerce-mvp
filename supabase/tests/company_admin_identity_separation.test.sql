@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(12);
 
 select ok(
   exists (
@@ -20,14 +20,16 @@ select ok(
 
 select ok(
   has_table_privilege('service_role', 'private.company_admin_grants', 'SELECT')
-  and has_table_privilege('service_role', 'private.company_admin_grants', 'INSERT')
-  and has_table_privilege('service_role', 'private.company_admin_grants', 'UPDATE'),
-  'only the server service role has grant-registry data access'
+  and not has_table_privilege('service_role', 'private.company_admin_grants', 'INSERT')
+  and not has_table_privilege('service_role', 'private.company_admin_grants', 'UPDATE')
+  and not has_table_privilege('service_role', 'private.company_admin_grants', 'DELETE'),
+  'service role can inspect grants but cannot mutate the registry directly'
 );
 
 select ok(
   not has_table_privilege('anon', 'private.company_admin_audit_events', 'SELECT')
   and not has_table_privilege('authenticated', 'private.company_admin_audit_events', 'SELECT')
+  and not has_table_privilege('service_role', 'private.company_admin_audit_events', 'INSERT')
   and not has_table_privilege('service_role', 'private.company_admin_audit_events', 'UPDATE')
   and not has_table_privilege('service_role', 'private.company_admin_audit_events', 'DELETE'),
   'audit events are not participant-readable or mutable by the server role'
@@ -61,6 +63,30 @@ select ok(
   position('raw_app_meta_data' in pg_get_functiondef('private.create_lokli_wallet_for_new_user()'::regprocedure)) > 0
   and position('company_staff' in pg_get_functiondef('private.create_lokli_wallet_for_new_user()'::regprocedure)) > 0,
   'company staff signup does not create a participant wallet'
+);
+
+
+
+select ok(
+  has_function_privilege('service_role', 'private.grant_company_admin(uuid,text,text[],text,uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.grant_company_admin(uuid,text,text[],text,uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.grant_company_admin(uuid,text,text[],text,uuid)', 'EXECUTE')
+  and has_function_privilege('service_role', 'private.revoke_company_admin(uuid,text,uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.revoke_company_admin(uuid,text,uuid)', 'EXECUTE'),
+  'only the server service role can invoke grant and revoke RPCs'
+);
+
+select ok(
+  position('company_admin_audit_events' in pg_get_functiondef('private.grant_company_admin(uuid,text,text[],text,uuid)'::regprocedure)) > 0
+  and position('company_admin_audit_events' in pg_get_functiondef('private.revoke_company_admin(uuid,text,uuid)'::regprocedure)) > 0,
+  'grant and revoke RPCs append audit events'
+);
+
+select ok(
+  position('raw_app_meta_data' in pg_get_functiondef('private.grant_company_admin(uuid,text,text[],text,uuid)'::regprocedure)) > 0
+  and position('lokli_identity_type' in pg_get_functiondef('private.grant_company_admin(uuid,text,text[],text,uuid)'::regprocedure)) > 0
+  and position('last active Super Admin' in pg_get_functiondef('private.revoke_company_admin(uuid,text,uuid)'::regprocedure)) > 0,
+  'grant RPC requires a server-marked staff identity and revocation protects the last Super Admin'
 );
 
 select * from finish();
