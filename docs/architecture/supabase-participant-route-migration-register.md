@@ -79,3 +79,19 @@ The verified identity-link bridge is transitional compatibility only. It does no
 - **Remaining: 28 of 29.** The other 9 platform routes and all 19 retailer routes still require route-by-route Supabase identity and canonical data-source migration. They are not declared migrated.
 - Supplier workspace uses direct Supabase queries/RPCs and is not included in this tRPC route count; its RLS and authenticated runtime paths still require E2E verification.
 - No live migration, secret change, account link, PR merge or production deployment is authorized by this register.
+
+
+## 2026-12-15 live-schema compatibility check (read-only)
+
+A read-only inspection of the connected `lokli-dev` project confirmed that `public.user_notifications` exists and has a caller-owned RLS boundary:
+
+- Columns: UUID `id`, UUID `recipient_user_id`, `notification_type`, optional UUID `store_id`, optional UUID `store_order_id`, optional UUID `source_event_id`, `title`, `body`, `target_path`, `created_at`, nullable `read_at`.
+- SELECT policy restricts rows to `recipient_user_id = auth.uid()`.
+- UPDATE policy restricts both the existing and resulting row to `recipient_user_id = auth.uid()`.
+- `organization_memberships` and `store_memberships` also exist with self/manager RLS policies; their presence alone does not establish the current user's membership.
+
+**Compatibility blocker for the next participant migration:** the existing MySQL `platform.notifications` response uses numeric notification IDs, `targetHref`, `targetLabel`, integer `isRead`, and `createdAt`. The Supabase table uses UUID IDs, `target_path`, and nullable `read_at`, and has no `target_label`. The existing mutation input is a positive integer. A direct backend swap would break the client contract and could produce unsafe ID coercion. Therefore the three notification procedures (`notifications`, `markNotificationRead`, `markAllNotificationsRead`) were **not** switched in this checkpoint.
+
+**Safe next implementation sequence:** introduce an explicitly versioned Supabase notification contract (UUID IDs, `targetPath`, `readAt`), update every notification consumer and mutation input together, add Supabase-only / no-session / cross-user RLS tests, then switch all three procedures as one atomic branch change. Do not add a fallback that accepts a caller-supplied recipient UUID or a legacy numeric ID.
+
+The schema and policy inspection was read-only. No live migration, policy, row, account, or project setting was changed.
