@@ -16,12 +16,12 @@ function callerFor() {
 }
 
 describe("participant auth API", () => {
-  it("exposes only the supported session endpoints and no account-linking operations", () => {
-    const { caller } = callerFor();
-    expect(Object.keys(caller).sort()).toEqual(["logout", "me"]);
-    expect("legacyLinkStatus" in caller).toBe(false);
-    expect("legacyLinkSession" in caller).toBe(false);
-    expect("linkLegacyIdentity" in caller).toBe(false);
+  it("registers only the supported session procedures and no account-linking operations", () => {
+    const procedures = Object.keys(authRouter._def.record).sort();
+    expect(procedures).toEqual(["logout", "me"]);
+    expect(procedures).not.toContain("legacyLinkStatus");
+    expect(procedures).not.toContain("legacyLinkSession");
+    expect(procedures).not.toContain("linkLegacyIdentity");
   });
 
   it("returns the current legacy session identity without requiring participant account linking", async () => {
