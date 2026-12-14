@@ -33,9 +33,9 @@ export async function resolveLegacyIdentity(
 
   try {
     const { data, error } = await supabase.rpc("get_lokli_legacy_identity_link");
-    if (error) return null;
+    if (error) return legacyCookieUser;
     if (data === null || data === undefined) return legacyCookieUser;
-    if (typeof data !== "object" || Array.isArray(data)) return null;
+    if (typeof data !== "object" || Array.isArray(data)) return legacyCookieUser;
 
     const legacyUserId = Number((data as Record<string, unknown>).legacy_user_id);
     if (!Number.isSafeInteger(legacyUserId) || legacyUserId <= 0) return null;
@@ -44,8 +44,9 @@ export async function resolveLegacyIdentity(
     // different legacy cookie happens to be present in the same browser.
     return (await db.getUserById(legacyUserId)) ?? null;
   } catch {
-    // A failed link lookup must never fall back to a different identity.
-    return null;
+    // Preserve the independently verified legacy cookie while the bridge is
+    // unavailable; only a successfully read mapping overrides that identity.
+    return legacyCookieUser;
   }
 }
 
