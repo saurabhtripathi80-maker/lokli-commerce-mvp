@@ -1,5 +1,5 @@
 begin;
-select plan(24);
+select plan(30);
 
 select ok(
   exists (
@@ -204,6 +204,100 @@ select ok(
   and not has_function_privilege('authenticated', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE'),
   'PostgREST bootstrap preparation wrapper is service-role only'
+);
+
+
+create temporary table company_admin_bootstrap_test_users (
+  test_case text primary key,
+  user_id uuid not null
+) on commit drop;
+
+insert into private.company_admin_bootstrap_allowlist(email)
+values ('company-admin-bootstrap-test@example.test');
+
+with inserted as (
+  insert into auth.users (
+    id, aud, role, email, encrypted_password, invited_at,
+    raw_app_meta_data, raw_user_meta_data
+  )
+  values (
+    gen_random_uuid(), 'authenticated', 'authenticated',
+    'company-admin-bootstrap-test@example.test', '', now(),
+    '{}'::jsonb, '{"full_name":"Bootstrap test"}'::jsonb
+  )
+  returning id
+)
+insert into pg_temp.company_admin_bootstrap_test_users(test_case, user_id)
+select 'invitation', id from inserted;
+
+select is(
+  (select raw_app_meta_data ->> 'lokli_identity_type'
+   from auth.users where id = (
+     select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'invitation'
+   )),
+  'company_staff',
+  'a trusted Auth invitation receives the company_staff app metadata before AFTER INSERT triggers'
+);
+
+select is(
+  (select count(*)::integer from public.profiles where id = (
+    select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'invitation'
+  )),
+  0,
+  'the invited company staff identity does not receive a participant profile'
+);
+
+select is(
+  (select count(*)::integer from public.wallet_accounts where user_id = (
+    select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'invitation'
+  )),
+  0,
+  'the invited company staff identity does not receive a participant wallet'
+);
+
+select ok(
+  exists (
+    select 1 from private.company_admin_bootstrap_allowlist
+    where email = 'company-admin-bootstrap-test@example.test'
+      and consumed_at is not null
+  ),
+  'the invitation consumes its one-time email allowlist row'
+);
+
+insert into private.company_admin_bootstrap_allowlist(email)
+values ('public-signup-bootstrap-test@example.test');
+
+with inserted as (
+  insert into auth.users (
+    id, aud, role, email, encrypted_password,
+    raw_app_meta_data, raw_user_meta_data
+  )
+  values (
+    gen_random_uuid(), 'authenticated', 'authenticated',
+    'public-signup-bootstrap-test@example.test', '',
+    '{}'::jsonb, '{"full_name":"Ordinary signup test"}'::jsonb
+  )
+  returning id
+)
+insert into pg_temp.company_admin_bootstrap_test_users(test_case, user_id)
+select 'public_signup', id from inserted;
+
+select is(
+  (select raw_app_meta_data ->> 'lokli_identity_type'
+   from auth.users where id = (
+     select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'public_signup'
+   )),
+  null::text,
+  'an ordinary public signup cannot claim the company_staff identity marker'
+);
+
+select ok(
+  exists (
+    select 1 from private.company_admin_bootstrap_allowlist
+    where email = 'public-signup-bootstrap-test@example.test'
+      and consumed_at is null
+  ),
+  'an ordinary public signup cannot consume the company bootstrap allowlist'
 );
 
 select * from finish();
