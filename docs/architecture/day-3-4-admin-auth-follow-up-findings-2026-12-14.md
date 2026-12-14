@@ -1,0 +1,57 @@
+# Lokli Day 3–4 — follow-up Admin authorization findings
+
+Date: 2026-12-14
+Branch: `feature/supabase-unified-auth-no-manus-2026-12-14`
+Scope: read-only live Supabase inspection and branch source audit. No live writes, grants, migrations, merges, or deployments.
+
+## Confirmed helper relationship
+
+The two helper names are not two independent authorization stores:
+
+- `private.is_platform_admin()` is the underlying `SECURITY DEFINER` SQL function.
+- It uses an empty `search_path`, is owned by `postgres`, and currently returns true only when `auth.uid()` is non-null and the matching `public.profiles` row has `role = 'admin'` and `account_status = 'active'`.
+- `public.is_lokli_platform_admin()` is a `SECURITY INVOKER` SQL wrapper that simply calls `private.is_platform_admin()`.
+- The live ACL inspection showed EXECUTE for `authenticated` on both functions and no explicit PUBLIC execute grant in the reported ACL.
+
+Therefore both helper names resolve to the same profile-role authority. The wrapper does not add a private grant registry, grant provenance, revocation audit, or verified legacy identity link.
+
+## Route-boundary finding
+
+The three Supabase catalogue Admin components call `public.is_lokli_platform_admin()` directly from the browser:
+- `SupabaseAdminCatalogueReview`
+- `SupabaseAdminCatalogueImport`
+- `SupabaseAdminCatalogueImportReview`
+
+These components have their own profile-role check. In `client/src/App.tsx`, the corresponding `/admin/catalogue` routes are declared separately from the `AdminRouteGate` wrappers used for `/admin` and `/admin/controls`. The catalogue operations also depend on database RLS and narrowly granted RPCs; their browser check is not a replacement for database authorization.
+
+The main Admin workspace still calls legacy `trpc.auth.me`, starts the legacy `startLogin('/admin')` flow when unauthenticated, and its platform API continues to use legacy `adminProcedure`. The application therefore currently has two Admin authentication paths:
+1. legacy Manus/MySQL Admin gate for the main Admin workspace and legacy platform APIs;
+2. Supabase Auth plus active profile-role helper for catalogue Admin routes.
+
+This split must be deliberately unified only after the private grant model and legacy identity verification are complete. Do not simply wrap catalogue routes in the legacy gate or remove their database checks as a shortcut.
+
+## Current live identity evidence
+
+A fresh read-only query of `public.profiles` returned exactly one profile: role `customer`, status `active`. It returned zero Admin profiles. This does not establish who the existing legacy Admin is and cannot be used to infer a Supabase UUID for that person.
+
+## Security and implementation consequence
+
+- Do not promote the current customer profile.
+- Do not infer identity by email, phone, display name, or user-editable metadata.
+- Do not remove Manus OAuth or switch the main Admin route to Supabase yet.
+- Do not add a runtime grant lookup against a table that does not exist.
+- Keep both existing authorization paths fail-closed while implementing a private, auditable grant registry and verified identity link through the supported migration workflow.
+- The catalogue database RLS/RPC checks must remain in place and be covered by tests independently of route-level UI gating.
+
+## Verification checkpoint
+
+- Existing feature branch remains 23 commits ahead of its base and 0 behind at the last comparison.
+- CI run #2459 on commit `25de3bdc33bef6acc72d4ea4dd847e37d804d18b` completed successfully.
+- Both CI jobs passed: application type-check/tests/build and isolated Supabase migration replay/database security tests.
+- Vercel reported a successful deployment status for that commit; this is not evidence that a production alias is serving it.
+- No matching PR was found for this branch at the last search.
+- No live database change, Admin grant, role promotion, merge, OAuth removal, or production deployment was performed.
+
+## Day 3–4 exit status remains
+
+The audit and safe design work are complete; the actual Admin cutover is not. Required blockers remain: supported CLI-generated migration workflow, private grant registry migration and local replay, independently verified legacy Admin identity-to-Supabase UUID link, server-side grant resolver, regression tests for both Admin paths, and end-to-end staging verification with a legitimate Admin test identity.
