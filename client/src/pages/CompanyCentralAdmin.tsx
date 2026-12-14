@@ -400,7 +400,9 @@ export default function CompanyCentralAdmin() {
               </div>
             ) : user?.email?.toLowerCase() === "admin@lokli.com" && user.app_metadata?.lokli_identity_type === "company_staff" ? (
               <p role="status" className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4 text-xs leading-5 text-[#617267]">Please verify admin@lokli.com from the verification email before activating Company Admin access.</p>
-            ) : !user ? (
+            ) : user ? (
+              <p role="status" className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4 text-xs leading-5 text-[#617267]">You are signed in with another Lokli account. Sign out first, then create the separate Company Admin identity using admin@lokli.com.</p>
+            ) : (
               <details open className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4">
                 <summary className="cursor-pointer text-sm font-semibold text-[#315e45]">First-time company setup</summary>
                 <p className="mt-3 text-xs leading-5 text-[#788279]">This one-time setup is reserved for the Lokli company mailbox. The email is fixed to admin@lokli.com. Set your password here; Supabase sends a verification email. No bootstrap token is needed. Other Lokli accounts cannot claim this role.</p>
