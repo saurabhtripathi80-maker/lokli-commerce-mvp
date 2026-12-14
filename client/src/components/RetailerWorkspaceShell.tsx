@@ -98,7 +98,7 @@ export function RetailerWorkspaceRouteFrame({ children }: { children: ReactNode 
   const retailerOrganizationIds = new Set((authorization?.organizationMemberships ?? [])
     .filter(m => m.status === "active" && m.organization?.some(o => o.organization_type === "retailer" && ["pending", "active"].includes(o.status)))
     .map(m => m.organization_id));
-  const membership = authorization?.storeMemberships.find(m => m.status === "active" && retailerOrganizationIds.has(m.organization_id) && ["draft", "active"].includes(m.store?.[0]?.status ?? ""));
+  const membership = authorization?.storeMemberships.find(m => m.status === "active" && retailerOrganizationIds.has(m.organization_id) && ["draft", "pending", "active"].includes(m.store?.[0]?.status ?? ""));
   const organizationAdmin = authorization?.organizationMemberships.some(m => m.status === "active" && ["owner", "admin"].includes(m.role) && m.organization?.some(o => o.organization_type === "retailer" && ["pending", "active"].includes(o.status))) ?? false;
 
   useEffect(() => {
