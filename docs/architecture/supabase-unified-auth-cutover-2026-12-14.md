@@ -113,3 +113,31 @@ Only after Phases 1–3 pass in staging:
 4. End-to-end test identities for Customer, Retailer, Supplier, and the existing Admin must be verified without sharing passwords or tokens.
 
 This plan is deliberately fail-closed: Manus OAuth is not removed until the Supabase replacement can prove that it preserves Admin authority and all workspace permissions.
+
+
+## Phase 0 route inventory (verified against base commit 90a1a94)
+
+The following counts are source references with the import line excluded. They are not a claim that these routes have been migrated:
+
+| File | Legacy Admin-protected routes | Other legacy-protected routes |
+|---|---:|---:|
+| `server/routers/platform.ts` | 22 | 10 |
+| `server/_core/systemRouter.ts` | 1 | 0 |
+| `server/routers/retailer.ts` | 0 | 19 |
+| **Total inventoried** | **23** | **29** |
+
+Additional legacy auth touchpoints:
+- `server/routers.ts`: `auth.me` returns the legacy `ctx.user`; logout clears the legacy session cookie.
+- `client/src/App.tsx`: both Admin routes are gated through `auth.me`; Admin Login calls Manus `startLogin('/admin')`.
+- `client/src/main.tsx`: the global unauthorized handler still calls Manus `startLogin()`.
+- `client/src/const.ts`: creates the Manus OAuth redirect and state cookie.
+- `server/_core/app.ts` and `server/_core/oauth.ts`: register and implement the Manus callback.
+- `server/_core/context.ts`: verifies legacy and Supabase identities independently; this is intentional during the transition.
+- `server/_core/trpc.ts`: legacy `protectedProcedure` and `adminProcedure` still require `ctx.user`.
+
+Interpretation:
+- The frontend's Supabase sign-in UI is not equivalent to a fully Supabase-backed workspace. The Retailer router still has 19 protected procedures on the legacy identity.
+- The platform router has 10 additional non-admin legacy-protected procedures as well as 22 Admin-protected procedures.
+- The system notification route also uses legacy Admin authorization.
+- Therefore, the cutover cannot be completed by changing only the Admin route gate or deleting OAuth files. The protected data operations must be migrated with their authorization and tenant/store scoping.
+- The existing `context.test.ts` and `supabase-auth.test.ts` verify independent identity handling and Supabase token validation, but they do not yet provide end-to-end coverage for every route listed above.
