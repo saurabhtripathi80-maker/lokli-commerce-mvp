@@ -35,7 +35,7 @@ export default function AuthPage() {
     setSuccessMessage("");
 
     try {
-      const result = mode === "sign-in"
+      const result = isCompanyAdminLogin || mode === "sign-in"
         ? await signIn(email, password)
         : await signUp(fullName, email, password);
 
@@ -120,11 +120,11 @@ export default function AuthPage() {
                 <h2 className="mt-3 text-2xl font-semibold tracking-[-.04em]">Welcome to Lokli</h2>
                 <p className="mt-3 break-all text-sm text-[#66736a]">{user.email}</p>
                 <p className="mt-5 rounded-2xl bg-[#f4f5ed] p-4 text-sm leading-6 text-[#66736a]">
-                  Your Supabase account is active. Continue to your selected workspace; access to store records is limited to your verified memberships.
+                  {isCompanyAdminLogin ? "You are signed in. The next step checks whether this account has an active Lokli Company Admin grant. Participant accounts will be denied." : "Your Supabase account is active. Continue to your selected workspace; access to store records is limited to your verified memberships."}
                 </p>
                 {errorMessage && <p role="alert" className="mt-4 text-sm text-red-700">{errorMessage}</p>}
                 <button onClick={() => setLocation(nextPath)} className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[#203e31] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[#2c513f]">
-                  Continue <ArrowRight className="h-4 w-4" />
+                  {isCompanyAdminLogin ? "Check company access" : "Continue"} <ArrowRight className="h-4 w-4" />
                 </button>
                 <Link href="/auth/link-legacy" className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#d8ddcf] px-5 py-3 text-sm font-semibold text-[#526258]">Link existing Lokli account <ArrowRight className="h-4 w-4" /></Link>
                 <button onClick={handleSignOut} disabled={busy} className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#d8ddcf] px-5 py-3 text-sm font-semibold text-[#526258] disabled:opacity-60">
