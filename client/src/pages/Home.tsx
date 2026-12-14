@@ -1,3 +1,4 @@
+import React from "react";
 import { LokliMark } from "@/components/LokliMark";
 import { ArrowUpRight, Box, CircleDollarSign, LockKeyhole, ShoppingBag, Sparkles, Store, Truck, UsersRound } from "lucide-react";
 import { Link } from "wouter";
