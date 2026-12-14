@@ -11,6 +11,26 @@ vi.mock("@/contexts/SupabaseAuthContext", () => ({
   useSupabaseAuth: () => ({ ...authState }),
 }));
 vi.mock("@/components/LokliMark", () => ({ LokliMark: () => createElement("div", null, "Lokli") }));
+vi.mock("@/lib/trpc", () => {
+  const query = () => ({
+    data: null,
+    isLoading: false,
+    error: authState.user ? new Error("Company Admin access is not granted.") : null,
+    refetch: vi.fn(),
+  });
+  return {
+    trpc: {
+      companyAdmin: {
+        access: { useQuery: query },
+        kpiTargets: { useQuery: query },
+        staff: { useQuery: query },
+        auditEvents: { useQuery: query },
+        saveKpiTarget: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
+      },
+      useUtils: () => ({ companyAdmin: { kpiTargets: { invalidate: vi.fn() } } }),
+    },
+  };
+});
 
 afterEach(() => {
   cleanup();
@@ -30,14 +50,14 @@ describe("Lokli Company Central Admin access boundary", () => {
   it("does not treat an ordinary signed-in Supabase account as a company Admin", () => {
     authState.user = { id: "ordinary-customer-uuid" };
     render(createElement(CompanyCentralAdmin));
-    expect(screen.getByText(/a normal account is not a Company Admin grant/i)).toBeTruthy();
+     expect(screen.getByText(/This account is not registered in Lokli’s private company staff authorization registry/i)).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Sign in to Lokli" })).toBeNull();
   });
 
   it("explains when Supabase is not configured", () => {
     authState.configured = false;
     render(createElement(CompanyCentralAdmin));
-    expect(screen.getByText("Supabase sign-in is not configured in this deployment.")).toBeTruthy();
+     expect(screen.getByText("Company Admin requires the configured Supabase authentication service.")).toBeTruthy();
   });
 });
 
