@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(31);
 
 select ok(
   exists (
@@ -193,10 +193,10 @@ select ok(
 );
 
 select ok(
-  position('invited_at' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) > 0
+  position('company_admin_bootstrap_allowlist' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) > 0
   and position('raw_app_meta_data' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) > 0
   and position('raw_user_meta_data' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) = 0,
-  'only trusted Auth invitations consume the allowlist and set server-managed app metadata'
+  'only the exact server-prepared company mailbox can receive the server-managed app metadata marker'
 );
 
 select ok(
@@ -264,9 +264,6 @@ select ok(
   'the invitation consumes its one-time email allowlist row'
 );
 
-insert into private.company_admin_bootstrap_allowlist(email)
-values ('public-signup-bootstrap-test@example.test');
-
 with inserted as (
   insert into auth.users (
     id, aud, role, email, encrypted_password,
@@ -292,12 +289,25 @@ select is(
 );
 
 select ok(
-  exists (
+  not exists (
     select 1 from private.company_admin_bootstrap_allowlist
     where email = 'public-signup-bootstrap-test@example.test'
-      and consumed_at is null
   ),
-  'an ordinary public signup cannot consume the company bootstrap allowlist'
+  'an ordinary public signup cannot create or consume a company allowlist entry'
+);
+
+select ok(
+  exists (
+    select 1 from public.profiles where id = (
+      select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'public_signup'
+    )
+  )
+  and exists (
+    select 1 from public.wallet_accounts where user_id = (
+      select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'public_signup'
+    )
+  ),
+  'an unallowlisted public signup retains normal participant profile and wallet creation'
 );
 
 select * from finish();
