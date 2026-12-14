@@ -101,10 +101,12 @@ begin
     end as actual_value,
     case
       when w.metric_key='gmv.inr' then 'INR'
-      when w.metric_key in (
-        'orders.count','customers.active','retailers.active','suppliers.active',
-        'disputes.open','disputes.resolved','orders.delivered','orders.cancelled'
-      ) then 'count'
+      when w.metric_key='orders.count' then 'orders'
+      when w.metric_key='customers.active' then 'customers'
+      when w.metric_key='retailers.active' then 'retailers'
+      when w.metric_key='suppliers.active' then 'suppliers'
+      when w.metric_key in ('disputes.open','disputes.resolved') then 'cases'
+      when w.metric_key in ('orders.delivered','orders.cancelled') then 'orders'
       else null
     end as actual_unit,
     case
