@@ -45,7 +45,7 @@ export default function CompanyCentralAdmin() {
             )}
           </div>
           <p className="mt-6 text-xs leading-6 text-[#788279]">
-            Customer, Retailer and Supplier workspaces remain separate. No participant account can promote itself or enter this workspace by changing a profile role.
+            Company Central Admin is a separate company-owned identity—not a Customer, Retailer or Supplier account. It receives no store or organization membership. Participant accounts cannot enter or promote themselves into this workspace.
           </p>
         </section>
       </div>
