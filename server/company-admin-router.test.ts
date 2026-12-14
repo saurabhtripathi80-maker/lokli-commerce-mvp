@@ -228,9 +228,8 @@ describe("Company Central Admin governance API", () => {
       companyAdminGrant: null,
     } satisfies TrpcContext;
     const caller = companyAdminRouter.createCaller(ctx);
-    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL", "company@example.com");
     vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN", "short");
-    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: "x".repeat(40) }))
+    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: "x".repeat(40), password: "Strong-Admin-Pass-2026" }))
       .rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
   });
 
@@ -244,13 +243,12 @@ describe("Company Central Admin governance API", () => {
       companyAdminGrant: null,
     } satisfies TrpcContext;
     const caller = companyAdminRouter.createCaller(ctx);
-    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL", "Lokli-Admin@example.com");
     vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN", "expected-token-value-that-is-long-enough-123456");
-    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: "wrong-token-value-that-is-long-enough-123456" }))
+    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: "wrong-token-value-that-is-long-enough-123456", password: "Strong-Admin-Pass-2026" }))
       .rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
-  it("invites only the configured company identity, marks it company_staff, then bootstraps Super Admin", async () => {
+  it("creates the fixed company identity with the owner-chosen password and bootstraps Super Admin once", async () => {
     const ctx = {
       req: { ip: "127.0.0.1", headers: {} } as TrpcContext["req"],
       res: {} as TrpcContext["res"],
@@ -261,22 +259,26 @@ describe("Company Central Admin governance API", () => {
     } satisfies TrpcContext;
     const caller = companyAdminRouter.createCaller(ctx);
     const token = "company-admin-bootstrap-token-with-at-least-32-characters";
-    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL", "admin@lokli.com");
     vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN", token);
     const rpc = vi.fn()
       .mockResolvedValueOnce({ data: true, error: null })
       .mockResolvedValueOnce({ data: "company-admin-user-uuid", error: null });
-    const inviteUserByEmail = vi.fn().mockResolvedValue({
+    const createUser = vi.fn().mockResolvedValue({
       data: { user: { id: "company-admin-user-uuid", app_metadata: { lokli_identity_type: "company_staff" } } },
       error: null,
     });
     getServiceClientMock.mockReturnValue({
       rpc,
-      auth: { admin: { inviteUserByEmail } },
+      auth: { admin: { createUser } },
     });
-    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: token })).resolves.toEqual({ inviteSent: true });
+    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: token, password: "Strong-Admin-Pass-2026" })).resolves.toEqual({ inviteSent: true });
     expect(rpc).toHaveBeenNthCalledWith(1, "prepare_lokli_company_admin_bootstrap", { p_email: "admin@lokli.com" });
-    expect(inviteUserByEmail).toHaveBeenCalledWith("admin@lokli.com", undefined);
+    expect(createUser).toHaveBeenCalledWith({
+      email: "admin@lokli.com",
+      password: "Strong-Admin-Pass-2026",
+      email_confirm: true,
+      app_metadata: { lokli_identity_type: "company_staff" },
+    });
     expect(rpc).toHaveBeenNthCalledWith(2, "grant_lokli_company_admin", expect.objectContaining({
       p_target_user_id: "company-admin-user-uuid",
       p_staff_role: "super_admin",
@@ -295,17 +297,16 @@ describe("Company Central Admin governance API", () => {
     } satisfies TrpcContext;
     const caller = companyAdminRouter.createCaller(ctx);
     const token = "company-admin-bootstrap-token-with-at-least-32-characters";
-    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL", "admin@lokli.com");
     vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN", token);
     const rpc = vi.fn().mockResolvedValue({ data: true, error: null });
     getServiceClientMock.mockReturnValue({
       rpc,
-      auth: { admin: { inviteUserByEmail: vi.fn().mockResolvedValue({
+      auth: { admin: { createUser: vi.fn().mockResolvedValue({
         data: { user: { id: "company-admin-user-uuid", app_metadata: {} } },
         error: null,
       }) } },
     });
-    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: token }))
+    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: token, password: "Strong-Admin-Pass-2026" }))
       .rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
     expect(rpc).toHaveBeenCalledTimes(1);
   });
