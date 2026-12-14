@@ -37,7 +37,7 @@ alter table private.company_admin_grants enable row level security;
 
 revoke all on table private.company_admin_grants from public, anon, authenticated;
 grant usage on schema private to service_role;
-grant select, insert, update on table private.company_admin_grants to service_role;
+grant select on table private.company_admin_grants to service_role; -- mutations go through audited RPCs only
 
 create table if not exists private.company_admin_audit_events (
   id uuid primary key default gen_random_uuid(),
@@ -56,7 +56,7 @@ comment on table private.company_admin_audit_events is
 
 alter table private.company_admin_audit_events enable row level security;
 revoke all on table private.company_admin_audit_events from public, anon, authenticated;
-grant insert, select on table private.company_admin_audit_events to service_role;
+grant select on table private.company_admin_audit_events to service_role; -- inserts go through audited RPCs only
 
 create or replace function private.reject_company_admin_audit_mutation()
 returns trigger
@@ -170,3 +170,186 @@ begin
   return new;
 end;
 $function$;
+
+
+-- Privileged grant changes are performed only through these audited server RPCs.
+-- The service-role key must remain server-side. Direct table DML is intentionally
+-- not granted to service_role, reducing the chance of unaudited mutations.
+create or replace function private.grant_company_admin(
+  p_target_user_id uuid,
+  p_staff_role text,
+  p_permissions text[],
+  p_reason text,
+  p_actor_user_id uuid default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_before jsonb;
+  v_after jsonb;
+  v_target_metadata jsonb;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Service role required' using errcode = '42501';
+  end if;
+
+  if p_target_user_id is null
+    or p_staff_role not in (
+      'super_admin', 'operations_admin', 'support_disputes_admin',
+      'finance_admin', 'catalogue_admin', 'analytics_kpi_admin', 'auditor'
+    )
+    or p_reason is null or char_length(btrim(p_reason)) not between 5 and 1000
+    or p_permissions is null
+    or exists (select 1 from unnest(p_permissions) permission where permission is null or char_length(permission) > 120)
+  then
+    raise exception 'Invalid company Admin grant input' using errcode = '22023';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('lokli-company-admin-bootstrap'));
+
+  select raw_app_meta_data into v_target_metadata
+  from auth.users where id = p_target_user_id;
+  if not found or coalesce(v_target_metadata ->> 'lokli_identity_type', '') <> 'company_staff' then
+    raise exception 'Target must be a server-marked company staff Auth identity' using errcode = '42501';
+  end if;
+
+  if p_actor_user_id is null then
+    if p_staff_role <> 'super_admin'
+      or exists (
+        select 1 from private.company_admin_grants
+        where staff_role = 'super_admin' and grant_status = 'active' and revoked_at is null
+      )
+    then
+      raise exception 'First Super Admin bootstrap is not available' using errcode = '42501';
+    end if;
+  elsif not exists (
+    select 1 from private.company_admin_grants
+    where user_id = p_actor_user_id
+      and staff_role = 'super_admin'
+      and grant_status = 'active'
+      and revoked_at is null
+  ) then
+    raise exception 'An active Super Admin actor is required' using errcode = '42501';
+  end if;
+
+  select to_jsonb(g) into v_before
+  from private.company_admin_grants g
+  where g.user_id = p_target_user_id;
+
+  insert into private.company_admin_grants (
+    user_id, staff_role, permissions, grant_status, granted_by,
+    grant_reason, granted_at, revoked_by, revoked_at, revoke_reason, updated_at
+  ) values (
+    p_target_user_id, p_staff_role, p_permissions, 'active', p_actor_user_id,
+    btrim(p_reason), now(), null, null, null, now()
+  )
+  on conflict (user_id) do update set
+    staff_role = excluded.staff_role,
+    permissions = excluded.permissions,
+    grant_status = 'active',
+    granted_by = excluded.granted_by,
+    grant_reason = excluded.grant_reason,
+    granted_at = now(),
+    revoked_by = null,
+    revoked_at = null,
+    revoke_reason = null,
+    updated_at = now();
+
+  select to_jsonb(g) into v_after
+  from private.company_admin_grants g
+  where g.user_id = p_target_user_id;
+
+  insert into private.company_admin_audit_events (
+    actor_user_id, target_user_id, action, reason, before_state, after_state
+  ) values (
+    p_actor_user_id, p_target_user_id,
+    case when v_before is null then 'company_admin.grant' else 'company_admin.regrant' end,
+    btrim(p_reason), v_before, v_after
+  );
+
+  return p_target_user_id;
+end;
+$function$;
+
+create or replace function private.revoke_company_admin(
+  p_target_user_id uuid,
+  p_reason text,
+  p_actor_user_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_before jsonb;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Service role required' using errcode = '42501';
+  end if;
+  if p_target_user_id is null or p_actor_user_id is null
+    or p_reason is null or char_length(btrim(p_reason)) not between 5 and 1000
+  then
+    raise exception 'Invalid company Admin revocation input' using errcode = '22023';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('lokli-company-admin-bootstrap'));
+
+  if not exists (
+    select 1 from private.company_admin_grants
+    where user_id = p_actor_user_id
+      and staff_role = 'super_admin'
+      and grant_status = 'active'
+      and revoked_at is null
+  ) then
+    raise exception 'An active Super Admin actor is required' using errcode = '42501';
+  end if;
+
+  select to_jsonb(g) into v_before
+  from private.company_admin_grants g
+  where g.user_id = p_target_user_id
+    and g.grant_status = 'active'
+    and g.revoked_at is null
+  for update;
+
+  if v_before is null then
+    return false;
+  end if;
+
+  if exists (
+    select 1 from private.company_admin_grants
+    where user_id = p_target_user_id and staff_role = 'super_admin'
+  ) and (
+    select count(*) from private.company_admin_grants
+    where staff_role = 'super_admin' and grant_status = 'active' and revoked_at is null
+  ) <= 1 then
+    raise exception 'The last active Super Admin cannot be revoked' using errcode = '42501';
+  end if;
+
+  update private.company_admin_grants
+  set grant_status = 'revoked',
+      revoked_by = p_actor_user_id,
+      revoked_at = now(),
+      revoke_reason = btrim(p_reason),
+      updated_at = now()
+  where user_id = p_target_user_id;
+
+  insert into private.company_admin_audit_events (
+    actor_user_id, target_user_id, action, reason, before_state, after_state
+  ) values (
+    p_actor_user_id, p_target_user_id, 'company_admin.revoke', btrim(p_reason),
+    v_before,
+    (select to_jsonb(g) from private.company_admin_grants g where g.user_id = p_target_user_id)
+  );
+
+  return true;
+end;
+$function$;
+
+revoke all on function private.grant_company_admin(uuid, text, text[], text, uuid) from public, anon, authenticated, service_role;
+revoke all on function private.revoke_company_admin(uuid, text, uuid) from public, anon, authenticated, service_role;
+grant execute on function private.grant_company_admin(uuid, text, text[], text, uuid) to service_role;
+grant execute on function private.revoke_company_admin(uuid, text, uuid) to service_role;
