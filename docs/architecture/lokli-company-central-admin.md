@@ -72,6 +72,17 @@ Initial KPI families:
 - Two-person approval for designated high-impact operations.
 - Emergency break-glass access is time-limited, justified, notified, and audited.
 
+## Company identity separation — mandatory invariant
+
+The company-owned Central Admin principal is independent of marketplace participant accounts.
+
+- It is not a Customer, Retailer, Supplier, or Delivery Person account and must not be represented by a participant role or participant onboarding flow.
+- It receives no retailer/supplier organization membership, store membership, customer-store relationship, cart, wallet, or participant entitlement merely because it can sign in.
+- Its authorization identity is the immutable Supabase Auth UUID held only in the private company Admin grant registry. The grant is not derived from `public.profiles.role`, email, phone, `user_metadata`, organization membership, or a participant account.
+- If the existing Auth signup trigger automatically creates a default `public.profiles` row, that row must not confer participant access or be used as the company authorization source. The trigger and all profile-dependent customer onboarding paths must be reviewed before provisioning the company principal; do not create an Admin principal through public signup.
+- Company staff permissions are separate from participant roles and are granted only by a verified company-owner bootstrap process. Revocation must take effect on the next protected request.
+- Admin can govern participant records through explicitly authorized company operations, but must never sign in as, impersonate, or inherit the permissions of a participant.
+
 ## Identity and authorization architecture
 
 - Supabase Auth provides the staff sign-in session.
