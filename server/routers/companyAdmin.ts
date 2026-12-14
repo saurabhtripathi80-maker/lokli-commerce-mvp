@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { companyAdminPermissionProcedure, companyAdminProcedure, router, supabaseProtectedProcedure } from "../_core/trpc";
+import { companyAdminPermissionProcedure, companyAdminProcedure, router } from "../_core/trpc";
 import { getCompanyAdminServiceClient } from "../_core/companyAdminService";
 import type { TrpcContext } from "../_core/context";
 
