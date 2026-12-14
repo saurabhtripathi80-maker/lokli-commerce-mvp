@@ -66,3 +66,21 @@ Migration progress: **1 of 23 routes migrated** (health probe only). This is an 
 - The new Company Admin grant registry, audited staff management, KPI APIs and dispute APIs exist on the branch, but they do not yet replace these 23 routes.
 - Do not remove Manus OAuth or the legacy Admin middleware until all legacy-protected consumers and account-linking paths have passed the acceptance gate.
 - No live database migration, account grant, identity link, secret change, PR merge or production deployment is authorized by this document.
+
+
+## 2026-12-15 Supabase order-source and authorization review (read-only)
+
+The next low-risk candidate, `platform.adminOrderOperations`, was inspected but **not migrated**. Its current implementation calls the legacy MySQL `listAdminOrderOperations()` helper. The live Supabase project has canonical `public.store_orders` and `public.store_order_items` tables with UUID identifiers, store and organization references, customer identity, status/payment/billing fields, and order-line snapshots.
+
+The existing live RLS policy on `store_orders` permits SELECT only when the caller is the order's customer or has the store-level `orders.read` permission. The corresponding order-item policy applies the same customer-or-store-member boundary. This correctly protects tenant data, but it does not provide platform-wide Company Admin access.
+
+**Required before migrating this route:**
+- Add a narrowly scoped Company Admin permission such as `operations.orders.read` to the private grant permission registry (do not reuse a participant's `orders.read` permission).
+- Implement a server-only SECURITY DEFINER RPC that checks the active Company Admin grant and the exact permission on every call, returns only the minimum order-operation fields, bounds result size, and records an audit event for platform-wide access.
+- Define whether customer-identifying fields are required for the operational use case; default to redacted/minimized fields.
+- Add database tests for no session, participant-only session, Company Admin without permission, authorized Company Admin, revoked grant, and proof that the RPC does not expose OTP/proof metadata or unrelated customer profile fields.
+- Add authenticated integration tests using at least two stores and customers to prove the permitted global operational view is intentional and does not widen participant-facing RLS.
+
+Until those controls exist, changing only `adminOrderOperations` from `adminProcedure` to `companyAdminProcedure` would still call a legacy MySQL source and would not establish a safe Supabase data boundary. The route remains on the legacy gate. This is a deliberate security hold, not a completed migration.
+
+The live schema and RLS review was read-only. No live policy, function, table, migration, row, grant, or account was changed.
