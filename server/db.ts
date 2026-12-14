@@ -202,6 +202,17 @@ export async function upsertUser(user: InsertUser): Promise<void> {
   }
 }
 
+export async function getUserById(userId: number) {
+  if (!Number.isSafeInteger(userId) || userId <= 0) return undefined;
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot get user by ID: database not available");
+    return undefined;
+  }
+  const result = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
 export async function getUserByOpenId(openId: string) {
   const db = await getDb();
   if (!db) {
