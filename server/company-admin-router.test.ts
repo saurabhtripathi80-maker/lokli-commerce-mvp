@@ -1,11 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { companyAdminRouter } from "./routers/companyAdmin";
 import type { TrpcContext } from "./_core/context";
 
 function callerFor(
   staffRole = "super_admin",
   permissions: string[] = [],
-  additionalRpc: Record<string, unknown> = {},
 ) {
   const rpc = vi.fn(async (name: string, args?: Record<string, unknown>) => {
     if (name === "get_lokli_company_admin_grant") {
@@ -17,15 +16,6 @@ function callerFor(
     if (name === "list_lokli_company_admin_audit_events") return { data: [], error: null };
     return { data: null, error: { code: "PGRST202", message: "Unknown RPC" } };
   });
-  for (const [name, result] of Object.entries(additionalRpc)) {
-    rpc.mockImplementation(async (calledName: string) => {
-      if (calledName === name) return result as never;
-      if (calledName === "get_lokli_company_admin_grant") {
-        return { data: { user_id: "company-staff-uuid", staff_role: staffRole, permissions }, error: null } as never;
-      }
-      return { data: [], error: null } as never;
-    });
-  }
   const ctx: TrpcContext = {
     req: { ip: "127.0.0.1", headers: {} } as TrpcContext["req"],
     res: {} as TrpcContext["res"],
@@ -38,6 +28,7 @@ function callerFor(
 }
 
 describe("Company Central Admin governance API", () => {
+  afterEach(() => vi.unstubAllEnvs());
   it("returns only the caller's verified private grant", async () => {
     const { caller } = callerFor("analytics_kpi_admin", ["kpi.read"]);
     await expect(caller.access()).resolves.toEqual({
