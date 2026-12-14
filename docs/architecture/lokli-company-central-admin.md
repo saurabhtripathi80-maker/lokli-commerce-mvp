@@ -1,7 +1,7 @@
 # Lokli Company Central Admin — Product and Security Architecture
 
 Date: 2026-12-14
-Status: Approved product direction; initial legacy-UI retirement and fail-closed Central Admin entry committed on feature branch; privileged backend implementation pending
+Status: Approved product direction; legacy Admin UI retired on feature branch; private grant resolver and audited grant/revocation SQL implemented on branch; application bootstrap/API wiring and operational workflows pending
 Branch: `feature/supabase-unified-auth-no-manus-2026-12-14`
 
 ## Product decision
@@ -212,3 +212,21 @@ Important provisioning boundary:
 - No real account was created, no grant row inserted, no live migration applied, and no service-role secret was read or changed.
 
 The grant registry and resolver are branch-only and still require current CI completion. This is not Day 3–4 completion: company-owner UUID verification/bootstrap, actual Admin API migration, operational KPI/dispute/matrix modules, legacy route migration, and all-workspace authenticated E2E remain pending.
+
+
+## Audited grant-management hardening — 2026-12-14
+
+A follow-up security review identified that the initial registry migration granted direct INSERT/UPDATE to the Supabase service role. That would allow mutations which bypass the audit event table. The branch migration has now been tightened:
+
+- The service role can read the private grant registry for trusted backend administration, but has no direct INSERT/UPDATE/DELETE privilege on it.
+- The service role has no direct INSERT/UPDATE/DELETE privilege on the audit table. Audit writes are performed inside the grant/revoke database functions.
+- Added `private.grant_company_admin(...)` and `private.revoke_company_admin(...)`, callable only by the service role. Both write before/after audit records as part of the same transaction.
+- Granting requires the target Auth UUID to already have server-managed `raw_app_meta_data.lokli_identity_type = company_staff`. The RPC does not use email, phone, or user-editable metadata.
+- First Super Admin bootstrap is allowed only once, only for the Super Admin role, and only while the private bootstrap latch is unused. The latch cannot be reset by the service role. This prevents revoking the last Super Admin from reopening first-user bootstrap.
+- Subsequent grant/revoke operations require an active Super Admin actor UUID. The server application must derive this actor from its already-verified Company Admin session; it must never accept an arbitrary actor UUID from browser input.
+- Revocation refuses to remove the last active Super Admin.
+- Expanded SQL regression assertions cover the direct-DML denial, service-role-only RPC execution, audit integration, server-marked identity check, last-Super-Admin guard, and one-time bootstrap latch.
+
+This is still branch-only. The SQL functions are not yet wired to an application server endpoint, and no service-role key was read, created, or changed. The first company-owned Auth identity has not been created. The account provisioning path must set trusted app metadata before Auth insert triggers run, then pass the resulting verified UUID to the one-time bootstrap function through a controlled backend-only operation.
+
+The latest application authorization middleware still resolves grants on each request and denies missing/malformed grants. The legacy Admin API surface remains separate and unchanged. KPI targets, real dispute workflows, platform matrix UI, staff management UI, full route migration, and all-workspace authenticated E2E are not complete.
