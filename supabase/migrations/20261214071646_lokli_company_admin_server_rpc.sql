@@ -206,7 +206,7 @@ begin
     or p_description is null or char_length(p_description) > 1000
     or p_target_value is null or p_target_value < 0 or p_target_value > 99999999999999
     or p_unit is null or char_length(btrim(p_unit)) not between 1 and 32
-    or p_period not in ('daily', 'weekly', 'monthly', 'quarterly', 'yearly')
+    or p_period is null or p_period not in ('daily', 'weekly', 'monthly', 'quarterly', 'yearly')
   then
     raise exception 'Invalid KPI target input' using errcode = '22023';
   end if;
