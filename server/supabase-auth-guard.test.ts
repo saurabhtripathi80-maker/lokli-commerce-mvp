@@ -98,6 +98,25 @@ describe("independent Company Admin authorization", () => {
     });
   });
 
+  it("denies Company Admin access immediately after the private grant is revoked", async () => {
+    const rpc = vi.fn()
+      .mockResolvedValueOnce({
+        data: { user_id: "company-staff-uuid", staff_role: "super_admin", permissions: ["staff.manage"] },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: null, error: null });
+    const caller = testRouter.createCaller(context({
+      authUser: { id: "company-staff-uuid" } as TrpcContext["authUser"],
+      supabase: { rpc } as unknown as NonNullable<TrpcContext["supabase"]>,
+    }));
+
+    await expect(caller.companyAdmin()).resolves.toMatchObject({ staffRole: "super_admin" });
+    await expect(caller.companyAdmin()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenNthCalledWith(1, "get_lokli_company_admin_grant");
+    expect(rpc).toHaveBeenNthCalledWith(2, "get_lokli_company_admin_grant");
+  });
+
   it("does not let a Supabase participant session become a company administrator through the legacy admin guard", async () => {
     const { caller } = signedIn({ user_id: "company-staff-uuid", staff_role: "super_admin", permissions: ["*"] });
     await expect(caller.admin()).rejects.toMatchObject({ code: "FORBIDDEN" });
