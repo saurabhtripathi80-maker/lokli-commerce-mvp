@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { router, protectedProcedure, supabaseProtectedProcedure, adminProcedure, companyAdminProcedure } from "./_core/trpc";
+import { router, protectedProcedure, supabaseProtectedProcedure, adminProcedure, companyAdminProcedure, companyAdminPermissionProcedure } from "./_core/trpc";
 import type { TrpcContext } from "./_core/context";
 
 const testRouter = router({
@@ -7,6 +7,7 @@ const testRouter = router({
   supabase: supabaseProtectedProcedure.query(({ ctx }) => ctx.authUser.id),
   admin: adminProcedure.query(({ ctx }) => ctx.user.id),
   companyAdmin: companyAdminProcedure.query(({ ctx }) => ctx.companyAdminGrant),
+  companyAdminPermission: companyAdminPermissionProcedure("staff.manage").query(() => "allowed"),
 });
 
 function context(overrides: Partial<TrpcContext> = {}): TrpcContext {
@@ -99,5 +100,32 @@ describe("independent Company Admin authorization", () => {
   it("does not let a Supabase participant session become a company administrator through the legacy admin guard", async () => {
     const { caller } = signedIn({ user_id: "company-staff-uuid", staff_role: "super_admin", permissions: ["*"] });
     await expect(caller.admin()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});
+
+describe("Company Admin delegated permissions", () => {
+  const callerFor = (staffRole: string, permissions: string[]) => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: { user_id: "company-staff-uuid", staff_role: staffRole, permissions },
+      error: null,
+    });
+    return testRouter.createCaller(context({
+      authUser: { id: "company-staff-uuid" } as TrpcContext["authUser"],
+      supabase: { rpc } as unknown as NonNullable<TrpcContext["supabase"]>,
+    }));
+  };
+
+  it("denies a delegated staff role when the requested permission is absent", async () => {
+    await expect(callerFor("support_disputes_admin", ["disputes.read"]).companyAdminPermission())
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("allows a delegated staff role only when the permission is explicitly granted", async () => {
+    await expect(callerFor("support_disputes_admin", ["disputes.read", "staff.manage"]).companyAdminPermission())
+      .resolves.toBe("allowed");
+  });
+
+  it("allows the company Super Admin role through the permission gate", async () => {
+    await expect(callerFor("super_admin", []).companyAdminPermission()).resolves.toBe("allowed");
   });
 });
