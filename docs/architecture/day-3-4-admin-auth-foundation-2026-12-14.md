@@ -103,3 +103,24 @@ The RLS-disabled counter table warning must also be handled separately. Do not e
 ## Next safe checkpoint
 
 The next implementation checkpoint begins with setting up a supported local Supabase CLI migration workflow and independently verifying the existing legacy Admin identity. Until those prerequisites exist, the correct behavior is to keep Admin on the current legacy gate and not pretend that the Supabase cutover is complete.
+
+
+## Follow-on retailer workspace UI checkpoint — 2026-12-14
+
+The attached mobile screenshots showed that a verified retailer owner was landing on the permitted-module directory rather than a dashboard, and the module descriptions were repetitive. The repository review identified the reason: the live Supabase retailer dashboard was rendered only when the linked store status equalled `active`; otherwise the fallback directory was rendered even when the user had a valid retailer membership.
+
+A branch-only UI change now:
+- adds a responsive retailer navigation shell with a persistent desktop left sidebar and a mobile navigation drawer;
+- places the store identity and active section in the workspace header;
+- routes permitted role-specific modules through the existing retailer URLs;
+- allows a verified retailer membership to open the Supabase dashboard even while store activation is still pending, so the user is not sent back to the module directory;
+- adds an `+ Add stock` shortcut on the Inventory route that scrolls to the existing stock-movement / inward form. It does not create a second inventory write path.
+
+The supplier relationship component currently has no direct “create supplier” operation. Its records are populated after an eligible supplier publishes a deal or a purchase order creates the relationship. Therefore a generic “+ Add supplier” control was not added: it would imply a create operation that the backend does not support. A proper supplier discovery / connection workflow must be designed against the supplier organisation and membership model before exposing that action.
+
+The existing Admin Portal remains a separate `/admin` workspace with its own AdminHub sections and homepage entry. However, its route gate and platform APIs still rely on the legacy Admin session. This UI work does not remove Manus OAuth or switch Admin authentication. A Supabase-only Admin login remains blocked until the existing Admin identity is independently verified and a private, auditable grant registry is implemented and tested.
+
+### Verification boundary
+- Repository changes are on the existing feature branch only.
+- Latest commit CI run: pending at the time of this update; no successful result claimed.
+- No live database changes, role grants, merge, or deployment.
