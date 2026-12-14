@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(23);
 
 select ok(
   exists (
@@ -152,6 +152,58 @@ select ok(
 select ok(
   position('company_admin_audit_events' in pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)'::regprocedure)) > 0,
   'KPI target changes append an audit event'
+);
+
+
+select ok(
+  exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'private'
+      and c.relname = 'company_admin_bootstrap_allowlist'
+      and c.relrowsecurity
+  )
+  and not has_table_privilege('anon', 'private.company_admin_bootstrap_allowlist', 'SELECT')
+  and not has_table_privilege('authenticated', 'private.company_admin_bootstrap_allowlist', 'SELECT')
+  and not has_table_privilege('service_role', 'private.company_admin_bootstrap_allowlist', 'INSERT')
+  and not has_table_privilege('service_role', 'private.company_admin_bootstrap_allowlist', 'UPDATE'),
+  'bootstrap allowlist is private and cannot be directly mutated by API roles'
+);
+
+select ok(
+  has_function_privilege('service_role', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE'),
+  'only the server service role can prepare a first-admin bootstrap email'
+);
+
+select ok(
+  exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'auth'
+      and c.relname = 'users'
+      and t.tgname = 'company_admin_identity_mark_before_insert'
+      and not t.tgisinternal
+      and (t.tgtype & 2) = 2
+      and (t.tgtype & 4) = 4
+  ),
+  'company staff identity is marked by a BEFORE INSERT Auth trigger'
+);
+
+select ok(
+  position('invited_at' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) > 0
+  and position('raw_app_meta_data' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) > 0
+  and position('raw_user_meta_data' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) = 0,
+  'only trusted Auth invitations consume the allowlist and set server-managed app metadata'
+);
+
+select ok(
+  has_function_privilege('service_role', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE'),
+  'PostgREST bootstrap preparation wrapper is service-role only'
 );
 
 select * from finish();
