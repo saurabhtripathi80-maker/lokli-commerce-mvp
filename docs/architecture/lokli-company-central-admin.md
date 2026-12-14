@@ -253,3 +253,26 @@ A CLI-generated migration `20261214071646_lokli_company_admin_server_rpc.sql` ad
 - KPI actuals are not presented as if they were live. The current page stores targets only; metric source reconciliation and reporting remain a separate task.
 - No live database migration, account creation, grant, secret/config change, PR merge, or deployment has occurred.
 - CI for the latest application + migration head must pass before this new slice is considered verified.
+
+
+## Latest Company Admin KPI/staff management validation — 2026-12-14
+
+Latest source head: `ac73f791c3bba8ad7ec2df7f70e3b1b1cfb643f4`.
+
+- Added a server-only Supabase service client which reads only `SUPABASE_SERVICE_ROLE_KEY`; it is imported only by the server Company Admin router and never by browser code.
+- Added Company Admin staff grant and revoke tRPC mutations. They derive the actor UUID from the verified Supabase session, require the actor to be `super_admin`, and call the service-role-only PostgREST wrappers. The database function independently verifies the actor and target server-marked company staff identity, and writes audit events transactionally.
+- Staff grants cannot create or promote a participant account. The target must already be a server-provisioned Auth identity with trusted `app_metadata.lokli_identity_type=company_staff`. No staff identity provisioning or first Super Admin bootstrap endpoint is yet enabled.
+- Added UI controls to grant a delegated staff role to an existing verified company-staff UUID and revoke active staff grants with a required reason. Last active Super Admin protection remains in the database function.
+- Fixed CI-discovered TypeScript errors by adding explicit verified-context guards in every Company Admin resolver. Missing auth/session/grant now fails closed.
+- Added router tests for KPI read/write permissions, staff listing/audit permission checks, delegated role denial for grant/revoke, and missing server credential failure.
+- Updated Company Central Admin UI tests for the authenticated dashboard and fail-closed participant access.
+- GitHub Actions run #2590: **SUCCESS**. Type-check, all unit tests, production build, fresh local Supabase migration replay, and database security regression tests all passed.
+- No live migration, company identity creation, staff grant, secret change, PR merge, or deployment occurred.
+
+### Remaining Day 3–4 blockers
+- First company-owned Supabase identity and one-time Super Admin bootstrap endpoint.
+- Verified company identity email verification / secure first-login flow.
+- Full dispute intake and case lifecycle; KPI actual metrics and source reconciliation; complete platform module/permission matrix.
+- Migrate all remaining legacy protected procedures and workspace auth paths without guessing legacy user ID mappings.
+- Authenticated E2E for Customer, Retailer, Supplier and Company Admin including session refresh/expiry, revocation and tenant isolation.
+- Remove Manus OAuth only after all legacy API consumers have migrated and passed regression tests.
