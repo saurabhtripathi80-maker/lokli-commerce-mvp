@@ -1,53 +1,248 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowLeft, LockKeyhole, ShieldCheck, Target, Users, ClipboardList, RefreshCw } from "lucide-react";
 import { LokliMark } from "@/components/LokliMark";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
+import { trpc } from "@/lib/trpc";
+
+type KpiTarget = {
+  id: string;
+  metric_key: string;
+  display_name: string;
+  description: string;
+  target_value: number;
+  unit: string;
+  period: "daily" | "weekly" | "monthly" | "quarterly" | "yearly";
+  is_active: boolean;
+  updated_at: string;
+};
+
+type StaffGrant = {
+  user_id: string;
+  staff_role: string;
+  permissions: string[];
+  grant_status: string;
+  grant_reason: string;
+  granted_at: string;
+  revoked_at: string | null;
+};
+
+type AuditEvent = {
+  id: string;
+  actor_user_id: string | null;
+  target_user_id: string | null;
+  action: string;
+  reason: string;
+  created_at: string;
+};
+
+const emptyKpiForm = {
+  metricKey: "",
+  displayName: "",
+  description: "",
+  targetValue: "",
+  unit: "count",
+  period: "monthly" as KpiTarget["period"],
+  isActive: true,
+};
+
+function Panel({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-[#dce3d8] bg-white p-5 shadow-sm sm:p-6">
+      <div className="mb-5 flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e8efe5] text-[#315e45]">{icon}</div>
+        <h2 className="text-lg font-semibold text-[#203e31]">{title}</h2>
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export default function CompanyCentralAdmin() {
   const { configured, loading, user } = useSupabaseAuth();
+  const access = trpc.companyAdmin.access.useQuery(undefined, { enabled: configured && Boolean(user), retry: false });
+  const canAccess = Boolean(access.data);
+  const role = access.data?.staffRole ?? "";
+  const permissions = access.data?.permissions ?? [];
+  const canManageKpis = role === "super_admin" || permissions.includes("kpi.manage");
+  const canReadKpis = role === "super_admin" || permissions.includes("kpi.read") || canManageKpis;
+  const canManageStaff = role === "super_admin" || permissions.includes("staff.manage");
+  const canReadAudit = role === "super_admin" || permissions.includes("audit.read");
+
+  const targets = trpc.companyAdmin.kpiTargets.useQuery(undefined, { enabled: canAccess && canReadKpis, retry: false });
+  const staff = trpc.companyAdmin.staff.useQuery(undefined, { enabled: canAccess && canManageStaff, retry: false });
+  const audit = trpc.companyAdmin.auditEvents.useQuery({ limit: 50 }, { enabled: canAccess && canReadAudit, retry: false });
+  const utils = trpc.useUtils();
+  const saveTarget = trpc.companyAdmin.saveKpiTarget.useMutation({
+    onSuccess: async () => {
+      await utils.companyAdmin.kpiTargets.invalidate();
+      setForm(emptyKpiForm);
+      setEditingMetricKey(null);
+      setFormMessage("KPI target saved and audit event recorded.");
+    },
+    onError: (error) => setFormMessage(error.message),
+  });
+
+  const [form, setForm] = useState(emptyKpiForm);
+  const [editingMetricKey, setEditingMetricKey] = useState<string | null>(null);
+  const [formMessage, setFormMessage] = useState("");
+
+  const editTarget = (target: KpiTarget) => {
+    setEditingMetricKey(target.metric_key);
+    setForm({
+      metricKey: target.metric_key,
+      displayName: target.display_name,
+      description: target.description ?? "",
+      targetValue: String(target.target_value),
+      unit: target.unit,
+      period: target.period,
+      isActive: target.is_active,
+    });
+    setFormMessage("");
+  };
+
+  const submitTarget = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFormMessage("");
+    saveTarget.mutate({
+      metricKey: form.metricKey.trim(),
+      displayName: form.displayName.trim(),
+      description: form.description,
+      targetValue: Number(form.targetValue),
+      unit: form.unit.trim(),
+      period: form.period,
+      isActive: form.isActive,
+    });
+  };
 
   return (
     <main className="min-h-screen bg-[#f7f8f2] px-4 py-8 text-[#203e31] sm:px-8">
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto max-w-6xl">
         <header className="flex items-center justify-between">
           <LokliMark />
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-medium text-[#617267]">
             <ArrowLeft className="h-4 w-4" /> Home
           </Link>
         </header>
-        <section className="mt-16 rounded-[28px] border border-[#dce3d8] bg-white p-7 shadow-sm sm:p-10">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e8efe5] text-[#315e45]">
-            <ShieldCheck className="h-7 w-7" />
-          </div>
-          <p className="mono-face mt-7 text-[10px] uppercase tracking-[.18em] text-[#66806a]">Lokli company workspace</p>
-          <h1 className="display-face mt-3 text-4xl tracking-[-.05em] sm:text-5xl">Central Admin</h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-[#657067]">
-            The company-owned control centre for platform KPIs, participant governance, disputes, module permissions, operations and audit.
-          </p>
-          <div className="mt-8 rounded-2xl border border-[#eadfc8] bg-[#fbf7ed] p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#775c28]">
-              <LockKeyhole className="h-4 w-4" /> Secure company access is not provisioned yet
-            </div>
-            <p className="mt-2 text-sm leading-6 text-[#746b5a]">
-              {loading
-                ? "Checking the account session…"
-                : !configured
-                  ? "Supabase sign-in is not configured in this deployment."
-                  : user
-                    ? "You are signed in to Lokli, but a normal account is not a Company Admin grant. Access remains blocked until the company-owner verification and private server-side authorization setup is complete."
-                    : "Sign-in alone does not grant Company Admin permissions. Access will be enabled only after the company-owner verification and private server-side authorization setup is complete."}
+
+        <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="mono-face text-[10px] uppercase tracking-[.18em] text-[#66806a]">Lokli company workspace</p>
+            <h1 className="display-face mt-2 text-4xl tracking-[-.05em] sm:text-5xl">Central Admin</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#657067]">
+              Company-owned control centre for platform governance, KPI targets, staff access and audit.
             </p>
-            {!loading && !user && configured && (
-              <Link href="/auth?next=/company-admin" className="mt-5 inline-flex rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">
-                Sign in to Lokli
-              </Link>
-            )}
           </div>
-          <p className="mt-6 text-xs leading-6 text-[#788279]">
-            Company Central Admin is a separate company-owned identity—not a Customer, Retailer or Supplier account. It receives no store or organization membership. Participant accounts cannot enter or promote themselves into this workspace.
-          </p>
-        </section>
+          {canAccess && (
+            <div className="rounded-xl border border-[#dce3d8] bg-white px-4 py-3 text-sm">
+              <span className="text-[#788279]">Signed-in role</span>
+              <p className="font-semibold capitalize text-[#315e45]">{role.replaceAll("_", " ")}</p>
+            </div>
+          )}
+        </div>
+
+        {loading || access.isLoading ? (
+          <div className="mt-8 rounded-2xl border border-[#dce3d8] bg-white p-6 text-sm text-[#657067]">Verifying company authorization…</div>
+        ) : !configured ? (
+          <div className="mt-8 rounded-2xl border border-[#eadfc8] bg-[#fbf7ed] p-6">
+            <div className="flex items-center gap-2 font-semibold text-[#775c28]"><LockKeyhole className="h-4 w-4" /> Supabase is not configured</div>
+            <p className="mt-2 text-sm text-[#746b5a]">Company Admin requires the configured Supabase authentication service.</p>
+          </div>
+        ) : !user ? (
+          <div className="mt-8 rounded-2xl border border-[#eadfc8] bg-[#fbf7ed] p-6">
+            <div className="flex items-center gap-2 font-semibold text-[#775c28]"><LockKeyhole className="h-4 w-4" /> Sign-in required</div>
+            <p className="mt-2 text-sm text-[#746b5a]">Sign-in alone does not grant Company Admin permissions.</p>
+            <Link href="/auth?next=/company-admin" className="mt-5 inline-flex rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Sign in to Lokli</Link>
+          </div>
+        ) : access.error || !canAccess ? (
+          <div className="mt-8 rounded-2xl border border-[#eadfc8] bg-[#fbf7ed] p-6">
+            <div className="flex items-center gap-2 font-semibold text-[#775c28]"><LockKeyhole className="h-4 w-4" /> Company access not granted</div>
+            <p className="mt-2 text-sm leading-6 text-[#746b5a]">
+              This account is not registered in Lokli’s private company staff authorization registry. Customer, Retailer and Supplier accounts cannot promote themselves into this workspace.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-8 space-y-6">
+            <div className="rounded-2xl border border-[#dce3d8] bg-[#edf4e9] p-4 text-sm text-[#315e45]">
+              <div className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4" /> Private company authorization verified</div>
+              <p className="mt-1 text-xs leading-5">This workspace is separate from participant profiles and store/organization memberships. Every protected API checks the private grant.</p>
+            </div>
+
+            {canReadKpis ? (
+              <Panel title="KPI target management" icon={<Target className="h-5 w-5" />}>
+                <p className="mb-4 text-xs leading-5 text-[#788279]">These are company-set targets. Live actual-versus-target metrics still require the remaining source-system integrations.</p>
+                {canManageKpis && (
+                  <form onSubmit={submitTarget} className="mb-6 grid grid-cols-1 gap-3 rounded-xl bg-[#f7f8f2] p-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <label className="text-xs font-medium text-[#617267]">Metric key
+                      <input required pattern="[a-z][a-z0-9_.-]{1,79}" disabled={Boolean(editingMetricKey)} value={form.metricKey} onChange={event => setForm(value => ({ ...value, metricKey: event.target.value }))} placeholder="retailer.activation" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                    </label>
+                    <label className="text-xs font-medium text-[#617267]">Display name
+                      <input required minLength={2} maxLength={120} value={form.displayName} onChange={event => setForm(value => ({ ...value, displayName: event.target.value }))} placeholder="Active retailers" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                    </label>
+                    <label className="text-xs font-medium text-[#617267]">Target value
+                      <input required type="number" min="0" step="0.01" value={form.targetValue} onChange={event => setForm(value => ({ ...value, targetValue: event.target.value }))} placeholder="100" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                    </label>
+                    <label className="text-xs font-medium text-[#617267]">Unit
+                      <input required maxLength={32} value={form.unit} onChange={event => setForm(value => ({ ...value, unit: event.target.value }))} placeholder="retailers" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                    </label>
+                    <label className="text-xs font-medium text-[#617267] sm:col-span-2">Description
+                      <input maxLength={1000} value={form.description} onChange={event => setForm(value => ({ ...value, description: event.target.value }))} placeholder="How this KPI is defined" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                    </label>
+                    <label className="text-xs font-medium text-[#617267]">Period
+                      <select value={form.period} onChange={event => setForm(value => ({ ...value, period: event.target.value as KpiTarget["period"] }))} className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]">
+                        {["daily", "weekly", "monthly", "quarterly", "yearly"].map(period => <option key={period} value={period}>{period}</option>)}
+                      </select>
+                    </label>
+                    <label className="flex items-center gap-2 self-end pb-2 text-xs text-[#617267]">
+                      <input type="checkbox" checked={form.isActive} onChange={event => setForm(value => ({ ...value, isActive: event.target.checked }))} /> Active target
+                    </label>
+                    <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
+                      <button disabled={saveTarget.isPending} type="submit" className="rounded-full bg-[#203e31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{saveTarget.isPending ? "Saving…" : editingMetricKey ? "Update target" : "Save target"}</button>
+                      {(editingMetricKey || formMessage) && <button type="button" onClick={() => { setForm(emptyKpiForm); setEditingMetricKey(null); setFormMessage(""); }} className="rounded-full border border-[#dce3d8] px-4 py-2.5 text-sm text-[#617267]">Clear</button>}
+                      {formMessage && <span role="status" className="text-xs text-[#617267]">{formMessage}</span>}
+                    </div>
+                  </form>
+                )}
+                {targets.isLoading ? <p className="text-sm text-[#788279]">Loading KPI targets…</p> : targets.error ? <p className="text-sm text-red-700">{targets.error.message}</p> : targets.data?.length ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[620px] text-left text-sm">
+                      <thead className="text-xs text-[#788279]"><tr><th className="pb-2">KPI</th><th className="pb-2">Target</th><th className="pb-2">Period</th><th className="pb-2">Status</th>{canManageKpis && <th className="pb-2">Action</th>}</tr></thead>
+                      <tbody>{(targets.data as KpiTarget[]).map(target => <tr key={target.id} className="border-t border-[#edf0e9]"><td className="py-3"><p className="font-medium text-[#203e31]">{target.display_name}</p><p className="text-xs text-[#788279]">{target.metric_key}</p></td><td className="py-3 tabular-nums">{Number(target.target_value).toLocaleString()} {target.unit}</td><td className="py-3 capitalize">{target.period}</td><td className="py-3">{target.is_active ? "Active" : "Paused"}</td>{canManageKpis && <td className="py-3"><button type="button" onClick={() => editTarget(target)} className="text-xs font-semibold text-[#315e45] underline">Edit</button></td>}</tr>)}</tbody>
+                    </table>
+                  </div>
+                ) : <p className="text-sm text-[#788279]">No KPI targets have been configured yet.</p>}
+              </Panel>
+            ) : (
+              <Panel title="KPI targets" icon={<Target className="h-5 w-5" />}><p className="text-sm text-[#788279]">Your staff grant does not include KPI read access.</p></Panel>
+            )}
+
+            {canManageStaff && (
+              <Panel title="Company staff access" icon={<Users className="h-5 w-5" />}>
+                {staff.isLoading ? <p className="text-sm text-[#788279]">Loading staff grants…</p> : staff.error ? <p className="text-sm text-red-700">{staff.error.message}</p> : (staff.data as StaffGrant[] | undefined)?.length ? (
+                  <div className="space-y-3">{(staff.data as StaffGrant[]).map(grant => <div key={grant.user_id} className="flex flex-col gap-1 rounded-xl border border-[#edf0e9] p-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold capitalize">{grant.staff_role.replaceAll("_", " ")}</p><p className="font-mono text-xs text-[#788279]">{grant.user_id}</p></div><span className="text-xs text-[#617267]">{grant.grant_status} · {grant.permissions.join(", ") || "No delegated permissions"}</span></div>)}</div>
+                ) : <p className="text-sm text-[#788279]">No staff grants found.</p>}
+                <p className="mt-3 text-xs text-[#788279]">Grant and revoke actions will be enabled after the controlled server-side staff provisioning endpoint is wired and tested.</p>
+              </Panel>
+            )}
+
+            {canReadAudit && (
+              <Panel title="Company audit trail" icon={<ClipboardList className="h-5 w-5" />}>
+                {audit.isLoading ? <p className="text-sm text-[#788279]">Loading audit events…</p> : audit.error ? <p className="text-sm text-red-700">{audit.error.message}</p> : (audit.data as AuditEvent[] | undefined)?.length ? (
+                  <div className="space-y-3">{(audit.data as AuditEvent[]).map(event => <div key={event.id} className="rounded-xl border border-[#edf0e9] p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-[#203e31]">{event.action}</p><time className="text-xs text-[#788279]">{new Date(event.created_at).toLocaleString()}</time></div><p className="mt-1 text-xs text-[#617267]">{event.reason}</p><p className="mt-1 font-mono text-[10px] text-[#8a948b]">Actor: {event.actor_user_id ?? "Bootstrap"} · Target: {event.target_user_id ?? "—"}</p></div>)}</div>
+                ) : <p className="text-sm text-[#788279]">No audit events yet.</p>}
+              </Panel>
+            )}
+
+            <div className="flex items-center justify-between rounded-xl border border-[#dce3d8] bg-white p-4 text-xs text-[#788279]">
+              <span>Operational KPI actuals, disputes and full module matrix remain in the next integration stage.</span>
+              <button type="button" onClick={() => { void access.refetch(); void targets.refetch(); void staff.refetch(); void audit.refetch(); }} className="inline-flex items-center gap-2 font-semibold text-[#315e45]"><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
+            </div>
+          </div>
+        )}
+
+        <p className="mt-8 text-xs leading-6 text-[#788279]">
+          Company Central Admin is a separate company-owned identity—not a Customer, Retailer or Supplier account. It receives no store or organization membership. Participant accounts cannot enter or promote themselves into this workspace.
+        </p>
       </div>
     </main>
   );
