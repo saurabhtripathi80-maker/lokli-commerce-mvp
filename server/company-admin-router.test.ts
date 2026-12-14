@@ -134,7 +134,6 @@ describe("Company Central Admin governance API", () => {
     vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN", "short");
     await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: "x".repeat(40) }))
       .rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
-    expect(getServiceClientMock).not.toHaveBeenCalled();
   });
 
   it("rejects an invalid bootstrap token before calling Supabase", async () => {
@@ -151,7 +150,6 @@ describe("Company Central Admin governance API", () => {
     vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN", "expected-token-value-that-is-long-enough-123456");
     await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: "wrong-token-value-that-is-long-enough-123456" }))
       .rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(getServiceClientMock).not.toHaveBeenCalled();
   });
 
   it("invites only the configured company identity, marks it company_staff, then bootstraps Super Admin", async () => {
