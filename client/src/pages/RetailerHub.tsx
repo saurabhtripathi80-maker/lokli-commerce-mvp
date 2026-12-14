@@ -23,6 +23,7 @@ import { SupabaseRetailerReports } from "@/components/SupabaseRetailerReports";
 import { SupabaseRetailerGrowth } from "@/components/SupabaseRetailerGrowth";
 import { SupabaseRetailerDashboard } from "@/components/SupabaseRetailerDashboard";
 import { useLocation, type RouteComponentProps } from "wouter";
+import { RetailerWorkspaceShell } from "@/components/RetailerWorkspaceShell";
 import { applyInventorySale, filterLowStockRows, getInventoryStatus, isBelowReorderPoint, searchInventoryRows, searchRetailItems, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
 
 const navigation = [
@@ -76,18 +77,14 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   if (authorizationError) {
     return <div className="mx-auto max-w-xl p-8 text-[#20382c]"><h1 className="text-2xl font-semibold">We could not verify your account</h1><p className="mt-3 text-sm text-[#68736a]">{authorizationError}</p><button onClick={() => setLocation("/auth?next=/retailer")} className="mt-5 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Sign in again</button></div>;
   }
-  return <SecureRetailerWorkspace
-    membership={activeStoreMembership}
-    organizationAdmin={activeOrganizationAdmin}
-    email={supabaseUser.email ?? ""}
-    onManageTeam={() => setLocation("/retailer/settings")}
-    initialView={initialView}
-  />;
+  return <RetailerWorkspaceShell membership={activeStoreMembership} organizationAdmin={activeOrganizationAdmin} storeName={activeStoreMembership?.store?.[0]?.name ?? "Your mart"} email={supabaseUser.email ?? ""}>
+    <SecureRetailerWorkspaceContent membership={activeStoreMembership} organizationAdmin={activeOrganizationAdmin} email={supabaseUser.email ?? ""} onManageTeam={() => setLocation("/retailer/settings")} initialView={initialView} />
+  </RetailerWorkspaceShell>;
 
 
 }
 
-function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManageTeam, initialView }: { membership?: LokliStoreMembership; organizationAdmin: boolean; email: string; onManageTeam: () => void; initialView?: string }) {
+function SecureRetailerWorkspaceContent({ membership, organizationAdmin, email, onManageTeam, initialView }: { membership?: LokliStoreMembership; organizationAdmin: boolean; email: string; onManageTeam: () => void; initialView?: string }) {
   if (initialView === "Group Buying" && membership && (organizationAdmin || ["owner","admin","manager","stock_manager"].includes(membership.role))) {
     const canManageGrowth = organizationAdmin || ["owner","admin","manager","stock_manager"].includes(membership.role);
     return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-6xl"><header className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{membership.store?.[0]?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><SupabaseRetailerGrowth storeId={membership.store_id} storeName={membership.store?.[0]?.name ?? "Your store"} canManage={canManageGrowth} /></div></div>;
@@ -104,7 +101,7 @@ function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManag
   };
   const allowed = organizationAdmin || !membership ? permissions.owner : permissions[membership.role];
   const store = membership?.store?.[0];
-  if (initialView === "Dashboard" && membership && store?.status === "active" && allowed.includes("Dashboard")) {
+  if (initialView === "Dashboard" && membership && allowed.includes("Dashboard")) {
     return <SupabaseRetailerDashboard
       storeId={membership.store_id}
       storeName={store.name ?? "Your store"}
