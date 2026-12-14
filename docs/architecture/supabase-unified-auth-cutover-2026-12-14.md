@@ -141,3 +141,33 @@ Interpretation:
 - The system notification route also uses legacy Admin authorization.
 - Therefore, the cutover cannot be completed by changing only the Admin route gate or deleting OAuth files. The protected data operations must be migrated with their authorization and tenant/store scoping.
 - The existing `context.test.ts` and `supabase-auth.test.ts` verify independent identity handling and Supabase token validation, but they do not yet provide end-to-end coverage for every route listed above.
+
+
+## Day 1–2 execution record (2026-12-14)
+
+### Day 1 — baseline and risk audit
+
+- [x] Confirmed the source branch and base commit; this branch is isolated from the base and contains no application-code changes.
+- [x] Counted and classified the legacy protected route surface: 23 Admin-protected and 29 other protected procedures.
+- [x] Identified the Admin UI and global unauthorized-handler dependencies on Manus OAuth.
+- [x] Confirmed the live Supabase project has no Admin profile and that no verified legacy-ID ↔ Supabase-UUID mapping exists.
+- [x] Checked the live profile role column privileges. The authenticated role cannot update `profiles.role`; no self-promotion vulnerability was established by the row policy alone.
+- [x] Recorded the fail-closed Admin transfer design and staged cutover gates.
+
+### Day 2 — verification and safe implementation boundary
+
+- [x] Added this reviewed migration plan and route inventory to the feature branch.
+- [x] Verified GitHub Actions run `49203952053` for commit `116cdcae92e18629ed20428459bb19e2f8ff3c67`: **success**.
+- [x] Verified both CI jobs completed successfully:
+  - `Type-check, tests and build`: dependency install, TypeScript type-check, test suite, and application build all succeeded.
+  - `Supabase migrations and procurement DB tests`: isolated local Supabase startup, replay of every repository migration from an empty database, database security regression tests, and clean shutdown all succeeded.
+- [x] Reconfirmed the branch diff against `feature/workspace-anchor-supabase-preview-2026-12-12`: two commits ahead, zero behind, one documentation-only file changed.
+- [x] No production deployment, PR merge, live database mutation, auth setting change, secret change, or role assignment was performed.
+
+### Day 1–2 exit decision
+
+**Completed:** repository/auth baseline audit, protected-route inventory, Admin migration safety design, migration plan, and successful CI verification.
+
+**Not completed and not represented as complete:** actual Supabase Admin grant implementation, legacy-to-Supabase identity linking, migration of the 52 legacy-protected procedures, Admin UI cutover, end-to-end sign-in tests using real workspace identities, and Manus OAuth removal.
+
+These are intentionally deferred because the current verified Admin identity is not yet linked to a Supabase UUID and the route data-access/tenant-scope migration must be implemented and tested together. The current green CI run validates the existing repository and migration suite; it does not prove the unfinished workspace cutover.
