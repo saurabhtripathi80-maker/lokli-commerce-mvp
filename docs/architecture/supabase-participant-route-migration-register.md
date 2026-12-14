@@ -95,3 +95,10 @@ A read-only inspection of the connected `lokli-dev` project confirmed that `publ
 **Safe next implementation sequence:** introduce an explicitly versioned Supabase notification contract (UUID IDs, `targetPath`, `readAt`), update every notification consumer and mutation input together, add Supabase-only / no-session / cross-user RLS tests, then switch all three procedures as one atomic branch change. Do not add a fallback that accepts a caller-supplied recipient UUID or a legacy numeric ID.
 
 The schema and policy inspection was read-only. No live migration, policy, row, account, or project setting was changed.
+
+
+## 2026-12-15 notification UI and RLS regression coverage
+- Confirmed the active Customer and Retailer top bar uses `SupabaseNotificationCenter`, which reads `public.user_notifications` directly with the signed-in Supabase client, filters by the authenticated user's own ID, subscribes to realtime inserts, and marks rows read using UUID IDs and `read_at`.
+- The old tRPC `platform.notifications`, `markNotificationRead`, and `markAllNotificationsRead` procedures still exist for the legacy notification contract. They were not deleted or changed because repository-wide usage has not yet been proven absent and the legacy credit/reward notifications still write to the MySQL table. Keep those paths separate until every caller and event producer is migrated.
+- Added `supabase/tests/user_notifications_recipient_rls.test.sql` (8 pgTAP assertions) to guard RLS enabled, authenticated-only SELECT, no anonymous SELECT, read_at-only UPDATE privileges, immutable recipient/content columns, and recipient-bound SELECT/UPDATE policies.
+- The new SQL test is branch-only. CI must pass clean migration replay and the database test suite before considering the coverage verified. Runtime tests with two authenticated users and actual notification rows remain an acceptance gate.
