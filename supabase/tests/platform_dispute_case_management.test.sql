@@ -1,5 +1,5 @@
 begin;
-select plan(28);
+select plan(27);
 
 select ok(exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname='platform_disputes' and c.relrowsecurity),'platform dispute registry is private and RLS-enabled');
 select ok(exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname='platform_dispute_messages' and c.relrowsecurity),'platform dispute messages are private and RLS-enabled');
