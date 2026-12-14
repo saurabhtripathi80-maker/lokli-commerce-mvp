@@ -107,6 +107,23 @@ export const companyAdminRouter = router({
 
   access: companyAdminProcedure.query(({ ctx }) => ctx.companyAdminGrant),
 
+  kpiActuals: companyAdminProcedure
+    .query(async ({ ctx }) => {
+      const { supabase, grant } = requireCompanyAdminSession(ctx);
+      if (grant.staffRole !== "super_admin"
+        && !grant.permissions.includes("kpi.read")
+        && !grant.permissions.includes("kpi.manage")) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Company KPI read permission is required." });
+      }
+      const { data, error } = await supabase.rpc("get_lokli_company_kpi_actuals");
+      if (error) {
+        if (error.code === "42501") throw new TRPCError({ code: "FORBIDDEN", message: "Company KPI read permission is required." });
+        console.error("[Company Admin] KPI actuals lookup failed:", error.message);
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to load live KPI actuals." });
+      }
+      return Array.isArray(data) ? data : [];
+    }),
+
   kpiTargets: companyAdminPermissionProcedure("kpi.read").query(async ({ ctx }) => {
     const { supabase } = requireCompanyAdminSession(ctx);
     const { data, error } = await supabase.rpc("list_lokli_company_kpi_targets");
