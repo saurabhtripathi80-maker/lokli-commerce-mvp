@@ -129,3 +129,26 @@ The live Security Advisor returned these categories during this read-only checkp
 This Advisor pass surfaced a follow-up security-review queue; it does not justify claiming every warning is a vulnerability or that the entire database is security-clean. Keep the marketplace RPCs as a deliberate public surface, review authenticated privileged RPCs individually, and evaluate the Auth setting change separately with approval and login regression tests.
 
 No live database or Auth configuration was changed by this review.
+
+
+## Clean-install profile policy drift — repaired on branch (2026-12-14)
+
+The new database regression test initially failed on a clean local replay. Inspection identified the cause:
+
+- `20261205000100_supabase_auth_foundation.sql` created profile policies under plural names.
+- `20261205000200_profile_policy_deduplication.sql` then dropped those policies.
+- The clean migration chain did not recreate the canonical singular own-row policies, while the live database had singular policies from a separate historical state. This was a real clean-install/live-schema drift, not a reason to weaken the test.
+
+Repair committed on the feature branch:
+- CLI-generated migration: `20261214054605_lokli_profile_own_policy_restore.sql`.
+- Restores `profile_select_own` and `profile_update_own` policies using `auth.uid()` and the profile row ID.
+- Resets table grants, gives authenticated users SELECT plus UPDATE only on `full_name`, `phone`, `avatar_path`, and `updated_at`; `role` and `account_status` remain non-updatable by authenticated users.
+- Added `supabase/tests/profile_role_self_promotion_security.test.sql` with six assertions.
+
+Verification on commit `2124b0b71dd59dee145c65fa560013b75cd242d3`:
+- CI run #2481 (`49222047472`) passed both application and database jobs.
+- Clean local Supabase migration replay passed from an empty database.
+- All 15 database test files and 260 assertions passed; the new profile role self-promotion test passed.
+- Vercel Preview was READY; root, `/customer`, `/retailer`, `/supplier`, and `/admin` returned HTTP 200. These are route-delivery checks only, not authenticated E2E.
+
+The migration is committed and CI-verified but has not been applied to the live Supabase project. The Admin grant registry, trusted legacy-to-Supabase identity link, main Admin/API cutover, remaining legacy route migration, authenticated E2E, and Manus OAuth retirement remain incomplete. Do not change the existing Admin authorization gate until those blockers are resolved.
