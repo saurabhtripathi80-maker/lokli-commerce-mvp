@@ -136,9 +136,13 @@ export const adminProcedure = t.procedure.use(rateLimit).use(
 export const companyAdminPermissionProcedure = (permission: string) =>
   companyAdminProcedure.use(t.middleware(async opts => {
     const { ctx, next } = opts;
+    const grant = ctx.companyAdminGrant;
+    if (!grant) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Company Admin access is not granted." });
+    }
     if (
-      ctx.companyAdminGrant.staffRole !== "super_admin" &&
-      !ctx.companyAdminGrant.permissions.includes(permission)
+      grant.staffRole !== "super_admin" &&
+      !grant.permissions.includes(permission)
     ) {
       throw new TRPCError({ code: "FORBIDDEN", message: "This Company Admin permission is not granted." });
     }
