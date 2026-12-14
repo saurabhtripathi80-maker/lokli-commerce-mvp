@@ -25,12 +25,22 @@ vi.mock("@/lib/trpc", () => {
         kpiTargets: { useQuery: query },
         staff: { useQuery: query },
         auditEvents: { useQuery: query },
+        disputes: { useQuery: query },
+        disputeMessages: { useQuery: query },
         saveKpiTarget: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
+        updateDispute: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
+        addDisputeMessage: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
         bootstrapFirstSuperAdmin: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
         grantStaff: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
         revokeStaff: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
       },
-      useUtils: () => ({ companyAdmin: { kpiTargets: { invalidate: vi.fn() } } }),
+      useUtils: () => ({ companyAdmin: {
+        kpiTargets: { invalidate: vi.fn() },
+        staff: { invalidate: vi.fn() },
+        auditEvents: { invalidate: vi.fn() },
+        disputes: { invalidate: vi.fn() },
+        disputeMessages: { invalidate: vi.fn() },
+      } }),
     },
   };
 });
