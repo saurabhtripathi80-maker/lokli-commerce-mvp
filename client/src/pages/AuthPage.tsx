@@ -125,6 +125,7 @@ export default function AuthPage() {
                 <button onClick={() => setLocation(nextPath)} className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[#203e31] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[#2c513f]">
                   Continue <ArrowRight className="h-4 w-4" />
                 </button>
+                <Link href="/auth/link-legacy" className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#d8ddcf] px-5 py-3 text-sm font-semibold text-[#526258]">Link existing Lokli account <ArrowRight className="h-4 w-4" /></Link>
                 <button onClick={handleSignOut} disabled={busy} className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#d8ddcf] px-5 py-3 text-sm font-semibold text-[#526258] disabled:opacity-60">
                   <LogOut className="h-4 w-4" /> Sign out
                 </button>
