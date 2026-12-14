@@ -4,6 +4,7 @@ import { ArrowLeft, LockKeyhole, ShieldCheck, Target, Users, ClipboardList, Refr
 import { LokliMark } from "@/components/LokliMark";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { trpc } from "@/lib/trpc";
+import { getSupabaseClient } from "@/lib/supabase";
 
 type KpiTarget = {
   id: string;
@@ -205,15 +206,6 @@ export default function CompanyCentralAdmin() {
     },
     onError: error => setDisputeMessage(error.message),
   });
-  const bootstrap = trpc.companyAdmin.bootstrapFirstSuperAdmin.useMutation({
-    onSuccess: () => {
-      setBootstrapToken("");
-      setBootstrapPassword("");
-      setBootstrapPasswordConfirm("");
-      setBootstrapMessage("The first Company Admin account was created. Sign in with admin@lokli.com and the password you just set.");
-    },
-    onError: error => setBootstrapMessage(error.message),
-  });
   const saveTarget = trpc.companyAdmin.saveKpiTarget.useMutation({
     onSuccess: async () => {
       await Promise.all([utils.companyAdmin.kpiTargets.invalidate(), utils.companyAdmin.kpiActuals.invalidate()]);
@@ -224,10 +216,10 @@ export default function CompanyCentralAdmin() {
     onError: (error) => setFormMessage(error.message),
   });
 
-  const [bootstrapToken, setBootstrapToken] = useState("");
   const [bootstrapPassword, setBootstrapPassword] = useState("");
   const [bootstrapPasswordConfirm, setBootstrapPasswordConfirm] = useState("");
   const [bootstrapMessage, setBootstrapMessage] = useState("");
+  const [bootstrapBusy, setBootstrapBusy] = useState(false);
   const [staffGrantForm, setStaffGrantForm] = useState(emptyStaffGrantForm);
   const [staffMessage, setStaffMessage] = useState("");
   const [form, setForm] = useState(emptyKpiForm);
@@ -243,6 +235,59 @@ export default function CompanyCentralAdmin() {
     setDisputeInternalNote("");
     setDisputeMessage("");
   }, [selectedDispute?.id, selectedDispute?.status, selectedDispute?.priority, selectedDispute?.assigned_admin_user_id, selectedDispute?.resolution_note]);
+
+  const submitFirstAdminSetup = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBootstrapMessage("");
+    if (bootstrapPassword.length < 12 || bootstrapPassword !== bootstrapPasswordConfirm) {
+      setBootstrapMessage("Use a password of at least 12 characters and confirm it correctly.");
+      return;
+    }
+    setBootstrapBusy(true);
+    try {
+      const supabase = getSupabaseClient();
+      const { error: prepareError } = await supabase.rpc("prepare_lokli_company_admin_bootstrap", { p_email: "admin@lokli.com" });
+      if (prepareError) throw new Error(prepareError.message);
+      const { data, error } = await supabase.auth.signUp({
+        email: "admin@lokli.com",
+        password: bootstrapPassword,
+        options: {
+          emailRedirectTo: `${window.location.origin}/company-admin`,
+          data: { full_name: "Lokli Company Admin" },
+        },
+      });
+      if (error) throw error;
+      setBootstrapPassword("");
+      setBootstrapPasswordConfirm("");
+      if (data.session && data.user?.email_confirmed_at) {
+        const { error: claimError } = await supabase.rpc("claim_lokli_company_admin_bootstrap");
+        if (claimError) throw new Error(claimError.message);
+        await access.refetch();
+        setBootstrapMessage("Company Super Admin account activated successfully.");
+      } else {
+        setBootstrapMessage("Verification email sent to admin@lokli.com. Verify the mailbox, then sign in here to activate Company Admin.");
+      }
+    } catch (error) {
+      setBootstrapMessage(error instanceof Error ? error.message : "Company Admin setup could not be completed.");
+    } finally {
+      setBootstrapBusy(false);
+    }
+  };
+
+  const claimFirstAdmin = async () => {
+    setBootstrapMessage("");
+    setBootstrapBusy(true);
+    try {
+      const { error } = await getSupabaseClient().rpc("claim_lokli_company_admin_bootstrap");
+      if (error) throw error;
+      await access.refetch();
+      setBootstrapMessage("Company Super Admin account activated successfully.");
+    } catch (error) {
+      setBootstrapMessage(error instanceof Error ? error.message : "Company Admin activation failed.");
+    } finally {
+      setBootstrapBusy(false);
+    }
+  };
 
   const submitDisputeUpdate = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -344,28 +389,34 @@ export default function CompanyCentralAdmin() {
         ) : (!user || access.error || !canAccess) ? (
           <div className="mt-8 rounded-2xl border border-[#eadfc8] bg-[#fbf7ed] p-6">
             <div className="flex items-center gap-2 font-semibold text-[#775c28]"><LockKeyhole className="h-4 w-4" /> Sign-in required</div>
-            <p className="mt-2 text-sm text-[#746b5a]">Sign-in alone does not grant Company Admin permissions.</p>
+            <p className="mt-2 text-sm text-[#746b5a]">Sign-in alone does not grant Company Admin permissions. First Admin activation is restricted to the verified company mailbox and can happen only once.</p>
             <Link href="/auth?next=/company-admin" className="mt-5 inline-flex rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Sign in to Lokli</Link>
-            <details open className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4">
-              <summary className="cursor-pointer text-sm font-semibold text-[#315e45]">First-time company setup</summary>
-              <p className="mt-3 text-xs leading-5 text-[#788279]">This is a one-time setup for the Lokli company owner only. The Admin email is fixed and cannot be changed. Choose the account password here; the password is sent securely to Supabase Auth and is not stored in Lokli. A server-side one-time bootstrap token is also required. Customer, Retailer and Supplier accounts cannot use this setup.</p>
-              <form onSubmit={event => { event.preventDefault(); setBootstrapMessage(""); if (bootstrapPassword !== bootstrapPasswordConfirm) { setBootstrapMessage("The passwords do not match."); return; } bootstrap.mutate({ bootstrapToken, password: bootstrapPassword }); }} className="mt-4 space-y-3">
-                <label className="block text-xs font-medium text-[#617267]">Company Admin email
-                  <input readOnly value="admin@lokli.com" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-[#f7f8f2] px-3 py-2 text-sm text-[#203e31]" />
-                </label>
-                <label className="block text-xs font-medium text-[#617267]">Set password (minimum 12 characters)
-                  <input required type="password" autoComplete="new-password" minLength={12} maxLength={128} value={bootstrapPassword} onChange={event => setBootstrapPassword(event.target.value)} placeholder="Create a strong password" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
-                </label>
-                <label className="block text-xs font-medium text-[#617267]">Confirm password
-                  <input required type="password" autoComplete="new-password" minLength={12} maxLength={128} value={bootstrapPasswordConfirm} onChange={event => setBootstrapPasswordConfirm(event.target.value)} placeholder="Enter the same password again" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
-                </label>
-                <label className="block text-xs font-medium text-[#617267]">One-time company bootstrap token
-                  <input required type="password" autoComplete="off" minLength={32} maxLength={512} value={bootstrapToken} onChange={event => setBootstrapToken(event.target.value)} placeholder="Paste the server-configured one-time token" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 font-mono text-sm text-[#203e31]" />
-                </label>
-                <button disabled={bootstrap.isPending || bootstrapToken.length < 32 || bootstrapPassword.length < 12 || bootstrapPassword !== bootstrapPasswordConfirm} type="submit" className="rounded-full bg-[#203e31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{bootstrap.isPending ? "Creating secure Admin account…" : "Create first Company Admin account"}</button>
-                {bootstrapMessage && <p role="status" className="text-xs text-[#617267]">{bootstrapMessage}</p>}
-              </form>
-            </details>
+            {user?.email?.toLowerCase() === "admin@lokli.com" && user.app_metadata?.lokli_identity_type === "company_staff" ? (
+              <div className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4">
+                <p className="text-sm font-semibold text-[#315e45]">Company mailbox identity verified</p>
+                <p className="mt-2 text-xs leading-5 text-[#788279]">Activate the first Super Admin grant for this company identity. The database permits this only once.</p>
+                <button type="button" disabled={bootstrapBusy} onClick={claimFirstAdmin} className="mt-4 rounded-full bg-[#203e31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{bootstrapBusy ? "Activating…" : "Activate Company Super Admin"}</button>
+                {bootstrapMessage && <p role="status" className="mt-3 text-xs text-[#617267]">{bootstrapMessage}</p>}
+              </div>
+            ) : !user ? (
+              <details open className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4">
+                <summary className="cursor-pointer text-sm font-semibold text-[#315e45]">First-time company setup</summary>
+                <p className="mt-3 text-xs leading-5 text-[#788279]">This one-time setup is reserved for the Lokli company mailbox. The email is fixed to admin@lokli.com. Set your password here; Supabase sends a verification email. No bootstrap token is needed. Other Lokli accounts cannot claim this role.</p>
+                <form onSubmit={submitFirstAdminSetup} className="mt-4 space-y-3">
+                  <label className="block text-xs font-medium text-[#617267]">Company Admin email
+                    <input readOnly value="admin@lokli.com" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-[#f7f8f2] px-3 py-2 text-sm text-[#203e31]" />
+                  </label>
+                  <label className="block text-xs font-medium text-[#617267]">Set password (minimum 12 characters)
+                    <input required type="password" autoComplete="new-password" minLength={12} maxLength={128} value={bootstrapPassword} onChange={event => setBootstrapPassword(event.target.value)} placeholder="Create a strong password" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                  </label>
+                  <label className="block text-xs font-medium text-[#617267]">Confirm password
+                    <input required type="password" autoComplete="new-password" minLength={12} maxLength={128} value={bootstrapPasswordConfirm} onChange={event => setBootstrapPasswordConfirm(event.target.value)} placeholder="Enter the same password again" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-sm text-[#203e31]" />
+                  </label>
+                  <button disabled={bootstrapBusy || bootstrapPassword.length < 12 || bootstrapPassword !== bootstrapPasswordConfirm} type="submit" className="rounded-full bg-[#203e31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{bootstrapBusy ? "Creating secure Admin account…" : "Create first Company Admin account"}</button>
+                  {bootstrapMessage && <p role="status" className="text-xs text-[#617267]">{bootstrapMessage}</p>}
+                </form>
+              </details>
+            ) : null}
           </div>
         ) : (
           <div className="mt-8 space-y-6">
