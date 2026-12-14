@@ -345,3 +345,50 @@ Latest code commit: `b23746edf40ccbf70946ab1ebd0e72c8d8c871f1`.
 - Migrate the remaining 23 legacy Admin-protected and 29 other legacy-protected procedures without inventing legacy user-ID mappings.
 - Complete authenticated E2E across all four workspaces, then remove Manus OAuth only after every dependent route is migrated.
 - Reconcile the connected live database migration history (latest recorded version observed: `20261210100922`) with the branch before any live migration apply.
+
+
+## Platform-wide support and dispute management — 2026-12-14
+
+### Shared participant intake
+- Added `/support` as the shared Help & Disputes center, linked from Customer quick navigation, Retailer workspace navigation, and Supplier/Retailer bulk-buy workspace.
+- Authenticated users can open a case as a personal Customer account or as an active Retailer/Supplier organization member.
+- Case intake validates the participant identity and organization membership inside the database; browser-supplied user IDs or roles are not accepted.
+- Customer order cards link to `/support` with a store-order reference. The database validates that the signed-in user is either the order's customer or an active member of the order's retailer organization before accepting the case.
+- Participants can list only cases in which they are a claimant, named respondent, or active member of one of the involved organizations. Participant replies are appended to the case conversation.
+
+### Company Central Admin queue
+- Added `support.disputes.read` and `support.disputes.manage` permission checks.
+- Company Admin can list and filter cases, read participant messages, assign active Company Admin staff, set status and priority, add internal notes, and send participant-visible messages.
+- Resolving or closing a general platform case requires a written resolution note.
+- Admin case changes and messages append to both the platform case event log and the Company Admin audit trail.
+- Internal notes are hidden from participants. The case tables are private, RLS-enabled, and have no direct table privileges for anon, authenticated, or service_role.
+
+### Existing Supplier invoice disputes
+- The existing Supplier–Retailer invoice dispute workflow remains the financial source of truth.
+- New and historical `supplier_invoice_disputes` rows are mirrored into the Company Admin queue, including supplier responses and retailer resolution notes.
+- Company Admin can track and communicate on the mirrored case but cannot bypass invoice payment locks or alter the underlying financial settlement state. A mirrored case cannot be marked resolved/closed by Company Admin until the existing invoice workflow reaches `resolved_payable`.
+
+### Database implementation
+- CLI-generated migration: `20261214094928_lokli_platform_dispute_case_management.sql`.
+- Regression suite: `supabase/tests/platform_dispute_case_management.test.sql` (27 assertions).
+- No direct browser or service-role table writes; all access is through ownership-checked authenticated RPCs.
+- The support page intentionally does not accept file attachments yet. Evidence upload requires a separate private Storage bucket and per-case ownership policy before it can be enabled.
+
+### Latest validation
+- Latest tested code commit: `9c3a52fdb2cbf4c1a0d65a2a2c28a94b16ac9bfb`.
+- GitHub Actions PR run #2664: **SUCCESS**.
+  - Type-check: passed.
+  - Unit tests: passed.
+  - Production build: passed.
+  - All migrations replayed against a fresh isolated local Supabase database: passed.
+  - All 17 SQL test files and 318 database assertions passed.
+- Vercel project `lokli-ecommerce-mvp` has no deployment record for this exact code commit. No current-head preview or production deployment is claimed.
+- No live Supabase migration was applied and no production secrets or Auth settings were changed.
+
+### Still outside the verified Day 3–4 completion boundary
+- Company-controlled first Admin invitation still needs authorized server environment configuration and successful sign-in verification.
+- Live KPI actual-versus-target metrics and full module/permission matrix remain unfinished.
+- The 23 legacy Admin-protected and 29 other legacy-protected procedures still need a safe verified-Supabase migration; no UUID-to-legacy-integer mapping is assumed.
+- Authenticated E2E across Customer, Retailer, Supplier and Company Admin remains pending.
+- Manus OAuth removal remains blocked until every legacy dependent route is migrated and regression-tested.
+- The live migration history must be reconciled with the branch before any production migration is considered.
