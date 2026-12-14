@@ -391,13 +391,15 @@ export default function CompanyCentralAdmin() {
             <div className="flex items-center gap-2 font-semibold text-[#775c28]"><LockKeyhole className="h-4 w-4" /> Sign-in required</div>
             <p className="mt-2 text-sm text-[#746b5a]">Sign-in alone does not grant Company Admin permissions. First Admin activation is restricted to the verified company mailbox and can happen only once.</p>
             <Link href="/auth?next=/company-admin" className="mt-5 inline-flex rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Sign in to Lokli</Link>
-            {user?.email?.toLowerCase() === "admin@lokli.com" && user.app_metadata?.lokli_identity_type === "company_staff" ? (
+            {user?.email?.toLowerCase() === "admin@lokli.com" && user.email_confirmed_at && user.app_metadata?.lokli_identity_type === "company_staff" ? (
               <div className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4">
                 <p className="text-sm font-semibold text-[#315e45]">Company mailbox identity verified</p>
                 <p className="mt-2 text-xs leading-5 text-[#788279]">Activate the first Super Admin grant for this company identity. The database permits this only once.</p>
                 <button type="button" disabled={bootstrapBusy} onClick={claimFirstAdmin} className="mt-4 rounded-full bg-[#203e31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{bootstrapBusy ? "Activating…" : "Activate Company Super Admin"}</button>
                 {bootstrapMessage && <p role="status" className="mt-3 text-xs text-[#617267]">{bootstrapMessage}</p>}
               </div>
+            ) : user?.email?.toLowerCase() === "admin@lokli.com" && user.app_metadata?.lokli_identity_type === "company_staff" ? (
+              <p role="status" className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4 text-xs leading-5 text-[#617267]">Please verify admin@lokli.com from the verification email before activating Company Admin access.</p>
             ) : !user ? (
               <details open className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4">
                 <summary className="cursor-pointer text-sm font-semibold text-[#315e45]">First-time company setup</summary>
