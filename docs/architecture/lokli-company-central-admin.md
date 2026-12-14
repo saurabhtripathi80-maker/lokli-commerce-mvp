@@ -80,7 +80,7 @@ The company-owned Central Admin principal is independent of marketplace particip
 - It receives no retailer/supplier organization membership, store membership, customer-store relationship, cart, wallet, or participant entitlement merely because it can sign in.
 - Its authorization identity is the immutable Supabase Auth UUID held only in the private company Admin grant registry. The grant is not derived from `public.profiles.role`, email, phone, `user_metadata`, organization membership, or a participant account.
 - If the existing Auth signup trigger automatically creates a default `public.profiles` row, that row must not confer participant access or be used as the company authorization source. The trigger and all profile-dependent customer onboarding paths must be reviewed before provisioning the company principal; do not create an Admin principal through public signup.
-- Company staff permissions are separate from participant roles and are granted only by a verified company-owner bootstrap process. Revocation must take effect on the next protected request.
+- Company staff permissions are separate from participant roles. The first Super Admin is claimed only by the fixed `admin@lokli.com` Auth identity after email confirmation, server-written `company_staff` metadata, and a private one-time database latch. No developer-held bootstrap token or client-selected role is used. Revocation must take effect on the next protected request.
 - Admin can govern participant records through explicitly authorized company operations, but must never sign in as, impersonate, or inherit the permissions of a participant.
 
 ## Identity and authorization architecture
@@ -91,7 +91,7 @@ The company-owned Central Admin principal is independent of marketplace particip
 - The grant is bound to the immutable Supabase Auth UUID, not email, phone, display name, or user-editable metadata.
 - Grant provenance, actor, reason, creation time, revocation time, and approval record are stored.
 - No browser service-role key. No client-side role is authoritative.
-- No self-service Admin registration, self-promotion, or first-user auto-admin trigger.
+- No general self-service Admin registration, participant self-promotion, or first-user auto-admin trigger. The only exception is the explicit one-time owner bootstrap for the fixed company mailbox, which requires verified email and a private database latch.
 - Initial company-owner bootstrap requires a controlled out-of-band verification/approval process. Do not create or promote a real account until that process is independently verified and explicitly approved.
 - Legacy MySQL Admin identity linking is a separate migration concern. Do not assume the old Admin role maps to the company-owned principal.
 - Existing legacy Admin-protected APIs and OAuth dependencies remain protected until migrated route-by-route and covered by regression tests. Manus OAuth retirement is a later cutover, not a shortcut.
@@ -483,3 +483,14 @@ The remaining legacy routers still expect a MySQL `users.id` integer. There is n
 - Vercel project `lokli-ecommerce-mvp` has no deployment record for this exact code commit; no current-head preview is claimed.
 - Non-blocking CI warnings remain: Node 20 action deprecation, dependency `url.parse()/punycode` deprecations, pnpm ignored build-script notices, and the existing large client chunk warning. Build and tests still pass.
 - No live migration, production secret change, identity link, PR merge or production deployment occurred.
+
+
+## Owner bootstrap update — 2026-12-14
+
+- Removed the `LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN` requirement from the first-Admin UI and server router.
+- First setup prepares only the fixed `admin@lokli.com` address, then uses Supabase Auth signup and email verification.
+- The Auth BEFORE INSERT trigger applies the server-managed `company_staff` marker only to the prepared mailbox.
+- The first Super Admin claim is bound to the signed-in Auth UUID, exact email, non-null `email_confirmed_at`, server-managed metadata, and the private one-time bootstrap latch. It cannot accept a caller-supplied UUID or role.
+- The database migration must be applied before the new UI flow can work. Supabase Auth email confirmation must be enabled for the project; otherwise an unverified signup may be auto-confirmed by project configuration. This setting must be checked before owner signup.
+- Existing pre-created `admin@lokli.com` Auth accounts without the server-managed `company_staff` marker fail closed and require owner review; the flow does not silently promote an unrelated existing account.
+- No live migration or first Admin grant was performed by this branch change.
