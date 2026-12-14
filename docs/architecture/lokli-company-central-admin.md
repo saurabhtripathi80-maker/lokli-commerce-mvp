@@ -443,3 +443,43 @@ The remaining legacy routers still expect a MySQL `users.id` integer. There is n
 - Complete authenticated E2E across Customer, Retailer, Supplier and Company Admin, including link/revocation and tenant-isolation tests.
 - Remove Manus OAuth only after every remaining dependency is migrated and verified.
 - Reconcile live Supabase migration history before any live apply.
+
+
+## KPI actuals and delegated permission matrix — 2026-12-14
+
+### Live KPI actuals
+- Added CLI-generated migration `20261214100905_lokli_company_kpi_actuals.sql`.
+- Added `public.get_lokli_company_kpi_actuals()`, an authenticated, active-grant-gated aggregate RPC. It returns no participant-level records.
+- Supported live metric keys:
+  - `orders.count`: non-cancelled orders created in the selected target period.
+  - `gmv.inr`: non-cancelled order gross value in INR, derived from `grand_total_paise`; it is order value, not recognized/settled revenue.
+  - `customers.active`: distinct customers with non-cancelled orders in the period.
+  - `retailers.active` / `suppliers.active`: current active organization counts.
+  - `disputes.open`: cases currently open, under review or awaiting response.
+  - `disputes.resolved`: cases resolved during the target period.
+  - `orders.delivered` / `orders.cancelled`: delivered/cancelled orders during the target period.
+- Custom metric keys remain valid targets, but are explicitly returned as `not_supported` with a null actual; the UI never fabricates zero.
+- Actual-to-target progress is shown only when target and actual units match. A unit mismatch is clearly shown instead of a misleading percentage.
+- Actuals are calculated for the current partial target period, ending at query time.
+
+### Delegated permission matrix
+- Replaced free-text permission entry with selectable checkboxes for the permissions that currently have enforced APIs:
+  - `staff.manage`
+  - `audit.read`
+  - `kpi.read`
+  - `kpi.manage`
+  - `support.disputes.read`
+  - `support.disputes.manage`
+- Finance settlement, catalogue governance, platform configuration and broad workspace-control permissions remain unavailable until their APIs and audit controls exist. They cannot be granted from the current UI.
+
+### Latest validation
+- Latest tested code commit: `0244aa40552935fe329687117cd2cdbc0f080c1a`.
+- GitHub Actions PR run #2737: **SUCCESS**.
+  - Type-check: passed.
+  - Unit tests: 53 files, 340 tests passed.
+  - Production build: passed.
+  - Fresh isolated Supabase migration replay: passed.
+  - All 19 SQL test files and 341 database assertions: passed.
+- Vercel project `lokli-ecommerce-mvp` has no deployment record for this exact code commit; no current-head preview is claimed.
+- Non-blocking CI warnings remain: Node 20 action deprecation, dependency `url.parse()/punycode` deprecations, pnpm ignored build-script notices, and the existing large client chunk warning. Build and tests still pass.
+- No live migration, production secret change, identity link, PR merge or production deployment occurred.
