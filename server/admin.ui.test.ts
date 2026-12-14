@@ -31,7 +31,6 @@ vi.mock("@/lib/trpc", () => {
         saveKpiTarget: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
         updateDispute: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
         addDisputeMessage: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
-        bootstrapFirstSuperAdmin: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
         grantStaff: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
         revokeStaff: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
       },
@@ -65,10 +64,9 @@ describe("Lokli Company Central Admin access boundary", () => {
   it("does not treat an ordinary signed-in Supabase account as a company Admin", () => {
     authState.user = { id: "ordinary-customer-uuid" };
     render(createElement(CompanyCentralAdmin));
-     expect(screen.getByText(/First-time company setup/)).toBeTruthy();
-    expect(screen.getByDisplayValue("admin@lokli.com")).toBeTruthy();
-    expect(screen.getByLabelText(/Set password/)).toBeTruthy();
-    expect(screen.queryByText(/This account is not registered in Lokli/)).toBeNull();
+     expect(screen.getByText(/Sign out first, then create the separate Company Admin identity/)).toBeTruthy();
+    expect(screen.queryByText(/First-time company setup/)).toBeNull();
+    expect(screen.queryByDisplayValue("admin@lokli.com")).toBeNull();
   });
 
   it("explains when Supabase is not configured", () => {
