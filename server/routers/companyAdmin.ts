@@ -110,7 +110,7 @@ export const companyAdminRouter = router({
         });
       }
 
-      return { inviteSent: true };
+      return { accountCreated: true };
     }),
 
   access: companyAdminProcedure.query(({ ctx }) => ctx.companyAdminGrant),
