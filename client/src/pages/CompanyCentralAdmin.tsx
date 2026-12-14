@@ -289,6 +289,24 @@ export default function CompanyCentralAdmin() {
     }
   };
 
+  const resendFirstAdminVerification = async () => {
+    setBootstrapMessage("");
+    setBootstrapBusy(true);
+    try {
+      const { error } = await getSupabaseClient().auth.resend({
+        type: "signup",
+        email: "admin@lokli.com",
+        options: { emailRedirectTo: `${window.location.origin}/company-admin` },
+      });
+      if (error) throw error;
+      setBootstrapMessage("A fresh verification email was requested for admin@lokli.com. Check the company mailbox and spam folder.");
+    } catch (error) {
+      setBootstrapMessage(error instanceof Error ? error.message : "Verification email could not be resent. Please try again later.");
+    } finally {
+      setBootstrapBusy(false);
+    }
+  };
+
   const submitDisputeUpdate = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedDispute) return;
@@ -419,6 +437,9 @@ export default function CompanyCentralAdmin() {
                   <button disabled={bootstrapBusy || bootstrapPassword.length < 12 || bootstrapPassword !== bootstrapPasswordConfirm} type="submit" className="rounded-full bg-[#203e31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{bootstrapBusy ? "Creating secure Admin account…" : "Create first Company Admin account"}</button>
                   {bootstrapMessage && <p role="status" className="text-xs text-[#617267]">{bootstrapMessage}</p>}
                 </form>
+                <button type="button" disabled={bootstrapBusy} onClick={resendFirstAdminVerification} className="mt-3 rounded-full border border-[#dce3d8] px-4 py-2 text-xs font-semibold text-[#315e45] disabled:opacity-50">
+                  {bootstrapBusy ? "Requesting…" : "Resend company verification email"}
+                </button>
               </details>
             )}
           </div>
