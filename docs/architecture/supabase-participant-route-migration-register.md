@@ -72,9 +72,10 @@ The verified identity-link bridge is transitional compatibility only. It does no
 
 ## Current status
 
-- Confirmed from `server/routers/platform.ts`: 10 participant `protectedProcedure` routes.
-- Confirmed from `server/routers/retailer.ts`: 19 retailer `protectedProcedure` routes.
-- Total: 29 non-Admin legacy-protected routes, separate from the 23 legacy Admin-protected routes.
-- These 29 are not declared migrated. They still use legacy MySQL context and require route-by-route Supabase identity/data-source migration.
+- Confirmed from `server/routers/platform.ts`: 10 participant routes were in the legacy `protectedProcedure` inventory.
+- Confirmed from `server/routers/retailer.ts`: 19 retailer `protectedProcedure` routes remain in the legacy inventory.
+- Total inventory: 29 non-Admin routes, separate from the 23 legacy Admin-protected routes.
+- **Migrated: 1 of 29.** `platform.addressSearch` now uses `supabaseProtectedProcedure`; it requires a verified Supabase session and does not require or consume the legacy MySQL `ctx.user`. Regression tests cover rejection of a legacy-only session and success for a Supabase-only participant. The endpoint is a rate-limited geocoding lookup and does not read participant/store records.
+- **Remaining: 28 of 29.** The other 9 platform routes and all 19 retailer routes still require route-by-route Supabase identity and canonical data-source migration. They are not declared migrated.
 - Supplier workspace uses direct Supabase queries/RPCs and is not included in this tRPC route count; its RLS and authenticated runtime paths still require E2E verification.
 - No live migration, secret change, account link, PR merge or production deployment is authorized by this register.
