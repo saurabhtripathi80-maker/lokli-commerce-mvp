@@ -1,4 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const getServiceClientMock = vi.hoisted(() => vi.fn());
+vi.mock("./_core/companyAdminService", () => ({
+  getCompanyAdminServiceClient: getServiceClientMock,
+}));
 import { companyAdminRouter } from "./routers/companyAdmin";
 import type { TrpcContext } from "./_core/context";
 
@@ -115,3 +119,98 @@ describe("Company Central Admin governance API", () => {
   });
 
 });
+
+  it("requires a server-configured bootstrap email and high-entropy token", async () => {
+    const ctx = {
+      req: { ip: "127.0.0.1", headers: {} } as TrpcContext["req"],
+      res: {} as TrpcContext["res"],
+      user: null,
+      authUser: null,
+      supabase: null,
+      companyAdminGrant: null,
+    } satisfies TrpcContext;
+    const caller = companyAdminRouter.createCaller(ctx);
+    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL", "company@example.com");
+    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN", "short");
+    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: "x".repeat(40) }))
+      .rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(getServiceClientMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid bootstrap token before calling Supabase", async () => {
+    const ctx = {
+      req: { ip: "127.0.0.1", headers: {} } as TrpcContext["req"],
+      res: {} as TrpcContext["res"],
+      user: null,
+      authUser: null,
+      supabase: null,
+      companyAdminGrant: null,
+    } satisfies TrpcContext;
+    const caller = companyAdminRouter.createCaller(ctx);
+    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL", "Lokli-Admin@example.com");
+    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN", "expected-token-value-that-is-long-enough-123456");
+    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: "wrong-token-value-that-is-long-enough-123456" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(getServiceClientMock).not.toHaveBeenCalled();
+  });
+
+  it("invites only the configured company identity, marks it company_staff, then bootstraps Super Admin", async () => {
+    const ctx = {
+      req: { ip: "127.0.0.1", headers: {} } as TrpcContext["req"],
+      res: {} as TrpcContext["res"],
+      user: null,
+      authUser: null,
+      supabase: null,
+      companyAdminGrant: null,
+    } satisfies TrpcContext;
+    const caller = companyAdminRouter.createCaller(ctx);
+    const token = "company-admin-bootstrap-token-with-at-least-32-characters";
+    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL", " Lokli-Admin@example.com ");
+    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN", token);
+    const rpc = vi.fn()
+      .mockResolvedValueOnce({ data: true, error: null })
+      .mockResolvedValueOnce({ data: "company-admin-user-uuid", error: null });
+    const inviteUserByEmail = vi.fn().mockResolvedValue({
+      data: { user: { id: "company-admin-user-uuid", app_metadata: { lokli_identity_type: "company_staff" } } },
+      error: null,
+    });
+    getServiceClientMock.mockReturnValue({
+      rpc,
+      auth: { admin: { inviteUserByEmail } },
+    });
+    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: token })).resolves.toEqual({ inviteSent: true });
+    expect(rpc).toHaveBeenNthCalledWith(1, "prepare_lokli_company_admin_bootstrap", { p_email: "lokli-admin@example.com" });
+    expect(inviteUserByEmail).toHaveBeenCalledWith("lokli-admin@example.com", undefined);
+    expect(rpc).toHaveBeenNthCalledWith(2, "grant_lokli_company_admin", expect.objectContaining({
+      p_target_user_id: "company-admin-user-uuid",
+      p_staff_role: "super_admin",
+      p_actor_user_id: null,
+    }));
+  });
+
+  it("does not grant Super Admin when the Auth invitation lacks the trusted company_staff marker", async () => {
+    const ctx = {
+      req: { ip: "127.0.0.1", headers: {} } as TrpcContext["req"],
+      res: {} as TrpcContext["res"],
+      user: null,
+      authUser: null,
+      supabase: null,
+      companyAdminGrant: null,
+    } satisfies TrpcContext;
+    const caller = companyAdminRouter.createCaller(ctx);
+    const token = "company-admin-bootstrap-token-with-at-least-32-characters";
+    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_EMAIL", "lokli-admin@example.com");
+    vi.stubEnv("LOKLI_COMPANY_ADMIN_BOOTSTRAP_TOKEN", token);
+    const rpc = vi.fn().mockResolvedValue({ data: true, error: null });
+    getServiceClientMock.mockReturnValue({
+      rpc,
+      auth: { admin: { inviteUserByEmail: vi.fn().mockResolvedValue({
+        data: { user: { id: "company-admin-user-uuid", app_metadata: {} } },
+        error: null,
+      }) } },
+    });
+    await expect(caller.bootstrapFirstSuperAdmin({ bootstrapToken: token }))
+      .rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
