@@ -95,6 +95,13 @@ export default function CompanyCentralAdmin() {
     },
     onError: error => setStaffMessage(error.message),
   });
+  const bootstrap = trpc.companyAdmin.bootstrapFirstSuperAdmin.useMutation({
+    onSuccess: () => {
+      setBootstrapToken("");
+      setBootstrapMessage("Invitation sent to the configured company mailbox. Verify the invitation email before signing in.");
+    },
+    onError: error => setBootstrapMessage(error.message),
+  });
   const saveTarget = trpc.companyAdmin.saveKpiTarget.useMutation({
     onSuccess: async () => {
       await utils.companyAdmin.kpiTargets.invalidate();
@@ -105,6 +112,8 @@ export default function CompanyCentralAdmin() {
     onError: (error) => setFormMessage(error.message),
   });
 
+  const [bootstrapToken, setBootstrapToken] = useState("");
+  const [bootstrapMessage, setBootstrapMessage] = useState("");
   const [staffGrantForm, setStaffGrantForm] = useState(emptyStaffGrantForm);
   const [staffMessage, setStaffMessage] = useState("");
   const [form, setForm] = useState(emptyKpiForm);
@@ -188,6 +197,17 @@ export default function CompanyCentralAdmin() {
             <div className="flex items-center gap-2 font-semibold text-[#775c28]"><LockKeyhole className="h-4 w-4" /> Sign-in required</div>
             <p className="mt-2 text-sm text-[#746b5a]">Sign-in alone does not grant Company Admin permissions.</p>
             <Link href="/auth?next=/company-admin" className="mt-5 inline-flex rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Sign in to Lokli</Link>
+            <details className="mt-6 rounded-xl border border-[#dce3d8] bg-white p-4">
+              <summary className="cursor-pointer text-sm font-semibold text-[#315e45]">First-time company setup</summary>
+              <p className="mt-3 text-xs leading-5 text-[#788279]">Only the authorized Lokli platform owner should use this one-time setup. The company mailbox and server-side bootstrap secret must already be configured. This does not accept a Customer, Retailer or Supplier account.</p>
+              <form onSubmit={event => { event.preventDefault(); setBootstrapMessage(""); bootstrap.mutate({ bootstrapToken }); }} className="mt-4 space-y-3">
+                <label className="block text-xs font-medium text-[#617267]">One-time company bootstrap token
+                  <input required type="password" autoComplete="off" minLength={32} maxLength={512} value={bootstrapToken} onChange={event => setBootstrapToken(event.target.value)} placeholder="Paste the server-configured one-time token" className="mt-1 w-full rounded-lg border border-[#dce3d8] bg-white px-3 py-2 font-mono text-sm text-[#203e31]" />
+                </label>
+                <button disabled={bootstrap.isPending || bootstrapToken.length < 32} type="submit" className="rounded-full bg-[#203e31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{bootstrap.isPending ? "Sending invitation…" : "Send first Company Admin invitation"}</button>
+                {bootstrapMessage && <p role="status" className="text-xs text-[#617267]">{bootstrapMessage}</p>}
+              </form>
+            </details>
           </div>
         ) : access.error || !canAccess ? (
           <div className="mt-8 rounded-2xl border border-[#eadfc8] bg-[#fbf7ed] p-6">
