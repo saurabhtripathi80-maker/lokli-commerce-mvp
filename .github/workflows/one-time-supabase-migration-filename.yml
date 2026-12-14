@@ -4,13 +4,16 @@ on:
   push:
     branches:
       - feature/supabase-unified-auth-no-manus-2026-12-14
+  pull_request:
+    branches:
+      - feature/supabase-unified-auth-no-manus-2026-12-14
+    types: [synchronize]
 
 permissions:
   contents: read
 
 jobs:
   generate:
-    if: contains(github.event.head_commit.message, 'generate-cli-migration')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
