@@ -14,7 +14,7 @@ export type CompanyAdminGrant = {
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
   res: CreateExpressContextOptions["res"];
-  // Legacy Manus/MySQL identity. Keep separate until each legacy router is migrated.
+  // Legacy MySQL identity, verified either by the legacy session cookie or a private Supabase UUID link.
   user: User | null;
   // Verified Supabase identity and caller-scoped client for newly migrated routes.
   authUser: SupabaseUser | null;
