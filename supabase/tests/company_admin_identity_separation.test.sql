@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(19);
 
 select ok(
   exists (
@@ -100,6 +100,58 @@ select ok(
   )
   and not has_table_privilege('service_role', 'private.company_admin_bootstrap_state', 'UPDATE'),
   'one-time bootstrap latch is private and cannot be reset directly by the service role'
+);
+
+
+
+select ok(
+  has_function_privilege('service_role', 'public.grant_lokli_company_admin(uuid,text,text[],text,uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.grant_lokli_company_admin(uuid,text,text[],text,uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.grant_lokli_company_admin(uuid,text,text[],text,uuid)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.revoke_lokli_company_admin(uuid,text,uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.revoke_lokli_company_admin(uuid,text,uuid)', 'EXECUTE'),
+  'public PostgREST grant/revoke wrappers remain service-role only'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'public.list_lokli_company_admin_staff()', 'EXECUTE')
+  and position('auth.uid()' in pg_get_functiondef('public.list_lokli_company_admin_staff()'::regprocedure)) > 0
+  and position('staff.manage' in pg_get_functiondef('public.list_lokli_company_admin_staff()'::regprocedure)) > 0,
+  'staff listing requires the caller own active staff.manage grant'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'public.list_lokli_company_admin_audit_events(integer)', 'EXECUTE')
+  and position('auth.uid()' in pg_get_functiondef('public.list_lokli_company_admin_audit_events(integer)'::regprocedure)) > 0
+  and position('audit.read' in pg_get_functiondef('public.list_lokli_company_admin_audit_events(integer)'::regprocedure)) > 0,
+  'audit listing requires the caller own active audit.read grant'
+);
+
+select ok(
+  exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'private'
+      and c.relname = 'company_kpi_targets'
+      and c.relrowsecurity
+  )
+  and not has_table_privilege('anon', 'private.company_kpi_targets', 'SELECT')
+  and not has_table_privilege('authenticated', 'private.company_kpi_targets', 'SELECT')
+  and not has_table_privilege('service_role', 'private.company_kpi_targets', 'INSERT'),
+  'KPI target data is private and cannot be read or written directly'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'public.list_lokli_company_kpi_targets()', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)', 'EXECUTE')
+  and position('auth.uid()' in pg_get_functiondef('public.list_lokli_company_kpi_targets()'::regprocedure)) > 0
+  and position('kpi.manage' in pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)'::regprocedure)) > 0,
+  'KPI target RPCs are permission-gated against the caller own active grant'
+);
+
+select ok(
+  position('company_admin_audit_events' in pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)'::regprocedure)) > 0,
+  'KPI target changes append an audit event'
 );
 
 select * from finish();
