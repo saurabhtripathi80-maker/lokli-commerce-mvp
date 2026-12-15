@@ -60,7 +60,11 @@ export default function CompanyCentralAdmin() {
       }
       const { error } = await supabase.auth.signInWithOtp({
         email: normalizedEmail,
-        options: { shouldCreateUser: true, data: { full_name: fullName.trim() } },
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: `${window.location.origin}/company-admin`,
+          data: { full_name: fullName.trim() },
+        },
       });
 
       if (error) throw error;
