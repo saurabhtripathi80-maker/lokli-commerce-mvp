@@ -53,6 +53,6 @@ describe("separate legacy and Supabase tRPC authorization", () => {
       authUser: { id: "supabase-admin-looking-uuid" } as TrpcContext["authUser"],
       supabase: {} as NonNullable<TrpcContext["supabase"]>,
     }));
-    await expect(caller.admin()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.admin()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 });
