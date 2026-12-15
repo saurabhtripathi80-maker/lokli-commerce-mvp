@@ -200,7 +200,7 @@ select ok(
   position('company_admin_bootstrap_owner' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) > 0
   and position('raw_app_meta_data' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) > 0
   and position('raw_user_meta_data' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) = 0,
-  'only the configured owner email or phone can receive server-managed company_staff metadata'
+  'only the configured owner email can receive server-managed company_staff metadata while SMS is disabled'
 );
 
 select ok(
@@ -220,8 +220,9 @@ select ok(
 select ok(
   position('auth.uid()' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) > 0
   and position('email_confirmed_at' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) > 0
-  and position('phone_confirmed_at' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) > 0,
-  'claim is tied to auth.uid and Supabase-verified email or mobile confirmation'
+  and position('phone_confirmed_at' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) = 0
+  and position('Mobile OTP is not enabled yet' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) > 0,
+  'claim is tied to auth.uid and verified owner email only until SMS provider setup'
 );
 
 select ok(
