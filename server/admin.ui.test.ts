@@ -69,10 +69,25 @@ describe("Lokli first Company Super Admin OTP setup", () => {
     fireEvent.click(screen.getByRole("button", { name: /Send email verification/ }));
 
     expect(await screen.findByText(/Email verification code requested/)).toBeTruthy();
+    expect(supabaseMocks.rpc).toHaveBeenCalledWith("lokli_company_admin_bootstrap_email_matches", { p_email: "owner@example.com" });
     expect(supabaseMocks.signInWithOtp).toHaveBeenCalledWith(expect.objectContaining({
       email: "owner@example.com",
       options: expect.objectContaining({ shouldCreateUser: true }),
     }));
+  });
+
+  it("does not send an OTP when the submitted email is not the configured owner", async () => {
+    supabaseMocks.rpc
+      .mockResolvedValueOnce({ data: true, error: null })
+      .mockResolvedValueOnce({ data: false, error: null });
+    render(createElement(CompanyCentralAdmin));
+    fireEvent.change(screen.getByLabelText("Owner full name"), { target: { value: "Lokli Owner" } });
+    fireEvent.change(screen.getByLabelText("Owner email"), { target: { value: "someone@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send email verification/ }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("not eligible for first-owner setup");
+    expect(supabaseMocks.signInWithOtp).not.toHaveBeenCalled();
   });
 
   it("explains when Supabase Auth is not configured", () => {
