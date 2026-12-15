@@ -24,6 +24,53 @@ $function$;
 revoke all on function private.is_store_product_published(uuid) from public;
 grant execute on function private.is_store_product_published(uuid) to anon, authenticated;
 
+create or replace function private.enforce_store_owned_sku_scope()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_owner_store_id uuid;
+  v_sku_id uuid := (to_jsonb(new)->>'sku_id')::uuid;
+  v_store_id uuid := (to_jsonb(new)->>'store_id')::uuid;
+begin
+  select p.owner_store_id into v_owner_store_id
+  from public.product_skus ps
+  join public.products p on p.id = ps.product_id
+  where ps.id = v_sku_id;
+
+  if not found then
+    raise exception 'SKU not found' using errcode = '23503';
+  end if;
+  if v_owner_store_id is not null and v_owner_store_id <> v_store_id then
+    raise exception 'This retailer-created product belongs to another store' using errcode = '42501';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function private.enforce_store_owned_sku_scope() from public, anon, authenticated;
+
+drop trigger if exists store_inventory_owned_sku_scope on public.store_inventory;
+create trigger store_inventory_owned_sku_scope
+  before insert or update of store_id, sku_id on public.store_inventory
+  for each row execute function private.enforce_store_owned_sku_scope();
+
+drop trigger if exists store_product_offers_owned_sku_scope on public.store_product_offers;
+create trigger store_product_offers_owned_sku_scope
+  before insert or update of store_id, sku_id on public.store_product_offers
+  for each row execute function private.enforce_store_owned_sku_scope();
+
+drop trigger if exists inventory_batches_owned_sku_scope on public.inventory_batches;
+create trigger inventory_batches_owned_sku_scope
+  before insert or update of store_id, sku_id on public.inventory_batches
+  for each row execute function private.enforce_store_owned_sku_scope();
+
+drop trigger if exists inventory_movements_owned_sku_scope on public.inventory_movements;
+create trigger inventory_movements_owned_sku_scope
+  before insert or update of store_id, sku_id on public.inventory_movements
+  for each row execute function private.enforce_store_owned_sku_scope();
+
 drop policy if exists products_public_active_select on public.products;
 create policy products_public_active_select on public.products
   for select to anon, authenticated
