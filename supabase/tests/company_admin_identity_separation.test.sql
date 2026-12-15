@@ -1,5 +1,5 @@
 begin;
-select plan(31);
+select plan(32);
 
 select ok(
   exists (
@@ -313,6 +313,11 @@ select ok(
     )
   ),
   'an unallowlisted public signup retains normal participant profile and wallet creation'
+);
+
+select ok(
+  not (select prosecdef from pg_proc where oid = 'public.prepare_lokli_company_admin_bootstrap(text)'::regprocedure),
+  'public bootstrap wrapper uses invoker rights while the private implementation owns the guarded definer boundary'
 );
 
 select * from finish();
