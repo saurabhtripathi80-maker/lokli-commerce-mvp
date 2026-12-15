@@ -12,7 +12,10 @@ const mocks = vi.hoisted(() => ({
   getCustomerLoyalty: vi.fn(),
   redeemCustomerPoints: vi.fn(),
   getDb: vi.fn(),
+  makeRequest: vi.fn(),
 }));
+
+vi.mock("./_core/map", () => ({ makeRequest: mocks.makeRequest }));
 
 vi.mock("./db", async importOriginal => {
   const actual = await importOriginal<typeof import("./db")>();
@@ -51,25 +54,51 @@ const customerCtx = {
 } as TrpcContext;
 
 describe("platform onboarding and loyalty access", () => {
+  it("rejects legacy-only sessions for the Supabase-backed address lookup", async () => {
+    await expect(platformRouter.createCaller(customerCtx).addressSearch({ query: "Gorakhpur" }))
+      .rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    expect(mocks.makeRequest).not.toHaveBeenCalled();
+  });
+
+  it("allows a verified Supabase-only participant to use address lookup", async () => {
+    mocks.makeRequest.mockResolvedValue({
+      results: [{
+        place_id: "place-1",
+        formatted_address: "Gorakhpur, Uttar Pradesh, India",
+        geometry: { location: { lat: 26.7606, lng: 83.3732 } },
+      }],
+    });
+    const caller = platformRouter.createCaller({
+      user: null,
+      authUser: { id: "supabase-customer-uuid" },
+      supabase: {} as NonNullable<TrpcContext["supabase"]>,
+    } as TrpcContext);
+
+    await expect(caller.addressSearch({ query: "Gorakhpur" })).resolves.toEqual([{
+      placeId: "place-1",
+      label: "Gorakhpur, Uttar Pradesh, India",
+      lat: 26.7606,
+      lng: 83.3732,
+    }]);
+    expect(mocks.makeRequest).toHaveBeenCalledWith("/geocode/json", {
+      address: "Gorakhpur",
+      region: "in",
+      language: "en",
+    });
+  });
+
   it("keeps retailer onboarding candidate lists admin-only", async () => {
     await expect(platformRouter.createCaller(customerCtx).adminRetailerOnboarding())
       .rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
-  it("keeps retailer membership provisioning admin-only and records the acting admin", async () => {
-    mocks.provisionRetailerMembership.mockResolvedValue({ provisioned: true, userId: 22, companyId: 30, storeId: 40 });
-    const result = await platformRouter.createCaller(adminCtx).provisionRetailerMembership({
+  it("keeps retired legacy Admin membership provisioning disabled", async () => {
+    await expect(platformRouter.createCaller(adminCtx).provisionRetailerMembership({
       userId: 22,
       companyId: 30,
       storeId: 40,
-    });
-    expect(result.provisioned).toBe(true);
-    expect(mocks.provisionRetailerMembership).toHaveBeenCalledWith({
-      userId: 22,
-      companyId: 30,
-      storeId: 40,
-      actorUserId: 1,
-    });
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mocks.provisionRetailerMembership).not.toHaveBeenCalled();
   });
 
   it("keeps customer account linking admin-only", async () => {

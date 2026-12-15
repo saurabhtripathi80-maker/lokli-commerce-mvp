@@ -211,6 +211,9 @@ importers:
       zod:
         specifier: ^4.1.12
         version: 4.1.12
+      '@types/express':
+        specifier: 4.17.21
+        version: 4.17.21
     devDependencies:
       '@builder.io/vite-plugin-jsx-loc':
         specifier: ^0.1.1
@@ -227,9 +230,6 @@ importers:
       '@testing-library/user-event':
         specifier: ^14.6.6
         version: 14.6.6(@testing-library/dom@10.4.1)
-      '@types/express':
-        specifier: 4.17.21
-        version: 4.17.21
       '@types/google.maps':
         specifier: ^3.58.1
         version: 3.58.1
@@ -284,9 +284,6 @@ importers:
       vite:
         specifier: ^7.1.7
         version: 7.1.9(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.20.6)
-      vite-plugin-manus-runtime:
-        specifier: 0.0.59
-        version: 0.0.59
       vitest:
         specifier: ^2.1.4
         version: 2.1.9(@types/node@24.7.0)(jsdom@30.0.1)(lightningcss@1.30.1)

@@ -27,6 +27,9 @@ function createAuthContext(): { ctx: TrpcContext; clearedCookies: CookieCall[] }
 
   const ctx: TrpcContext = {
     user,
+    authUser: null,
+    supabase: null,
+    companyAdminGrant: null,
     req: {
       protocol: "https",
       headers: {},

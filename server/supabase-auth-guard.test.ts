@@ -41,11 +41,18 @@ describe("separate legacy and Supabase tRPC authorization", () => {
     await expect(caller.legacy()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
+  it("keeps legacy Admin endpoints fail-closed even for a signed-in legacy admin", async () => {
+    const caller = testRouter.createCaller(context({
+      user: { id: 1, openId: "legacy-admin", role: "admin", name: "Admin", email: "admin@test.local" } as TrpcContext["user"],
+    }));
+    await expect(caller.admin()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
   it("does not treat a Supabase identity as a legacy administrator", async () => {
     const caller = testRouter.createCaller(context({
       authUser: { id: "supabase-admin-looking-uuid" } as TrpcContext["authUser"],
       supabase: {} as NonNullable<TrpcContext["supabase"]>,
     }));
-    await expect(caller.admin()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.admin()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 });

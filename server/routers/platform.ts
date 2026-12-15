@@ -4,7 +4,7 @@ import { analyticsExports, creditFacilityRequests, loyaltyBalances, loyaltyProgr
 import { getAdminControlTowerSnapshot, getDb, listAdminCatalog, listAdminLocalBrands, listAdminSuppliers, listAdminOrderOperations, listAiSignalOutcomes, listRecentAuditLogs, listPlatformNotifications, markAllPlatformNotificationsRead, markPlatformNotificationRead, recordAiSignalOutcome, recordAuditLog } from "../db";
 import { getCustomerLoyalty, redeemCustomerPoints } from "../loyalty";
 import { makeRequest, type GeocodingResult } from "../_core/map";
-import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
+import { adminProcedure, protectedProcedure, router, supabaseProtectedProcedure } from "../_core/trpc";
 import { assertRetailCustomerAccess, requireCustomerRecord, requireRetailerScope } from "../_core/retailerAccess";
 import { listCustomerAccountLinkCandidates, listRetailerOnboardingCandidates, provisionCustomerMembership, provisionRetailerMembership } from "../_core/retailerOnboarding";
 
@@ -12,7 +12,6 @@ const alertKeys = ["orders", "purchase-orders", "production", "distribution"] as
 
 export const platformRouter = router({
   adminOrderOperations: adminProcedure.query(() => listAdminOrderOperations()),
-  adminModuleHealth: adminProcedure.query(async () => ({ databaseConfigured: Boolean(await getDb()), checkedAt: new Date() })),
   adminControlTower: adminProcedure.input(z.object({ periodStart: z.coerce.date().optional(), periodEnd: z.coerce.date().optional(), city: z.string().trim().max(128).optional(), storeId: z.number().int().positive().optional(), categoryId: z.number().int().positive().optional() }).optional()).query(({ input }) => getAdminControlTowerSnapshot(input ?? {})),
   adminCatalog: adminProcedure.input(z.object({ search: z.string().trim().max(128).optional(), categoryId: z.number().int().positive().optional(), lifecycle: z.enum(["draft", "active", "out_of_stock", "discontinued"]).optional() }).optional()).query(({ input }) => listAdminCatalog(input ?? {})),
   adminLocalBrands: adminProcedure.input(z.object({ search: z.string().trim().max(128).optional() }).optional()).query(({ input }) => listAdminLocalBrands(input ?? {})),
@@ -33,7 +32,7 @@ export const platformRouter = router({
   adminAiSignalOutcomes: adminProcedure.query(() => listAiSignalOutcomes()),
   recordAiSignalOutcome: adminProcedure.input(z.object({ signalType: z.string().trim().min(2).max(64), entityType: z.string().trim().min(2).max(64), entityId: z.union([z.string(), z.number()]), modelName: z.string().trim().min(2).max(128), modelVersion: z.string().trim().max(64).optional(), confidenceScore: z.number().int().min(0).max(100), freshnessAt: z.coerce.date(), recommendation: z.string().max(2000).optional(), outcome: z.string().max(64).optional(), outcomeValue: z.number().int().optional() })).mutation(({ input }) => recordAiSignalOutcome(input)),
   recordAuditEvent: adminProcedure.input(z.object({ actionType: z.string().trim().min(2).max(128), entityType: z.string().trim().min(2).max(64), entityId: z.union([z.string(), z.number()]), beforeState: z.unknown().optional(), afterState: z.unknown().optional(), metadata: z.unknown().optional() })).mutation(({ ctx, input }) => recordAuditLog({ ...input, actorUserId: ctx.user.id, actorRole: "admin" })),
-  addressSearch: protectedProcedure.input(z.object({ query: z.string().trim().min(3).max(160) })).query(async ({ input }) => {
+  addressSearch: supabaseProtectedProcedure.input(z.object({ query: z.string().trim().min(3).max(160) })).query(async ({ input }) => {
     const response = await makeRequest<GeocodingResult>("/geocode/json", { address: input.query, region: "in", language: "en" });
     return response.results.slice(0, 5).map(result => ({ placeId: result.place_id, label: result.formatted_address, lat: result.geometry.location.lat, lng: result.geometry.location.lng }));
   }),

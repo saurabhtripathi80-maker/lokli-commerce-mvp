@@ -1,7 +1,8 @@
 {
+  "installCommand": "pnpm install --frozen-lockfile --force",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

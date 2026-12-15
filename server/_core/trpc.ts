@@ -1,4 +1,4 @@
-import { NOT_ADMIN_ERR_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
+import { UNAUTHED_ERR_MSG } from '@shared/const';
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
@@ -45,7 +45,7 @@ const requireUser = t.middleware(async opts => {
 export const protectedProcedure = t.procedure.use(rateLimit).use(requireUser);
 
 // Supabase-backed routes must opt in explicitly. This keeps the legacy
-// Manus/MySQL identity contract unchanged while new routes use verified UUIDs
+// MySQL identity contract remains stable while linked Supabase sessions resolve through the private mapping
 // and a request-scoped client carrying the caller's JWT (so PostgreSQL RLS applies).
 const requireSupabaseUser = t.middleware(async opts => {
   const { ctx, next } = opts;
@@ -63,19 +63,13 @@ const requireSupabaseUser = t.middleware(async opts => {
 
 export const supabaseProtectedProcedure = t.procedure.use(rateLimit).use(requireSupabaseUser);
 
-export const adminProcedure = t.procedure.use(rateLimit).use(
-  t.middleware(async opts => {
-    const { ctx, next } = opts;
 
-    if (!ctx.user || ctx.user.role !== 'admin') {
-      throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
-    }
 
-    return next({
-      ctx: {
-        ...ctx,
-        user: ctx.user,
-      },
+export const adminProcedure = t.procedure.use(rateLimit).use(requireUser).use(
+  t.middleware(async () => {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Legacy Admin access is retired while the new Lokli Company Admin is being rebuilt.",
     });
   }),
 );

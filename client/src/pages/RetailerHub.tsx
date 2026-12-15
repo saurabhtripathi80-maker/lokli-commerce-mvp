@@ -23,6 +23,7 @@ import { SupabaseRetailerReports } from "@/components/SupabaseRetailerReports";
 import { SupabaseRetailerGrowth } from "@/components/SupabaseRetailerGrowth";
 import { SupabaseRetailerDashboard } from "@/components/SupabaseRetailerDashboard";
 import { useLocation, type RouteComponentProps } from "wouter";
+import { RetailerWorkspaceShell } from "@/components/RetailerWorkspaceShell";
 import { applyInventorySale, filterLowStockRows, getInventoryStatus, isBelowReorderPoint, searchInventoryRows, searchRetailItems, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
 
 const navigation = [
@@ -52,7 +53,7 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   const activeStoreMembership = authorization?.storeMemberships.find(
     m => m.status === "active"
       && retailerOrganizationIds.has(m.organization_id)
-      && ["draft", "active"].includes(m.store?.[0]?.status ?? ""),
+      && ["draft", "pending", "active"].includes(m.store?.[0]?.status ?? ""),
   );
   const activeOrganizationAdmin = authorization?.organizationMemberships.some(
     m => m.status === "active"
@@ -76,18 +77,14 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   if (authorizationError) {
     return <div className="mx-auto max-w-xl p-8 text-[#20382c]"><h1 className="text-2xl font-semibold">We could not verify your account</h1><p className="mt-3 text-sm text-[#68736a]">{authorizationError}</p><button onClick={() => setLocation("/auth?next=/retailer")} className="mt-5 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Sign in again</button></div>;
   }
-  return <SecureRetailerWorkspace
-    membership={activeStoreMembership}
-    organizationAdmin={activeOrganizationAdmin}
-    email={supabaseUser.email ?? ""}
-    onManageTeam={() => setLocation("/retailer/settings")}
-    initialView={initialView}
-  />;
+  return <RetailerWorkspaceShell membership={activeStoreMembership} organizationAdmin={activeOrganizationAdmin} storeName={activeStoreMembership?.store?.[0]?.name ?? "Your mart"} email={supabaseUser.email ?? ""}>
+    <SecureRetailerWorkspaceContent membership={activeStoreMembership} organizationAdmin={activeOrganizationAdmin} email={supabaseUser.email ?? ""} onManageTeam={() => setLocation("/retailer/settings")} initialView={initialView} />
+  </RetailerWorkspaceShell>;
 
 
 }
 
-function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManageTeam, initialView }: { membership?: LokliStoreMembership; organizationAdmin: boolean; email: string; onManageTeam: () => void; initialView?: string }) {
+function SecureRetailerWorkspaceContent({ membership, organizationAdmin, email, onManageTeam, initialView }: { membership?: LokliStoreMembership; organizationAdmin: boolean; email: string; onManageTeam: () => void; initialView?: string }) {
   if (initialView === "Group Buying" && membership && (organizationAdmin || ["owner","admin","manager","stock_manager"].includes(membership.role))) {
     const canManageGrowth = organizationAdmin || ["owner","admin","manager","stock_manager"].includes(membership.role);
     return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-6xl"><header className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{membership.store?.[0]?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><SupabaseRetailerGrowth storeId={membership.store_id} storeName={membership.store?.[0]?.name ?? "Your store"} canManage={canManageGrowth} /></div></div>;
@@ -104,10 +101,10 @@ function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManag
   };
   const allowed = organizationAdmin || !membership ? permissions.owner : permissions[membership.role];
   const store = membership?.store?.[0];
-  if (initialView === "Dashboard" && membership && store?.status === "active" && allowed.includes("Dashboard")) {
+  if (initialView === "Dashboard" && membership && allowed.includes("Dashboard")) {
     return <SupabaseRetailerDashboard
       storeId={membership.store_id}
-      storeName={store.name ?? "Your store"}
+      storeName={store?.name ?? "Your store"}
       canViewReports={organizationAdmin || ["owner", "admin", "manager"].includes(membership.role)}
     />;
   }
@@ -172,7 +169,7 @@ function SecureRetailerWorkspace({ membership, organizationAdmin, email, onManag
         <p className="text-xs uppercase tracking-[.12em] text-[#6d836f]">{membership || organizationAdmin ? "Verified membership" : "Verified account"}</p><div className="mt-2 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">{role}</h2><span className="rounded-full bg-[#e6f2e3] px-3 py-1.5 text-xs font-semibold text-[#315e45]">{membership || organizationAdmin ? "Supabase authorization active" : "Supabase account authenticated"}</span></div>
         <p className="mt-3 text-sm leading-6 text-[#68736a]">{membership || organizationAdmin ? "This signed-in workspace is gated by your verified Supabase membership. Store records remain isolated to your assigned locations." : "This is your authenticated retailer account workspace. You can explore the available modules now; store-specific actions activate after you create your mart."} Legacy MySQL/tRPC demo operations are not loaded here.</p>
       </section>
-      <section className="mt-6"><h2 className="text-lg font-semibold">Your permitted modules</h2><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{allowed.map(item => { const href = !membership ? (item === "Settings" || item === "Team & access" ? "/retailer/settings" : null) : item === "Settings" || item === "Team & access" ? "/retailer/settings" : item === "Dashboard" ? "/retailer" : item === "POS / Billing" ? "/retailer/pos" : item === "Inventory" ? "/retailer/inventory" : item === "Delivery" ? "/retailer/delivery" : item === "Transactions" ? "/retailer/transactions" : item === "Orders" ? "/retailer/orders" : item === "Purchasing" ? "/retailer/purchasing" : item === "Suppliers" ? "/retailer/suppliers" : item === "Customers" ? "/retailer/customers" : item === "Khata / Credit" ? "/retailer/ledger" : item === "Payments" ? "/retailer/payments" : item === "Cash Register" ? "/retailer/cash-register" : item === "Reports" ? "/retailer/reports" : item === "Group Buying" ? "/retailer/group-buying" : item === "Supplier Bulk Deals" ? "/retailer/supplier-group-buying" : item === "Products" ? "/retailer/products" : item === "Offers" ? "/retailer/promotions" : item === "Business insights" ? "/retailer/analytics" : item === "Brand Discovery" ? "/retailer/brands" : null; return href ? <button type="button" key={item} onClick={() => { window.location.href = href; }} className="rounded-2xl border border-[#bcd5b9] bg-[#f0f7ed] p-4 text-left"><p className="font-semibold">{item}</p><p className="mt-1 text-xs text-[#55725b]">{item === "POS / Billing" ? "Open live store billing" : item === "Orders" ? "Review live customer orders" : item === "Purchasing" ? "Create supplier POs and receive stock" : item === "Suppliers" ? "Manage supplier relationships and performance" : item === "Customers" ? "View store customers and purchase history" : item === "Khata / Credit" ? "Manage customer credit, due dates and repayments" : item === "Cash Register" ? "Open cashier shifts and reconcile drawer cash" : item === "Reports" ? "Download live sales, stock, payment and GST records" : item === "Group Buying" ? "Manage customer group deals" : "Browse supplier wholesale offers"}</p></button> : <article key={item} className="rounded-2xl border border-[#d9ddd3] bg-white p-4"><p className="font-semibold">{item}</p><p className="mt-1 text-xs text-[#778077]">{!membership ? (item === "Settings" || item === "Team & access" ? "Complete your mart profile and manage access" : "Visible now · connect a mart to activate store data") : "Access granted by your assigned role"}</p></article>; })}</div></section>
+      <section className="mt-6"><h2 className="text-lg font-semibold">Your permitted modules</h2><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{allowed.map(item => { const href = !membership ? (item === "Settings" || item === "Team & access" ? "/retailer/settings" : null) : item === "Settings" || item === "Team & access" ? "/retailer/settings" : item === "Dashboard" ? "/retailer" : item === "POS / Billing" ? "/retailer/pos" : item === "Inventory" ? "/retailer/inventory" : item === "Delivery" ? "/retailer/delivery" : item === "Transactions" ? "/retailer/transactions" : item === "Orders" ? "/retailer/orders" : item === "Purchasing" ? "/retailer/purchasing" : item === "Suppliers" ? "/retailer/suppliers" : item === "Customers" ? "/retailer/customers" : item === "Khata / Credit" ? "/retailer/ledger" : item === "Payments" ? "/retailer/payments" : item === "Cash Register" ? "/retailer/cash-register" : item === "Reports" ? "/retailer/reports" : item === "Group Buying" ? "/retailer/group-buying" : item === "Supplier Bulk Deals" ? "/retailer/supplier-group-buying" : item === "Products" ? "/retailer/products" : item === "Offers" ? "/retailer/promotions" : item === "Business insights" ? "/retailer/analytics" : item === "Brand Discovery" ? "/retailer/brands" : null; return href ? <button type="button" key={item} onClick={() => { window.location.href = href; }} className="rounded-2xl border border-[#bcd5b9] bg-[#f0f7ed] p-4 text-left"><p className="font-semibold">{item}</p><p className="mt-1 text-xs text-[#55725b]">{item === "POS / Billing" ? "Open live store billing" : item === "Orders" ? "Review live customer orders" : item === "Purchasing" ? "Create supplier POs and receive stock" : item === "Suppliers" ? "Manage supplier relationships and performance" : item === "Customers" ? "View store customers and purchase history" : item === "Khata / Credit" ? "Manage customer credit, due dates and repayments" : item === "Cash Register" ? "Open cashier shifts and reconcile drawer cash" : item === "Reports" ? "Download live sales, stock, payment and GST records" : item === "Group Buying" ? "Manage customer group deals" : item === "Inventory" ? "Track stock, inward entries and reorder levels" : item === "Products" ? "Select products from the Lokli master catalogue" : item === "Offers" ? "Set store prices and publish eligible product offers" : item === "Delivery" ? "Assign and track customer order handoffs" : item === "Payments" ? "Review collections, refunds and payment status" : item === "Business insights" ? "Review store sales and operating trends" : item === "Supplier Bulk Deals" ? "Join wholesale campaigns from verified suppliers" : item === "Transactions" ? "Review completed POS sales and receipts" : item === "Inventory" ? "Track stock and replenishment" : item === "Team & access" ? "Manage store team membership and permissions" : item === "Settings" ? "Update your mart profile and preferences" : "Open this retailer module"}</p></button> : <article key={item} className="rounded-2xl border border-[#d9ddd3] bg-white p-4"><p className="font-semibold">{item}</p><p className="mt-1 text-xs text-[#778077]">{!membership ? (item === "Settings" || item === "Team & access" ? "Complete your mart profile and manage access" : "Visible now · connect a mart to activate store data") : "Access granted by your assigned role"}</p></article>; })}</div></section>
       <p className="mt-6 text-xs leading-5 text-[#778077]">Live modules open only when their Supabase-backed routes and permission checks are available. Modules without a live route remain disabled; demo and legacy sample records are not shown as live data.</p>
     </div>
   </div>;

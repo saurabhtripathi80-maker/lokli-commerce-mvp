@@ -4,6 +4,7 @@ import type { SupabaseClient, User as SupabaseUser } from "@supabase/supabase-js
 import type { User } from "../../drizzle/schema";
 import { sdk } from "./sdk";
 import { authenticateSupabaseRequest } from "./supabase-auth";
+import { getUserById } from "../db";
 import { createContext } from "./context";
 
 vi.mock("./sdk", () => ({
@@ -14,12 +15,17 @@ vi.mock("./supabase-auth", () => ({
   authenticateSupabaseRequest: vi.fn(),
 }));
 
+vi.mock("../db", () => ({
+  getUserById: vi.fn(),
+}));
+
 const legacyUser = { id: 101 } as User;
 const supabaseUser = {
   id: "supabase-user-uuid",
   aud: "authenticated",
 } as SupabaseUser;
-const supabaseClient = {} as SupabaseClient;
+const supabaseRpc = vi.fn().mockResolvedValue({ data: null, error: null });
+const supabaseClient = { rpc: supabaseRpc } as unknown as SupabaseClient;
 
 function contextOptions(): CreateExpressContextOptions {
   return {
@@ -32,6 +38,8 @@ function contextOptions(): CreateExpressContextOptions {
 describe("createContext authentication composition", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getUserById).mockReset();
+    supabaseRpc.mockReset().mockResolvedValue({ data: null, error: null });
     vi.mocked(sdk.authenticateRequest).mockResolvedValue(null);
     vi.mocked(authenticateSupabaseRequest).mockResolvedValue({
       authUser: null,
@@ -89,6 +97,82 @@ describe("createContext authentication composition", () => {
     expect(context.user).toBeNull();
     expect(context.authUser).toBeNull();
     expect(context.supabase).toBeNull();
+  });
+
+  it("resolves a Supabase-only session through its private legacy identity link", async () => {
+    vi.mocked(sdk.authenticateRequest).mockRejectedValue(new Error("No legacy cookie"));
+    supabaseRpc.mockResolvedValue({ data: { legacy_user_id: 101 }, error: null });
+    vi.mocked(getUserById).mockResolvedValue(legacyUser);
+
+    vi.mocked(authenticateSupabaseRequest).mockResolvedValue({
+      authUser: supabaseUser,
+      supabase: supabaseClient,
+    });
+
+    const context = await createContext(contextOptions());
+
+    expect(context.user).toBe(legacyUser);
+    expect(getUserById).toHaveBeenCalledWith(101);
+    expect(supabaseRpc).toHaveBeenCalledWith("get_lokli_legacy_identity_link");
+  });
+
+  it("uses the verified Supabase mapping instead of a different legacy cookie identity", async () => {
+    const cookieUser = { id: 303 } as User;
+    const mappedUser = { id: 202 } as User;
+    vi.mocked(sdk.authenticateRequest).mockResolvedValue(cookieUser);
+    supabaseRpc.mockResolvedValue({ data: { legacy_user_id: 202 }, error: null });
+    vi.mocked(getUserById).mockResolvedValue(mappedUser);
+    vi.mocked(authenticateSupabaseRequest).mockResolvedValue({
+      authUser: supabaseUser,
+      supabase: supabaseClient,
+    });
+
+    const context = await createContext(contextOptions());
+
+    expect(context.user).toBe(mappedUser);
+    expect(context.user).not.toBe(cookieUser);
+  });
+
+  it("does not map a Company Admin identity into a participant legacy account", async () => {
+    vi.mocked(sdk.authenticateRequest).mockResolvedValue(legacyUser);
+    const companyStaff = { ...supabaseUser, app_metadata: { lokli_identity_type: "company_staff" } } as SupabaseUser;
+    vi.mocked(authenticateSupabaseRequest).mockResolvedValue({
+      authUser: companyStaff,
+      supabase: supabaseClient,
+    });
+
+    const context = await createContext(contextOptions());
+
+    expect(context.user).toBeNull();
+    expect(supabaseRpc).not.toHaveBeenCalled();
+  });
+
+  it("preserves a separately verified legacy cookie if the link lookup is temporarily unavailable", async () => {
+    vi.mocked(sdk.authenticateRequest).mockResolvedValue(legacyUser);
+    supabaseRpc.mockResolvedValue({ data: null, error: { message: "RPC unavailable" } });
+    vi.mocked(authenticateSupabaseRequest).mockResolvedValue({
+      authUser: supabaseUser,
+      supabase: supabaseClient,
+    });
+
+    const context = await createContext(contextOptions());
+
+    expect(context.user).toBe(legacyUser);
+  });
+
+  it("fails closed when a valid link points to a missing legacy user row", async () => {
+    const cookieUser = { id: 303 } as User;
+    vi.mocked(sdk.authenticateRequest).mockResolvedValue(cookieUser);
+    supabaseRpc.mockResolvedValue({ data: { legacy_user_id: 202 }, error: null });
+    vi.mocked(getUserById).mockResolvedValue(undefined);
+    vi.mocked(authenticateSupabaseRequest).mockResolvedValue({
+      authUser: supabaseUser,
+      supabase: supabaseClient,
+    });
+
+    const context = await createContext(contextOptions());
+
+    expect(context.user).toBeNull();
   });
 
   it("runs legacy and Supabase authentication independently", async () => {

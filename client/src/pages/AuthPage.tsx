@@ -26,6 +26,7 @@ export default function AuthPage() {
   const [successMessage, setSuccessMessage] = useState("");
 
   const nextPath = getSafeNextPath();
+  const isCompanyAdminLogin = nextPath === "/company-admin";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,7 +35,7 @@ export default function AuthPage() {
     setSuccessMessage("");
 
     try {
-      const result = mode === "sign-in"
+      const result = isCompanyAdminLogin || mode === "sign-in"
         ? await signIn(email, password)
         : await signUp(fullName, email, password);
 
@@ -88,13 +89,13 @@ export default function AuthPage() {
               Your local commerce network starts here.
             </h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-[#657067]">
-              Create an account or login to access your own Lokli workspace. Retailer accounts use real Supabase authentication and store-scoped permissions.
+              {isCompanyAdminLogin ? "Sign in with the company staff account invited by Lokli. A normal Customer, Retailer or Supplier account cannot enter Company Admin." : "Create an account or login to access your own Lokli workspace. Retailer accounts use real Supabase authentication and store-scoped permissions."}
             </p>
             <div className="mt-8 flex items-center gap-3 text-sm text-[#607068]">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-[#e2ece0] text-[#315e45]">
                 <ShieldCheck className="h-4 w-4" />
               </span>
-              <span>Account identity is handled by Supabase. Your workspace permissions are not granted by this form.</span>
+              <span>{isCompanyAdminLogin ? "This sign-in does not create Admin rights. Company Admin access is checked separately against Lokli’s private staff authorization registry." : "Account identity is handled by Supabase. Your workspace permissions are not granted by this form."}</span>
             </div>
           </section>
 
@@ -119,11 +120,11 @@ export default function AuthPage() {
                 <h2 className="mt-3 text-2xl font-semibold tracking-[-.04em]">Welcome to Lokli</h2>
                 <p className="mt-3 break-all text-sm text-[#66736a]">{user.email}</p>
                 <p className="mt-5 rounded-2xl bg-[#f4f5ed] p-4 text-sm leading-6 text-[#66736a]">
-                  Your Supabase account is active. Continue to your selected workspace; access to store records is limited to your verified memberships.
+                  {isCompanyAdminLogin ? "You are signed in. The next step checks whether this account has an active Lokli Company Admin grant. Participant accounts will be denied." : "Your Supabase account is active. Continue to your selected workspace; access to store records is limited to your verified memberships."}
                 </p>
                 {errorMessage && <p role="alert" className="mt-4 text-sm text-red-700">{errorMessage}</p>}
                 <button onClick={() => setLocation(nextPath)} className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[#203e31] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[#2c513f]">
-                  Continue <ArrowRight className="h-4 w-4" />
+                  {isCompanyAdminLogin ? "Check company access" : "Continue"} <ArrowRight className="h-4 w-4" />
                 </button>
                 <button onClick={handleSignOut} disabled={busy} className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#d8ddcf] px-5 py-3 text-sm font-semibold text-[#526258] disabled:opacity-60">
                   <LogOut className="h-4 w-4" /> Sign out
@@ -131,20 +132,20 @@ export default function AuthPage() {
               </div>
             ) : (
               <>
-                <div className="flex rounded-full bg-[#f1f2e9] p-1">
+                {!isCompanyAdminLogin && <div className="flex rounded-full bg-[#f1f2e9] p-1">
                   <button type="button" onClick={() => { setMode("sign-in"); setErrorMessage(""); setSuccessMessage(""); }} className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition ${mode === "sign-in" ? "bg-white text-[#203e31] shadow-sm" : "text-[#718075]"}`}>
                     Login
                   </button>
                   <button type="button" onClick={() => { setMode("sign-up"); setErrorMessage(""); setSuccessMessage(""); }} className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition ${mode === "sign-up" ? "bg-white text-[#203e31] shadow-sm" : "text-[#718075]"}`}>
                     Create account
                   </button>
-                </div>
+                </div>}
 
                 <h2 className="mt-7 text-2xl font-semibold tracking-[-.04em]">
-                  {mode === "sign-in" ? "Welcome back" : "Create your Lokli account"}
+                  {isCompanyAdminLogin ? "Company Admin sign in" : mode === "sign-in" ? "Welcome back" : "Create your Lokli account"}
                 </h2>
                 <p className="mt-2 text-sm text-[#738075]">
-                  {mode === "sign-in" ? "Use your email and password to login." : "Start with your name, email, and a secure password."}
+                  {isCompanyAdminLogin ? "Use admin@lokli.com and the password created during first-time company setup." : mode === "sign-in" ? "Use your email and password to login." : "Start with your name, email, and a secure password."}
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
