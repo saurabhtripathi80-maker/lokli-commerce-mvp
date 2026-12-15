@@ -58,6 +58,11 @@ export default function CompanyCentralAdmin() {
     setBusy(true);
     try {
       const supabase = getSupabaseClient();
+      const { data: bootstrapReady, error: readinessError } = await supabase.rpc("lokli_company_admin_bootstrap_ready");
+      if (readinessError) throw readinessError;
+      if (bootstrapReady !== true) {
+        throw new Error("The private first-owner record is not configured yet. No OTP was sent and no Admin access was granted.");
+      }
       const { error } = method === "email"
         ? await supabase.auth.signInWithOtp({
             email: normalizedEmail,
