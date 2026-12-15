@@ -17,6 +17,7 @@ as $function$
     from public.product_skus ps
     join public.store_product_offers o on o.sku_id = ps.id
     where ps.product_id = p_product_id
+      and o.store_id = (select p.owner_store_id from public.products p where p.id = p_product_id)
       and o.status = 'published'
       and o.available_for_sale = true
   );
@@ -97,7 +98,7 @@ create policy product_skus_public_active_select on public.product_skus
       select 1 from public.products p
       where p.id = product_skus.product_id
         and p.status = 'active'
-        and p.owner_store_id is null
+        and (p.owner_store_id is null or private.is_store_product_published(p.id))
     )
   );
 
