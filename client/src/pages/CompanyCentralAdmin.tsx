@@ -10,8 +10,6 @@ type SetupStep = "details" | "otp" | "complete";
 
 export default function CompanyCentralAdmin() {
   const { user, loading: authLoading } = useSupabaseAuth();
-  if (authLoading) return <main className="grid min-h-screen place-items-center bg-[#f7f8f2] text-sm text-[#526258]">Checking your Lokli session…</main>;
-  if (user) return <CompanyAdminDashboard />;
   const configured = isSupabaseConfigured();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -22,6 +20,9 @@ export default function CompanyCentralAdmin() {
   const [successMessage, setSuccessMessage] = useState("");
 
   const normalizedEmail = email.trim().toLowerCase();
+
+  if (authLoading) return <main className="grid min-h-screen place-items-center bg-[#f7f8f2] text-sm text-[#526258]">Checking your Lokli session…</main>;
+  if (user) return <CompanyAdminDashboard />;
 
   async function sendOtp(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
