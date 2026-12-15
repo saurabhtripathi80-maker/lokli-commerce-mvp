@@ -5,6 +5,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import AuthPage from "./pages/AuthPage";
 import CompanyCentralAdmin from "./pages/CompanyCentralAdmin";
+import CompanyAdminDemo from "./pages/CompanyAdminDemo";
 import PlatformSupportCenter from "./pages/PlatformSupportCenter";
 import CustomerHome from "./pages/CustomerHome";
 import SupabaseCustomerSettings from "./components/SupabaseCustomerSettings";
@@ -62,7 +63,8 @@ function Router() {
     <Route path="/customer/orders" component={CustomerOrders} />
     <Route path="/customer/checkout" component={CustomerCheckout} />
     <Route path="/customer" component={CustomerHome} />
-    <Route path="/company-admin" component={CompanyCentralAdmin} />
+    <Route path="/company-admin/secure" component={CompanyCentralAdmin} />
+    <Route path="/company-admin" component={CompanyAdminDemo} />
     <Route path="/admin" component={() => <Redirect to="/company-admin" />} />
     <Route path="/admin/controls" component={() => <Redirect to="/company-admin" />} />
     <Route path="/admin/catalogue/import/review" component={() => <Redirect to="/company-admin" />} />
