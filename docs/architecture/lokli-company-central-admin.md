@@ -1,5 +1,7 @@
 # Lokli Company Central Admin — Product and Security Architecture
 
+> **Reset decision — 2026-12-15:** The previous Company Admin implementation is retired and must not be treated as the approved setup. The fixed `admin@lokli.com` bootstrap identity, one-time email bootstrap flow, old Central Admin UI, KPI/staff/dispute dashboard, and old Company Admin tRPC API are superseded. The preview now shows a neutral “Admin is being rebuilt” page; the Company Admin tRPC router is detached and its implementation/service files are removed from the app branch. A new Admin product design will be specified separately. Do not recreate the old email-bound bootstrap, and do not delete existing live Auth identities, private tables, grants, audit records, or migration history as part of this code reset. Any live-data cleanup requires an explicit reviewed migration and approval.
+
 Date: 2026-12-14
 Status: Approved product direction; legacy Admin UI retired on feature branch; private grant resolver and audited grant/revocation SQL implemented on branch; application bootstrap/API wiring and operational workflows pending
 Branch: `feature/supabase-unified-auth-no-manus-2026-12-14`
