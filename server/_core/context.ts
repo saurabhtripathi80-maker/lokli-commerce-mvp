@@ -5,12 +5,6 @@ import { sdk } from "./sdk";
 import { authenticateSupabaseRequest } from "./supabase-auth";
 import * as db from "../db";
 
-export type CompanyAdminGrant = {
-  userId: string;
-  staffRole: string;
-  permissions: string[];
-};
-
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
   res: CreateExpressContextOptions["res"];
@@ -19,8 +13,6 @@ export type TrpcContext = {
   // Verified Supabase identity and caller-scoped client for newly migrated routes.
   authUser: SupabaseUser | null;
   supabase: SupabaseClient | null;
-  // Populated only by the private-registry Company Admin middleware.
-  companyAdminGrant: CompanyAdminGrant | null;
 };
 
 export async function resolveLegacyIdentity(
@@ -72,6 +64,5 @@ export async function createContext(
     user,
     authUser,
     supabase,
-    companyAdminGrant: null,
   };
 }
