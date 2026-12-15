@@ -7,12 +7,12 @@ import Home from "@/pages/Home";
 afterEach(() => cleanup());
 
 describe("Lokli home navigation", () => {
-  it("shows a separate Company Admin entry without a duplicate participant Login button", () => {
+  it("links Company Admin directly to the public read-only demo without a login gate", () => {
     render(<Home />);
     const adminLinks = screen.getAllByRole("link", { name: "Admin" });
     expect(adminLinks.length).toBeGreaterThan(0);
     for (const link of adminLinks) {
-      expect(link.getAttribute("href")).toBe("/auth?next=/company-admin");
+      expect(link.getAttribute("href")).toBe("/company-admin");
     }
     expect(screen.queryByText("Participant Login")).toBeNull();
     expect(screen.queryByText("Admin Login")).toBeNull();
