@@ -25,10 +25,12 @@ describe("retailer inventory batch trace visibility", () => {
  
 describe("retailer inventory product entry and movement SKU search", () => {
   const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+  const requestSource = readFileSync("client/src/components/SupabaseRetailerProductRequest.tsx", "utf8");
 
   it("provides an Add product / SKU shortcut beside inventory refresh", () => {
-    expect(source).toMatch(/href="\/retailer\/products" aria-label="Add product or SKU"/);
-    expect(source).toMatch(/Add product \/ SKU/);
+    expect(source).toMatch(/href="\/retailer\/catalogue-request" aria-label="Add your product or SKU"/);
+    expect(source).toMatch(/Add your product \/ SKU/);
+    expect(source).toMatch(/Submit a new product to Lokli catalogue for verification/);
     expect(source).toMatch(/<RefreshCw/);
   });
 
@@ -45,3 +47,12 @@ describe("retailer inventory product entry and movement SKU search", () => {
     expect(source).toMatch(/record_lokli_inventory_movement/);
   });
 });
+
+
+  it("submits retailer-created products for master catalogue verification with both package photos", () => {
+    expect(requestSource).toMatch(/db\.from\("product_catalog_submissions"\)\.insert/);
+    expect(requestSource).toMatch(/front_image_path:frontPath/);
+    expect(requestSource).toMatch(/back_image_path:backPath/);
+    expect(requestSource).toMatch(/front!==null&&back!==null/);
+    expect(requestSource).toMatch(/Submit product for approval/);
+  });
