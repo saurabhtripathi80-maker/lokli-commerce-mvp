@@ -85,7 +85,7 @@ select is(
   'retailer-owned product is not inserted into Lokli master catalogue search'
 );
 
-select set_config('request.jwt.claim.sub','d5300000-0000-4000-8000-000000000002',true);
+reset role;\nselect set_config('test.custom_product_sku_id',(select ps.id::text from public.product_skus ps join public.products p on p.id=ps.product_id where p.title='My Local Flour'),true);\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','d5300000-0000-4000-8000-000000000002',true);
 
 select is(
   (select count(*)::int from public.products where title='My Local Flour'),
