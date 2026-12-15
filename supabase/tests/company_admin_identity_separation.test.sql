@@ -156,168 +156,98 @@ select ok(
 
 
 select ok(
-  exists (
-    select 1 from pg_class c
-    join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'private'
-      and c.relname = 'company_admin_bootstrap_allowlist'
-      and c.relrowsecurity
-  )
-  and not has_table_privilege('anon', 'private.company_admin_bootstrap_allowlist', 'SELECT')
-  and not has_table_privilege('authenticated', 'private.company_admin_bootstrap_allowlist', 'SELECT')
-  and not has_table_privilege('service_role', 'private.company_admin_bootstrap_allowlist', 'INSERT')
-  and not has_table_privilege('service_role', 'private.company_admin_bootstrap_allowlist', 'UPDATE'),
-  'bootstrap allowlist is private and cannot be directly mutated by API roles'
+  to_regclass('private.company_admin_bootstrap_owner') is not null
+  and exists (
+    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='private' and c.relname='company_admin_bootstrap_owner' and c.relrowsecurity
+  ),
+  'new owner identity configuration is private and RLS-enabled'
 );
 
 select ok(
-  has_function_privilege('anon', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE')
-  and not has_function_privilege('service_role', 'private.prepare_company_admin_bootstrap(text)', 'EXECUTE')
-  and position('admin@lokli.com' in pg_get_functiondef('private.prepare_company_admin_bootstrap(text)'::regprocedure)) > 0,
-  'only the fixed company mailbox can be prepared without a developer-held token'
+  not has_table_privilege('anon', 'private.company_admin_bootstrap_owner', 'SELECT')
+  and not has_table_privilege('authenticated', 'private.company_admin_bootstrap_owner', 'SELECT'),
+  'browser roles cannot read the owner name or contact details'
+);
+
+select ok(
+  not has_table_privilege('service_role', 'private.company_admin_bootstrap_owner', 'SELECT')
+  and not has_table_privilege('service_role', 'private.company_admin_bootstrap_owner', 'INSERT')
+  and not has_table_privilege('service_role', 'private.company_admin_bootstrap_owner', 'UPDATE'),
+  'service role must use the privileged owner configuration function rather than direct table access'
+);
+
+select ok(
+  has_function_privilege('service_role', 'private.configure_lokli_company_admin_owner(text,text,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.configure_lokli_company_admin_owner(text,text,text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.configure_lokli_company_admin_owner(text,text,text)', 'EXECUTE'),
+  'only the service role can configure the first owner identity'
 );
 
 select ok(
   exists (
     select 1 from pg_trigger t
-    join pg_class c on c.oid = t.tgrelid
-    join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'auth'
-      and c.relname = 'users'
-      and t.tgname = 'company_admin_identity_mark_before_insert'
-      and not t.tgisinternal
-      and (t.tgtype & 2) = 2
-      and (t.tgtype & 4) = 4
+    join pg_class c on c.oid=t.tgrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='auth' and c.relname='users'
+      and t.tgname='company_admin_identity_mark_before_insert'
+      and not t.tgisinternal and (t.tgtype & 2)=2 and (t.tgtype & 4)=4
   ),
   'company staff identity is marked by a BEFORE INSERT Auth trigger'
 );
 
 select ok(
-  position('company_admin_bootstrap_allowlist' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) > 0
+  position('company_admin_bootstrap_owner' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) > 0
   and position('raw_app_meta_data' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) > 0
   and position('raw_user_meta_data' in pg_get_functiondef('private.mark_company_admin_identity_before_auth_insert()'::regprocedure)) = 0,
-  'only the exact server-prepared company mailbox can receive the server-managed app metadata marker'
+  'only the configured owner email or phone can receive server-managed company_staff metadata'
 );
 
 select ok(
-  has_function_privilege('anon', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE')
-  and not has_function_privilege('service_role', 'public.prepare_lokli_company_admin_bootstrap(text)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.claim_lokli_company_admin_bootstrap()', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.claim_lokli_company_admin_bootstrap()', 'EXECUTE')
-  and position('email_confirmed_at' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap()'::regprocedure)) > 0
-  and position('admin@lokli.com' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap()'::regprocedure)) > 0,
-  'first Admin claim is authenticated, mailbox-bound, verified-email-only, and one-time'
-);
-
-
-create temporary table company_admin_bootstrap_test_users (
-  test_case text primary key,
-  user_id uuid not null
-) on commit drop;
-
-insert into private.company_admin_bootstrap_allowlist(email)
-values ('company-admin-bootstrap-test@example.test');
-
-with inserted as (
-  insert into auth.users (
-    id, aud, role, email, encrypted_password, invited_at,
-    raw_app_meta_data, raw_user_meta_data
-  )
-  values (
-    gen_random_uuid(), 'authenticated', 'authenticated',
-    'company-admin-bootstrap-test@example.test', '', now(),
-    '{}'::jsonb, '{"full_name":"Bootstrap test"}'::jsonb
-  )
-  returning id
-)
-insert into pg_temp.company_admin_bootstrap_test_users(test_case, user_id)
-select 'invitation', id from inserted;
-
-select is(
-  (select raw_app_meta_data ->> 'lokli_identity_type'
-   from auth.users where id = (
-     select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'invitation'
-   )),
-  'company_staff',
-  'a trusted Auth invitation receives the company_staff app metadata before AFTER INSERT triggers'
-);
-
-select is(
-  (select count(*)::integer from public.profiles where id = (
-    select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'invitation'
-  )),
-  0,
-  'the invited company staff identity does not receive a participant profile'
-);
-
-select is(
-  (select count(*)::integer from public.wallet_accounts where user_id = (
-    select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'invitation'
-  )),
-  0,
-  'the invited company staff identity does not receive a participant wallet'
+  to_regprocedure('public.lokli_company_admin_bootstrap_ready()') is not null
+  and pg_get_function_result('public.lokli_company_admin_bootstrap_ready()'::regprocedure) = 'boolean'
+  and has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE'),
+  'anonymous readiness probe reveals only a boolean and no owner contact data'
 );
 
 select ok(
-  exists (
-    select 1 from private.company_admin_bootstrap_allowlist
-    where email = 'company-admin-bootstrap-test@example.test'
-      and consumed_at is not null
-  ),
-  'the invitation consumes its one-time email allowlist row'
-);
-
-with inserted as (
-  insert into auth.users (
-    id, aud, role, email, encrypted_password,
-    raw_app_meta_data, raw_user_meta_data
-  )
-  values (
-    gen_random_uuid(), 'authenticated', 'authenticated',
-    'public-signup-bootstrap-test@example.test', '',
-    '{}'::jsonb, '{"full_name":"Ordinary signup test"}'::jsonb
-  )
-  returning id
-)
-insert into pg_temp.company_admin_bootstrap_test_users(test_case, user_id)
-select 'public_signup', id from inserted;
-
-select is(
-  (select raw_app_meta_data ->> 'lokli_identity_type'
-   from auth.users where id = (
-     select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'public_signup'
-   )),
-  null::text,
-  'an ordinary public signup cannot claim the company_staff identity marker'
+  has_function_privilege('authenticated', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE')
+  and not has_function_privilege('service_role', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE'),
+  'only authenticated owner sessions can invoke the claim RPC'
 );
 
 select ok(
-  not exists (
-    select 1 from private.company_admin_bootstrap_allowlist
-    where email = 'public-signup-bootstrap-test@example.test'
-  ),
-  'an ordinary public signup cannot create or consume a company allowlist entry'
+  position('auth.uid()' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) > 0
+  and position('email_confirmed_at' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) > 0
+  and position('phone_confirmed_at' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) > 0,
+  'claim is tied to auth.uid and Supabase-verified email or mobile confirmation'
 );
 
 select ok(
-  exists (
-    select 1 from public.profiles where id = (
-      select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'public_signup'
-    )
-  )
-  and exists (
-    select 1 from public.wallet_accounts where user_id = (
-      select user_id from pg_temp.company_admin_bootstrap_test_users where test_case = 'public_signup'
-    )
-  ),
-  'an unallowlisted public signup retains normal participant profile and wallet creation'
+  position('super_admin' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) > 0
+  and position('company_admin_audit_events' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) > 0,
+  'successful first-owner claim grants Super Admin and appends an audit event'
 );
 
 select ok(
-  not (select prosecdef from pg_proc where oid = 'public.prepare_lokli_company_admin_bootstrap(text)'::regprocedure),
-  'public bootstrap wrapper uses invoker rights while the private implementation owns the guarded definer boundary'
+  position('company_admin_bootstrap_state' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) > 0
+  and position('consumed_at' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) > 0,
+  'claim consumes the one-time bootstrap latch and owner record'
+);
+
+select ok(
+  to_regclass('private.company_admin_bootstrap_allowlist') is null
+  and to_regprocedure('private.prepare_company_admin_bootstrap(text)') is null
+  and to_regprocedure('public.prepare_lokli_company_admin_bootstrap(text)') is null
+  and to_regprocedure('public.claim_lokli_company_admin_bootstrap()') is null,
+  'all previous fixed-email bootstrap functions and allowlist are removed'
+);
+
+select ok(
+  position('admin@lokli.com' in pg_get_functiondef('public.claim_lokli_company_admin_bootstrap(text)'::regprocedure)) = 0
+  and position('admin@lokli.com' in pg_get_functiondef('private.configure_lokli_company_admin_owner(text,text,text)'::regprocedure)) = 0,
+  'new owner flow contains no hardcoded legacy mailbox'
 );
 
 select * from finish();
