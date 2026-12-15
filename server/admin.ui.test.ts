@@ -1,78 +1,70 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CompanyCentralAdmin from "@/pages/CompanyCentralAdmin";
 import { buildUnavailableItemsWhatsAppUrl } from "@/components/SupabaseOrderManagement";
 import { suggestLines } from "@/components/PurchaseInvoiceOCRIntake";
 
-const authState = vi.hoisted(() => ({ configured: true, loading: false, user: null as { id: string } | null }));
-vi.mock("@/contexts/SupabaseAuthContext", () => ({
-  useSupabaseAuth: () => ({ ...authState }),
+const supabaseMocks = vi.hoisted(() => ({
+  configured: true,
+  signInWithOtp: vi.fn(),
+  verifyOtp: vi.fn(),
+  rpc: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase", () => ({
+  isSupabaseConfigured: () => supabaseMocks.configured,
+  getSupabaseClient: () => ({
+    auth: {
+      signInWithOtp: supabaseMocks.signInWithOtp,
+      verifyOtp: supabaseMocks.verifyOtp,
+    },
+    rpc: supabaseMocks.rpc,
+  }),
+}));
+vi.mock("wouter", () => ({
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) =>
+    createElement("a", { href }, children),
 }));
 vi.mock("@/components/LokliMark", () => ({ LokliMark: () => createElement("div", null, "Lokli") }));
-vi.mock("@/lib/trpc", () => {
-  const query = () => ({
-    data: null,
-    isLoading: false,
-    error: authState.user ? new Error("Company Admin access is not granted.") : null,
-    refetch: vi.fn(),
-  });
-  return {
-    trpc: {
-      companyAdmin: {
-        access: { useQuery: query },
-        kpiTargets: { useQuery: query },
-        kpiActuals: { useQuery: query },
-        staff: { useQuery: query },
-        auditEvents: { useQuery: query },
-        disputes: { useQuery: query },
-        disputeMessages: { useQuery: query },
-        saveKpiTarget: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
-        updateDispute: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
-        addDisputeMessage: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
-        grantStaff: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
-        revokeStaff: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
-      },
-      useUtils: () => ({ companyAdmin: {
-        kpiTargets: { invalidate: vi.fn() },
-        kpiActuals: { invalidate: vi.fn() },
-        staff: { invalidate: vi.fn() },
-        auditEvents: { invalidate: vi.fn() },
-        disputes: { invalidate: vi.fn() },
-        disputeMessages: { invalidate: vi.fn() },
-      } }),
-    },
-  };
-});
 
 afterEach(() => {
   cleanup();
-  authState.configured = true;
-  authState.loading = false;
-  authState.user = null;
+  supabaseMocks.configured = true;
+  supabaseMocks.signInWithOtp.mockReset();
+  supabaseMocks.verifyOtp.mockReset();
+  supabaseMocks.rpc.mockReset();
 });
 
-describe("Lokli Company Central Admin access boundary", () => {
-  it("keeps company access closed for a signed-out visitor and offers Supabase sign-in", () => {
+describe("Lokli first Company Super Admin OTP setup", () => {
+  it("shows the owner identity fields and email/mobile verification choices", () => {
     render(createElement(CompanyCentralAdmin));
-    expect(screen.getByRole("heading", { name: "Central Admin" })).toBeTruthy();
-    expect(screen.getByText(/Sign-in alone does not grant Company Admin permissions/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Sign in to Lokli" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "First Super Admin setup" })).toBeTruthy();
+    expect(screen.getByLabelText("Owner full name")).toBeTruthy();
+    expect(screen.getByLabelText("Owner email")).toBeTruthy();
+    expect(screen.getByLabelText("Owner mobile number")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Send email verification/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Mobile OTP/ })).toBeTruthy();
   });
 
-  it("does not treat an ordinary signed-in Supabase account as a company Admin", () => {
-    authState.user = { id: "ordinary-customer-uuid" };
+  it("does not send an OTP until the private owner record is configured", async () => {
+    supabaseMocks.rpc.mockResolvedValue({ data: false, error: null });
     render(createElement(CompanyCentralAdmin));
-     expect(screen.getByText(/Sign out first, then create the separate Company Admin identity/)).toBeTruthy();
-    expect(screen.queryByText(/First-time company setup/)).toBeNull();
-    expect(screen.queryByDisplayValue("admin@lokli.com")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Owner full name"), { target: { value: "Lokli Owner" } });
+    fireEvent.change(screen.getByLabelText("Owner email"), { target: { value: "owner@example.com" } });
+    fireEvent.change(screen.getByLabelText("Owner mobile number"), { target: { value: "9876543210" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send email verification/ }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("private first-owner record is not configured yet");
+    expect(supabaseMocks.signInWithOtp).not.toHaveBeenCalled();
   });
 
-  it("explains when Supabase is not configured", () => {
-    authState.configured = false;
+  it("explains when Supabase Auth is not configured", () => {
+    supabaseMocks.configured = false;
     render(createElement(CompanyCentralAdmin));
-     expect(screen.getByText("Company Admin requires the configured Supabase authentication service.")).toBeTruthy();
+    expect(screen.getByText(/Supabase Auth is not configured/)).toBeTruthy();
   });
 });
 
