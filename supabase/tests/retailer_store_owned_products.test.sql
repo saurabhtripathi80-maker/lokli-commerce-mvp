@@ -59,6 +59,10 @@ select is(
   'active SKU is generated automatically'
 );
 
+-- Draft offers are intentionally private. Inspect their existence as the test owner,
+-- then return to the authenticated role for the store-isolation assertions.
+reset role;
+
 select is(
   (select count(*)::int from public.store_product_offers o join public.product_skus ps on ps.id=o.sku_id join public.products p on p.id=ps.product_id
    where p.title='My Local Flour' and o.store_id='d5300000-0000-4000-8000-000000000011' and o.status='draft' and not o.available_for_sale),
@@ -73,6 +77,9 @@ select is(
   'new product is immediately available in store inventory with zero stock'
 );
 
+set local role authenticated;
+select set_config('request.jwt.claim.sub','d5300000-0000-4000-8000-000000000001',true);
+
 select is(
   (select count(*)::int from public.products where title='My Local Flour' and owner_store_id='d5300000-0000-4000-8000-000000000011'),
   1,
@@ -85,7 +92,10 @@ select is(
   'retailer-owned product is not inserted into Lokli master catalogue search'
 );
 
-reset role;\nselect set_config('test.custom_product_sku_id',(select ps.id::text from public.product_skus ps join public.products p on p.id=ps.product_id where p.title='My Local Flour'),true);\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','d5300000-0000-4000-8000-000000000002',true);
+reset role;
+select set_config('test.custom_product_sku_id',(select ps.id::text from public.product_skus ps join public.products p on p.id=ps.product_id where p.title='My Local Flour'),true);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','d5300000-0000-4000-8000-000000000002',true);
 
 select is(
   (select count(*)::int from public.products where title='My Local Flour'),
