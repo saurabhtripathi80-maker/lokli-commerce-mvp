@@ -51,7 +51,8 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('service_role', 'private.configure_lokli_company_admin_owner(text,text,text)', 'EXECUTE'),
+  has_function_privilege('service_role', 'private.configure_lokli_company_admin_owner(text,text,text)', 'EXECUTE')
+  and has_function_privilege('postgres', 'private.configure_lokli_company_admin_owner(text,text,text)', 'EXECUTE'),
   'only privileged service role can configure the private owner identity'
 );
 
