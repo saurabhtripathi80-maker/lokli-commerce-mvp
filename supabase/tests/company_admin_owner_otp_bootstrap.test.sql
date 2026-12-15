@@ -1,6 +1,6 @@
 begin;
 
-select plan(12);
+select plan(14);
 
 select has_table(
   'private',
@@ -65,6 +65,16 @@ select has_function(
 select ok(
   has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE'),
   'anonymous users may read only the boolean bootstrap readiness state'
+);
+
+select ok(
+  not has_table('private', 'company_admin_bootstrap_allowlist'),
+  'old fixed-email bootstrap allowlist is removed'
+);
+
+select ok(
+  not has_table('private', 'company_admin_owner_bootstrap_config'),
+  'superseded phone-only owner config is not present'
 );
 
 select * from finish();
