@@ -6,11 +6,11 @@ select plan(20);
 insert into auth.users
   (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
 values
-  ('d5200000-0000-4000-8000-000000000001','authenticated','authenticated','cashier-role@lokli.invalid','',now(),'{}'::jsonb,'{}'::jsonb),
+  ('d5200000-0000-4000-8000-000000000001','authenticated','authenticated','cashier-role@lokli.invalid','',now(),'{}'::jsonb,'{}'::jsonb,now(),now()),
   ('d5200000-0000-4000-8000-000000000002','authenticated','authenticated','stock-role@lokli.invalid','',now(),'{}'::jsonb,'{}'::jsonb),
   ('d5200000-0000-4000-8000-000000000003','authenticated','authenticated','manager-role@lokli.invalid','',now(),'{}'::jsonb,'{}'::jsonb),
   ('d5200000-0000-4000-8000-000000000004','authenticated','authenticated','viewer-role@lokli.invalid','',now(),'{}'::jsonb,'{}'::jsonb),
-  ('d5200000-0000-4000-8000-000000000005','authenticated','authenticated','suspended-role@lokli.invalid','',now(),'{}'::jsonb,'{}'::jsonb);
+  ('d5200000-0000-4000-8000-000000000005','authenticated','authenticated','suspended-role@lokli.invalid','',now(),'{}'::jsonb,'{}'::jsonb,now(),now());
 
 insert into public.organizations (id,name,organization_type,status,created_by)
 values ('d5200000-0000-4000-8000-000000000010','Role matrix test mart','retailer','active','d5200000-0000-4000-8000-000000000003');
@@ -54,7 +54,7 @@ select set_config('request.jwt.claim.sub','d5200000-0000-4000-8000-000000000003'
 select is(private.has_store_permission('d5200000-0000-4000-8000-000000000011','pos.sell'),true,'manager can use POS');
 select is(private.has_store_permission('d5200000-0000-4000-8000-000000000011','inventory.adjust'),true,'manager can adjust inventory');
 select is(private.has_store_permission('d5200000-0000-4000-8000-000000000011','khata.manage'),true,'manager can manage Khata');
-select is(private.has_store_permission('d5200000-0000-4000-8000-000000000011','orders.manage'),true,'manager can manage orders');
+select is(private.has_store_permission('d5200000-0000-4000-8000-000000000011','reports.read'),true,'manager can read store reports');
 select is(private.has_store_permission('d5200000-0000-4000-8000-000000000011','team.manage'),true,'manager can manage store team');
 
 select set_config('request.jwt.claim.sub','d5200000-0000-4000-8000-000000000004',true);
