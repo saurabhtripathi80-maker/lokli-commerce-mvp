@@ -511,3 +511,21 @@ The previous fixed-mailbox bootstrap is superseded. The replacement flow uses th
 - The readiness RPC returns only a boolean and blocks OTP delivery until the private owner record is configured. Mobile OTP cannot be considered operational until the Supabase SMS provider is configured and an end-to-end delivery test succeeds. Email OTP is the fallback, subject to the email template setting above.
 - The earlier branch-only phone-only migration (which had an embedded owner phone value and a malformed E.164 check) and the now-obsolete wrapper migration were removed. Their design is superseded by the generic private owner record; no contact details remain hardcoded in the new migration.
 
+
+
+## Current implementation checkpoint — 2026-12-15 (supersedes earlier owner-flow notes)
+
+- The old fixed-email bootstrap path has been retired. The new one-time owner identity is stored only in `private.company_admin_bootstrap_owner`; owner PII is not committed to source or exposed to browser roles.
+- Live Supabase migrations applied:
+  - `20261215051331_lokli_company_admin_owner_verified_otp_bootstrap`
+  - `20261215051822_lokli_company_admin_email_otp_only`
+  - `20261215052041_lokli_company_admin_owner_email_match_guard`
+- The private owner record is configured. The readiness check returns true; the owner email eligibility check returns true only for the configured email. No OTP has been sent and no first Super Admin grant has been created.
+- **Email OTP only:** the UI uses `signInWithOtp({ email })` and `verifyOtp({ email, token, type: "email" })`. It checks both bootstrap readiness and configured-email eligibility before sending. The claim RPC requires `auth.users.email_confirmed_at` for the configured owner email.
+- **Mobile OTP disabled:** no SMS option appears in the UI; the Auth insert trigger does not mark phone-only matches as company staff; the claim RPC does not accept `phone_confirmed_at`. Re-enable only after the SMS provider is configured and separately tested.
+- The Supabase email template must render the six-digit OTP token using `{{ .Token }}`. The connected project actions do not expose Auth email-template settings, so this remains an external configuration verification item.
+- The new UI and SQL tests assert email-only verification and reject OTP requests for a non-configured email.
+- Latest branch commit: `813e2f1c6523f5fd51cbc875fc5ea4659bb470d5`. GitHub Actions push run #2966 passed type-check, unit tests, production build, clean-install migration replay and database security regression tests. PR run #2967 was still running at the time of this update.
+- Retailer, Customer and Supplier application modules and workflows were not modified in this checkpoint.
+- Day 3–4 remains **in progress**. The full Company Admin dashboard, KPI target/actual screens, delegated staff workflows, dispute queue and platform governance UI must be rebuilt and tested; they are not represented as complete.
+- A separate Supabase security advisor finding reports RLS disabled on `private.lokli_document_counters`. Do not enable it blindly: review its authorized callers and policies first. This checkpoint did not alter that table.
