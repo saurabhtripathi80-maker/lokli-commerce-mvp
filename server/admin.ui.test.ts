@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CompanyCentralAdmin from "@/pages/CompanyCentralAdmin";
 import { buildUnavailableItemsWhatsAppUrl } from "@/components/SupabaseOrderManagement";
@@ -24,7 +24,7 @@ vi.mock("@/lib/supabase", () => ({
   }),
 }));
 vi.mock("wouter", () => ({
-  Link: ({ href, children }: { href: string; children: React.ReactNode }) =>
+  Link: ({ href, children }: { href: string; children: ReactNode }) =>
     createElement("a", { href }, children),
 }));
 vi.mock("@/components/LokliMark", () => ({ LokliMark: () => createElement("div", null, "Lokli") }));
