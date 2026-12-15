@@ -73,14 +73,3 @@ export const adminProcedure = t.procedure.use(rateLimit).use(
     });
   }),
 );
-    }
-
-    return next({
-      ctx: {
-        ...ctx,
-        user: ctx.user,
-      },
-    });
-  }),
-);
-
