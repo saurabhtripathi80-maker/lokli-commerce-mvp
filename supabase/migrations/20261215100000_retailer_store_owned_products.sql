@@ -82,7 +82,10 @@ create policy products_store_custom_select on public.products
   using (
     status = 'active'
     and owner_store_id is not null
-    and private.has_store_role(owner_store_id, array['owner','admin','manager','stock_manager','cashier','viewer']::text[])
+    and (
+      private.has_store_role(owner_store_id, array['owner','admin','manager','stock_manager','cashier','viewer']::text[])
+      or exists (select 1 from public.stores s where s.id = owner_store_id and private.has_org_role(s.organization_id, array['owner','admin']::text[]))
+    )
   );
 
 drop policy if exists product_skus_public_active_select on public.product_skus;
@@ -108,7 +111,10 @@ create policy product_skus_store_custom_select on public.product_skus
       where p.id = product_skus.product_id
         and p.status = 'active'
         and p.owner_store_id is not null
-        and private.has_store_role(p.owner_store_id, array['owner','admin','manager','stock_manager','cashier','viewer']::text[])
+        and (
+          private.has_store_role(p.owner_store_id, array['owner','admin','manager','stock_manager','cashier','viewer']::text[])
+          or exists (select 1 from public.stores s where s.id = p.owner_store_id and private.has_org_role(s.organization_id, array['owner','admin']::text[]))
+        )
     )
   );
 
