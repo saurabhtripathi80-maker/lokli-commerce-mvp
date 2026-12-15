@@ -21,6 +21,7 @@ import { RetailerWorkspaceRouteFrame } from "@/components/RetailerWorkspaceShell
 import RetailerOnboarding from "./pages/RetailerOnboarding";
 import RoleSelect from "./pages/RoleSelect";
 import { SupabaseRetailerCataloguePage } from "./components/SupabaseRetailerCataloguePage";
+import RetailerProductsWorkspace from "./components/RetailerProductsWorkspace";
 import SupabaseRetailerProductRequest from "./components/SupabaseRetailerProductRequest";
 
 function Router() {
@@ -38,7 +39,7 @@ function Router() {
     <Route path="/retailer/cash-register" component={() => <RetailerHub params={{}} initialView="Cash Register" />} />
     <Route path="/retailer/pos" component={() => <RetailerHub params={{}} initialView="POS / Billing" />} />
     <Route path="/retailer/orders" component={() => <RetailerHub params={{}} initialView="Orders" />} />
-    <Route path="/retailer/products" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />
+    <Route path="/retailer/products" component={() => <RetailerWorkspaceRouteFrame><RetailerProductsWorkspace /></RetailerWorkspaceRouteFrame>} />
     <Route path="/retailer/catalogue-request" component={SupabaseRetailerProductRequest} />
     <Route path="/retailer/brands" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />
     <Route path="/retailer/purchasing" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />

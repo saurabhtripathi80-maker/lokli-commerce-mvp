@@ -6,8 +6,8 @@ const hub = fs.readFileSync(new URL("../client/src/pages/RetailerHub.tsx", impor
 const catalogue = fs.readFileSync(new URL("../client/src/components/SupabaseRetailerCataloguePage.tsx", import.meta.url), "utf8");
 
 describe("Retailer live module routing", () => {
-  it("routes Products, Offers and Brand Discovery to the Supabase catalogue workspace", () => {
-    expect(app).toContain('<Route path="/retailer/products" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />');
+  it("routes Products to the direct store-product workspace and Offers/Brand Discovery to the Supabase catalogue", () => {
+    expect(app).toContain('<Route path="/retailer/products" component={() => <RetailerWorkspaceRouteFrame><RetailerProductsWorkspace /></RetailerWorkspaceRouteFrame>} />');
     expect(app).toContain('<Route path="/retailer/promotions" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />');
     expect(app).toContain('<Route path="/retailer/brands" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />');
     expect(catalogue).toContain('db.rpc("search_lokli_master_catalogue"');
