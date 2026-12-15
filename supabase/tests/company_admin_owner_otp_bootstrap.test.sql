@@ -16,12 +16,12 @@ select has_function(
 );
 
 select ok(
-  not has_function('public', 'claim_lokli_company_admin_bootstrap', array[]::text[]),
+  to_regprocedure('public.claim_lokli_company_admin_bootstrap()') is null,
   'old no-argument claim function is removed'
 );
 
 select ok(
-  not has_function('public', 'prepare_lokli_company_admin_bootstrap', array['text']::text[]),
+  to_regprocedure('public.prepare_lokli_company_admin_bootstrap(text)') is null,
   'old fixed-email preparation function is removed'
 );
 
@@ -68,12 +68,12 @@ select ok(
 );
 
 select ok(
-  not has_table('private', 'company_admin_bootstrap_allowlist'),
+  to_regclass('private.company_admin_bootstrap_allowlist') is null,
   'old fixed-email bootstrap allowlist is removed'
 );
 
 select ok(
-  not has_table('private', 'company_admin_owner_bootstrap_config'),
+  to_regclass('private.company_admin_owner_bootstrap_config') is null,
   'superseded phone-only owner config is not present'
 );
 
