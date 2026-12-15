@@ -1,6 +1,6 @@
 begin;
 
-select plan(14);
+select plan(16);
 
 select has_table(
   'private',
@@ -76,6 +76,19 @@ select ok(
 select ok(
   to_regclass('private.company_admin_owner_bootstrap_config') is null,
   'superseded phone-only owner config is not present'
+);
+
+select has_function(
+  'public',
+  'lokli_company_admin_bootstrap_email_matches',
+  array['text'],
+  'owner email eligibility check exists'
+);
+
+select ok(
+  has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_email_matches(text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.lokli_company_admin_bootstrap_email_matches(text)', 'EXECUTE'),
+  'OTP setup can check email eligibility without reading owner PII'
 );
 
 select * from finish();
