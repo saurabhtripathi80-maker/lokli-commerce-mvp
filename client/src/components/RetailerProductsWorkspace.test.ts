@@ -6,7 +6,8 @@ describe("retailer-owned product entry", () => {
   const app = readFileSync("client/src/App.tsx", "utf8");
 
   it("routes the inventory Add product shortcut into the direct product-entry workspace", () => {
-    expect(app).toMatch(/Route path="\/retailer\/products" component=\{RetailerProductsWorkspace\}/);
+    expect(app).toContain('path="/retailer/products"');
+    expect(app).toContain("<RetailerProductsWorkspace />");
     expect(source).toMatch(/create_retailer_store_product/);
   });
 
