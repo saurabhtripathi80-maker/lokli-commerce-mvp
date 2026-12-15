@@ -65,7 +65,7 @@ export const supabaseProtectedProcedure = t.procedure.use(rateLimit).use(require
 
 
 
-export const adminProcedure = t.procedure.use(rateLimit).use(
+export const adminProcedure = t.procedure.use(rateLimit).use(requireUser).use(
   t.middleware(async () => {
     throw new TRPCError({
       code: "FORBIDDEN",
