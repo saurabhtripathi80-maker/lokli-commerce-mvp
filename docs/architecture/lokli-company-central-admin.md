@@ -496,3 +496,17 @@ The remaining legacy routers still expect a MySQL `users.id` integer. There is n
 - The database migration must be applied before the new UI flow can work. Supabase Auth email confirmation must be enabled for the project; otherwise an unverified signup may be auto-confirmed by project configuration. This setting must be checked before owner signup.
 - Existing pre-created `admin@lokli.com` Auth accounts without the server-managed `company_staff` marker fail closed and require owner review; the flow does not silently promote an unrelated existing account.
 - No live migration or first Admin grant was performed by this branch change.
+
+## New first-owner verification flow — 2026-12-15
+
+The previous fixed-mailbox bootstrap is superseded. The replacement flow uses the company's configured owner identity and accepts proof of control of **either** the configured email address or configured mobile number.
+
+- Owner name, email and phone are stored only in `private.company_admin_bootstrap_owner`; no owner contact values or credentials are committed to source.
+- A privileged one-time configuration function sets the owner record. Browser roles cannot read or change this private record.
+- `/company-admin` requests an email OTP or SMS OTP through Supabase Auth. Email delivery requires the Supabase email template to render `{{ .Token }}`; SMS delivery requires an enabled SMS provider.
+- After OTP verification, `public.claim_lokli_company_admin_bootstrap(text)` uses `auth.uid()`, checks Supabase's server-side email/phone confirmation timestamp against the private owner record, verifies the configured owner name, and atomically creates the first `super_admin` grant and audit event.
+- The bootstrap latch and private owner record are consumed in the same transaction. Subsequent users cannot claim first-admin access. The browser cannot submit a user UUID, role, or permission list.
+- The former fixed-email preparation function, claim function, and allowlist are removed by the new migration. Existing Auth identities and historical audit records are preserved; no user or historical record is deleted.
+- The migration is branch-only and has not been applied to the live database. The private owner record is intentionally not populated yet. Do not activate the setup until the migration is reviewed/applied and the owner details are configured through a privileged channel.
+- Mobile OTP cannot be considered operational until the Supabase SMS provider is configured and an end-to-end delivery test succeeds. Email OTP is the fallback, subject to the email template setting above.
+
