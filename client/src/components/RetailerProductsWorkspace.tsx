@@ -52,26 +52,31 @@ export default function RetailerProductsWorkspace() {
       return;
     }
     setSaving(true);
-    const { data, error } = await getSupabaseClient().rpc("create_retailer_store_product", {
-      p_store_id: membership.store_id,
-      p_title: cleanTitle,
-      p_brand_name: brand.trim() || null,
-      p_pack_size_label: pack.trim() || null,
-      p_quantity_unit: unit,
-      p_barcode: barcode.trim() || null,
-      p_mrp_paise: Math.round(mrpValue * 100),
-      p_gst_rate: gstValue,
-      p_hsn_code: hsn.trim() || null,
-    });
-    setSaving(false);
-    if (error) {
-      toast.error(error.message || "Could not add this product.");
-      return;
+    try {
+      const { data, error } = await getSupabaseClient().rpc("create_retailer_store_product", {
+        p_store_id: membership.store_id,
+        p_title: cleanTitle,
+        p_brand_name: brand.trim() || null,
+        p_pack_size_label: pack.trim() || null,
+        p_quantity_unit: unit,
+        p_barcode: barcode.trim() || null,
+        p_mrp_paise: Math.round(mrpValue * 100),
+        p_gst_rate: gstValue,
+        p_hsn_code: hsn.trim() || null,
+      });
+      if (error) {
+        toast.error(error.message || "Could not add this product.");
+        return;
+      }
+      const created = data as { sku_code?: string } | null;
+      toast.success("Product added to your store. No Lokli approval or photo is required.");
+      if (created?.sku_code) toast.message("Store SKU: " + created.sku_code);
+      setLocation("/retailer/inventory");
+    } catch {
+      toast.error("Could not connect to Lokli. Please check your connection and try again.");
+    } finally {
+      setSaving(false);
     }
-    const created = data as { sku_code?: string } | null;
-    toast.success("Product added to your store. No Lokli approval or photo is required.");
-    if (created?.sku_code) toast.message("Store SKU: " + created.sku_code);
-    setLocation("/retailer/inventory");
   };
 
   if (authorizationLoading) return <div className="grid min-h-32 place-items-center text-sm text-[#52665a]">Verifying store access…</div>;
