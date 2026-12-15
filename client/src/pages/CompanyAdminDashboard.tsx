@@ -17,6 +17,7 @@ type Tab = typeof tabs[number];
 export default function CompanyAdminDashboard() {
   const { user, loading: authLoading } = useSupabaseAuth();
   const [tab, setTab] = useState<Tab>("Overview");
+  const [accessState, setAccessState] = useState<"checking" | "granted" | "denied" | "error">("checking");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -35,8 +36,34 @@ export default function CompanyAdminDashboard() {
   const [resolution, setResolution] = useState("");
   const [selectedCase, setSelectedCase] = useState("");
 
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setAccessState("checking");
+      return () => { active = false; };
+    }
+
+    setAccessState("checking");
+    void (async () => {
+      const { data, error: grantError } = await getSupabaseClient().rpc("get_lokli_company_admin_grant");
+      if (!active) return;
+      if (grantError) {
+        setError("Could not verify Company Admin permissions. Dashboard data has not been loaded.");
+        setAccessState("error");
+        return;
+      }
+      setAccessState(data ? "granted" : "denied");
+    })().catch(() => {
+      if (!active) return;
+      setError("Could not verify Company Admin permissions. Dashboard data has not been loaded.");
+      setAccessState("error");
+    });
+
+    return () => { active = false; };
+  }, [user?.id]);
+
   const refresh = useCallback(async () => {
-    if (!user) return;
+    if (!user || accessState !== "granted") return;
     setLoading(true); setError("");
     const db = getSupabaseClient();
     const calls = await Promise.all([
@@ -54,7 +81,7 @@ export default function CompanyAdminDashboard() {
     if (calls[4].data) setCases(calls[4].data as CaseRow[]);
     if (failures.length) setError(failures.join(" · "));
     setLoading(false);
-  }, [user]);
+  }, [user, accessState]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -82,6 +109,9 @@ export default function CompanyAdminDashboard() {
 
   if (authLoading) return <main className="grid min-h-screen place-items-center bg-[#f7f8f2] text-sm text-[#526258]">Checking your Lokli session…</main>;
   if (!user) return <main className="min-h-screen bg-[#f7f8f2] p-8 text-[#203e31]"><div className="mx-auto max-w-xl rounded-2xl bg-white p-6"><h1 className="text-2xl font-semibold">Company Admin sign-in required</h1><p className="mt-2 text-sm text-[#617267]">Sign in with the verified company owner or an authorized Company Admin account.</p><Link href="/auth?next=/company-admin" className="mt-4 inline-flex rounded-full bg-[#244b36] px-5 py-2.5 text-sm font-semibold text-white">Sign in</Link></div></main>;
+  if (accessState === "checking") return <main className="grid min-h-screen place-items-center bg-[#f7f8f2] text-sm text-[#526258]">Verifying Company Admin permissions…</main>;
+  if (accessState === "denied") return <main className="min-h-screen bg-[#f7f8f2] p-8 text-[#203e31]"><div className="mx-auto max-w-xl rounded-2xl bg-white p-6"><h1 className="text-2xl font-semibold">Company Admin access not assigned</h1><p className="mt-2 text-sm text-[#617267]">This signed-in account does not have an active Company Admin grant. No Admin dashboard data has been loaded.</p><Link href="/" className="mt-4 inline-flex rounded-full bg-[#244b36] px-5 py-2.5 text-sm font-semibold text-white">Return to Lokli</Link></div></main>;
+  if (accessState === "error") return <main className="min-h-screen bg-[#f7f8f2] p-8 text-[#203e31]"><div className="mx-auto max-w-xl rounded-2xl bg-white p-6"><h1 className="text-2xl font-semibold">Could not verify Admin access</h1><p role="alert" className="mt-2 text-sm text-red-800">{error || "Permission verification failed. No Admin dashboard data has been loaded."}</p><button onClick={() => window.location.reload()} className="mt-4 rounded-full bg-[#244b36] px-5 py-2.5 text-sm font-semibold text-white">Retry verification</button></div></main>;
 
   return <main className="min-h-screen bg-[#f7f8f2] px-4 py-6 text-[#203e31] sm:px-8">
     <div className="mx-auto max-w-7xl">
