@@ -13,6 +13,10 @@ const supabaseMocks = vi.hoisted(() => ({
   rpc: vi.fn(),
 }));
 
+vi.mock("@/contexts/SupabaseAuthContext", () => ({
+  useSupabaseAuth: () => ({ user: null, loading: false }),
+}));
+
 vi.mock("@/lib/supabase", () => ({
   isSupabaseConfigured: () => supabaseMocks.configured,
   getSupabaseClient: () => ({
