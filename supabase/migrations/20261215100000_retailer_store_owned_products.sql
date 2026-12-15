@@ -5,10 +5,29 @@ alter table public.products
 create index if not exists products_owner_store_id_idx
   on public.products(owner_store_id) where owner_store_id is not null;
 
+create or replace function private.is_store_product_published(p_product_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from public.product_skus ps
+    join public.store_product_offers o on o.sku_id = ps.id
+    where ps.product_id = p_product_id
+      and o.status = 'published'
+      and o.available_for_sale = true
+  );
+$function$;
+revoke all on function private.is_store_product_published(uuid) from public;
+grant execute on function private.is_store_product_published(uuid) to anon, authenticated;
+
 drop policy if exists products_public_active_select on public.products;
 create policy products_public_active_select on public.products
   for select to anon, authenticated
-  using (status = 'active' and owner_store_id is null);
+  using (status = 'active' and (owner_store_id is null or private.is_store_product_published(id)));
 
 drop policy if exists products_store_custom_select on public.products;
 create policy products_store_custom_select on public.products
@@ -65,6 +84,35 @@ create policy store_product_offers_public_marketplace_select on public.store_pro
         and (p.owner_store_id is null or p.owner_store_id = s.id)
     )
   );
+
+create or replace function public.search_lokli_master_catalogue(p_query text default null, p_limit integer default 100, p_offset integer default 0)
+returns table(
+  product_id uuid, title text, brand_name text, description text, image_path text,
+  category_id uuid, sku_id uuid, sku_code text, barcode text, pack_size_label text,
+  quantity_unit text, pack_quantity numeric, mrp_paise bigint, gst_rate numeric, hsn_code text
+)
+language sql
+stable
+set search_path = ''
+as $function$
+  select p.id, p.title, p.brand_name, p.description, p.image_path, p.category_id,
+         ps.id, ps.sku_code, ps.barcode, ps.pack_size_label, ps.quantity_unit,
+         ps.pack_quantity, ps.mrp_paise, ps.gst_rate, ps.hsn_code
+  from public.products p
+  join public.product_skus ps on ps.product_id = p.id
+  where p.status = 'active'
+    and ps.status = 'active'
+    and p.owner_store_id is null
+    and (
+      nullif(btrim(coalesce(p_query, '')), '') is null
+      or position(lower(btrim(p_query)) in lower(concat_ws(' ', p.title, p.brand_name, ps.sku_code, ps.barcode, ps.pack_size_label, ps.hsn_code))) > 0
+    )
+  order by
+    case when nullif(btrim(coalesce(p_query, '')), '') is not null and lower(coalesce(ps.barcode, '')) = lower(btrim(p_query)) then 0 else 1 end,
+    p.title, ps.pack_size_label
+  limit greatest(1, least(coalesce(p_limit, 100), 200))
+  offset greatest(0, coalesce(p_offset, 0));
+$function$;
 
 create or replace function public.create_retailer_store_product(
   p_store_id uuid,
