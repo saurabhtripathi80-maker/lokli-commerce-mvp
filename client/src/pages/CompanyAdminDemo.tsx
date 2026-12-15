@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { LokliMark } from "@/components/LokliMark";
-import { ArrowLeft, BarChart3, Boxes, Building2, ClipboardList, FileText, ShieldCheck, Users } from "lucide-react";
+import { BarChart3, Boxes, Building2, ClipboardList, FileText, ShieldCheck, Users } from "lucide-react";
 
 const sections = [
   { id: "overview", title: "Overview", icon: BarChart3, description: "Platform health, order trends and high-level activity." },
