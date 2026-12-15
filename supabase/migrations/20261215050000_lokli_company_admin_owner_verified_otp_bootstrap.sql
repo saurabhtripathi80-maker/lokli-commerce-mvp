@@ -34,7 +34,7 @@ declare
   v_email text := lower(btrim(coalesce(p_owner_email, '')));
   v_phone text := btrim(coalesce(p_owner_phone, ''));
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(auth.role(), '') <> 'service_role' and session_user <> 'postgres' then
     raise exception 'Service role required' using errcode = '42501';
   end if;
   if char_length(v_name) not between 2 and 100
