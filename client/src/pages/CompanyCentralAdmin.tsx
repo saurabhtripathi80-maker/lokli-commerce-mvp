@@ -3,10 +3,15 @@ import { Link } from "wouter";
 import { ArrowLeft, CheckCircle2, Loader2, Mail, ShieldCheck } from "lucide-react";
 import { LokliMark } from "@/components/LokliMark";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
+import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
+import CompanyAdminDashboard from "@/pages/CompanyAdminDashboard";
 
 type SetupStep = "details" | "otp" | "complete";
 
 export default function CompanyCentralAdmin() {
+  const { user, loading: authLoading } = useSupabaseAuth();
+  if (authLoading) return <main className="grid min-h-screen place-items-center bg-[#f7f8f2] text-sm text-[#526258]">Checking your Lokli session…</main>;
+  if (user) return <CompanyAdminDashboard />;
   const configured = isSupabaseConfigured();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
