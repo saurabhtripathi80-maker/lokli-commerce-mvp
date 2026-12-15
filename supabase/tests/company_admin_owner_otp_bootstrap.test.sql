@@ -1,6 +1,6 @@
 begin;
 
-select plan(10);
+select plan(12);
 
 select has_table(
   'private',
@@ -53,6 +53,18 @@ select ok(
 select ok(
   has_function_privilege('service_role', 'private.configure_lokli_company_admin_owner(text,text,text)', 'EXECUTE'),
   'only privileged service role can configure the private owner identity'
+);
+
+select has_function(
+  'public',
+  'lokli_company_admin_bootstrap_ready',
+  array[]::text[],
+  'non-sensitive bootstrap readiness probe exists'
+);
+
+select ok(
+  has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE'),
+  'anonymous users may read only the boolean bootstrap readiness state'
 );
 
 select * from finish();
