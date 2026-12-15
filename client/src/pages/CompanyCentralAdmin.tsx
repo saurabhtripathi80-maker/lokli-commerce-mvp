@@ -1,29 +1,15 @@
 import React, { useState, type FormEvent } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, CheckCircle2, Loader2, Mail, MessageSquareText, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, Mail, ShieldCheck } from "lucide-react";
 import { LokliMark } from "@/components/LokliMark";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 
-type VerificationMethod = "email" | "sms";
 type SetupStep = "details" | "otp" | "complete";
-
-function normalizeIndianPhone(value: string): string {
-  const trimmed = value.trim().replace(/[\s()-]/g, "");
-  if (/^\d{10}$/.test(trimmed)) return `+91${trimmed}`;
-  if (/^\+91\d{10}$/.test(trimmed)) return trimmed;
-  return trimmed;
-}
-
-function isValidPhone(value: string): boolean {
-  return /^\+[1-9][0-9]{7,14}$/.test(value);
-}
 
 export default function CompanyCentralAdmin() {
   const configured = isSupabaseConfigured();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [method, setMethod] = useState<VerificationMethod>("email");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState<SetupStep>("details");
   const [busy, setBusy] = useState(false);
@@ -31,7 +17,6 @@ export default function CompanyCentralAdmin() {
   const [successMessage, setSuccessMessage] = useState("");
 
   const normalizedEmail = email.trim().toLowerCase();
-  const normalizedPhone = normalizeIndianPhone(phone);
 
   async function sendOtp(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -44,10 +29,6 @@ export default function CompanyCentralAdmin() {
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setErrorMessage("Enter a valid owner email address.");
-      return;
-    }
-    if (!isValidPhone(normalizedPhone)) {
-      setErrorMessage("Enter a valid Indian mobile number with 10 digits or +91 country code.");
       return;
     }
     if (!configured) {
@@ -63,30 +44,14 @@ export default function CompanyCentralAdmin() {
       if (bootstrapReady !== true) {
         throw new Error("The private first-owner record is not configured yet. No OTP was sent and no Admin access was granted.");
       }
-      const { error } = method === "email"
-        ? await supabase.auth.signInWithOtp({
-            email: normalizedEmail,
-            options: {
-              shouldCreateUser: true,
-              data: { full_name: fullName.trim() },
-            },
-          })
-        : await supabase.auth.signInWithOtp({
-            phone: normalizedPhone,
-            options: {
-              shouldCreateUser: true,
-              channel: "sms",
-              data: { full_name: fullName.trim() },
-            },
-          });
+      const { error } = await supabase.auth.signInWithOtp({
+        email: normalizedEmail,
+        options: { shouldCreateUser: true, data: { full_name: fullName.trim() } },
+      });
 
       if (error) throw error;
       setStep("otp");
-      setSuccessMessage(
-        method === "email"
-          ? "Verification message requested. If the Supabase email template is configured for OTP codes, enter the code below; otherwise open the sign-in link from the same browser."
-          : "Mobile verification code requested. SMS delivery requires an active Supabase phone provider.",
-      );
+      setSuccessMessage("Email verification code requested. Enter the six-digit OTP sent to the configured company owner email.");
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Could not send the verification code.");
     } finally {
@@ -108,9 +73,7 @@ export default function CompanyCentralAdmin() {
     setBusy(true);
     try {
       const supabase = getSupabaseClient();
-      const verification = method === "email"
-        ? await supabase.auth.verifyOtp({ email: normalizedEmail, token, type: "email" })
-        : await supabase.auth.verifyOtp({ phone: normalizedPhone, token, type: "sms" });
+      const verification = await supabase.auth.verifyOtp({ email: normalizedEmail, token, type: "email" });
 
       if (verification.error) throw verification.error;
       if (!verification.data.user || !verification.data.session) {
@@ -159,7 +122,7 @@ export default function CompanyCentralAdmin() {
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-6 text-[#657067]">
             The first Company Super Admin is created only after Supabase verifies the configured
-            owner’s email or mobile number. This setup is one-time; normal marketplace accounts
+            owner’s email address. Mobile OTP remains disabled until the SMS provider is configured. This setup is one-time; normal marketplace accounts
             cannot grant themselves company permissions.
           </p>
 
@@ -182,34 +145,20 @@ export default function CompanyCentralAdmin() {
                 <label htmlFor="company-owner-email" className="mb-2 block text-sm font-medium">Owner email</label>
                 <input id="company-owner-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} className="w-full rounded-xl border border-[#dce3d8] px-4 py-3 text-sm outline-none focus:border-[#65866c]" placeholder="name@example.com" required />
               </div>
-              <div>
-                <label htmlFor="company-owner-phone" className="mb-2 block text-sm font-medium">Owner mobile number</label>
-                <input id="company-owner-phone" type="tel" autoComplete="tel" value={phone} onChange={event => setPhone(event.target.value)} className="w-full rounded-xl border border-[#dce3d8] px-4 py-3 text-sm outline-none focus:border-[#65866c]" placeholder="10-digit Indian mobile number" required />
+              <div className="rounded-xl border border-[#dce3d8] bg-[#f7f8f2] p-4 text-sm text-[#617267]">
+                <strong className="block text-[#315e45]">Email OTP enabled</strong>
+                Mobile OTP is temporarily disabled. It will be enabled only after the SMS provider setup is finalized.
               </div>
 
-              <fieldset>
-                <legend className="mb-3 text-sm font-medium">Verify ownership using</legend>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <button type="button" onClick={() => setMethod("email")} className={`flex items-center gap-3 rounded-xl border p-4 text-left text-sm ${method === "email" ? "border-[#527b5d] bg-[#edf5eb]" : "border-[#dce3d8]"}`}>
-                    <Mail className="h-5 w-5" />
-                    <span><strong className="block">Email OTP</strong><span className="text-xs text-[#718077]">Verify company email</span></span>
-                  </button>
-                  <button type="button" onClick={() => setMethod("sms")} className={`flex items-center gap-3 rounded-xl border p-4 text-left text-sm ${method === "sms" ? "border-[#527b5d] bg-[#edf5eb]" : "border-[#dce3d8]"}`}>
-                    <MessageSquareText className="h-5 w-5" />
-                    <span><strong className="block">Mobile OTP</strong><span className="text-xs text-[#718077]">Requires SMS provider</span></span>
-                  </button>
-                </div>
-              </fieldset>
-
               <button type="submit" disabled={busy || !configured} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#244b36] px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-60">
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : method === "email" ? <Mail className="h-4 w-4" /> : <MessageSquareText className="h-4 w-4" />}
-                Send {method === "email" ? "email" : "mobile"} verification
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+                Send email verification
               </button>
             </form>
           ) : (
             <form className="mt-8 space-y-5" onSubmit={verifyOtp}>
               <div className="rounded-xl bg-[#f7f8f2] p-4 text-sm text-[#617267]">
-                Enter the six-digit code sent using {method === "email" ? "email" : "SMS"} verification.
+                Enter the six-digit code sent using email verification.
               </div>
               <div>
                 <label htmlFor="company-owner-otp" className="mb-2 block text-sm font-medium">Verification code</label>
@@ -220,7 +169,7 @@ export default function CompanyCentralAdmin() {
                 Verify and create first Super Admin
               </button>
               <button type="button" disabled={busy} onClick={() => { setStep("details"); setOtp(""); setErrorMessage(""); setSuccessMessage(""); }} className="w-full rounded-xl border border-[#dce3d8] px-5 py-3 text-sm font-medium text-[#617267] disabled:opacity-60">
-                Change details or verification method
+                Change owner details
               </button>
             </form>
           )}
