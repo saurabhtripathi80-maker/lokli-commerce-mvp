@@ -7,6 +7,7 @@ import {Link} from "wouter";
 import {SupplierProcurementPanel} from "@/components/SupplierProcurementPanel";
 import {SupplierProductSubmission} from "@/components/SupplierProductSubmission";
 import {SupplierTradeTermsPanel} from "@/components/SupplierTradeTermsPanel";
+import SupplierPublicDemo from "@/pages/SupplierPublicDemo";
 
 type Org={id:string;name:string;organization_type:string;status:string};
 type SKU={id:string;sku_code:string;pack_size_label:string|null;mrp_paise:number;products?:{title?:string}|{title?:string}[]};
@@ -137,6 +138,7 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
     return acc;
   },[]).sort((a:any,b:any)=>new Date(b.lastBookedAt).getTime()-new Date(a.lastBookedAt).getTime());
   const visibleRetailerPartners=retailerPartners.filter((partner:any)=>partner.name.toLowerCase().includes(partnerQuery.trim().toLowerCase()));
+  if(mode==="supplier"&&!user)return <SupplierPublicDemo/>;
   const book=async(c:Campaign)=>{
     if(!selectedOrg){setError("Select your retailer organisation before booking.");return;}
     const lines=items.filter(i=>i.campaign_id===c.id).map(i=>({campaign_item_id:i.id,quantity:Number(quantities[i.id]||0)})).filter(x=>x.quantity>0);
