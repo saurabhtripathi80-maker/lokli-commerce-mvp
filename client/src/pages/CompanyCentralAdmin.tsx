@@ -44,6 +44,14 @@ export default function CompanyCentralAdmin() {
       if (bootstrapReady !== true) {
         throw new Error("The private first-owner record is not configured yet. No OTP was sent and no Admin access was granted.");
       }
+      const { data: emailMatches, error: emailMatchError } = await supabase.rpc(
+        "lokli_company_admin_bootstrap_email_matches",
+        { p_email: normalizedEmail },
+      );
+      if (emailMatchError) throw emailMatchError;
+      if (emailMatches !== true) {
+        throw new Error("This email is not eligible for first-owner setup. No OTP was sent and no Admin access was granted.");
+      }
       const { error } = await supabase.auth.signInWithOtp({
         email: normalizedEmail,
         options: { shouldCreateUser: true, data: { full_name: fullName.trim() } },
