@@ -17,6 +17,8 @@ describe("retailer-owned product entry", () => {
     expect(catalogue).toMatch(/storeId: string \| null/);
     expect(catalogue).toMatch(/search_lokli_master_catalogue/);
     expect(source).toMatch(/Browse products without onboarding/);
+    expect(catalogue).toMatch(/hasActiveMembership/);
+    expect(catalogue).toMatch(/Your account does not have the required owner, admin, manager or stock-manager permission/);
   });
 
   it("does not require a product photo or Lokli catalogue approval", () => {
