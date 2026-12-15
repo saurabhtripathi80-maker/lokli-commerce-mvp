@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import React, { useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, CheckCircle2, Loader2, Mail, MessageSquareText, ShieldCheck } from "lucide-react";
 import { LokliMark } from "@/components/LokliMark";
