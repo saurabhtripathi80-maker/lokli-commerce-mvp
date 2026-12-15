@@ -1,4 +1,4 @@
-import React, { useState, type FormEvent } from "react";
+import React, { useEffect, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, CheckCircle2, Loader2, Mail, ShieldCheck } from "lucide-react";
 import { LokliMark } from "@/components/LokliMark";
@@ -18,6 +18,17 @@ export default function CompanyCentralAdmin() {
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const cooldownSeconds = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
+
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem("lokli-company-admin-otp-cooldown") || 0);
+    if (saved > Date.now()) setCooldownUntil(saved);
+    const timer = window.setInterval(() => {
+      setCooldownUntil(current => current > 0 && current <= Date.now() ? 0 : current);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const normalizedEmail = email.trim().toLowerCase();
 
@@ -28,6 +39,16 @@ export default function CompanyCentralAdmin() {
     event?.preventDefault();
     setErrorMessage("");
     setSuccessMessage("");
+
+    if (cooldownUntil > Date.now()) {
+      setErrorMessage("Email sending is temporarily paused because Supabase reached its email limit. Please wait for the displayed cooldown to finish before trying again.");
+      return;
+    }
+    const activeHost = window.location.hostname;
+    if (!(activeHost === "lokli-ecommerce-mvp.vercel.app" || activeHost.endsWith(".vercel.app") || activeHost === "localhost")) {
+      setErrorMessage("Company Admin verification can only be requested from the official Lokli Vercel deployment. Please open the Vercel Company Admin URL.");
+      return;
+    }
 
     if (fullName.trim().length < 2) {
       setErrorMessage("Enter the company owner's full name.");
@@ -71,7 +92,16 @@ export default function CompanyCentralAdmin() {
       setStep("otp");
       setSuccessMessage("Email verification code requested. Enter the six-digit OTP sent to the configured company owner email.");
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Could not send the verification code.");
+      const message = error instanceof Error ? error.message : "Could not send the verification code.";
+      const status = typeof error === "object" && error !== null && "status" in error ? Number((error as { status?: unknown }).status) : 0;
+      if (status === 429 || /email rate limit exceeded|over_email_send_rate_limit/i.test(message)) {
+        const retryAt = Date.now() + 60 * 60 * 1000;
+        window.localStorage.setItem("lokli-company-admin-otp-cooldown", String(retryAt));
+        setCooldownUntil(retryAt);
+        setErrorMessage("Supabase has temporarily limited email sending. No more emails will be requested from this browser for 60 minutes. The old Apper build may also be consuming the shared Supabase email quota. Use only the official Vercel deployment.");
+      } else {
+        setErrorMessage(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -168,9 +198,9 @@ export default function CompanyCentralAdmin() {
                 Mobile OTP is temporarily disabled. It will be enabled only after the SMS provider setup is finalized.
               </div>
 
-              <button type="submit" disabled={busy || !configured} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#244b36] px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-60">
+              <button type="submit" disabled={busy || !configured || cooldownSeconds > 0} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#244b36] px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-60">
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-                Send email verification
+                {cooldownSeconds > 0 ? `Try again in ${Math.floor(cooldownSeconds / 60)}m ${cooldownSeconds % 60}s` : "Send email verification"}
               </button>
             </form>
           ) : (
