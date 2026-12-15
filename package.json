@@ -102,7 +102,11 @@
     },
     "patchedDependencies": {
       "wouter@3.7.1": "patches/wouter@3.7.1.patch"
-    }
+    },
+    "onlyBuiltDependencies": [
+      "@tailwindcss/oxide",
+      "esbuild"
+    ]
   },
   "scripts": {
     "build": "pnpm check && vite build && esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
