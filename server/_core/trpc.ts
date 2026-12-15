@@ -1,4 +1,4 @@
-import { NOT_ADMIN_ERR_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
+import { UNAUTHED_ERR_MSG } from '@shared/const';
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
@@ -66,11 +66,13 @@ export const supabaseProtectedProcedure = t.procedure.use(rateLimit).use(require
 
 
 export const adminProcedure = t.procedure.use(rateLimit).use(
-  t.middleware(async opts => {
-    const { ctx, next } = opts;
-
-    if (!ctx.user || ctx.user.role !== 'admin') {
-      throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
+  t.middleware(async () => {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Legacy Admin access is retired while the new Lokli Company Admin is being rebuilt.",
+    });
+  }),
+);
     }
 
     return next({
