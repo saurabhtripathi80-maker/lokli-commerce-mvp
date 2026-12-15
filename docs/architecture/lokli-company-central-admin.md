@@ -502,7 +502,7 @@ The remaining legacy routers still expect a MySQL `users.id` integer. There is n
 The previous fixed-mailbox bootstrap is superseded. The replacement flow uses the company's configured owner identity and accepts proof of control of **either** the configured email address or configured mobile number.
 
 - Owner name, email and phone are stored only in `private.company_admin_bootstrap_owner`; no owner contact values or credentials are committed to source.
-- A privileged one-time configuration function sets the owner record. Browser roles cannot read or change this private record.
+- A privileged one-time configuration function sets the owner record. It is callable only by the Supabase service role or trusted Postgres database operator; browser roles cannot read or change this private record.
 - `/company-admin` requests an email OTP or SMS OTP through Supabase Auth. Email delivery requires the Supabase email template to render `{{ .Token }}`; SMS delivery requires an enabled SMS provider.
 - After OTP verification, `public.claim_lokli_company_admin_bootstrap(text)` uses `auth.uid()`, checks Supabase's server-side email/phone confirmation timestamp against the private owner record, verifies the configured owner name, and atomically creates the first `super_admin` grant and audit event.
 - The bootstrap latch and private owner record are consumed in the same transaction. Subsequent users cannot claim first-admin access. The browser cannot submit a user UUID, role, or permission list.
