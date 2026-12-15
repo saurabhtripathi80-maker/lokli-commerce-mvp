@@ -92,20 +92,13 @@ describe("platform onboarding and loyalty access", () => {
       .rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
-  it("keeps retailer membership provisioning admin-only and records the acting admin", async () => {
-    mocks.provisionRetailerMembership.mockResolvedValue({ provisioned: true, userId: 22, companyId: 30, storeId: 40 });
-    const result = await platformRouter.createCaller(adminCtx).provisionRetailerMembership({
+  it("keeps retired legacy Admin membership provisioning disabled", async () => {
+    await expect(platformRouter.createCaller(adminCtx).provisionRetailerMembership({
       userId: 22,
       companyId: 30,
       storeId: 40,
-    });
-    expect(result.provisioned).toBe(true);
-    expect(mocks.provisionRetailerMembership).toHaveBeenCalledWith({
-      userId: 22,
-      companyId: 30,
-      storeId: 40,
-      actorUserId: 1,
-    });
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mocks.provisionRetailerMembership).not.toHaveBeenCalled();
   });
 
   it("keeps customer account linking admin-only", async () => {
