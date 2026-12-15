@@ -19,14 +19,13 @@ export default function CompanyCentralAdmin() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [cooldownUntil, setCooldownUntil] = useState(0);
-  const cooldownSeconds = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  const cooldownSeconds = Math.max(0, Math.ceil((cooldownUntil - clockNow) / 1000));
 
   useEffect(() => {
     const saved = Number(window.localStorage.getItem("lokli-company-admin-otp-cooldown") || 0);
     if (saved > Date.now()) setCooldownUntil(saved);
-    const timer = window.setInterval(() => {
-      setCooldownUntil(current => current > 0 && current <= Date.now() ? 0 : current);
-    }, 1000);
+    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -45,7 +44,10 @@ export default function CompanyCentralAdmin() {
       return;
     }
     const activeHost = window.location.hostname;
-    if (!(activeHost === "lokli-ecommerce-mvp.vercel.app" || activeHost.endsWith(".vercel.app") || activeHost === "localhost")) {
+    const isLokliVercelHost =
+      activeHost === "lokli-ecommerce-mvp.vercel.app" ||
+      (activeHost.startsWith("lokli-ecommerce-") && activeHost.endsWith(".vercel.app"));
+    if (!(isLokliVercelHost || activeHost === "localhost")) {
       setErrorMessage("Company Admin verification can only be requested from the official Lokli Vercel deployment. Please open the Vercel Company Admin URL.");
       return;
     }
