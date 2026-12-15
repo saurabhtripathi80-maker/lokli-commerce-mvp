@@ -85,7 +85,7 @@ export default function CompanyCentralAdmin() {
         email: normalizedEmail,
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: `${window.location.origin}/company-admin`,
+          emailRedirectTo: `${window.location.origin}/company-admin/secure`,
           data: { full_name: fullName.trim() },
         },
       });
@@ -142,7 +142,8 @@ export default function CompanyCentralAdmin() {
       }
 
       setStep("complete");
-      setSuccessMessage("Owner verification succeeded and the one-time Super Admin grant was created.");
+      setSuccessMessage("Owner verification succeeded and the one-time Super Admin grant was created. Opening the protected dashboard…");
+      window.location.assign("/company-admin/secure");
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Owner verification failed. No Admin access was granted.");
     } finally {
@@ -183,7 +184,7 @@ export default function CompanyCentralAdmin() {
           ) : step === "complete" ? (
             <div className="mt-7 rounded-xl bg-[#edf5eb] p-5 text-sm leading-6 text-[#315e45]">
               {successMessage}
-              <p className="mt-2 text-[#617267]">The company Admin dashboard will be connected after the fresh Admin workspace is completed.</p>
+              <p className="mt-2 text-[#617267]">Your verified session is being redirected to the protected Company Admin dashboard.</p>
             </div>
           ) : step === "details" ? (
             <form className="mt-8 space-y-5" onSubmit={sendOtp}>
