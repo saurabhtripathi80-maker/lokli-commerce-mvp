@@ -76,7 +76,7 @@ describe("Lokli first Company Super Admin OTP setup", () => {
     expect(supabaseMocks.rpc).toHaveBeenCalledWith("lokli_company_admin_bootstrap_email_matches", { p_email: "owner@example.com" });
     expect(supabaseMocks.signInWithOtp).toHaveBeenCalledWith(expect.objectContaining({
       email: "owner@example.com",
-      options: expect.objectContaining({ shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/company-admin` }),
+      options: expect.objectContaining({ shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/company-admin/secure` }),
     }));
   });
 
