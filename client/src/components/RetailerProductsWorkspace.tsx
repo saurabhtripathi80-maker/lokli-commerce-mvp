@@ -82,6 +82,7 @@ export default function RetailerProductsWorkspace() {
   if (authorizationLoading) return <div className="grid min-h-32 place-items-center text-sm text-[#52665a]">Verifying store access…</div>;
 
   return <div className="min-h-screen bg-[#f4f4ef]">
+    {user && !membership ? <section className="mx-auto max-w-7xl px-4 pt-5 sm:px-7"><div className="rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-5"><h2 className="font-semibold text-[#20382c]">Browse products without onboarding</h2><p className="mt-1 text-xs leading-5 text-[#718176]">You can search the Lokli catalogue now. To add your own product to inventory, you’ll need an active store so its SKU and stock remain private to your mart.</p><button type="button" onClick={() => setLocation("/retailer/onboarding")} className="mt-3 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white">Set up my store when ready</button></div></section> : null}
     {user && membership && canManage ? <section className="mx-auto max-w-7xl px-4 pt-5 sm:px-7">
       <div className="rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
