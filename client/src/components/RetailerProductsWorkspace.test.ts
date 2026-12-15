@@ -11,6 +11,14 @@ describe("retailer-owned product entry", () => {
     expect(source).toMatch(/create_retailer_store_product/);
   });
 
+  it("allows master catalogue browsing without an active store or onboarding", () => {
+    const catalogue = readFileSync("client/src/components/SupabaseRetailerCataloguePage.tsx", "utf8");
+    expect(catalogue).not.toMatch(/if \(!membership\) return/);
+    expect(catalogue).toMatch(/storeId: string \| null/);
+    expect(catalogue).toMatch(/search_lokli_master_catalogue/);
+    expect(source).toMatch(/Browse products without onboarding/);
+  });
+
   it("does not require a product photo or Lokli catalogue approval", () => {
     expect(source).toMatch(/Photo optional \(not required\)/);
     expect(source).toMatch(/No Lokli approval/);
