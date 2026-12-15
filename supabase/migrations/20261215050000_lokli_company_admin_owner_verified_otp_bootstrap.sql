@@ -74,6 +74,33 @@ $function$;
 revoke all on function private.configure_lokli_company_admin_owner(text, text, text) from public, anon, authenticated, service_role;
 grant execute on function private.configure_lokli_company_admin_owner(text, text, text) to service_role;
 
+-- A non-sensitive readiness probe prevents sending OTPs before the private
+-- owner identity has been configured. It returns no contact data.
+create or replace function public.lokli_company_admin_bootstrap_ready()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1 from private.company_admin_bootstrap_owner o
+    where o.singleton = true and o.consumed_at is null
+  )
+  and not exists (
+    select 1 from private.company_admin_bootstrap_state s
+    where s.singleton = true and s.completed_at is not null
+  )
+  and not exists (
+    select 1 from private.company_admin_grants g
+    where g.staff_role = 'super_admin'
+      and g.grant_status = 'active'
+      and g.revoked_at is null
+  );
+$function$;
+revoke all on function public.lokli_company_admin_bootstrap_ready() from public;
+grant execute on function public.lokli_company_admin_bootstrap_ready() to anon, authenticated;
+
 -- Mark only a newly created Auth identity whose email or phone matches the
 -- privately configured owner. This metadata is server-written, never client-editable.
 create or replace function private.mark_company_admin_identity_before_auth_insert()
