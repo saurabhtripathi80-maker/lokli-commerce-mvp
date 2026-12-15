@@ -21,6 +21,7 @@ import { RetailerWorkspaceRouteFrame } from "@/components/RetailerWorkspaceShell
 import RetailerOnboarding from "./pages/RetailerOnboarding";
 import RoleSelect from "./pages/RoleSelect";
 import { SupabaseRetailerCataloguePage } from "./components/SupabaseRetailerCataloguePage";
+import RetailerProductsWorkspace from "./components/RetailerProductsWorkspace";
 import SupabaseRetailerProductRequest from "./components/SupabaseRetailerProductRequest";
 
 function Router() {
