@@ -21,3 +21,27 @@ describe("retailer inventory batch trace visibility", () => {
     expect(source).toMatch(/m\.batch_untracked_quantity===null\?"Batch trace not recorded \(legacy \/ earlier movement\)"/);
   });
 });
+
+ 
+describe("retailer inventory product entry and movement SKU search", () => {
+  const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+
+  it("provides an Add product / SKU shortcut beside inventory refresh", () => {
+    expect(source).toMatch(/href="\/retailer\/products" aria-label="Add product or SKU"/);
+    expect(source).toMatch(/Add product \/ SKU/);
+    expect(source).toMatch(/<RefreshCw/);
+  });
+
+  it("searches stock-movement products by title, brand, SKU code, barcode and pack size", () => {
+    expect(source).toMatch(/movementSearch\.trim\(\)\.toLocaleLowerCase\("en-IN"\)/);
+    expect(source).toMatch(/r\.product\.title,r\.product\.brand_name\?\?"",r\.sku\.sku_code,r\.sku\.barcode\?\?"",r\.sku\.pack_size_label\?\?""/);
+    expect(source).toMatch(/aria-label="Search product or SKU for stock movement"/);
+    expect(source).toMatch(/aria-label="Select product or SKU for stock movement"/);
+  });
+
+  it("keeps stock movements linked to the selected SKU and existing movement RPCs", () => {
+    expect(source).toMatch(/p_sku_id:selectedSku/);
+    expect(source).toMatch(/record_lokli_inventory_batch_inward_with_cost/);
+    expect(source).toMatch(/record_lokli_inventory_movement/);
+  });
+});
