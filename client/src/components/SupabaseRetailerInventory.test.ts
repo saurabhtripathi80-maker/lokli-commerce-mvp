@@ -46,9 +46,6 @@ describe("retailer inventory product entry and movement SKU search", () => {
     expect(source).toMatch(/record_lokli_inventory_batch_inward_with_cost/);
     expect(source).toMatch(/record_lokli_inventory_movement/);
   });
-});
-
-
   it("submits retailer-created products for master catalogue verification with both package photos", () => {
     expect(requestSource).toMatch(/db\.from\("product_catalog_submissions"\)\.insert/);
     expect(requestSource).toMatch(/front_image_path:frontPath/);
@@ -56,3 +53,4 @@ describe("retailer inventory product entry and movement SKU search", () => {
     expect(requestSource).toMatch(/front!==null&&back!==null/);
     expect(requestSource).toMatch(/Submit product for approval/);
   });
+});
