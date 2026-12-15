@@ -1,15 +1,13 @@
-import { systemRouter } from "./_core/systemRouter";
 import { router } from "./_core/trpc";
+import { customerRouter } from "./routers/customer";
 import { retailerRouter } from "./routers/retailer";
 import { platformRouter } from "./routers/platform";
-import { companyAdminRouter } from "./routers/companyAdmin";
 import { authRouter } from "./routers/auth";
 
 export const appRouter = router({
-  system: systemRouter,
+  customer: customerRouter,
   retailer: retailerRouter,
   platform: platformRouter,
-  companyAdmin: companyAdminRouter,
   auth: authRouter,
 });
 
