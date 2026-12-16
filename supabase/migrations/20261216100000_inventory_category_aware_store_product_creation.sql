@@ -1,3 +1,10 @@
+-- Active category taxonomy is public reference data. Allow authenticated retailers
+-- (and catalogue browsers) to load the category list while keeping inactive rows hidden.
+drop policy if exists product_categories_active_read on public.product_categories;
+create policy product_categories_active_read on public.product_categories
+  for select to anon, authenticated
+  using (is_active = true);
+
 -- Persist retailer-owned product category selection from the Inventory quick-add form.
 -- Keep the existing 9-argument RPC for older clients; add a category-aware overload.
 create or replace function public.create_retailer_store_product(
