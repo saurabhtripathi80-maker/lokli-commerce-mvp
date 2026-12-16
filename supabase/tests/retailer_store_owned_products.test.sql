@@ -12,6 +12,10 @@ values
   ('d5300000-0000-4000-8000-000000000010','Custom product owner org','retailer','active','d5300000-0000-4000-8000-000000000001'),
   ('d5300000-0000-4000-8000-000000000020','Other store org','retailer','active','d5300000-0000-4000-8000-000000000002');
 
+insert into public.product_categories(id,parent_id,name,slug,is_active)
+values ('d5300000-0000-4000-8000-000000000030',null,'Test Grocery','test-grocery',true)
+on conflict (id) do update set is_active=true;
+
 insert into public.organization_memberships(organization_id,user_id,role,status)
 values
   ('d5300000-0000-4000-8000-000000000010','d5300000-0000-4000-8000-000000000001','owner','active'),
@@ -70,7 +74,7 @@ select lives_ok(
     0,
     0,
     null,
-    (select id from public.product_categories where is_active=true and parent_id is null order by name limit 1)
+    (select id from public.product_categories where id='d5300000-0000-4000-8000-000000000030' and is_active=true)
   ) $$,
   'category-aware product creation saves a retailer-owned item without a photo or approval'
 );
