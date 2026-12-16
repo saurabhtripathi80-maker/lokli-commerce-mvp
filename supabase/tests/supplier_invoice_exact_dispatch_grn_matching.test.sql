@@ -7,11 +7,11 @@ select ok(
   'invoice review joins receipt lines to the exact dispatch item'
 );
 select ok(
-  position('where dispatch_id=v_invoice.dispatch_id' in regexp_replace(lower(pg_get_functiondef('private.review_lokli_supplier_tax_invoice(uuid,text,text)'::regprocedure)),'[[:space:]]+','','g'))>0,
+  position('wheredispatch_id=v_invoice.dispatch_id' in regexp_replace(lower(pg_get_functiondef('private.review_lokli_supplier_tax_invoice(uuid,text,text)'::regprocedure)),'[[:space:]]+','','g'))>0,
   'invoice review restricts receipt rows to the invoice dispatch'
 );
 select ok(
-  position('group by ii.dispatch_item_id,ii.purchase_order_item_id,ii.invoiced_quantity' in regexp_replace(lower(pg_get_functiondef('private.review_lokli_supplier_tax_invoice(uuid,text,text)'::regprocedure)),'[[:space:]]+','','g'))>0,
+  position('groupbyii.dispatch_item_id,ii.purchase_order_item_id,ii.invoiced_quantity' in regexp_replace(lower(pg_get_functiondef('private.review_lokli_supplier_tax_invoice(uuid,text,text)'::regprocedure)),'[[:space:]]+','','g'))>0,
   'accepted quantities are grouped per dispatch item'
 );
 select ok(
