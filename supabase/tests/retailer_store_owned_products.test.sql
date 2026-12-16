@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(11);
 
 insert into auth.users
   (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
@@ -57,6 +57,31 @@ select is(
    where p.title='My Local Flour' and ps.status='active' and ps.sku_code like 'STORE-%'),
   1,
   'active SKU is generated automatically'
+);
+
+select lives_ok(
+  $ select public.create_retailer_store_product(
+    'd5300000-0000-4000-8000-000000000011',
+    'Category Linked Rice',
+    'Local Mill',
+    '5 kg',
+    'kg',
+    null,
+    0,
+    0,
+    null,
+    (select id from public.product_categories where is_active=true and parent_id is null order by name limit 1)
+  ) $,
+  'category-aware product creation saves a retailer-owned item without a photo or approval'
+);
+
+select is(
+  (select count(*)::int from public.products
+   where title='Category Linked Rice'
+     and owner_store_id='d5300000-0000-4000-8000-000000000011'
+     and category_id is not null),
+  1,
+  'selected product category is permanently saved on the product'
 );
 
 -- Draft offers are intentionally private. Inspect their existence as the test owner,
