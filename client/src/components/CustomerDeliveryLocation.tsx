@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { MapPin, ChevronDown, Plus, Navigation } from "lucide-react";
+import { MapPin, ChevronDown, Plus, Navigation, LocateFixed } from "lucide-react";
 import { toast } from "sonner";
 import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -21,6 +21,8 @@ export type CustomerDeliveryLocationValue = {
   locality: string;
   city: string;
   postalCode: string;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 type Props = {
@@ -33,6 +35,7 @@ export function CustomerDeliveryLocation({ onLocationChange }: Props) {
   const [selectedId, setSelectedId] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [locationBusy, setLocationBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -75,6 +78,34 @@ export function CustomerDeliveryLocation({ onLocationChange }: Props) {
 
   const selected = useMemo(() => addresses.find(address => address.id === selectedId) ?? null, [addresses, selectedId]);
 
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error("This browser does not support current location.");
+      return;
+    }
+    setLocationBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        onLocationChange({
+          locality: selected?.locality ?? "",
+          city: selected?.city ?? "",
+          postalCode: selected?.postal_code ?? "",
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        });
+        setLocationBusy(false);
+        toast.success("Nearby mart search updated using your current location.");
+      },
+      error => {
+        setLocationBusy(false);
+        toast.error(error.code === error.PERMISSION_DENIED
+          ? "Location permission was not allowed. You can still browse by saved area."
+          : "Current location could not be detected. Please try again.");
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  };
+
   const changeAddress = (id: string) => {
     const address = addresses.find(item => item.id === id);
     if (!address) return;
@@ -106,10 +137,15 @@ export function CustomerDeliveryLocation({ onLocationChange }: Props) {
           {loadError ? <p role="alert" className="mt-1 text-[10px] text-[#a34d45]">{loadError}</p> : null}
         </div>
       </div>
-      <Link href={user ? "/customer/settings" : "/auth"} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#e1e6ef] bg-[#f8f9fc] px-3.5 py-2 text-[10px] font-extrabold text-[#4f5e7b] transition hover:border-[#bcb4ea] hover:bg-[#f3f0ff] hover:text-[#6253c1]">
-        {addresses.length ? <Navigation className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
-        {addresses.length ? "Manage" : user ? "Add address" : "Sign in"}
-      </Link>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <button type="button" onClick={useCurrentLocation} disabled={locationBusy} className="inline-flex items-center gap-1.5 rounded-full border border-[#d9e4f5] bg-[#eef4ff] px-3.5 py-2 text-[10px] font-extrabold text-[#465b91] disabled:opacity-50">
+          <LocateFixed className="h-3 w-3" /> {locationBusy ? "Locating…" : "Shop near me"}
+        </button>
+        <Link href={user ? "/customer/settings" : "/auth"} className="inline-flex items-center gap-1.5 rounded-full border border-[#e1e6ef] bg-[#f8f9fc] px-3.5 py-2 text-[10px] font-extrabold text-[#4f5e7b] transition hover:border-[#bcb4ea] hover:bg-[#f3f0ff] hover:text-[#6253c1]">
+          {addresses.length ? <Navigation className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+          {addresses.length ? "Manage" : user ? "Add address" : "Sign in"}
+        </Link>
+      </div>
     </section>
   );
 }
