@@ -19,22 +19,36 @@ export function AddRetailerStoreProductDialog({ storeId, open, onClose, onCreate
   const [gst, setGst] = useState("0");
   const [hsn, setHsn] = useState("");
   const [loadingCategories, setLoadingCategories] = useState(false);
+  const [categoryLoadError, setCategoryLoadError] = useState(false);
+  const [categoryLoadAttempt, setCategoryLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open || categories.length) return;
     let cancelled = false;
     setLoadingCategories(true);
+    setCategoryLoadError(false);
     void getSupabaseClient().from("product_categories")
       .select("id,name,parent_id").eq("is_active", true).order("name")
       .then(({ data, error }) => {
         if (cancelled) return;
-        if (error) toast.error("Could not load product categories: " + error.message);
-        else setCategories((data ?? []) as Category[]);
+        if (error) {
+          setCategoryLoadError(true);
+          toast.error("Could not load product categories. Check your connection and retry.");
+        } else {
+          setCategories((data ?? []) as Category[]);
+          setCategoryLoadError(false);
+        }
         setLoadingCategories(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setCategoryLoadError(true);
+        setLoadingCategories(false);
+        toast.error("Connection error while loading categories. Please retry.");
       });
     return () => { cancelled = true; };
-  }, [open, categories.length]);
+  }, [open, categories.length, categoryLoadAttempt]);
 
   const parentCategories = useMemo(() => categories.filter(c => !c.parent_id), [categories]);
   const subcategories = useMemo(() => categories.filter(c => c.parent_id === categoryId), [categories, categoryId]);
@@ -79,6 +93,7 @@ export function AddRetailerStoreProductDialog({ storeId, open, onClose, onCreate
         <div><p className="text-xs font-semibold uppercase tracking-wider text-[#66806d]">Inventory · New item</p><h2 id="add-store-product-title" className="mt-1 text-2xl font-semibold text-[#20382c]">Add product to your mart</h2><p className="mt-1 text-sm text-[#718176]">Saved permanently in this store's product list. No Lokli approval or photo required.</p></div>
         <button type="button" onClick={onClose} disabled={saving} aria-label="Close add product form" className="rounded-full border px-3 py-2 text-sm">✕</button>
       </div>
+      {categoryLoadError ? <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><span>Product categories could not be loaded. Your product has not been saved.</span><button type="button" onClick={() => setCategoryLoadAttempt(value => value + 1)} disabled={loadingCategories} className="rounded-full border border-amber-300 px-3 py-1.5 font-semibold disabled:opacity-50">{loadingCategories ? "Retrying…" : "Retry loading categories"}</button></div> : null}
       <form onSubmit={save} className="mt-5 grid gap-3 sm:grid-cols-2">
         <label className="text-xs font-semibold">Product category *<select required value={categoryId} onChange={e => { setCategoryId(e.target.value); setSubcategoryId(""); }} disabled={loadingCategories} className="mt-1 w-full rounded-xl border border-[#d9ddd3] bg-white px-3 py-3 text-sm font-normal"><option value="">{loadingCategories ? "Loading categories…" : "Select category"}</option>{parentCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label className="text-xs font-semibold">Subcategory (optional)<select value={subcategoryId} onChange={e => setSubcategoryId(e.target.value)} disabled={!categoryId || !subcategories.length} className="mt-1 w-full rounded-xl border border-[#d9ddd3] bg-white px-3 py-3 text-sm font-normal"><option value="">No subcategory</option>{subcategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
