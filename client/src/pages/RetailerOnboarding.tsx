@@ -36,7 +36,8 @@ export default function RetailerOnboarding() {
   const [teamLoading, setTeamLoading] = useState(false);
   const [teamMessage, setTeamMessage] = useState("");
   const [manageableStoreId, setManageableStoreId] = useState("");
-  const [storeProfileDraft, setStoreProfileDraft] = useState({ name: "", address_line1: "", address_line2: "", locality: "", city: "", state: "", postal_code: "", delivery_radius_km: "5" });
+  const [storeProfileDraft, setStoreProfileDraft] = useState({ name: "", address_line1: "", address_line2: "", locality: "", city: "", state: "", postal_code: "", delivery_radius_km: "5", latitude: "", longitude: "" });
+  const [storeLocationBusy, setStoreLocationBusy] = useState(false);
   const [storeProfileBusy, setStoreProfileBusy] = useState(false);
   const [storeProfileLoading, setStoreProfileLoading] = useState(false);
   const [storeProfileMessage, setStoreProfileMessage] = useState("");
@@ -251,7 +252,7 @@ export default function RetailerOnboarding() {
       try {
         const { data, error } = await getSupabaseClient()
           .from("stores")
-          .select("name,address_line1,address_line2,locality,city,state,postal_code,delivery_radius_km")
+          .select("name,address_line1,address_line2,locality,city,state,postal_code,delivery_radius_km,latitude,longitude")
           .eq("id", selectedStoreMembership.store_id)
           .maybeSingle();
         if (!current) return;
@@ -266,6 +267,8 @@ export default function RetailerOnboarding() {
           state: data.state ?? "",
           postal_code: data.postal_code ?? "",
           delivery_radius_km: data.delivery_radius_km == null ? "5" : String(data.delivery_radius_km),
+          latitude: data.latitude == null ? "" : String(data.latitude),
+          longitude: data.longitude == null ? "" : String(data.longitude),
         });
       } catch (error) {
         if (current) setStoreProfileMessage(error instanceof Error ? error.message : "Mart profile could not be loaded.");
@@ -276,6 +279,33 @@ export default function RetailerOnboarding() {
     void loadStoreProfile();
     return () => { current = false; };
   }, [selectedStoreMembership?.store_id]);
+
+  function captureStoreLocation() {
+    if (!navigator.geolocation) {
+      setStoreProfileMessage("This browser does not support current location.");
+      return;
+    }
+    setStoreLocationBusy(true);
+    setStoreProfileMessage("");
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        setStoreProfileDraft(value => ({
+          ...value,
+          latitude: String(position.coords.latitude),
+          longitude: String(position.coords.longitude),
+        }));
+        setStoreLocationBusy(false);
+        setStoreProfileMessage("Mart location captured. Save mart settings to publish the location to customer discovery.");
+      },
+      error => {
+        setStoreLocationBusy(false);
+        setStoreProfileMessage(error.code === error.PERMISSION_DENIED
+          ? "Location permission was not allowed. Enable it in your browser to set the mart location."
+          : "Mart location could not be detected. Please try again.");
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  }
 
   async function handleStoreProfileSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -301,6 +331,8 @@ export default function RetailerOnboarding() {
         state: storeProfileDraft.state.trim() || null,
         postal_code: storeProfileDraft.postal_code.trim() || null,
         delivery_radius_km: radius,
+        latitude: storeProfileDraft.latitude ? Number(storeProfileDraft.latitude) : null,
+        longitude: storeProfileDraft.longitude ? Number(storeProfileDraft.longitude) : null,
         updated_at: new Date().toISOString(),
       }).eq("id", selectedStoreMembership.store_id).select("id").maybeSingle();
       if (error) throw error;
@@ -610,6 +642,13 @@ export default function RetailerOnboarding() {
                               <label className="block text-sm font-medium text-[#526258]">State<input maxLength={120} value={storeProfileDraft.state} onChange={e => setStoreProfileDraft(v => ({ ...v, state: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
                               <label className="block text-sm font-medium text-[#526258]">PIN code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={storeProfileDraft.postal_code} onChange={e => setStoreProfileDraft(v => ({ ...v, postal_code: e.target.value.replace(/\D/g, "").slice(0, 6) }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
                               <label className="block text-sm font-medium text-[#526258] sm:col-span-2">Delivery radius (km)<input type="number" min="0" max="100" step="0.5" value={storeProfileDraft.delivery_radius_km} onChange={e => setStoreProfileDraft(v => ({ ...v, delivery_radius_km: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm sm:max-w-xs" /></label>
+                              <div className="sm:col-span-2 rounded-xl border border-dashed border-[#cbd8c7] bg-white p-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div><p className="text-sm font-semibold text-[#405647]">Mart map location</p><p className="mt-1 text-xs text-[#788378]">{storeProfileDraft.latitude && storeProfileDraft.longitude ? "Location captured and ready to save." : "Add your mart's exact location so customers can see distance."}</p></div>
+                                  <button type="button" onClick={captureStoreLocation} disabled={storeLocationBusy || storeProfileBusy} className="rounded-full border border-[#d9dfd3] bg-[#f4f7f1] px-4 py-2 text-xs font-semibold text-[#315e45] disabled:opacity-50">{storeLocationBusy ? "Locating…" : "Use current mart location"}</button>
+                                </div>
+                                {storeProfileDraft.latitude && storeProfileDraft.longitude ? <p className="mt-2 text-[10px] text-[#7a857b]">Coordinates: {Number(storeProfileDraft.latitude).toFixed(5)}, {Number(storeProfileDraft.longitude).toFixed(5)}</p> : null}
+                              </div>
                             </div>
                           )}
                           {storeProfileMessage ? <p role="status" className="mt-3 rounded-xl bg-[#f0f4eb] p-3 text-sm text-[#526258]">{storeProfileMessage}</p> : null}
