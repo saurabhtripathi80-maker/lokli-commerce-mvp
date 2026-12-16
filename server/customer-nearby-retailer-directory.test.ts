@@ -3,6 +3,7 @@ import fs from "node:fs";
 
 const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
 const directorySql = read("../supabase/migrations/20261216160000_customer_nearby_retailer_directory.sql");
+const publicPrivacySql = read("../supabase/migrations/20261216170000_public_directory_hide_draft_street_address.sql");
 const marketplace = read("../client/src/components/NativeMarketplaceSection.tsx");
 const location = read("../client/src/components/CustomerDeliveryLocation.tsx");
 const retailerSettings = read("../client/src/pages/RetailerOnboarding.tsx");
@@ -13,6 +14,11 @@ describe("Customer nearby retailer discovery", () => {
     expect(directorySql).toContain("s.status in ('draft', 'active')");
     expect(directorySql).toContain("else 'opening_soon'");
     expect(directorySql).toContain("c.store_status = 'active' and c.organization_status = 'active'");
+  });
+
+  it("does not reveal draft street addresses before store activation", () => {
+    expect(publicPrivacySql).toContain("case when s.status = 'active' and o.status = 'active' then s.address_line1 end");
+    expect(publicPrivacySql).toContain("case when s.status = 'active' and o.status = 'active' then s.address_line2 end");
   });
 
   it("ranks by matching postal area, locality, city, then distance and recorded delivery time", () => {
