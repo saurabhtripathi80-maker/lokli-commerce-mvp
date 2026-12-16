@@ -60,7 +60,7 @@ select is(
 );
 
 select lives_ok(
-  $ select public.create_retailer_store_product(
+  $$ select public.create_retailer_store_product(
     'd5300000-0000-4000-8000-000000000011',
     'Category Linked Rice',
     'Local Mill',
@@ -71,7 +71,7 @@ select lives_ok(
     0,
     null,
     (select id from public.product_categories where is_active=true and parent_id is null order by name limit 1)
-  ) $,
+  ) $$,
   'category-aware product creation saves a retailer-owned item without a photo or approval'
 );
 
