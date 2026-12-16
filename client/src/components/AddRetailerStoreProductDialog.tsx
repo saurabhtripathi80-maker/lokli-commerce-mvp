@@ -28,9 +28,10 @@ export function AddRetailerStoreProductDialog({ storeId, open, onClose, onCreate
     let cancelled = false;
     setLoadingCategories(true);
     setCategoryLoadError(false);
-    void getSupabaseClient().from("product_categories")
-      .select("id,name,parent_id").eq("is_active", true).order("name")
-      .then(({ data, error }) => {
+    void (async () => {
+      try {
+        const { data, error } = await getSupabaseClient().from("product_categories")
+          .select("id,name,parent_id").eq("is_active", true).order("name");
         if (cancelled) return;
         if (error) {
           setCategoryLoadError(true);
@@ -39,14 +40,14 @@ export function AddRetailerStoreProductDialog({ storeId, open, onClose, onCreate
           setCategories((data ?? []) as Category[]);
           setCategoryLoadError(false);
         }
-        setLoadingCategories(false);
-      })
-      .catch(() => {
+      } catch {
         if (cancelled) return;
         setCategoryLoadError(true);
-        setLoadingCategories(false);
         toast.error("Connection error while loading categories. Please retry.");
-      });
+      } finally {
+        if (!cancelled) setLoadingCategories(false);
+      }
+    })();
     return () => { cancelled = true; };
   }, [open, categories.length, categoryLoadAttempt]);
 
