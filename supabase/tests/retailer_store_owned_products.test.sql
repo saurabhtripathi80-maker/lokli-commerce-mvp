@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(11);
 
 insert into auth.users
   (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
@@ -11,6 +11,10 @@ insert into public.organizations(id,name,organization_type,status,created_by)
 values
   ('d5300000-0000-4000-8000-000000000010','Custom product owner org','retailer','active','d5300000-0000-4000-8000-000000000001'),
   ('d5300000-0000-4000-8000-000000000020','Other store org','retailer','active','d5300000-0000-4000-8000-000000000002');
+
+insert into public.product_categories(id,parent_id,name,slug,is_active)
+values ('d5300000-0000-4000-8000-000000000030',null,'Test Grocery','test-grocery',true)
+on conflict (id) do update set is_active=true;
 
 insert into public.organization_memberships(organization_id,user_id,role,status)
 values
@@ -57,6 +61,31 @@ select is(
    where p.title='My Local Flour' and ps.status='active' and ps.sku_code like 'STORE-%'),
   1,
   'active SKU is generated automatically'
+);
+
+select lives_ok(
+  $$ select public.create_retailer_store_product(
+    'd5300000-0000-4000-8000-000000000011',
+    'Category Linked Rice',
+    'Local Mill',
+    '5 kg',
+    'kg',
+    null,
+    0,
+    0,
+    null,
+    'd5300000-0000-4000-8000-000000000030'
+  ) $$,
+  'category-aware product creation saves a retailer-owned item without a photo or approval'
+);
+
+select is(
+  (select count(*)::int from public.products
+   where title='Category Linked Rice'
+     and owner_store_id='d5300000-0000-4000-8000-000000000011'
+     and category_id is not null),
+  1,
+  'selected product category is permanently saved on the product'
 );
 
 -- Draft offers are intentionally private. Inspect their existence as the test owner,

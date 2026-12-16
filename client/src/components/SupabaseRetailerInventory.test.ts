@@ -27,8 +27,10 @@ describe("retailer inventory product entry and movement SKU search", () => {
   const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
 
   it("provides an Add product / SKU shortcut beside inventory refresh", () => {
-    expect(source).toMatch(/href="\/retailer\/products" aria-label="Add product or SKU"/);
-    expect(source).toMatch(/Add product \/ SKU/);
+    expect(source).toMatch(/onClick=\{\(\)=>setAddProductOpen\(true\)\}/);
+    expect(source).toMatch(/<AddRetailerStoreProductDialog/);
+    expect(source).not.toMatch(/href="\/retailer\/products"/);
+    expect(source).toMatch(/Add product/);
     expect(source).toMatch(/<RefreshCw/);
   });
 
