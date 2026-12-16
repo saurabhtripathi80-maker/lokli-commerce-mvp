@@ -21,7 +21,7 @@ const money = (minor: number) => new Intl.NumberFormat("en-IN", {
   style: "currency", currency: "INR", maximumFractionDigits: 2,
 }).format(Number(minor) / 100);
 
-export function NativeMarketplaceSection({ preferredLocation = null }: { preferredLocation?: { locality: string; city: string; postalCode: string } | null }) {
+export function NativeMarketplaceSection({ preferredLocation = null }: { preferredLocation?: { locality: string; city: string; postalCode: string; latitude?: number | null; longitude?: number | null } | null }) {
   const { user } = useOptionalSupabaseAuth();
   const [stores, setStores] = useState<MarketplaceStore[]>([]);
   const [storeId, setStoreId] = useState("");
