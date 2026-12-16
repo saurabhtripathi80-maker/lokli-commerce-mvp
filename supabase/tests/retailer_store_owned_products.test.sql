@@ -74,7 +74,7 @@ select lives_ok(
     0,
     0,
     null,
-    (select id from public.product_categories where id='d5300000-0000-4000-8000-000000000030' and is_active=true)
+    'd5300000-0000-4000-8000-000000000030'
   ) $$,
   'category-aware product creation saves a retailer-owned item without a photo or approval'
 );
