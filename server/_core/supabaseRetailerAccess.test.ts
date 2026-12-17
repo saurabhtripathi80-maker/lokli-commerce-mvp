@@ -23,7 +23,6 @@ const organizationScope = {
 describe("Supabase retailer scope resolver", () => {
   it("returns the caller's active retailer store scope", async () => {
     const { client, rpc } = makeSupabase([organizationScope]);
-
     await expect(listSupabaseRetailerScopes(client)).resolves.toEqual([{
       organizationId: "org-1",
       organizationName: "ABC Retail",
@@ -36,23 +35,17 @@ describe("Supabase retailer scope resolver", () => {
     expect(rpc).toHaveBeenCalledWith("get_lokli_retailer_store_scopes_v1");
   });
 
-  it("supports an active store-only member without organization membership", async () => {
+  it("supports a store-only member with an explicit null organization role", async () => {
     const { client } = makeSupabase([{
-      ...organizationScope,
-      organization_role: null,
-      store_role: "cashier",
+      ...organizationScope, organization_role: null, store_role: "cashier",
     }]);
-
     await expect(listSupabaseRetailerScopes(client)).resolves.toMatchObject([{
-      organizationRole: null,
-      storeRole: "cashier",
-      storeId: "store-1",
+      organizationRole: null, storeRole: "cashier", storeId: "store-1",
     }]);
   });
 
   it("requires an explicit store selection", async () => {
     const { client } = makeSupabase([organizationScope]);
-
     await expect(requireSupabaseRetailerScope(client, "store-other"))
       .rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(requireSupabaseRetailerScope(client, "store-1"))
@@ -61,37 +54,44 @@ describe("Supabase retailer scope resolver", () => {
 
   it("fails closed on RPC errors", async () => {
     const { client } = makeSupabase(null, new Error("RLS denied"));
-
-    await expect(listSupabaseRetailerScopes(client))
-      .rejects.toBeInstanceOf(TRPCError);
+    await expect(listSupabaseRetailerScopes(client)).rejects.toBeInstanceOf(TRPCError);
   });
 
   it("returns no scopes when the caller has no active retailer store memberships", async () => {
     const { client } = makeSupabase([]);
-
     await expect(listSupabaseRetailerScopes(client)).resolves.toEqual([]);
   });
 
   it("drops malformed RPC rows rather than returning partial identities", async () => {
     const { client } = makeSupabase([{ ...organizationScope, store_id: null }]);
-
     await expect(listSupabaseRetailerScopes(client)).resolves.toEqual([]);
   });
 
   it("fails closed when the RPC returns a non-array payload", async () => {
     const { client } = makeSupabase({ store_id: "store-1" });
-
     await expect(listSupabaseRetailerScopes(client)).resolves.toEqual([]);
   });
 
-  it("drops null, array and invalid-role rows without crashing", async () => {
+  it("drops null, arrays and invalid organization roles", async () => {
     const { client } = makeSupabase([
-      null,
-      ["unexpected"],
+      null, ["unexpected"],
       { ...organizationScope, organization_role: "superuser" },
       organizationScope,
     ]);
-
     await expect(listSupabaseRetailerScopes(client)).resolves.toHaveLength(1);
+  });
+
+  it("rejects a missing organization_role instead of treating it as store-only", async () => {
+    const { organization_role: _ignored, ...incomplete } = organizationScope;
+    const { client } = makeSupabase([incomplete]);
+    await expect(listSupabaseRetailerScopes(client)).resolves.toEqual([]);
+  });
+
+  it("rejects blank identifiers and names", async () => {
+    const { client } = makeSupabase([
+      { ...organizationScope, store_id: " " },
+      { ...organizationScope, organization_name: "" },
+    ]);
+    await expect(listSupabaseRetailerScopes(client)).resolves.toEqual([]);
   });
 });
