@@ -41,6 +41,7 @@ export default function RetailerOnboarding() {
   const [storeProfileBusy, setStoreProfileBusy] = useState(false);
   const [storeProfileLoading, setStoreProfileLoading] = useState(false);
   const [storeProfileMessage, setStoreProfileMessage] = useState("");
+  const [storeProfileSavedToast, setStoreProfileSavedToast] = useState(false);
   const [storeTeamMembers, setStoreTeamMembers] = useState<Array<{ membership_id: string; store_id: string; user_id: string; email: string | null; full_name: string | null; role: string; status: string; created_at: string }>>([]);
   const [storeTeamInvitations, setStoreTeamInvitations] = useState<Array<{ invitation_id: string; store_id: string; email: string; role: string; status: string; expires_at: string; created_at: string }>>([]);
   const [storeTeamRoleDrafts, setStoreTeamRoleDrafts] = useState<Record<string, string>>({});
@@ -332,6 +333,7 @@ export default function RetailerOnboarding() {
       return;
     }
     setStoreProfileBusy(true);
+    setStoreProfileSavedToast(false);
     setStoreProfileMessage("");
     try {
       const { data, error } = await getSupabaseClient().from("stores").update({
@@ -351,6 +353,8 @@ export default function RetailerOnboarding() {
       if (!data?.id) throw new Error("This mart could not be updated. Check your store permissions and try again.");
       await refreshAuthorization();
       setStoreProfileMessage("Mart settings saved successfully.");
+      setStoreProfileSavedToast(true);
+      window.setTimeout(() => setStoreProfileSavedToast(false), 4500);
     } catch (error) {
       setStoreProfileMessage(error instanceof Error ? error.message : "Mart settings could not be saved.");
     } finally {
@@ -523,6 +527,10 @@ export default function RetailerOnboarding() {
   const checking = loading || (Boolean(user) && authorizationLoading);
   return (
     <div className="min-h-screen bg-[#f8f7ef] text-[#223c2f]">
+      {storeProfileSavedToast ? <div role="status" aria-live="polite" className="fixed left-1/2 top-4 z-[120] flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#c9dfc9] bg-white px-4 py-3 shadow-[0_16px_50px_rgba(25,55,35,0.18)]">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e9f6e9] text-[#27834b]"><CheckCircle2 className="h-5 w-5" /></span>
+        <span className="min-w-0"><strong className="block text-sm font-extrabold text-[#234331]">Your store settings are saved!</strong><span className="mt-0.5 block text-xs text-[#6b7d70]">Your mart details have been updated successfully.</span></span>
+      </div> : null}
       <div className="container py-6 sm:py-9">
         <header className="flex items-center justify-between gap-3">
           <LokliMark />
