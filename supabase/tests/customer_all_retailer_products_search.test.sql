@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(7);
 
 select ok(
   to_regprocedure('public.get_lokli_customer_all_retailer_products_v1()') is not null,
@@ -34,6 +34,12 @@ select ok(
   position('available_quantity' in pg_get_function_result('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) = 0
   and position('on_hand_quantity' in pg_get_function_result('public.search_lokli_customer_marketplace_v1(text)'::regprocedure)) = 0,
   'public product feed and search do not expose exact stock quantities'
+);
+
+select ok(
+  position('p.owner_store_id = s.id' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) > 0
+  and position('then spo.selling_price_paise else null end' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) > 0,
+  'retailer-owned draft products can be listed without exposing draft prices'
 );
 
 select * from finish();
