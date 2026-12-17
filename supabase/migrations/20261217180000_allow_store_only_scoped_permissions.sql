@@ -131,7 +131,7 @@ using (
         and o.organization_type = 'retailer'
     )
   )
-  or private.has_store_permission(store_id, 'offers.manage')
+  or private.has_store_permission(store_id, 'inventory.read')
 );
 
 drop policy if exists stores_select_org_or_store_members on public.stores;
