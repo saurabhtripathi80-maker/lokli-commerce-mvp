@@ -65,7 +65,8 @@
     "wouter": "^3.3.5",
     "zod": "^4.1.12",
     "@supabase/supabase-js": "2.120.0",
-    "@types/express": "4.17.21"
+    "@types/express": "4.17.21",
+    "@types/express-serve-static-core": "4.19.6"
   },
   "devDependencies": {
     "@builder.io/vite-plugin-jsx-loc": "^0.1.1",
