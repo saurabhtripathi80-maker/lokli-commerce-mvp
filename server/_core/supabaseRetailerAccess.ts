@@ -19,14 +19,6 @@ export type SupabaseRetailerScope = {
   storeRole: string;
 };
 
-/**
- * Lists only active stores for which the verified caller has an active
- * store_memberships row under an active retailer organization.
- *
- * The caller-bound RPC intentionally returns directory metadata only.
- * It does not authorize store operations; those remain gated by the existing
- * store permission functions and RLS policies.
- */
 export async function listSupabaseRetailerScopes(
   supabase: SupabaseClient,
 ): Promise<SupabaseRetailerScope[]> {
@@ -39,28 +31,31 @@ export async function listSupabaseRetailerScopes(
     });
   }
 
-  // Treat an unexpected RPC payload as no access rather than allowing a
-  // malformed response to crash the retailer workspace or leak partial scope.
+  // An unexpected RPC shape must never create a partial or implicit identity.
   if (!Array.isArray(data)) return [];
 
+  const organizationRoles = ["owner", "admin", "manager", "staff", "viewer"] as const;
   return data.flatMap((value: unknown) => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
     const row = value as Partial<StoreScopeRow>;
+    const nonEmpty = (candidate: unknown): candidate is string =>
+      typeof candidate === "string" && candidate.trim().length > 0;
+
     if (
-      typeof row.organization_id !== "string" ||
-      typeof row.organization_name !== "string" ||
-      typeof row.store_id !== "string" ||
-      typeof row.store_name !== "string" ||
-      typeof row.store_role !== "string" ||
-      (row.organization_role !== null &&
-        row.organization_role !== undefined &&
-        !["owner", "admin", "manager", "staff", "viewer"].includes(row.organization_role))
+      !nonEmpty(row.organization_id) ||
+      !nonEmpty(row.organization_name) ||
+      !nonEmpty(row.store_id) ||
+      !nonEmpty(row.store_name) ||
+      !nonEmpty(row.store_role) ||
+      !(row.organization_role === null ||
+        (typeof row.organization_role === "string" &&
+          (organizationRoles as readonly string[]).includes(row.organization_role)))
     ) return [];
 
     return [{
       organizationId: row.organization_id,
       organizationName: row.organization_name,
-      organizationRole: row.organization_role ?? null,
+      organizationRole: row.organization_role,
       storeId: row.store_id,
       storeName: row.store_name,
       storeRole: row.store_role,
