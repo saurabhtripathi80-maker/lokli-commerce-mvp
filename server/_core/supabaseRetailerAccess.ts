@@ -6,12 +6,6 @@ type OrganizationMembershipRow = {
   role: "owner" | "admin" | "manager" | "staff" | "viewer";
 };
 
-type StoreMembershipRow = {
-  store_id: string;
-  organization_id: string;
-  role: "owner" | "admin" | "manager" | "cashier" | "stock_manager" | "viewer";
-};
-
 type OrganizationRow = {
   id: string;
   name: string;
@@ -28,126 +22,89 @@ type StoreRow = {
 
 export type SupabaseRetailerScope = {
   organizationId: string;
-  organizationName: string | null;
-  organizationRole: OrganizationMembershipRow["role"] | null;
+  organizationName: string;
+  organizationRole: OrganizationMembershipRow["role"];
   storeId: string;
   storeName: string;
-  storeRole: StoreMembershipRow["role"] | null;
 };
 
 /**
- * Resolves active retailer organization and store memberships for the verified
- * Supabase user. All reads use the caller-scoped client; PostgreSQL RLS remains
- * the final authorization boundary. Store-only users receive only stores
- * explicitly returned by their own active store membership.
+ * Resolves active retailer organization memberships to active stores.
+ * Reads use the caller-scoped client, leaving PostgreSQL RLS as the final
+ * authorization boundary. No email or legacy numeric identity is used.
+ *
+ * Store-only memberships are not yet resolved here: the current organization
+ * RLS policy intentionally hides organization metadata from those users.
+ * A reviewed, caller-bound RPC is required before safely supporting them.
  */
 export async function listSupabaseRetailerScopes(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<SupabaseRetailerScope[]> {
-  const [organizationMembershipResult, storeMembershipResult] = await Promise.all([
-    supabase
-      .from("organization_memberships")
-      .select("organization_id, role")
-      .eq("user_id", userId)
-      .eq("status", "active"),
-    supabase
-      .from("store_memberships")
-      .select("store_id, organization_id, role")
-      .eq("user_id", userId)
-      .eq("status", "active"),
-  ]);
+  const { data: membershipData, error: membershipError } = await supabase
+    .from("organization_memberships")
+    .select("organization_id, role")
+    .eq("user_id", userId)
+    .eq("status", "active");
 
-  if (organizationMembershipResult.error || storeMembershipResult.error) {
+  if (membershipError) {
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
       message: "Unable to verify retailer membership. Please retry.",
     });
   }
 
-  const organizationMemberships =
-    (organizationMembershipResult.data ?? []) as OrganizationMembershipRow[];
-  const storeMemberships = (storeMembershipResult.data ?? []) as StoreMembershipRow[];
+  const memberships = (membershipData ?? []) as OrganizationMembershipRow[];
+  if (memberships.length === 0) return [];
 
   const organizationIds = Array.from(new Set(
-    organizationMemberships.map((membership) => membership.organization_id),
+    memberships.map((membership) => membership.organization_id),
   ));
-  const storeIds = Array.from(new Set(
-    storeMemberships.map((membership) => membership.store_id),
-  ));
+  const { data: organizationData, error: organizationError } = await supabase
+    .from("organizations")
+    .select("id, name, organization_type, status")
+    .in("id", organizationIds)
+    .eq("organization_type", "retailer")
+    .eq("status", "active");
 
-  const [organizationResult, organizationStoreResult, directStoreResult] = await Promise.all([
-    organizationIds.length
-      ? supabase
-          .from("organizations")
-          .select("id, name, organization_type, status")
-          .in("id", organizationIds)
-          .eq("organization_type", "retailer")
-          .eq("status", "active")
-      : Promise.resolve({ data: [], error: null }),
-    organizationIds.length
-      ? supabase
-          .from("stores")
-          .select("id, organization_id, name, status")
-          .in("organization_id", organizationIds)
-          .eq("status", "active")
-      : Promise.resolve({ data: [], error: null }),
-    storeIds.length
-      ? supabase
-          .from("stores")
-          .select("id, organization_id, name, status")
-          .in("id", storeIds)
-          .eq("status", "active")
-      : Promise.resolve({ data: [], error: null }),
-  ]);
+  if (organizationError) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Unable to verify retailer organization. Please retry.",
+    });
+  }
 
-  if (organizationResult.error || organizationStoreResult.error || directStoreResult.error) {
+  const organizations = (organizationData ?? []) as OrganizationRow[];
+  const organizationById = new Map(organizations.map((organization) => [organization.id, organization]));
+  if (organizationById.size === 0) return [];
+
+  const { data: storeData, error: storeError } = await supabase
+    .from("stores")
+    .select("id, organization_id, name, status")
+    .in("organization_id", Array.from(organizationById.keys()))
+    .eq("status", "active");
+
+  if (storeError) {
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
       message: "Unable to verify retailer store access. Please retry.",
     });
   }
 
-  const organizations = (organizationResult.data ?? []) as OrganizationRow[];
-  const organizationById = new Map(organizations.map((organization) => [organization.id, organization]));
-  const organizationRoleById = new Map(
-    organizationMemberships.map((membership) => [membership.organization_id, membership.role]),
-  );
-  const storeRoleById = new Map(
-    storeMemberships.map((membership) => [membership.store_id, membership]),
-  );
-
-  const storesById = new Map<string, StoreRow>();
-  for (const store of [
-    ...((organizationStoreResult.data ?? []) as StoreRow[]),
-    ...((directStoreResult.data ?? []) as StoreRow[]),
-  ]) {
-    if (store.status === "active") storesById.set(store.id, store);
-  }
-
-  return Array.from(storesById.values()).flatMap((store) => {
+  return ((storeData ?? []) as StoreRow[]).flatMap((store) => {
     const organization = organizationById.get(store.organization_id);
-    const organizationRole = organizationRoleById.get(store.organization_id) ?? null;
-    const directMembership = storeRoleById.get(store.id);
-    const hasDirectMembership =
-      directMembership?.organization_id === store.organization_id;
+    const organizationRole = memberships.find(
+      (membership) => membership.organization_id === store.organization_id,
+    )?.role;
 
-    // For an organization-level membership, organization metadata must be
-    // visible and identify an active retailer. Store-only membership does not
-    // need organization metadata, which its current RLS policy intentionally hides.
-    if (organizationRole && (!organization || organization.organization_type !== "retailer" || organization.status !== "active")) {
-      return [];
-    }
-
-    if (!organizationRole && !hasDirectMembership) return [];
+    if (!organization || !organizationRole || store.status !== "active") return [];
 
     return [{
-      organizationId: store.organization_id,
-      organizationName: organization?.name ?? null,
+      organizationId: organization.id,
+      organizationName: organization.name,
       organizationRole,
       storeId: store.id,
       storeName: store.name,
-      storeRole: hasDirectMembership ? directMembership.role : null,
     }];
   });
 }
