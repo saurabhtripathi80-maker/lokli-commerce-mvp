@@ -314,6 +314,18 @@ export default function RetailerOnboarding() {
       setStoreProfileMessage("Mart name must contain at least 2 characters.");
       return;
     }
+    if (storeProfileDraft.postal_code.trim() && !/^\d{6}$/.test(storeProfileDraft.postal_code.trim())) {
+      setStoreProfileMessage("Enter a valid 6-digit Indian PIN code.");
+      return;
+    }
+    if (!storeProfileDraft.locality.trim() || !storeProfileDraft.city.trim() || !storeProfileDraft.state.trim()) {
+      setStoreProfileMessage("Enter locality, city and state so customers can find your mart in the correct area.");
+      return;
+    }
+    if (Boolean(storeProfileDraft.latitude) !== Boolean(storeProfileDraft.longitude)) {
+      setStoreProfileMessage("Mart map location is incomplete. Capture the location again or clear both coordinates.");
+      return;
+    }
     const radius = storeProfileDraft.delivery_radius_km.trim() === "" ? null : Number(storeProfileDraft.delivery_radius_km);
     if (radius !== null && (!Number.isFinite(radius) || radius < 0 || radius > 100)) {
       setStoreProfileMessage("Delivery radius must be between 0 and 100 km.");
