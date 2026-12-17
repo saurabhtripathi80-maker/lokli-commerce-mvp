@@ -72,7 +72,7 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
         <p className="mt-3 text-sm leading-6 text-[#68736a]">Your retailer account is saved. Complete your store settings and onboarding review before opening POS, inventory, orders or other live store operations.</p>
         <div className="mt-5 rounded-2xl bg-[#f6f8f4] p-4 text-sm">
           <p className="font-semibold">Current status</p>
-          <p className="mt-1 text-[#68736a]">Organisation: {onboardingStoreMembership.store?.[0]?.status === "draft" ? "Setup in progress" : "Pending activation"} · Store: Draft</p>
+          <p className="mt-1 text-[#68736a]">Store status: Draft · Operational access is locked until activation.</p>
         </div>
         <button type="button" onClick={() => setLocation("/retailer/onboarding")} className="mt-6 w-full rounded-full bg-[#244b36] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1c3e2d]">Continue store setup</button>
       </section>
