@@ -78,3 +78,79 @@ begin
   );
 end;
 $function$;
+
+
+-- Replace only operational store-read/settings policies that previously
+-- depended on has_store_role(). Store-membership administration policies
+-- are intentionally untouched and keep their existing org-membership gate.
+
+drop policy if exists products_store_custom_select on public.products;
+create policy products_store_custom_select
+on public.products
+for select
+to authenticated
+using (
+  status = 'active'
+  and owner_store_id is not null
+  and private.has_store_permission(owner_store_id, 'inventory.read')
+);
+
+drop policy if exists product_skus_store_custom_select on public.product_skus;
+create policy product_skus_store_custom_select
+on public.product_skus
+for select
+to authenticated
+using (
+  status = 'active'
+  and exists (
+    select 1
+    from public.products p
+    where p.id = product_skus.product_id
+      and p.status = 'active'
+      and p.owner_store_id is not null
+      and private.has_store_permission(p.owner_store_id, 'inventory.read')
+  )
+);
+
+drop policy if exists store_product_offers_authenticated_select on public.store_product_offers;
+create policy store_product_offers_authenticated_select
+on public.store_product_offers
+for select
+to authenticated
+using (
+  (
+    status = 'published'
+    and available_for_sale = true
+    and exists (
+      select 1
+      from public.stores s
+      join public.organizations o on o.id = s.organization_id
+      where s.id = store_product_offers.store_id
+        and s.status = 'active'
+        and o.status = 'active'
+        and o.organization_type = 'retailer'
+    )
+  )
+  or private.has_store_permission(store_id, 'offers.manage')
+);
+
+drop policy if exists stores_select_org_or_store_members on public.stores;
+create policy stores_select_org_or_store_members
+on public.stores
+for select
+to authenticated
+using (
+  private.has_store_permission(id, 'inventory.read')
+);
+
+drop policy if exists stores_update_authorized_staff on public.stores;
+create policy stores_update_authorized_staff
+on public.stores
+for update
+to authenticated
+using (
+  private.has_store_permission(id, 'store.settings.manage')
+)
+with check (
+  private.has_store_permission(id, 'store.settings.manage')
+);
