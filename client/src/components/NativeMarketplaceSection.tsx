@@ -29,6 +29,7 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
   const [products, setProducts] = useState<MarketplaceProduct[]>([]);
   const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("search") ?? "");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedStoreOnly, setSelectedStoreOnly] = useState(() => Boolean(new URLSearchParams(window.location.search).get("mart")));
   const [storesLoading, setStoresLoading] = useState(true);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [error, setError] = useState("");
@@ -125,6 +126,7 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     };
     const tokens = search.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter(Boolean);
     return products.filter(product => {
+      if (selectedStoreOnly && storeId && product.store_id !== storeId) return false;
       if (selectedCategory !== "All" && product.category !== selectedCategory) return false;
       if (!tokens.length) return true;
       const searchable = [product.title, product.brand, product.category, product.pack_size, product.sku_code, product.store_name]
@@ -132,7 +134,7 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
       return tokens.every(token => searchable.includes(token) ||
         (aliases[token] ?? []).some(alias => searchable.includes(alias)));
     });
-  }, [products, search, selectedCategory]);
+  }, [products, search, selectedCategory, selectedStoreOnly, storeId]);
   const selectedStore = stores.find(store => store.store_id === storeId);
   const orderedStores = stores;
   const categories = useMemo(() => Array.from(new Set(products.map(product => product.category).filter((value): value is string => Boolean(value)))).sort((a,b)=>a.localeCompare(b)), [products]);
@@ -182,7 +184,7 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
             </div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {(showAllStores ? orderedStores : orderedStores.slice(0,4)).map(store => (
-                <button key={store.store_id} type="button" onClick={() => { setStoreId(store.store_id); setAddedQuantities({}); }} className={`rounded-2xl border p-3 text-left transition hover:border-[#aaa0e8] hover:shadow-sm ${storeId===store.store_id ? "border-[#8475d7] bg-[#f7f5ff]" : "border-[#e6eaf1] bg-white"}`}>
+                <button key={store.store_id} type="button" onClick={() => { setStoreId(store.store_id); setSelectedStoreOnly(true); setAddedQuantities({}); }} className={`rounded-2xl border p-3 text-left transition hover:border-[#aaa0e8] hover:shadow-sm ${storeId===store.store_id ? "border-[#8475d7] bg-[#f7f5ff]" : "border-[#e6eaf1] bg-white"}`}>
                   <div className="flex items-start justify-between gap-2"><span className="min-w-0 text-sm font-extrabold text-[#202c46]">{store.store_name}</span><span className={`shrink-0 rounded-full px-2 py-1 text-[8px] font-extrabold ${store.can_order ? "bg-[#eaf6eb] text-[#39724c]" : "bg-[#fff4df] text-[#94651a]"}`}>{store.can_order ? "Open" : "Opening soon"}</span></div>
                   <p className="mt-1 truncate text-[10px] text-[#77839a]">{[store.area,store.city].filter(Boolean).join(", ") || "Location details being updated"}</p>
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] font-semibold text-[#64718a]">
@@ -195,8 +197,9 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
             </div>
           </section>
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><label className="block text-[10px] font-extrabold uppercase tracking-[.13em] text-[#76829a]" htmlFor="lokli-marketplace-store">Choose your local mart
-            <select id="lokli-marketplace-store" value={storeId} onChange={event => { setStoreId(event.target.value); setAddedQuantities({}); }} className="mt-2 w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] px-4 py-3.5 text-sm font-bold normal-case tracking-normal text-[#202c46] outline-none transition focus:border-[#8b7be0] focus:ring-4 focus:ring-[#8b7be0]/10 sm:min-w-[300px]">{orderedStores.map(store => <option key={store.store_id} value={store.store_id}>{store.store_name} · {store.listing_status === "open" ? "Open" : "Opening soon"} · {[store.area, store.city].filter(Boolean).join(", ")}</option>)}</select></label>
+            <select id="lokli-marketplace-store" value={storeId} onChange={event => { setStoreId(event.target.value); setSelectedStoreOnly(true); setAddedQuantities({}); }} className="mt-2 w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] px-4 py-3.5 text-sm font-bold normal-case tracking-normal text-[#202c46] outline-none transition focus:border-[#8b7be0] focus:ring-4 focus:ring-[#8b7be0]/10 sm:min-w-[300px]">{orderedStores.map(store => <option key={store.store_id} value={store.store_id}>{store.store_name} · {store.listing_status === "open" ? "Open" : "Opening soon"} · {[store.area, store.city].filter(Boolean).join(", ")}</option>)}</select></label>
             <div className="inline-flex items-center gap-2 rounded-2xl bg-[#f6f7fb] px-3 py-3 text-[10px] font-semibold text-[#77839a]"><MapPin className="h-3.5 w-3.5 shrink-0 text-[#7c70d4]" /><span>{selectedStore?.address || [selectedStore?.area, selectedStore?.city].filter(Boolean).join(", ") || "Store location not provided"}{preferredLocation ? <span className="ml-1 text-[#6253c1]">· Delivery area saved</span> : null}</span></div></div>
+          <div className="mt-3 flex justify-end"><button type="button" onClick={() => setSelectedStoreOnly(false)} className={`rounded-full border px-3 py-2 text-[10px] font-extrabold ${selectedStoreOnly ? "border-[#e0e5ef] bg-white text-[#5e58a4]" : "border-[#202c46] bg-[#202c46] text-white"}`}>Show products from all retailers</button></div>
           <div className="relative mt-4"><Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8994a9]" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search milk, atta, doodh, snacks…" aria-label="Search products across all active local marts" className="w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] py-3.5 pl-11 pr-4 text-sm text-[#202c46] outline-none transition placeholder:text-[#9aa4b6] focus:border-[#8b7be0] focus:bg-white focus:ring-4 focus:ring-[#8b7be0]/10" /></div>
           {!search.trim() ? <div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Popular searches">{["Milk", "Atta", "Doodh", "Bread", "Eggs", "Biscuits"].map(term => <button key={term} type="button" onClick={() => setSearch(term)} className="shrink-0 rounded-full border border-[#e5e8f0] bg-[#fafbfe] px-3 py-2 text-[10px] font-bold text-[#68758e] transition hover:border-[#aaa0e8] hover:bg-[#f3f0ff] hover:text-[#6253c1]">{term}</button>)}</div> : null}
           {categories.length ? <div className="mt-3 flex gap-2 overflow-x-auto pb-1">{["All products", ...categories].map(category => <button key={category} type="button" onClick={() => setSelectedCategory(category === "All products" ? "All" : category)} className={`shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-bold transition ${(category === "All products" ? selectedCategory === "All" : selectedCategory === category) ? "border-[#202c46] bg-[#202c46] text-white" : "border-[#e5e8f0] bg-white text-[#68758e] hover:border-[#aaa0e8] hover:text-[#6253c1]"}`}>{category}</button>)}</div> : null}
