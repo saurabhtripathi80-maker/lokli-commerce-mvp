@@ -9,6 +9,9 @@ export default function RetailerOnboarding() {
   const [, setLocation] = useLocation();
   const returnPath = window.location.pathname === "/retailer/settings" ? "/retailer/settings" : "/retailer/onboarding";
   const { configured, loading, user, authorization, authorizationLoading, authorizationError, refreshAuthorization } = useSupabaseAuth();
+  const [onboardingScopes, setOnboardingScopes] = useState<Array<{ organization_id: string; organization_role: string; organization_status: string; store_id: string; store_status: string }>>([]);
+  const [onboardingScopesLoading, setOnboardingScopesLoading] = useState(true);
+  const [onboardingScopesError, setOnboardingScopesError] = useState("");
   const [organizationName, setOrganizationName] = useState("");
   const [storeName, setStoreName] = useState("");
   const [legalName, setLegalName] = useState("");
@@ -66,9 +69,51 @@ export default function RetailerOnboarding() {
     if (!loading && !user) setLocation(`/auth?next=${returnPath}`);
   }, [loading, user, setLocation]);
 
-  const existingRetailer = useMemo(() => authorization?.organizationMemberships.find(
-    membership => membership.status === "active" && membership.organization?.some(org => org.organization_type === "retailer"),
-  ), [authorization]);
+  useEffect(() => {
+    let current = true;
+    async function loadOnboardingScopes() {
+      if (loading || !user) {
+        if (current) setOnboardingScopesLoading(Boolean(loading));
+        return;
+      }
+      setOnboardingScopesLoading(true);
+      setOnboardingScopesError("");
+      try {
+        const { data, error } = await getSupabaseClient().rpc("get_lokli_retailer_onboarding_scopes_v1");
+        if (error) throw error;
+        const validScopes = Array.isArray(data) ? data.filter((row: unknown): row is {
+          organization_id: string; organization_role: string; organization_status: string;
+          store_id: string; store_status: string;
+        } => typeof row === "object" && row !== null
+          && typeof (row as Record<string, unknown>).organization_id === "string"
+          && typeof (row as Record<string, unknown>).store_id === "string"
+          && ["owner", "admin"].includes(String((row as Record<string, unknown>).organization_role))
+          && ["pending", "active"].includes(String((row as Record<string, unknown>).organization_status))
+          && ["draft", "active"].includes(String((row as Record<string, unknown>).store_status))) : [];
+        if (current) setOnboardingScopes(validScopes);
+      } catch (error) {
+        if (current) {
+          setOnboardingScopes([]);
+          setOnboardingScopesError(error instanceof Error ? error.message : "Retailer setup permissions could not be verified.");
+        }
+      } finally {
+        if (current) setOnboardingScopesLoading(false);
+      }
+    }
+    void loadOnboardingScopes();
+    return () => { current = false; };
+  }, [loading, user?.id]);
+
+  const existingRetailer = useMemo(() => {
+    if (!authorization || onboardingScopes.length === 0) return undefined;
+    const allowedOrganizationIds = new Set(onboardingScopes.map(scope => scope.organization_id));
+    return authorization.organizationMemberships.find(
+      membership => membership.status === "active"
+        && ["owner", "admin"].includes(membership.role)
+        && allowedOrganizationIds.has(membership.organization_id)
+        && membership.organization?.some(org => org.organization_type === "retailer"),
+    );
+  }, [authorization, onboardingScopes]);
 
   async function refreshTeamManagement(organizationId: string) {
     setTeamLoading(true);
@@ -525,6 +570,13 @@ export default function RetailerOnboarding() {
   }
 
   const checking = loading || (Boolean(user) && authorizationLoading);
+  if (user && (loading || authorizationLoading || onboardingScopesLoading)) {
+    return <main className="grid min-h-screen place-items-center bg-[#f8f7ef] px-5 text-[#223c2f]"><div className="rounded-2xl bg-white p-6 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin" /><p className="mt-3 text-sm">Verifying your retailer setup...</p></div></main>;
+  }
+  if (onboardingScopesError) {
+    return <main className="grid min-h-screen place-items-center bg-[#f8f7ef] px-5 text-[#223c2f]"><section className="w-full max-w-lg rounded-2xl bg-white p-7 shadow-sm"><h1 className="text-xl font-semibold">We could not verify your retailer setup</h1><p role="alert" className="mt-3 text-sm text-red-700">{onboardingScopesError}</p><button type="button" onClick={() => window.location.reload()} className="mt-5 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Retry verification</button></section></main>;
+  }
+
   return (
     <div className="min-h-screen bg-[#f8f7ef] text-[#223c2f]">
       {storeProfileSavedToast ? <div role="status" aria-live="polite" className="fixed left-1/2 top-4 z-[120] flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#c9dfc9] bg-white px-4 py-3 shadow-[0_16px_50px_rgba(25,55,35,0.18)]">
