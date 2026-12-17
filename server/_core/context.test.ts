@@ -147,8 +147,9 @@ describe("createContext authentication composition", () => {
     expect(supabaseRpc).not.toHaveBeenCalled();
   });
 
-  it("preserves a separately verified legacy cookie if the link lookup is temporarily unavailable", async () => {
-    vi.mocked(sdk.authenticateRequest).mockResolvedValue(legacyUser);
+  it("fails closed instead of inheriting a legacy cookie when the Supabase link lookup fails", async () => {
+    const cookieUser = { id: 303 } as User;
+    vi.mocked(sdk.authenticateRequest).mockResolvedValue(cookieUser);
     supabaseRpc.mockResolvedValue({ data: null, error: { message: "RPC unavailable" } });
     vi.mocked(authenticateSupabaseRequest).mockResolvedValue({
       authUser: supabaseUser,
@@ -157,7 +158,22 @@ describe("createContext authentication composition", () => {
 
     const context = await createContext(contextOptions());
 
-    expect(context.user).toBe(legacyUser);
+    expect(context.user).toBeNull();
+  });
+
+  it("does not inherit a legacy cookie when a Supabase account has no identity link", async () => {
+    const cookieUser = { id: 303 } as User;
+    vi.mocked(sdk.authenticateRequest).mockResolvedValue(cookieUser);
+    supabaseRpc.mockResolvedValue({ data: null, error: null });
+    vi.mocked(authenticateSupabaseRequest).mockResolvedValue({
+      authUser: supabaseUser,
+      supabase: supabaseClient,
+    });
+
+    const context = await createContext(contextOptions());
+
+    expect(context.user).toBeNull();
+    expect(context.authUser).toBe(supabaseUser);
   });
 
   it("fails closed when a valid link points to a missing legacy user row", async () => {
