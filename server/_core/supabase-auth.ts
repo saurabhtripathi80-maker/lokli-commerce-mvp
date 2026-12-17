@@ -32,9 +32,21 @@ export async function authenticateSupabaseRequest(
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
-    const { data, error } = await supabase.auth.getUser(token);
-    if (error || !data.user) return { authUser: null, supabase: null };
-    return { authUser: data.user, supabase };
+    // Verify the caller token against Supabase Auth's user endpoint.
+    // This avoids relying on a generated auth-client method type that is
+    // inconsistent in the Vercel build's resolved Supabase declarations.
+    const userResponse = await fetch(new URL("/auth/v1/user", url), {
+      method: "GET",
+      headers: {
+        apikey: publishableKey,
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+    });
+    if (!userResponse.ok) return { authUser: null, supabase: null };
+    const authUser = (await userResponse.json()) as SupabaseUser;
+    if (!authUser?.id) return { authUser: null, supabase: null };
+    return { authUser, supabase };
   } catch (error) {
     console.warn("[Auth] Supabase request verification failed", error instanceof Error ? error.message : String(error));
     return { authUser: null, supabase: null };
