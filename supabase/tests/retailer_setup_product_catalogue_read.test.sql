@@ -36,8 +36,14 @@ select ok(has_function_privilege('authenticated','public.get_lokli_retailer_setu
   'authenticated can execute the setup catalogue RPC');
 select ok(not has_function_privilege('anon','public.get_lokli_retailer_setup_products_v1(uuid)','EXECUTE'),
   'anon cannot execute the setup catalogue RPC');
-select ok(not has_function_privilege('public','public.get_lokli_retailer_setup_products_v1(uuid)','EXECUTE'),
-  'PUBLIC cannot execute the setup catalogue RPC');
+select ok(not exists (
+  select 1
+  from pg_proc p
+  cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+  where p.oid='public.get_lokli_retailer_setup_products_v1(uuid)'::regprocedure
+    and acl.grantee=0
+    and acl.privilege_type='EXECUTE'
+), 'PUBLIC cannot execute the setup catalogue RPC');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','d5400000-0000-4000-8000-000000000001',true);
