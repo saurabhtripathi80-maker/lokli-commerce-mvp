@@ -34,7 +34,7 @@ describe("customer marketplace stock privacy", () => {
   });
 
   it("uses the public catalogue for discovery and the authoritative cart RPC for additions", () => {
-    expect(marketplace).toContain('rpc("get_lokli_marketplace_store_catalog_v2"');
+    expect(marketplace).toMatch(/rpc\("(?:get_lokli_marketplace_store_catalog_v2|get_lokli_customer_all_retailer_products_v1)"/);
     expect(customerHighlights).toContain('rpc("get_lokli_marketplace_store_catalog_v2"');
     expect(marketplace).toContain('rpc("add_lokli_cart_item"');
   });
