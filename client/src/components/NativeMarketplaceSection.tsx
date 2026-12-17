@@ -14,8 +14,8 @@ type MarketplaceStore = {
 type MarketplaceProduct = {
   store_id: string; store_name: string; area: string | null; city: string | null; postal_code: string | null; listing_status: "open" | "opening_soon"; can_order: boolean;
   sku_id: string; title: string; brand: string | null; category: string | null;
-  pack_size: string | null; sku_code: string; selling_price_paise: number;
-  mrp_paise: number | null; image_path: string | null; selling_price_paise: number | null;
+  pack_size: string | null; sku_code: string; selling_price_paise: number | null;
+  mrp_paise: number | null; image_path: string | null;
 };
 const productImageUrl = (path: string | null) => path ? getSupabaseClient().storage.from("product-media").getPublicUrl(path).data.publicUrl : null;
 const money = (minor: number) => new Intl.NumberFormat("en-IN", {
