@@ -6,7 +6,7 @@ import {
   requireSupabaseRetailerScope,
 } from "./supabaseRetailerAccess";
 
-function makeSupabase(data: unknown[] | null, error: unknown | null = null) {
+function makeSupabase(data: unknown, error: unknown | null = null) {
   const rpc = vi.fn().mockResolvedValue({ data, error });
   return { client: { rpc } as unknown as SupabaseClient, rpc };
 }
@@ -76,5 +76,22 @@ describe("Supabase retailer scope resolver", () => {
     const { client } = makeSupabase([{ ...organizationScope, store_id: null }]);
 
     await expect(listSupabaseRetailerScopes(client)).resolves.toEqual([]);
+  });
+
+  it("fails closed when the RPC returns a non-array payload", async () => {
+    const { client } = makeSupabase({ store_id: "store-1" });
+
+    await expect(listSupabaseRetailerScopes(client)).resolves.toEqual([]);
+  });
+
+  it("drops null, array and invalid-role rows without crashing", async () => {
+    const { client } = makeSupabase([
+      null,
+      ["unexpected"],
+      { ...organizationScope, organization_role: "superuser" },
+      organizationScope,
+    ]);
+
+    await expect(listSupabaseRetailerScopes(client)).resolves.toHaveLength(1);
   });
 });
