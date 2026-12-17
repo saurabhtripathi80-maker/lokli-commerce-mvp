@@ -25,6 +25,7 @@ import { SupabaseRetailerDashboard } from "@/components/SupabaseRetailerDashboar
 import { useLocation, type RouteComponentProps } from "wouter";
 import { RetailerWorkspaceShell } from "@/components/RetailerWorkspaceShell";
 import { applyInventorySale, filterLowStockRows, getInventoryStatus, isBelowReorderPoint, searchInventoryRows, searchRetailItems, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
+import { resolveRetailerWorkspaceAccess } from "@/lib/retailerWorkspaceAccess";
 
 const navigation = [
   ["Dashboard", LayoutDashboard], ["POS / Billing", ReceiptText], ["Cash Register", WalletCards], ["Orders", ClipboardList], ["Inventory", PackagePlus], ["Purchasing", ShoppingCart], ["Suppliers", Store], ["Customers", UsersRound], ["Khata / Credit", WalletCards], ["Payments", CreditCard], ["Delivery", Truck], ["Offers", Percent], ["Reports", FileText], ["Business insights", LineChart], ["Group Buying", UsersRound], ["Supplier Bulk Deals", Store], ["Transactions", ReceiptText], ["Products", Boxes], ["Brand Discovery", Store], ["Team & access", UsersRound], ["Settings", Bell],
@@ -42,24 +43,8 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   const [, setLocation] = useLocation();
   const { user: supabaseUser, loading: authLoading, authorization, authorizationLoading, authorizationError } = useOptionalSupabaseAuth();
 
-  // Draft/pending status controls marketplace publication, not owner workspace access.
-  const retailerOrganizationIds = new Set(
-    (authorization?.organizationMemberships ?? [])
-      .filter(m => m.status === "active" && m.organization?.some(
-        o => o.organization_type === "retailer" && ["pending", "active"].includes(o.status),
-      ))
-      .map(m => m.organization_id),
-  );
-  const activeStoreMembership = authorization?.storeMemberships.find(
-    m => m.status === "active"
-      && retailerOrganizationIds.has(m.organization_id)
-      && ["draft", "pending", "active"].includes(m.store?.[0]?.status ?? ""),
-  );
-  const activeOrganizationAdmin = authorization?.organizationMemberships.some(
-    m => m.status === "active"
-      && ["owner", "admin"].includes(m.role)
-      && m.organization?.some(o => o.organization_type === "retailer" && ["pending", "active"].includes(o.status)),
-  ) ?? false;
+  const { operationalStore: activeStoreMembership, onboardingStore: onboardingStoreMembership, organizationAdmin: activeOrganizationAdmin } =
+    resolveRetailerWorkspaceAccess(authorization);
 
   // Retailer routes always require a real Supabase session. Demo workspace is never an entry path.
   useEffect(() => {
@@ -77,6 +62,35 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   if (authorizationError) {
     return <div className="mx-auto max-w-xl p-8 text-[#20382c]"><h1 className="text-2xl font-semibold">We could not verify your account</h1><p className="mt-3 text-sm text-[#68736a]">{authorizationError}</p><button onClick={() => setLocation("/auth?next=/retailer")} className="mt-5 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Sign in again</button></div>;
   }
+  if (onboardingStoreMembership) {
+    const storeName = onboardingStoreMembership.store?.[0]?.name ?? "Your mart";
+    return <main className="grid min-h-screen place-items-center bg-[#f4f4ef] px-5 py-10 text-[#20382c]">
+      <section className="w-full max-w-xl rounded-3xl border border-[#dce4d9] bg-white p-7 shadow-sm sm:p-9">
+        <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-[#edf4ec]"><Store className="h-6 w-6 text-[#315b42]" /></div>
+        <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#6d836f]">Lokli · Retailer setup</p>
+        <h1 className="mt-2 text-2xl font-semibold">{storeName}</h1>
+        <p className="mt-3 text-sm leading-6 text-[#68736a]">Your retailer account is saved. Complete your store settings and onboarding review before opening POS, inventory, orders or other live store operations.</p>
+        <div className="mt-5 rounded-2xl bg-[#f6f8f4] p-4 text-sm">
+          <p className="font-semibold">Current status</p>
+          <p className="mt-1 text-[#68736a]">Store status: Draft · Operational access is locked until activation.</p>
+        </div>
+        <button type="button" onClick={() => setLocation("/retailer/onboarding")} className="mt-6 w-full rounded-full bg-[#244b36] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1c3e2d]">Continue store setup</button>
+      </section>
+    </main>;
+  }
+
+  if (!activeStoreMembership) {
+    return <main className="grid min-h-screen place-items-center bg-[#f4f4ef] px-5 py-10 text-[#20382c]">
+      <section className="w-full max-w-xl rounded-3xl border border-[#dce4d9] bg-white p-7 shadow-sm sm:p-9">
+        <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-[#fff4df]"><AlertTriangle className="h-6 w-6 text-[#93651c]" /></div>
+        <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#6d836f]">Lokli · Retailer access</p>
+        <h1 className="mt-2 text-2xl font-semibold">No active store access</h1>
+        <p className="mt-3 text-sm leading-6 text-[#68736a]">This account does not currently have an active retailer store. Live POS, inventory, orders and financial workspaces stay locked until an authorised store membership is active.</p>
+        <button type="button" onClick={() => setLocation("/retailer/onboarding")} className="mt-6 w-full rounded-full bg-[#244b36] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1c3e2d]">Open retailer setup</button>
+      </section>
+    </main>;
+  }
+
   return <RetailerWorkspaceShell membership={activeStoreMembership} organizationAdmin={activeOrganizationAdmin} storeName={activeStoreMembership?.store?.[0]?.name ?? "Your mart"} email={supabaseUser.email ?? ""}>
     <SecureRetailerWorkspaceContent membership={activeStoreMembership} organizationAdmin={activeOrganizationAdmin} email={supabaseUser.email ?? ""} onManageTeam={() => setLocation("/retailer/settings")} initialView={initialView} />
   </RetailerWorkspaceShell>;
