@@ -89,7 +89,7 @@ select throws_ok(
   $$ select public.record_lokli_inventory_movement(
     'e6200000-0000-4000-8000-000000000021',
     'e6200000-0000-4000-8000-000000000041',
-    'reservation', 1, 'test', null, 'draft store guard'
+    'inward', 1, 'test', null, 'draft store guard'
   ) $$,
   '42501',
   null,
