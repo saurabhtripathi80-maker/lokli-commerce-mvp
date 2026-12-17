@@ -13,8 +13,8 @@ const env: NodeJS.ProcessEnv = {
 };
 
 const user = { id: "verified-user-uuid", aud: "authenticated" };
-const getUser = vi.fn();
-const client = { auth: { getUser } };
+const client = { auth: { getUser: vi.fn() } };
+const fetchMock = vi.fn();
 
 function request(token?: string | string[]): Pick<Request, "headers"> {
   return {
@@ -26,7 +26,8 @@ describe("authenticateSupabaseRequest", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(createClient).mockReturnValue(client as never);
-    getUser.mockResolvedValue({ data: { user }, error: null });
+    fetchMock.mockResolvedValue({ ok: true, json: async () => user });
+    vi.stubGlobal("fetch", fetchMock);
   });
 
   it("does not create a client when the token is missing", async () => {
@@ -46,10 +47,7 @@ describe("authenticateSupabaseRequest", () => {
   });
 
   it("rejects an invalid token returned by Supabase Auth", async () => {
-    getUser.mockResolvedValue({
-      data: { user: null },
-      error: { message: "Invalid JWT" },
-    });
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ message: "Invalid JWT" }) });
     await expect(authenticateSupabaseRequest(request("invalid-token"), env)).resolves.toEqual({
       authUser: null,
       supabase: null,
@@ -57,10 +55,7 @@ describe("authenticateSupabaseRequest", () => {
   });
 
   it("rejects an expired token returned by Supabase Auth", async () => {
-    getUser.mockResolvedValue({
-      data: { user: null },
-      error: { message: "JWT expired" },
-    });
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ message: "JWT expired" }) });
     await expect(authenticateSupabaseRequest(request("expired-token"), env)).resolves.toEqual({
       authUser: null,
       supabase: null,
@@ -82,7 +77,17 @@ describe("authenticateSupabaseRequest", () => {
         }),
       }),
     );
-    expect(getUser).toHaveBeenCalledWith("verified-access-token");
+    expect(fetchMock).toHaveBeenCalledWith(
+      new URL("/auth/v1/user", env.SUPABASE_URL),
+      expect.objectContaining({
+        method: "GET",
+        headers: {
+          apikey: env.SUPABASE_PUBLISHABLE_KEY,
+          Authorization: "Bearer verified-access-token",
+        },
+        cache: "no-store",
+      }),
+    );
   });
 
   it("supports the Vite-prefixed server environment fallback", async () => {
@@ -100,7 +105,7 @@ describe("authenticateSupabaseRequest", () => {
   });
 
   it("fails closed if client creation or token verification throws", async () => {
-    getUser.mockRejectedValue(new Error("Auth service unavailable"));
+    fetchMock.mockRejectedValue(new Error("Auth service unavailable"));
     await expect(authenticateSupabaseRequest(request("token"), env)).resolves.toEqual({
       authUser: null,
       supabase: null,
