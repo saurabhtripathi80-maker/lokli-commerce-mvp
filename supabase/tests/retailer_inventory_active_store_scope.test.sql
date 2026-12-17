@@ -1,6 +1,6 @@
 begin;
 
-select plan(7);
+select plan(8);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -41,7 +41,7 @@ values
 
 insert into public.store_inventory (store_id,sku_id,on_hand_quantity,reserved_quantity,reorder_level)
 values
-  ('e6200000-0000-4000-8000-000000000021','e6200000-0000-4000-8000-000000000041',5,0,0),
+  ('e6200000-0000-4000-8000-000000000021','e6200000-0000-4000-8000-000000000041',0,0,0),
   ('e6200000-0000-4000-8000-000000000022','e6200000-0000-4000-8000-000000000042',5,0,0);
 
 select ok(
@@ -57,6 +57,12 @@ select ok(
   position('v_org_status <> ''active''' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0
   and position('v_store_status <> ''active''' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0,
   'inventory batch and movement trigger independently requires active retailer lifecycle status'
+);
+
+select ok(
+  position('zero-balance inventory placeholders' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0
+  and position('unavailable draft offers' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0,
+  'draft catalogue setup retains zero-balance inventory placeholders and unavailable draft offers'
 );
 
 set local role authenticated;
