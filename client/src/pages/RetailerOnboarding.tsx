@@ -265,7 +265,7 @@ export default function RetailerOnboarding() {
           locality: data.locality ?? "",
           city: data.city ?? "",
           state: data.state ?? "",
-          postal_code: data.postal_code ?? "",
+          postal_code: String(data.postal_code ?? "").replace(/\D/g, "").slice(0, 6),
           delivery_radius_km: data.delivery_radius_km == null ? "5" : String(data.delivery_radius_km),
           latitude: data.latitude == null ? "" : String(data.latitude),
           longitude: data.longitude == null ? "" : String(data.longitude),
@@ -314,7 +314,7 @@ export default function RetailerOnboarding() {
       setStoreProfileMessage("Mart name must contain at least 2 characters.");
       return;
     }
-    if (storeProfileDraft.postal_code.trim() && !/^\d{6}$/.test(storeProfileDraft.postal_code.trim())) {
+    if (!/^\d{6}$/.test(storeProfileDraft.postal_code.trim())) {
       setStoreProfileMessage("Enter a valid 6-digit Indian PIN code.");
       return;
     }
@@ -341,7 +341,7 @@ export default function RetailerOnboarding() {
         locality: storeProfileDraft.locality.trim() || null,
         city: storeProfileDraft.city.trim() || null,
         state: storeProfileDraft.state.trim() || null,
-        postal_code: storeProfileDraft.postal_code.trim() || null,
+        postal_code: storeProfileDraft.postal_code.trim(),
         delivery_radius_km: radius,
         latitude: storeProfileDraft.latitude ? Number(storeProfileDraft.latitude) : null,
         longitude: storeProfileDraft.longitude ? Number(storeProfileDraft.longitude) : null,
