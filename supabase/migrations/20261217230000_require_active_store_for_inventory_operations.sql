@@ -108,10 +108,34 @@ begin
     raise exception 'SKU or retailer store not found' using errcode = '23503';
   end if;
 
-  if v_org_type <> 'retailer'
-     or v_org_status <> 'active'
-     or v_store_status <> 'active' then
+  if v_org_type <> 'retailer' then
+    raise exception 'Inventory operations require a retailer store' using errcode = '42501';
+  end if;
+
+  -- Draft onboarding may create zero-balance inventory placeholders and
+  -- unavailable draft offers for newly-created SKUs. It must never receive
+  -- stock or record a movement until both organization and store are active.
+  if tg_table_name in ('inventory_batches', 'inventory_movements')
+     and (v_org_status <> 'active' or v_store_status <> 'active') then
     raise exception 'Inventory operations require an active retailer store' using errcode = '42501';
+  end if;
+
+  if tg_table_name = 'store_inventory'
+     and (v_org_status <> 'active' or v_store_status <> 'active')
+     and (
+       coalesce((to_jsonb(new)->>'on_hand_quantity')::numeric, 0) <> 0
+       or coalesce((to_jsonb(new)->>'reserved_quantity')::numeric, 0) <> 0
+     ) then
+    raise exception 'Draft retailer stores may only create zero-balance inventory placeholders' using errcode = '42501';
+  end if;
+
+  if tg_table_name = 'store_product_offers'
+     and (v_org_status <> 'active' or v_store_status <> 'active')
+     and (
+       coalesce((to_jsonb(new)->>'available_for_sale')::boolean, false)
+       or coalesce(to_jsonb(new)->>'status', 'draft') <> 'draft'
+     ) then
+    raise exception 'Draft retailer stores may only create unavailable draft offers' using errcode = '42501';
   end if;
 
   if v_owner_store_id is not null and v_owner_store_id <> v_store_id then
