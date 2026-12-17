@@ -39,14 +39,22 @@ export async function listSupabaseRetailerScopes(
     });
   }
 
-  const rows = (data ?? []) as StoreScopeRow[];
-  return rows.flatMap((row) => {
+  // Treat an unexpected RPC payload as no access rather than allowing a
+  // malformed response to crash the retailer workspace or leak partial scope.
+  if (!Array.isArray(data)) return [];
+
+  return data.flatMap((value: unknown) => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
+    const row = value as Partial<StoreScopeRow>;
     if (
       typeof row.organization_id !== "string" ||
       typeof row.organization_name !== "string" ||
       typeof row.store_id !== "string" ||
       typeof row.store_name !== "string" ||
-      typeof row.store_role !== "string"
+      typeof row.store_role !== "string" ||
+      (row.organization_role !== null &&
+        row.organization_role !== undefined &&
+        !["owner", "admin", "manager", "staff", "viewer"].includes(row.organization_role))
     ) return [];
 
     return [{
