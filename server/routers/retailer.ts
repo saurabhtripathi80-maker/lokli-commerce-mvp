@@ -29,6 +29,7 @@ import {
 } from "../_core/retailerAccess";
 import { protectedProcedure, publicProcedure, router, supabaseProtectedProcedure } from "../_core/trpc";
 import { listSupabaseRetailerScopes } from "../_core/supabaseRetailerAccess";
+import { listSupabaseRetailerOnboardingScopes } from "../_core/supabaseRetailerOnboarding";
 
 const promotionInput = z.object({
   title: z.string().trim().min(2).max(255),
@@ -49,6 +50,12 @@ export const retailerRouter = router({
   // The caller must choose a store explicitly before any store-scoped mutation.
   mySupabaseStores: supabaseProtectedProcedure.query(({ ctx }) =>
     listSupabaseRetailerScopes(ctx.supabase),
+  ),
+
+  // Owner/admin-only directory for pending retailer and draft store setup.
+  // Operational inventory, POS, order and finance permissions remain unchanged.
+  mySupabaseOnboardingStores: supabaseProtectedProcedure.query(({ ctx }) =>
+    listSupabaseRetailerOnboardingScopes(ctx.supabase),
   ),
 
   myRole: protectedProcedure
