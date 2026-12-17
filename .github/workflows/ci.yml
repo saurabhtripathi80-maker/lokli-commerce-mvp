@@ -90,9 +90,9 @@ jobs:
           sed -i "s/^shadow_port = 54320$/shadow_port = ${SHADOW_PORT}/" supabase/config.toml
 
       - name: Start isolated local Supabase
-        # Inbucket keeps a fixed host port (54324) and is not needed by SQL
+        # Mailpit binds fixed host ports and is not needed by SQL
         # migration or pgTAP checks. Excluding it prevents runner port clashes.
-        run: supabase start -x studio,edge-runtime,logflare,vector,inbucket
+        run: supabase start -x studio,edge-runtime,logflare,vector,mailpit
 
       - name: Replay every migration from an empty database
         run: supabase db reset
