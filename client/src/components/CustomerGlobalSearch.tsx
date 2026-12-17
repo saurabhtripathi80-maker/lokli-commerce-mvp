@@ -9,6 +9,8 @@ type SearchResult = {
   area: string | null;
   city: string | null;
   postal_code: string | null;
+  listing_status: "open" | "opening_soon";
+  can_order: boolean;
   sku_id: string | null;
   title: string | null;
   brand: string | null;
@@ -94,9 +96,9 @@ export function CustomerGlobalSearch() {
                   <span className="min-w-0 flex-1">
                     <span className="block text-[9px] font-extrabold uppercase tracking-[.12em] text-[#8b95a9]">{result.result_type === "mart" ? "Mart" : [result.brand,result.category].filter(Boolean).join(" · ") || "Product"}</span>
                     <span className="mt-0.5 block truncate text-sm font-extrabold text-[#202c46]">{result.result_type === "mart" ? result.store_name : result.title}</span>
-                    <span className="mt-0.5 block truncate text-[10px] text-[#7b879c]">{result.result_type === "mart" ? [result.area,result.city,result.postal_code].filter(Boolean).join(", ") : result.store_name + " · " + [result.area,result.city].filter(Boolean).join(", ")}</span>
+                    <span className="mt-0.5 block truncate text-[10px] text-[#7b879c]">{result.result_type === "mart" ? [result.area,result.city,result.postal_code].filter(Boolean).join(", ") + " · " + (result.can_order ? "Open" : "Opening soon") : result.store_name + " · " + [result.area,result.city].filter(Boolean).join(", ") + (result.can_order ? "" : " · Coming soon")}</span>
                   </span>
-                  <span className="shrink-0 text-right">{result.result_type === "product" && result.selling_price_paise != null ? <strong className="block text-xs text-[#202c46]">{money(result.selling_price_paise)}</strong> : null}<ArrowUpRight className="ml-auto mt-1 h-4 w-4 text-[#8277c5]" /></span>
+                  <span className="shrink-0 text-right">{result.result_type === "product" && result.can_order && result.selling_price_paise != null ? <strong className="block text-xs text-[#202c46]">{money(result.selling_price_paise)}</strong> : result.result_type === "product" ? <span className="block text-[9px] font-bold text-[#9a7a36]">Coming soon</span> : null}<ArrowUpRight className="ml-auto mt-1 h-4 w-4 text-[#8277c5]" /></span>
                 </button>
               ))}
             </div>
