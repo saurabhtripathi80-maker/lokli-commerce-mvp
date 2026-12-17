@@ -58,7 +58,7 @@ export async function listSupabaseRetailerScopes(
   const memberships = (membershipData ?? []) as OrganizationMembershipRow[];
   if (memberships.length === 0) return [];
 
-  const organizationIds = [...new Set(memberships.map((membership) => membership.organization_id))];
+  const organizationIds = Array.from(new Set(memberships.map((membership) => membership.organization_id)));
   const { data: organizationData, error: organizationError } = await supabase
     .from("organizations")
     .select("id, name, organization_type, status")
@@ -85,7 +85,7 @@ export async function listSupabaseRetailerScopes(
   const { data: storeData, error: storeError } = await supabase
     .from("stores")
     .select("id, organization_id, name, status")
-    .in("organization_id", [...organizationById.keys()])
+    .in("organization_id", Array.from(organizationById.keys()))
     .eq("status", "active");
 
   if (storeError) {
