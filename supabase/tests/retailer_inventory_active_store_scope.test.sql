@@ -1,6 +1,6 @@
 begin;
 
-select plan(6);
+select plan(7);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -51,6 +51,12 @@ select ok(
 select ok(
   position('s.status = ''active''' in pg_get_functiondef('private.has_store_permission(uuid,text)'::regprocedure)) > 0,
   'store permission helper requires an active store'
+);
+
+select ok(
+  position('v_org_status <> ''active''' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0
+  and position('v_store_status <> ''active''' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0,
+  'inventory batch and movement trigger independently requires active retailer lifecycle status'
 );
 
 set local role authenticated;
