@@ -34,11 +34,6 @@ function makeSupabase(responses: Record<string, QueryResult>) {
 }
 
 const organizationMembership = { organization_id: "org-1", role: "owner" };
-const storeMembership = {
-  store_id: "store-2",
-  organization_id: "org-1",
-  role: "cashier",
-};
 const organization = {
   id: "org-1",
   name: "ABC Retail",
@@ -55,7 +50,6 @@ describe("Supabase retailer scope resolver", () => {
   it("returns only active stores in an active retailer organization", async () => {
     const { client, calls } = makeSupabase({
       organization_memberships: { data: [organizationMembership], error: null },
-      store_memberships: { data: [storeMembership], error: null },
       organizations: { data: [organization], error: null },
       stores: { data: stores, error: null },
     });
@@ -69,7 +63,6 @@ describe("Supabase retailer scope resolver", () => {
         organizationRole: "owner",
         storeId: "store-1",
         storeName: "Main Mart",
-        storeRole: null,
       },
       {
         organizationId: "org-1",
@@ -77,44 +70,18 @@ describe("Supabase retailer scope resolver", () => {
         organizationRole: "owner",
         storeId: "store-2",
         storeName: "Second Mart",
-        storeRole: "cashier",
       },
     ]);
-    expect(calls.find((call) => call.table === "organization_memberships")?.filters)
-      .toContainEqual(["eq", "user_id", "user-uuid"]);
-    expect(calls.find((call) => call.table === "organization_memberships")?.filters)
-      .toContainEqual(["eq", "status", "active"]);
-    expect(calls.find((call) => call.table === "organizations")?.filters)
-      .toContainEqual(["eq", "organization_type", "retailer"]);
-    expect(calls.find((call) => call.table === "stores")?.filters)
-      .toContainEqual(["eq", "status", "active"]);
-  });
-
-  it("supports store-only membership without exposing sibling stores", async () => {
-    const { client } = makeSupabase({
-      organization_memberships: { data: [], error: null },
-      store_memberships: { data: [storeMembership], error: null },
-      // The caller's RLS-visible store result contains only the explicitly
-      // assigned store. Organization metadata remains hidden by current RLS.
-      stores: { data: [stores[1]], error: null },
-    });
-
-    await expect(listSupabaseRetailerScopes(client, "user-uuid")).resolves.toEqual([
-      {
-        organizationId: "org-1",
-        organizationName: null,
-        organizationRole: null,
-        storeId: "store-2",
-        storeName: "Second Mart",
-        storeRole: "cashier",
-      },
-    ]);
+    expect(calls[0].filters).toContainEqual(["eq", "user_id", "user-uuid"]);
+    expect(calls[0].filters).toContainEqual(["eq", "status", "active"]);
+    expect(calls[1].filters).toContainEqual(["eq", "organization_type", "retailer"]);
+    expect(calls[1].filters).toContainEqual(["eq", "status", "active"]);
+    expect(calls[2].filters).toContainEqual(["eq", "status", "active"]);
   });
 
   it("requires the caller to select an authorized store explicitly", async () => {
     const { client } = makeSupabase({
       organization_memberships: { data: [organizationMembership], error: null },
-      store_memberships: { data: [], error: null },
       organizations: { data: [organization], error: null },
       stores: { data: [stores[0]], error: null },
     });
@@ -125,19 +92,18 @@ describe("Supabase retailer scope resolver", () => {
       .resolves.toMatchObject({ storeId: "store-1", organizationId: "org-1" });
   });
 
-  it("returns no scope when there are no active memberships", async () => {
-    const { client } = makeSupabase({
+  it("returns no scope when there are no active organization memberships", async () => {
+    const { client, calls } = makeSupabase({
       organization_memberships: { data: [], error: null },
-      store_memberships: { data: [], error: null },
     });
 
     await expect(listSupabaseRetailerScopes(client, "user-uuid")).resolves.toEqual([]);
+    expect(calls.map((call) => call.table)).toEqual(["organization_memberships"]);
   });
 
-  it("fails closed when either membership lookup returns a database error", async () => {
+  it("fails closed when membership verification returns a database error", async () => {
     const { client } = makeSupabase({
-      organization_memberships: { data: [], error: null },
-      store_memberships: { data: null, error: new Error("RLS denied") },
+      organization_memberships: { data: null, error: new Error("RLS denied") },
     });
 
     await expect(listSupabaseRetailerScopes(client, "user-uuid"))
@@ -147,7 +113,6 @@ describe("Supabase retailer scope resolver", () => {
   it("does not return supplier organizations as retailer scopes", async () => {
     const { client } = makeSupabase({
       organization_memberships: { data: [organizationMembership], error: null },
-      store_memberships: { data: [], error: null },
       organizations: {
         data: [{ ...organization, organization_type: "supplier" }],
         error: null,
@@ -158,12 +123,12 @@ describe("Supabase retailer scope resolver", () => {
     await expect(listSupabaseRetailerScopes(client, "user-uuid")).resolves.toEqual([]);
   });
 
-  it("does not grant access from an inactive store membership", async () => {
-    const { client } = makeSupabase({
+  it("does not resolve store-only memberships until a safe retailer-scoped RPC exists", async () => {
+    const { client, calls } = makeSupabase({
       organization_memberships: { data: [], error: null },
-      store_memberships: { data: [], error: null },
     });
 
     await expect(listSupabaseRetailerScopes(client, "user-uuid")).resolves.toEqual([]);
+    expect(calls.map((call) => call.table)).toEqual(["organization_memberships"]);
   });
 });
