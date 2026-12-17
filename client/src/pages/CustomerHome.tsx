@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { CustomerDeliveryLocation, type CustomerDeliveryLocationValue } from "@/components/CustomerDeliveryLocation";
+import { CustomerGlobalSearch } from "@/components/CustomerGlobalSearch";
 import { NativeMarketplaceSection } from "@/components/NativeMarketplaceSection";
 import { CustomerMobileNav } from "@/components/CustomerMobileNav";
 import { CustomerInstallPrompt } from "@/components/CustomerInstallPrompt";
@@ -43,6 +44,7 @@ export default function CustomerHome() {
   }, []);
   return <div className="min-h-screen overflow-x-hidden bg-[#f5f7fb] pb-24 text-[#10182b] sm:pb-10">
     <PlatformTopbar role="customer" mode="dark" />
+    <CustomerGlobalSearch />
     <main className="mx-auto max-w-[1240px] px-4 pt-4 sm:px-7 sm:pt-7">
       <CustomerDeliveryLocation onLocationChange={handleDeliveryLocationChange} />
       <section className="relative isolate overflow-hidden rounded-[30px] bg-gradient-to-br from-[#4b13b5] via-[#6816d2] to-[#17105a] px-5 py-8 text-white shadow-[0_24px_70px_rgba(75,19,181,.28)] sm:rounded-[38px] sm:px-9 sm:py-11 lg:px-12">

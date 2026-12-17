@@ -41,6 +41,7 @@ export default function RetailerOnboarding() {
   const [storeProfileBusy, setStoreProfileBusy] = useState(false);
   const [storeProfileLoading, setStoreProfileLoading] = useState(false);
   const [storeProfileMessage, setStoreProfileMessage] = useState("");
+  const [storeProfileSavedToast, setStoreProfileSavedToast] = useState(false);
   const [storeTeamMembers, setStoreTeamMembers] = useState<Array<{ membership_id: string; store_id: string; user_id: string; email: string | null; full_name: string | null; role: string; status: string; created_at: string }>>([]);
   const [storeTeamInvitations, setStoreTeamInvitations] = useState<Array<{ invitation_id: string; store_id: string; email: string; role: string; status: string; expires_at: string; created_at: string }>>([]);
   const [storeTeamRoleDrafts, setStoreTeamRoleDrafts] = useState<Record<string, string>>({});
@@ -265,7 +266,7 @@ export default function RetailerOnboarding() {
           locality: data.locality ?? "",
           city: data.city ?? "",
           state: data.state ?? "",
-          postal_code: data.postal_code ?? "",
+          postal_code: String(data.postal_code ?? "").replace(/\D/g, "").slice(0, 6),
           delivery_radius_km: data.delivery_radius_km == null ? "5" : String(data.delivery_radius_km),
           latitude: data.latitude == null ? "" : String(data.latitude),
           longitude: data.longitude == null ? "" : String(data.longitude),
@@ -314,12 +315,25 @@ export default function RetailerOnboarding() {
       setStoreProfileMessage("Mart name must contain at least 2 characters.");
       return;
     }
+    if (!/^\d{6}$/.test(storeProfileDraft.postal_code.trim())) {
+      setStoreProfileMessage("Enter a valid 6-digit Indian PIN code.");
+      return;
+    }
+    if (!storeProfileDraft.locality.trim() || !storeProfileDraft.city.trim() || !storeProfileDraft.state.trim()) {
+      setStoreProfileMessage("Enter locality, city and state so customers can find your mart in the correct area.");
+      return;
+    }
+    if (Boolean(storeProfileDraft.latitude) !== Boolean(storeProfileDraft.longitude)) {
+      setStoreProfileMessage("Mart map location is incomplete. Capture the location again or clear both coordinates.");
+      return;
+    }
     const radius = storeProfileDraft.delivery_radius_km.trim() === "" ? null : Number(storeProfileDraft.delivery_radius_km);
     if (radius !== null && (!Number.isFinite(radius) || radius < 0 || radius > 100)) {
       setStoreProfileMessage("Delivery radius must be between 0 and 100 km.");
       return;
     }
     setStoreProfileBusy(true);
+    setStoreProfileSavedToast(false);
     setStoreProfileMessage("");
     try {
       const { data, error } = await getSupabaseClient().from("stores").update({
@@ -329,7 +343,7 @@ export default function RetailerOnboarding() {
         locality: storeProfileDraft.locality.trim() || null,
         city: storeProfileDraft.city.trim() || null,
         state: storeProfileDraft.state.trim() || null,
-        postal_code: storeProfileDraft.postal_code.trim() || null,
+        postal_code: storeProfileDraft.postal_code.trim(),
         delivery_radius_km: radius,
         latitude: storeProfileDraft.latitude ? Number(storeProfileDraft.latitude) : null,
         longitude: storeProfileDraft.longitude ? Number(storeProfileDraft.longitude) : null,
@@ -339,6 +353,8 @@ export default function RetailerOnboarding() {
       if (!data?.id) throw new Error("This mart could not be updated. Check your store permissions and try again.");
       await refreshAuthorization();
       setStoreProfileMessage("Mart settings saved successfully.");
+      setStoreProfileSavedToast(true);
+      window.setTimeout(() => setStoreProfileSavedToast(false), 4500);
     } catch (error) {
       setStoreProfileMessage(error instanceof Error ? error.message : "Mart settings could not be saved.");
     } finally {
@@ -511,6 +527,10 @@ export default function RetailerOnboarding() {
   const checking = loading || (Boolean(user) && authorizationLoading);
   return (
     <div className="min-h-screen bg-[#f8f7ef] text-[#223c2f]">
+      {storeProfileSavedToast ? <div role="status" aria-live="polite" className="fixed left-1/2 top-4 z-[120] flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#c9dfc9] bg-white px-4 py-3 shadow-[0_16px_50px_rgba(25,55,35,0.18)]">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e9f6e9] text-[#27834b]"><CheckCircle2 className="h-5 w-5" /></span>
+        <span className="min-w-0"><strong className="block text-sm font-extrabold text-[#234331]">Your store settings are saved!</strong><span className="mt-0.5 block text-xs text-[#6b7d70]">Your mart details have been updated successfully.</span></span>
+      </div> : null}
       <div className="container py-6 sm:py-9">
         <header className="flex items-center justify-between gap-3">
           <LokliMark />
@@ -637,10 +657,10 @@ export default function RetailerOnboarding() {
                               <label className="block text-sm font-medium text-[#526258] sm:col-span-2">Mart / store name *<input required minLength={2} maxLength={160} value={storeProfileDraft.name} onChange={e => setStoreProfileDraft(v => ({ ...v, name: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
                               <label className="block text-sm font-medium text-[#526258] sm:col-span-2">Address line 1<input maxLength={240} value={storeProfileDraft.address_line1} onChange={e => setStoreProfileDraft(v => ({ ...v, address_line1: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
                               <label className="block text-sm font-medium text-[#526258] sm:col-span-2">Address line 2<input maxLength={240} value={storeProfileDraft.address_line2} onChange={e => setStoreProfileDraft(v => ({ ...v, address_line2: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
-                              <label className="block text-sm font-medium text-[#526258]">Locality<input maxLength={120} value={storeProfileDraft.locality} onChange={e => setStoreProfileDraft(v => ({ ...v, locality: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
-                              <label className="block text-sm font-medium text-[#526258]">City<input maxLength={120} value={storeProfileDraft.city} onChange={e => setStoreProfileDraft(v => ({ ...v, city: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
-                              <label className="block text-sm font-medium text-[#526258]">State<input maxLength={120} value={storeProfileDraft.state} onChange={e => setStoreProfileDraft(v => ({ ...v, state: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
-                              <label className="block text-sm font-medium text-[#526258]">PIN code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={storeProfileDraft.postal_code} onChange={e => setStoreProfileDraft(v => ({ ...v, postal_code: e.target.value.replace(/\D/g, "").slice(0, 6) }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
+                              <label className="block text-sm font-medium text-[#526258]">Locality *<input required maxLength={120} value={storeProfileDraft.locality} onChange={e => setStoreProfileDraft(v => ({ ...v, locality: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
+                              <label className="block text-sm font-medium text-[#526258]">City *<input required maxLength={120} value={storeProfileDraft.city} onChange={e => setStoreProfileDraft(v => ({ ...v, city: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
+                              <label className="block text-sm font-medium text-[#526258]">State *<input required maxLength={120} value={storeProfileDraft.state} onChange={e => setStoreProfileDraft(v => ({ ...v, state: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
+                              <label className="block text-sm font-medium text-[#526258]">PIN code *<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={storeProfileDraft.postal_code} onChange={e => setStoreProfileDraft(v => ({ ...v, postal_code: e.target.value.replace(/\D/g, "").slice(0, 6) }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm" /></label>
                               <label className="block text-sm font-medium text-[#526258] sm:col-span-2">Delivery radius (km)<input type="number" min="0" max="100" step="0.5" value={storeProfileDraft.delivery_radius_km} onChange={e => setStoreProfileDraft(v => ({ ...v, delivery_radius_km: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#d9dfd3] bg-white px-4 py-3 text-sm sm:max-w-xs" /></label>
                               <div className="sm:col-span-2 rounded-xl border border-dashed border-[#cbd8c7] bg-white p-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
