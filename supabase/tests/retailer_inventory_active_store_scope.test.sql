@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(9);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -43,6 +43,17 @@ insert into public.store_inventory (store_id,sku_id,on_hand_quantity,reserved_qu
 values
   ('e6200000-0000-4000-8000-000000000021','e6200000-0000-4000-8000-000000000041',0,0,0),
   ('e6200000-0000-4000-8000-000000000022','e6200000-0000-4000-8000-000000000042',5,0,0);
+
+insert into public.product_skus (id,product_id,sku_code,status)
+values ('e6200000-0000-4000-8000-000000000043','e6200000-0000-4000-8000-000000000031','DRAFT-INV-POSITIVE-SKU','active');
+
+select throws_ok(
+  $ insert into public.store_inventory (store_id,sku_id,on_hand_quantity,reserved_quantity,reorder_level)
+     values ('e6200000-0000-4000-8000-000000000021','e6200000-0000-4000-8000-000000000043',5,0,0) $,
+  '42501',
+  null,
+  'draft store cannot create a positive stock balance'
+);
 
 select ok(
   position('o.status = ''active''' in pg_get_functiondef('private.has_store_permission(uuid,text)'::regprocedure)) > 0,
