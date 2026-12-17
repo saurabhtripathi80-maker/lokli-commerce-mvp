@@ -570,6 +570,9 @@ export default function RetailerOnboarding() {
   }
 
   const checking = loading || (Boolean(user) && authorizationLoading);
+  if (!loading && !user) {
+    return <main className="grid min-h-screen place-items-center bg-[#f8f7ef] px-5 text-[#223c2f]"><div className="rounded-2xl bg-white p-6 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin" /><p className="mt-3 text-sm">Redirecting to secure sign-in...</p></div></main>;
+  }
   if (user && (loading || authorizationLoading || onboardingScopesLoading)) {
     return <main className="grid min-h-screen place-items-center bg-[#f8f7ef] px-5 text-[#223c2f]"><div className="rounded-2xl bg-white p-6 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin" /><p className="mt-3 text-sm">Verifying your retailer setup...</p></div></main>;
   }
