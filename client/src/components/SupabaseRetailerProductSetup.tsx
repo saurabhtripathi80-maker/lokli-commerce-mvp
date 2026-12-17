@@ -14,10 +14,7 @@ export function SupabaseRetailerProductSetup({storeId,storeName}:{storeId:string
  const load=useCallback(async()=>{
   setLoading(true);setError("");
   try{
-   const {data,error:queryError}=await getSupabaseClient().from("products")
-    .select("id,title,brand_name,category_id,created_at")
-    .eq("owner_store_id",storeId).eq("status","active")
-    .order("created_at",{ascending:false}).limit(500);
+   const {data,error:queryError}=await getSupabaseClient().rpc("get_lokli_retailer_setup_products_v1",{p_store_id:storeId});
    if(queryError)throw queryError;
    setProducts((data??[]) as StoreProduct[]);
   }catch(e){
