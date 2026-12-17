@@ -25,9 +25,9 @@ const money = (minor: number) => new Intl.NumberFormat("en-IN", {
 export function NativeMarketplaceSection({ preferredLocation = null }: { preferredLocation?: { locality: string; city: string; postalCode: string; latitude?: number | null; longitude?: number | null } | null }) {
   const { user } = useOptionalSupabaseAuth();
   const [stores, setStores] = useState<MarketplaceStore[]>([]);
-  const [storeId, setStoreId] = useState("");
+  const [storeId, setStoreId] = useState(() => new URLSearchParams(window.location.search).get("mart") ?? "");
   const [products, setProducts] = useState<MarketplaceProduct[]>([]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("search") ?? "");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [storesLoading, setStoresLoading] = useState(true);
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -106,9 +106,7 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
         if (itemsError) throw itemsError;
         const items = data ?? [];
         setCartCount(items.reduce((sum, item) => sum + Number(item.quantity), 0));
-        setAddedQuantities(Object.fromEntries(items
-          .filter(item => item.store_id === storeId)
-          .map(item => [item.sku_id, Number(item.quantity)])));
+        setAddedQuantities(Object.fromEntries(items.map(item => [`${item.store_id}:${item.sku_id}`, Number(item.quantity)])));
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Your cart could not be loaded.");
       }
