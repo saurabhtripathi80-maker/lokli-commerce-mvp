@@ -48,7 +48,7 @@ export const retailerRouter = router({
   // Supabase-first read-only store directory for the authenticated retailer account.
   // The caller must choose a store explicitly before any store-scoped mutation.
   mySupabaseStores: supabaseProtectedProcedure.query(({ ctx }) =>
-    listSupabaseRetailerScopes(ctx.supabase, ctx.authUser.id),
+    listSupabaseRetailerScopes(ctx.supabase),
   ),
 
   myRole: protectedProcedure
