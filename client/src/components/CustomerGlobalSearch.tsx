@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Search, Store, Package, X, ArrowUpRight } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -30,7 +30,7 @@ export function CustomerGlobalSearch() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const search = async (event: React.FormEvent<HTMLFormElement>) => {
+  const search = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const term = query.trim();
     if (term.length < 2) {
@@ -59,7 +59,8 @@ export function CustomerGlobalSearch() {
     const params = new URLSearchParams();
     if (result.result_type === "mart") params.set("mart", result.store_id);
     else if (result.title) params.set("search", result.title);
-    window.location.href = "/customer" + (params.size ? "?" + params.toString() : "") + "#shop-local";
+    const searchParams = params.toString();
+    window.location.href = "/customer" + (searchParams ? "?" + searchParams : "") + "#shop-local";
   };
 
   return (
