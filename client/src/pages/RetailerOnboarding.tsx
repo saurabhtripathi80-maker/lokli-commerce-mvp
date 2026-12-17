@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Store } from "lucide-reac
 import { LokliMark } from "@/components/LokliMark";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
+import { SupabaseRetailerProductSetup } from "@/components/SupabaseRetailerProductSetup";
 
 export default function RetailerOnboarding() {
   const [, setLocation] = useLocation();
@@ -569,6 +570,7 @@ export default function RetailerOnboarding() {
     } finally { setBusy(false); }
   }
 
+  const setupStoreId = existingRetailer ? onboardingScopes.find(scope => scope.organization_id === existingRetailer.organization_id && scope.store_status === "draft")?.store_id : undefined;
   const checking = loading || (Boolean(user) && authorizationLoading);
   if (!loading && !user) {
     return <main className="grid min-h-screen place-items-center bg-[#f8f7ef] px-5 text-[#223c2f]"><div className="rounded-2xl bg-white p-6 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin" /><p className="mt-3 text-sm">Redirecting to secure sign-in...</p></div></main>;
@@ -618,6 +620,7 @@ export default function RetailerOnboarding() {
                 <p className="mt-3 text-sm leading-6 text-[#66736a]">Add another location to this retailer organisation. Owners receive store-owner access; organisation admins receive manager-level access to the new store.</p>
                 <p className="mt-4 text-sm font-semibold">{existingRetailer.organization?.[0]?.name ?? "Your retailer organisation"}</p>
                 <p className="mt-1 text-xs text-[#7a857b]">Organisation status: {existingRetailer.organization?.[0]?.status ?? "unknown"} · Your role: {existingRetailer.role}</p>
+                {setupStoreId ? <SupabaseRetailerProductSetup storeId={setupStoreId} storeName={onboardingScopes.find(scope => scope.store_id === setupStoreId)?.store_status === "draft" ? (manageableStores.find(store => store.store_id === setupStoreId)?.store?.[0]?.name ?? existingRetailer.organization?.[0]?.name ?? "Your mart") : "Your mart"} /> : null}
                 {additionalStoreCreated ? <p className="mt-5 rounded-xl bg-[#eaf2e8] p-4 text-sm text-[#315e45]">New store saved successfully. You can add another location below.</p> : null}
                 {["owner", "admin"].includes(existingRetailer.role) ? (
                 <form onSubmit={handleAddStore} className="mt-6 space-y-4">
