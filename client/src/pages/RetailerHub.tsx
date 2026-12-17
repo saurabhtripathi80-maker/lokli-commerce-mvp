@@ -79,6 +79,18 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
     </main>;
   }
 
+  if (!activeStoreMembership) {
+    return <main className="grid min-h-screen place-items-center bg-[#f4f4ef] px-5 py-10 text-[#20382c]">
+      <section className="w-full max-w-xl rounded-3xl border border-[#dce4d9] bg-white p-7 shadow-sm sm:p-9">
+        <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-[#fff4df]"><AlertTriangle className="h-6 w-6 text-[#93651c]" /></div>
+        <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#6d836f]">Lokli · Retailer access</p>
+        <h1 className="mt-2 text-2xl font-semibold">No active store access</h1>
+        <p className="mt-3 text-sm leading-6 text-[#68736a]">This account does not currently have an active retailer store. Live POS, inventory, orders and financial workspaces stay locked until an authorised store membership is active.</p>
+        <button type="button" onClick={() => setLocation("/retailer/onboarding")} className="mt-6 w-full rounded-full bg-[#244b36] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1c3e2d]">Open retailer setup</button>
+      </section>
+    </main>;
+  }
+
   return <RetailerWorkspaceShell membership={activeStoreMembership} organizationAdmin={activeOrganizationAdmin} storeName={activeStoreMembership?.store?.[0]?.name ?? "Your mart"} email={supabaseUser.email ?? ""}>
     <SecureRetailerWorkspaceContent membership={activeStoreMembership} organizationAdmin={activeOrganizationAdmin} email={supabaseUser.email ?? ""} onManageTeam={() => setLocation("/retailer/settings")} initialView={initialView} />
   </RetailerWorkspaceShell>;
