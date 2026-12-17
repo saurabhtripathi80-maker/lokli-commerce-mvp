@@ -27,7 +27,8 @@ import {
   assertRetailerPurchaseOrderAccess,
   requireRetailerScope,
 } from "../_core/retailerAccess";
-import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
+import { protectedProcedure, publicProcedure, router, supabaseProtectedProcedure } from "../_core/trpc";
+import { listSupabaseRetailerScopes } from "../_core/supabaseRetailerAccess";
 
 const promotionInput = z.object({
   title: z.string().trim().min(2).max(255),
@@ -44,6 +45,12 @@ const dateRangeInput = z.object({
 }).optional();
 
 export const retailerRouter = router({
+  // Supabase-first read-only store directory for the authenticated retailer account.
+  // The caller must choose a store explicitly before any store-scoped mutation.
+  mySupabaseStores: supabaseProtectedProcedure.query(({ ctx }) =>
+    listSupabaseRetailerScopes(ctx.supabase),
+  ),
+
   myRole: protectedProcedure
     .input(z.object({ organizationId: z.number().int().positive().default(1) }).optional())
     .query(({ ctx, input }) => getRetailerMembershipRole(ctx.user.id, input?.organizationId ?? 1)),
