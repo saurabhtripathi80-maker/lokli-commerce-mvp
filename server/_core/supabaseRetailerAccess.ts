@@ -74,7 +74,9 @@ export async function listSupabaseRetailerScopes(
     });
   }
 
-  const organizations = (organizationData ?? []) as OrganizationRow[];
+  const organizations = ((organizationData ?? []) as OrganizationRow[]).filter(
+    (organization) => organization.organization_type === "retailer" && organization.status === "active",
+  );
   const organizationById = new Map(organizations.map((organization) => [organization.id, organization]));
   if (organizationById.size === 0) return [];
 
