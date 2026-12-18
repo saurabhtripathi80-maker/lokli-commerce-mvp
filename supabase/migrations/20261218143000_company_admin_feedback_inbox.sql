@@ -145,7 +145,7 @@ create table if not exists private.manufacturer_profiles (
  delivery_frequency text not null default 'weekly' check (delivery_frequency in ('daily','weekly','monthly')),
  delivery_days text[] not null default '{}', etd_window text,
  payment_mode text not null default 'cash' check (payment_mode in ('cash','credit')),
- credit_days integer not null default 0 check (credit_days between 0 and 365),
+ credit_days integer not null default 0 check (credit_days between 0 and 90),
  credit_limit_paise bigint not null default 0 check (credit_limit_paise >= 0),
  sampling_available boolean not null default false, quality_certified boolean not null default false,
  quality_certificate_name text, quality_certificate_reference text, quality_certificate_valid_until date,
@@ -457,3 +457,66 @@ begin
 end;$function$;
 revoke all on function public.get_lokli_retailer_manufacturer_assortment_pricing(uuid) from public,anon;
 grant execute on function public.get_lokli_retailer_manufacturer_assortment_pricing(uuid) to authenticated;
+
+-- Apply manufacturer trade terms to the retailer relationship when a SKU is added to its buying list.
+alter table private.manufacturer_profiles drop constraint if exists manufacturer_profiles_credit_days_check;
+alter table private.manufacturer_profiles add constraint manufacturer_profiles_credit_days_check check (credit_days between 0 and 90);
+
+create or replace function public.retailer_add_manufacturer_product_to_assortment(
+ p_store_id uuid,p_manufacturer_organization_id uuid,p_product_id uuid,p_sku_id uuid
+) returns boolean language plpgsql security definer set search_path='' as $function$
+declare v_actor uuid:=auth.uid(); v_buyer uuid; v_profile private.manufacturer_profiles%rowtype;
+begin
+ if v_actor is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if not private.has_store_permission(p_store_id,'inventory.adjust') then raise exception 'Retailer inventory permission required' using errcode='42501'; end if;
+ select s.organization_id into v_buyer from public.stores s join public.organizations o on o.id=s.organization_id
+ where s.id=p_store_id and s.status='active' and o.organization_type='retailer' and o.status='active';
+ if v_buyer is null then raise exception 'Active retailer store not found' using errcode='42501'; end if;
+ select mp.* into v_profile from private.manufacturer_profiles mp where mp.organization_id=p_manufacturer_organization_id and mp.onboarding_status='approved' for share;
+ if not found then raise exception 'Approved manufacturer profile not found' using errcode='22023'; end if;
+ if not exists(select 1 from public.manufacturer_product_listings mpl
+  join public.products p on p.id=mpl.product_id join public.product_skus sku on sku.id=mpl.sku_id
+  where mpl.manufacturer_organization_id=p_manufacturer_organization_id and mpl.product_id=p_product_id and mpl.sku_id=p_sku_id
+   and mpl.availability_status='active' and p.status='active' and p.owner_store_id is null and sku.status='active') then
+  raise exception 'This manufacturer SKU is not available for retailer assortment' using errcode='22023';
+ end if;
+ insert into public.retailer_assortments(retailer_organization_id,sku_id,status)
+ values(v_buyer,p_sku_id,'active')
+ on conflict(retailer_organization_id,sku_id) do update set status='active',updated_at=now();
+
+ insert into public.retailer_supplier_relationships(
+  buyer_organization_id,supplier_organization_id,contact_name,contact_phone,contact_email,supplier_address,
+  payment_terms_days,internal_notes,is_preferred,is_active,created_by,updated_by
+ ) values (
+  v_buyer,p_manufacturer_organization_id,v_profile.contact_name,v_profile.contact_phone,v_profile.contact_email,
+  concat_ws(', ',nullif(v_profile.address_line,''),nullif(v_profile.city,''),nullif(v_profile.state,''),nullif(v_profile.postal_code,'')),
+  case when v_profile.payment_mode='credit' then v_profile.credit_days else 0 end,
+  'Lokli manufacturer network · Delivery: '||v_profile.delivery_frequency||' · ETD: '||coalesce(v_profile.etd_window,'to be confirmed'),
+  false,true,v_actor,v_actor
+ )
+ on conflict(buyer_organization_id,supplier_organization_id) do update
+ set contact_name=excluded.contact_name,contact_phone=excluded.contact_phone,contact_email=excluded.contact_email,
+  supplier_address=excluded.supplier_address,payment_terms_days=excluded.payment_terms_days,
+  is_active=true,updated_by=v_actor,updated_at=now();
+
+ if not exists(select 1 from public.supplier_retailer_trade_terms t
+  where t.supplier_organization_id=p_manufacturer_organization_id and t.retailer_organization_id=v_buyer
+   and t.status in ('pending','accepted') and (t.valid_until is null or t.valid_until>=current_date)) then
+  insert into public.supplier_retailer_trade_terms(
+   supplier_organization_id,retailer_organization_id,status,payment_mode,credit_days,credit_limit_paise,
+   delivery_lead_days,freight_terms,returns_policy,notes,proposed_by,valid_from
+  ) values(
+   p_manufacturer_organization_id,v_buyer,'pending',
+   case when v_profile.payment_mode='credit' then 'credit' else 'advance' end,
+   case when v_profile.payment_mode='credit' then v_profile.credit_days else 0 end,
+   case when v_profile.payment_mode='credit' then v_profile.credit_limit_paise else 0 end,
+   case v_profile.delivery_frequency when 'daily' then 1 when 'weekly' then 7 else 30 end,
+   'mutually_agreed','as_per_written_agreement',
+   'Manufacturer terms · Delivery cadence: '||v_profile.delivery_frequency||' · Days: '||array_to_string(v_profile.delivery_days,', ')||' · ETD: '||coalesce(v_profile.etd_window,'to be confirmed'),
+   v_profile.created_by,current_date
+  );
+ end if;
+ return true;
+end;$function$;
+revoke all on function public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid) from public,anon;
+grant execute on function public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid) to authenticated;
