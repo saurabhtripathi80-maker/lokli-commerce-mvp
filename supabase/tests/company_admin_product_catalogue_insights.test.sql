@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(11);
 select has_function('public','get_lokli_company_admin_product_catalogue',array['text','text','text','integer','integer'],'Admin product catalogue RPC exists');
 select ok(not has_function_privilege('anon','public.get_lokli_company_admin_product_catalogue(text,text,text,integer,integer)','EXECUTE'),'anon cannot execute Admin product catalogue RPC');
 select ok(has_function_privilege('authenticated','public.get_lokli_company_admin_product_catalogue(text,text,text,integer,integer)','EXECUTE'),'authenticated can call guarded Admin product catalogue RPC');
@@ -9,5 +9,7 @@ select ok(position('store_name' in pg_get_functiondef('public.get_lokli_company_
 select ok(position('total_unique_products' in pg_get_functiondef('public.get_lokli_company_admin_product_catalogue(text,text,text,integer,integer)'::regprocedure))>0,'catalogue RPC exposes deduplicated product count');
 select ok(position('category_stats' in pg_get_functiondef('public.get_lokli_company_admin_product_catalogue(text,text,text,integer,integer)'::regprocedure))>0,'catalogue RPC exposes category chart data');
 select ok(position('brand_stats' in pg_get_functiondef('public.get_lokli_company_admin_product_catalogue(text,text,text,integer,integer)'::regprocedure))>0,'catalogue RPC exposes brand chart data');
+select ok(position('normalized_category' in pg_get_functiondef('public.get_lokli_company_admin_product_catalogue(text,text,text,integer,integer)'::regprocedure))=0,'unique product identity does not depend on retailer category assignment');
+select ok(position('regexp_replace' in pg_get_functiondef('public.get_lokli_company_admin_product_catalogue(text,text,text,integer,integer)'::regprocedure))>0,'unique product identity normalizes repeated whitespace');
 select * from finish();
 rollback;
