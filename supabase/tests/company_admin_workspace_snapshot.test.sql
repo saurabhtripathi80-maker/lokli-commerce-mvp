@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(19);
 
 select ok(
   to_regprocedure('public.get_lokli_company_admin_workspace_snapshot()') is not null,
@@ -115,6 +115,12 @@ select ok(
 select ok(
   exists(select 1 from pg_constraint where conrelid='private.manufacturer_profiles'::regclass and conname='manufacturer_profiles_credit_days_check' and pg_get_constraintdef(oid) like '%90%'),
   'manufacturer credit terms stay within the existing 90-day supplier trade-term limit'
+);
+
+
+select ok(
+  position('left join public.manufacturer_product_listings' in pg_get_functiondef('public.get_lokli_promoted_emerging_brands()'::regprocedure)) > 0,
+  'customer promoted brand spotlight includes an onboarded brand before its first product is listed'
 );
 
 select * from finish();
