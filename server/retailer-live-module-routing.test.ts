@@ -4,6 +4,7 @@ import fs from "node:fs";
 const app = fs.readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");
 const hub = fs.readFileSync(new URL("../client/src/pages/RetailerHub.tsx", import.meta.url), "utf8");
 const products = fs.readFileSync(new URL("../client/src/components/RetailerProductsWorkspace.tsx", import.meta.url), "utf8");
+const productDialog = fs.readFileSync(new URL("../client/src/components/AddRetailerStoreProductDialog.tsx", import.meta.url), "utf8");
 const offers = fs.readFileSync(new URL("../client/src/components/SupabaseRetailerOffers.tsx", import.meta.url), "utf8");
 const catalogue = fs.readFileSync(new URL("../client/src/components/SupabaseRetailerCataloguePage.tsx", import.meta.url), "utf8");
 
@@ -13,6 +14,14 @@ describe("Retailer live module routing", () => {
     expect(app).toContain('<Route path="/retailer/brands" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />');
     expect(products).toContain("resolveRetailerWorkspaceAccess(authorization)");
     expect(catalogue).toContain('db.rpc("search_lokli_master_catalogue"');
+  });
+
+  it("uses one category-required product creation flow from the retailer Products workspace", () => {
+    expect(products).toContain("<AddRetailerStoreProductDialog");
+    expect(products).not.toContain('rpc("create_retailer_store_product"');
+    expect(productDialog).toContain("Product category *");
+    expect(productDialog).toContain("p_category_id: selectedCategoryId");
+    expect(productDialog).toContain("No Lokli approval or photo required.");
   });
 
   it("routes Offers to the live store-specific offer and selling-price workspace", () => {
