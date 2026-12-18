@@ -4,8 +4,11 @@
 
 -- Permit an authenticated user to create their own retailer organisation
 -- directly in active state. Other organisation types retain pending setup.
-alter policy organizations_insert_self
+drop policy if exists organizations_insert_self on public.organizations;
+create policy organizations_insert_self
 on public.organizations
+for insert
+to authenticated
 with check (
   created_by = (select auth.uid())
   and (
