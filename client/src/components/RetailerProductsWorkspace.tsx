@@ -5,20 +5,13 @@ import { PackagePlus } from "lucide-react";
 import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
 import { SupabaseRetailerCataloguePage } from "@/components/SupabaseRetailerCataloguePage";
+import { resolveRetailerWorkspaceAccess } from "@/lib/retailerWorkspaceAccess";
 
 export default function RetailerProductsWorkspace() {
   const { user, authorization, authorizationLoading } = useOptionalSupabaseAuth();
   const [, setLocation] = useLocation();
-  const membership = authorization?.storeMemberships.find(m => m.status === "active" && m.store?.[0]?.status === "active");
-  const canManage = Boolean(membership && (
-    ["owner", "admin", "manager", "stock_manager"].includes(membership.role)
-    || authorization?.organizationMemberships.some(m =>
-      m.organization_id === membership.organization_id
-      && m.status === "active"
-      && ["owner", "admin"].includes(m.role)
-      && m.organization?.some(o => o.organization_type === "retailer" && o.status === "active")
-    )
-  ));
+  const { operationalStore: membership, organizationAdmin } = resolveRetailerWorkspaceAccess(authorization);
+  const canManage = Boolean(membership && (organizationAdmin || ["owner", "admin", "manager", "stock_manager"].includes(membership.role)));
   const [expanded, setExpanded] = useState(true);
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState("");
