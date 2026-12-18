@@ -436,3 +436,24 @@ begin
 end;$function$;
 revoke all on function public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid) from public,anon;
 grant execute on function public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid) to authenticated;
+
+-- Return manufacturer wholesale pricing only to the authenticated retailer buying workspace.
+create or replace function public.get_lokli_retailer_manufacturer_assortment_pricing(p_store_id uuid)
+returns table(sku_id uuid,manufacturer_organization_id uuid,manufacturer_name text,wholesale_price_paise bigint,minimum_order_quantity numeric)
+language plpgsql stable security definer set search_path='' as $function$
+declare v_buyer uuid;
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if not private.has_store_permission(p_store_id,'inventory.adjust') then raise exception 'Retailer purchasing permission required' using errcode='42501'; end if;
+ select s.organization_id into v_buyer from public.stores s where s.id=p_store_id and s.status='active';
+ if v_buyer is null then raise exception 'Active retailer store not found' using errcode='42501'; end if;
+ return query
+ select mpl.sku_id,mp.organization_id,o.name,mpl.wholesale_price_paise,mpl.minimum_order_quantity
+ from public.retailer_assortments ra
+ join public.manufacturer_product_listings mpl on mpl.sku_id=ra.sku_id and mpl.availability_status='active'
+ join private.manufacturer_profiles mp on mp.organization_id=mpl.manufacturer_organization_id and mp.onboarding_status='approved'
+ join public.organizations o on o.id=mp.organization_id
+ where ra.retailer_organization_id=v_buyer and ra.status='active';
+end;$function$;
+revoke all on function public.get_lokli_retailer_manufacturer_assortment_pricing(uuid) from public,anon;
+grant execute on function public.get_lokli_retailer_manufacturer_assortment_pricing(uuid) to authenticated;
