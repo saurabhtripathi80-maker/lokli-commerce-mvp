@@ -49,9 +49,9 @@ begin
     select pr.*
     from product_rows pr
     where (nullif(btrim(coalesce(p_category_name,'')), '') is null
-      or lower(coalesce(pr.category_name,'')) = lower(btrim(p_category_name)))
+      or lower(coalesce(pr.category_name,'Uncategorised')) = lower(btrim(p_category_name)))
       and (nullif(btrim(coalesce(p_brand_name,'')), '') is null
-      or lower(coalesce(pr.brand_name,'')) = lower(btrim(p_brand_name)))
+      or lower(coalesce(nullif(btrim(pr.brand_name),''),'Unbranded')) = lower(btrim(p_brand_name)))
       and (
         nullif(btrim(coalesce(p_query,'')), '') is null
         or concat_ws(' ',pr.title,pr.brand_name,pr.category_name,pr.store_name,pr.retailer_name,pr.status) ilike '%'||btrim(p_query)||'%'
