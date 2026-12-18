@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Activity, ArrowDownRight, ArrowLeft, ArrowUpRight, Bell, Building2, CheckCircle2, CircleDollarSign, Clock3, Command, FileText, LayoutDashboard, LifeBuoy, RefreshCw, Search, Settings2, ShieldCheck, ShieldEllipsis, Store, Target, Truck, Users, WalletCards } from "lucide-react";
+import { Activity, ArrowLeft, ArrowUpRight, Bell, CheckCircle2, Command, FileText, LayoutDashboard, LifeBuoy, RefreshCw, Search, ShieldCheck, ShieldEllipsis, Target, Truck, Users } from "lucide-react";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
 import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
