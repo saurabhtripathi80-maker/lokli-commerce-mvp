@@ -520,3 +520,20 @@ begin
 end;$function$;
 revoke all on function public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid) from public,anon;
 grant execute on function public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid) to authenticated;
+
+-- Show a promoted manufacturer brand on customer home immediately after Admin onboarding, even before its first product.
+create or replace function public.get_lokli_promoted_emerging_brands()
+returns jsonb language sql stable security definer set search_path='' as $function$
+ select coalesce(jsonb_agg(jsonb_build_object(
+  'manufacturer_organization_id',mp.organization_id,'brand_name',mp.brand_name,'city',mp.city,
+  'quality_certified',mp.quality_certified,'quality_certificate_name',mp.quality_certificate_name,
+  'product_id',p.id,'title',p.title,'description',p.description,'image_path',p.image_path,'category_name',pc.name
+ ) order by mp.created_at desc,p.title),'[]'::jsonb)
+ from private.manufacturer_profiles mp
+ left join public.manufacturer_product_listings mpl on mpl.manufacturer_organization_id=mp.organization_id and mpl.availability_status='active'
+ left join public.products p on p.id=mpl.product_id and p.status='active' and p.owner_store_id is null
+ left join public.product_categories pc on pc.id=p.category_id
+ where mp.onboarding_status='approved' and mp.is_emerging_brand and mp.is_lokli_promoted;
+$function$;
+revoke all on function public.get_lokli_promoted_emerging_brands() from public,authenticated;
+grant execute on function public.get_lokli_promoted_emerging_brands() to anon,authenticated;
