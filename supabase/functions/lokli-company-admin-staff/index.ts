@@ -42,7 +42,7 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(url, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
-  const { data: testMode, error: modeError } = await admin.rpc("lokli_supplier_test_mode_enabled");
+  const { data: testMode, error: modeError } = await admin.rpc("lokli_company_admin_test_mode_enabled");
   if (modeError || testMode !== true) return json({ error: "dev_test_mode_disabled" }, 403);
 
   let body: Record<string, unknown>;
