@@ -131,38 +131,3 @@ grant execute on function public.create_lokli_retailer_store(
   text,text,text,text,text,text,text,text,text,text,numeric
 ) to authenticated;
 
--- Enable the existing ABC MART dev tenant immediately. Exact UUIDs prevent
--- accidentally activating another retailer or a similarly named store.
-do $activation$
-begin
-  if not exists (
-    select 1 from public.organizations
-    where id = '1d4e2cad-185c-4d45-8922-24ded4d73519'
-      and organization_type = 'retailer'
-      and name = 'ABC MART'
-  ) then
-    raise exception 'Expected ABC MART retailer organisation was not found';
-  end if;
-
-  if not exists (
-    select 1 from public.stores
-    where id = 'bda339ec-28fe-4dd7-a6fd-82db2893b727'
-      and organization_id = '1d4e2cad-185c-4d45-8922-24ded4d73519'
-      and name = 'ABC MART'
-  ) then
-    raise exception 'Expected ABC MART store was not found';
-  end if;
-
-  update public.organizations
-     set status = 'active', updated_at = now()
-   where id = '1d4e2cad-185c-4d45-8922-24ded4d73519'
-     and organization_type = 'retailer'
-     and status = 'pending';
-
-  update public.stores
-     set status = 'active', updated_at = now()
-   where id = 'bda339ec-28fe-4dd7-a6fd-82db2893b727'
-     and organization_id = '1d4e2cad-185c-4d45-8922-24ded4d73519'
-     and status = 'draft';
-end;
-$activation$;
