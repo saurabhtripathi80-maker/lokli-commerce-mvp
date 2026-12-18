@@ -1,6 +1,6 @@
 begin;
 
-select plan(5);
+select plan(6);
 
 select ok(
   exists (
@@ -12,6 +12,18 @@ select ok(
       and with_check like '%status = ''active''::text%'
   ),
   'RLS permits users to create their own active retailer organisation only'
+);
+
+select ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'organization_memberships'
+      and policyname = 'organization_memberships_insert_owner_or_admin_invite'
+      and with_check like '%o.organization_type = ''retailer''::text%'
+      and with_check like '%o.status = ''active''::text%'
+  ),
+  'RLS permits the authenticated creator to become owner of their active retailer organisation'
 );
 
 select has_function(
