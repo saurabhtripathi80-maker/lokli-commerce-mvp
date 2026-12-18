@@ -25,6 +25,8 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => { setBusinessName(initialBusinessName ?? ""); }, [initialBusinessName]);
+
   const loadAccounts = useCallback(async () => {
     setError("");
     const { data, error: invokeError } = await getSupabaseClient().functions.invoke(
