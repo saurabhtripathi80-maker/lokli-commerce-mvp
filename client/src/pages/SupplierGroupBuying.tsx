@@ -7,6 +7,7 @@ import {Link} from "wouter";
 import {SupplierProcurementPanel} from "@/components/SupplierProcurementPanel";
 import {SupplierProductSubmission} from "@/components/SupplierProductSubmission";
 import {SupplierTradeTermsPanel} from "@/components/SupplierTradeTermsPanel";
+import WorkspaceFeedbackForm from "@/components/WorkspaceFeedbackForm";
 
 type Org={id:string;name:string;organization_type:string;status:string};
 type SKU={id:string;sku_code:string;pack_size_label:string|null;mrp_paise:number;products?:{title?:string}|{title?:string}[]};
@@ -175,5 +176,6 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
     </>}
     <div id="supplier-purchase-orders"><SupplierProcurementPanel mode={mode} orgs={orgs}/></div>
     <p className="mt-8 flex items-center gap-2 text-[11px] text-[#778077]"><Boxes className="h-4 w-4"/>Booking is the purchase commitment. PO confirmation, dispatch and GRN are tracked separately; payment is not collected in this workflow.</p>
+    {user ? <WorkspaceFeedbackForm workspace={mode}/> : null}
   </main></div>;
 }
