@@ -59,11 +59,13 @@ Deno.serve(async (req: Request) => {
   }
 
   if (body.action === "list") {
-    const { data, error } = await admin
+    let accountsQuery = admin
       .from("supplier_login_accounts")
-      .select("username,status,created_at,organization:organizations(name)")
+      .select("username,status,created_at,organization_id,organization:organizations(name)")
       .order("created_at", { ascending: false })
       .limit(100);
+    if (organizationId) accountsQuery = accountsQuery.eq("organization_id", organizationId);
+    const { data, error } = await accountsQuery;
     if (error) return json({ error: "supplier_account_list_failed", detail: error.message }, 500);
     return json({ accounts: data ?? [] });
   }
