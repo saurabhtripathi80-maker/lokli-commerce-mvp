@@ -45,6 +45,10 @@ begin
   if position('supplier' in v_handler) = 0 then
     raise exception 'Supplier auth identities must be excluded from customer profile creation';
   end if;
+
+  if position('supplier' in pg_get_functiondef('private.create_lokli_wallet_for_new_user()'::regprocedure)) = 0 then
+    raise exception 'Supplier auth identities must be excluded from customer wallet creation';
+  end if;
 end;
 $$;
 
