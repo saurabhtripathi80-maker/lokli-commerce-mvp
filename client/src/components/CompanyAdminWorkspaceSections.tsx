@@ -157,6 +157,7 @@ function ManufacturerManagementView() {
     <label className="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={offer.publish} onChange={e=>setOffer({...offer,publish:e.target.checked})}/> Publish offer immediately</label>
    </div><button disabled={busy} className="mt-4 rounded-xl bg-[#1d4932] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy?"Saving…":"Save retailer offer"}</button></form>
   </div>:null}
+  {current?<CompanyAdminSupplierAccounts organizationId={selected} initialBusinessName={current.brand_name}/>:null}
  </div>;
 }
 
