@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(14);
 
 select ok(
   to_regprocedure('public.get_lokli_company_admin_workspace_snapshot()') is not null,
