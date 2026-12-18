@@ -98,7 +98,7 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
             <h2 className="mt-2 text-2xl font-semibold">{initialView}</h2>
             <div className="mt-5 rounded-2xl border border-[#ead9b5] bg-[#fff9e9] p-4">
               <p className="font-semibold text-[#76541e]">Available after store activation</p>
-              <p className="mt-1 text-sm leading-6 text-[#806a43]">This module opens inside your retailer workspace. Live transactions and store data stay protected while ABC MART is pending activation. You can continue managing your product catalogue in Inventory and your mart profile and team access in Settings.</p>
+              <p className="mt-1 text-sm leading-6 text-[#806a43]">This module opens inside your retailer workspace. Live transactions and store data stay protected while {storeName} is pending activation. You can continue managing your product catalogue in Inventory and your mart profile and team access in Settings.</p>
             </div>
             <button type="button" onClick={() => setLocation("/retailer")} className="mt-5 rounded-full bg-[#244b36] px-5 py-3 text-sm font-semibold text-white">Back to Dashboard</button>
           </section>
