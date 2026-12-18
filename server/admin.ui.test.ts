@@ -81,7 +81,8 @@ describe("Lokli Company Admin password test signup", () => {
     fireEvent.change(screen.getByLabelText("Confirm Password"), { target: { value: "different-password" } });
     fireEvent.click(screen.getByRole("button", { name: "Create Admin account" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Password and Confirm Password do not match");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Password and Confirm Password do not match");
     expect(supabaseMocks.signUp).not.toHaveBeenCalled();
   });
 
