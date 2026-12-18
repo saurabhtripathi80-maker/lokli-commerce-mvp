@@ -207,8 +207,17 @@ select ok(
   to_regprocedure('public.lokli_company_admin_bootstrap_ready()') is not null
   and pg_get_function_result('public.lokli_company_admin_bootstrap_ready()'::regprocedure) = 'boolean'
   and not has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE'),
-  'retired owner OTP readiness probe is no longer callable by browser roles'
+  and not has_function_privilege('authenticated', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE')
+  and not has_table_privilege('authenticated', 'private.company_admin_test_mode', 'SELECT')
+  and exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid=t.tgrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='auth' and c.relname='users'
+      and t.tgname='company_admin_test_identity_mark_before_insert'
+      and not t.tgisinternal
+  ),
+  'legacy owner OTP probe is retired and dev test identity marking stays server-side'
 );
 
 select ok(
