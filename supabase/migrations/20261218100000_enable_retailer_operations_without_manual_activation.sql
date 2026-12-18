@@ -17,6 +17,44 @@ with check (
   )
 );
 
+drop policy if exists organization_memberships_insert_owner_or_admin_invite
+on public.organization_memberships;
+create policy organization_memberships_insert_owner_or_admin_invite
+on public.organization_memberships
+for insert
+to authenticated
+with check (
+  (
+    user_id = (select auth.uid())
+    and role = 'owner'
+    and status = 'active'
+    and invited_by = (select auth.uid())
+    and exists (
+      select 1
+      from public.organizations o
+      where o.id = organization_memberships.organization_id
+        and o.created_by = (select auth.uid())
+        and (
+          o.status = 'pending'
+          or (o.organization_type = 'retailer' and o.status = 'active')
+        )
+    )
+  )
+  or (
+    invited_by = (select auth.uid())
+    and (
+      (
+        role <> 'owner'
+        and private.has_org_role(organization_id, array['owner','admin']::text[])
+      )
+      or (
+        role = 'owner'
+        and private.has_org_role(organization_id, array['owner']::text[])
+      )
+    )
+  )
+);
+
 create or replace function public.create_lokli_organization(
   p_name text,
   p_organization_type text,
