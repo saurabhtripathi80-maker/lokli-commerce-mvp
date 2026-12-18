@@ -86,14 +86,13 @@ select is(
 );
 
 select throws_ok(
-  $$ select public.record_lokli_inventory_movement(
-    'e6200000-0000-4000-8000-000000000021',
-    'e6200000-0000-4000-8000-000000000041',
-    'adjustment', 1, 'test', null, 'draft store guard'
-  ) $$,
+  $ update public.store_inventory
+     set on_hand_quantity = 1
+     where store_id = 'e6200000-0000-4000-8000-000000000021'
+       and sku_id = 'e6200000-0000-4000-8000-000000000041' $,
   '42501',
   null,
-  'draft store owner cannot increase stock through the inventory movement RPC'
+  'draft store owner cannot increase stock through a direct inventory balance write'
 );
 
 select set_config('request.jwt.claim.sub','e6200000-0000-4000-8000-000000000002',true);
