@@ -581,7 +581,8 @@ export default function RetailerOnboarding() {
                 <p className="mt-3 text-sm leading-6 text-[#66736a]">Manage your retailer organisation and team access from this workspace. Your mart profile, address and delivery coverage are maintained in Mart profile & delivery settings.</p>
                 <p className="mt-4 text-sm font-semibold">{existingRetailer.organization?.[0]?.name ?? "Your retailer organisation"}</p>
                 <p className="mt-1 text-xs text-[#7a857b]">Organisation status: {existingRetailer.organization?.[0]?.status ?? "unknown"} · Your role: {existingRetailer.role}</p>
-<div className="mt-10 border-t border-[#e4e7dc] pt-7">
+                {["owner", "admin"].includes(existingRetailer.role) ? (
+                  <div className="mt-10 border-t border-[#e4e7dc] pt-7">
                     <div className="flex flex-wrap items-end justify-between gap-3">
                       <div><h3 className="text-xl font-semibold">Organisation team</h3><p className="mt-1 text-xs text-[#788378]">Invite co-owners and staff, manage access, or transfer ownership.</p></div>
                       {teamLoading ? <span className="text-xs text-[#788378]">Refreshing team…</span> : null}
