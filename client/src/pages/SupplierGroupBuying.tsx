@@ -7,7 +7,6 @@ import {Link} from "wouter";
 import {SupplierProcurementPanel} from "@/components/SupplierProcurementPanel";
 import {SupplierProductSubmission} from "@/components/SupplierProductSubmission";
 import {SupplierTradeTermsPanel} from "@/components/SupplierTradeTermsPanel";
-import SupplierPublicDemo from "@/pages/SupplierPublicDemo";
 
 type Org={id:string;name:string;organization_type:string;status:string};
 type SKU={id:string;sku_code:string;pack_size_label:string|null;mrp_paise:number;products?:{title?:string}|{title?:string}[]};
@@ -18,7 +17,11 @@ type RetailerBooking={id:string;campaign_id:string;status:string;booked_at:strin
 type RetailerBookingItem={id:string;booking_id:string;campaign_item_id:string;sku_id:string;quantity:number;unit_price_paise:number;product_skus?:SKU|SKU[]};
 
 export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|"retailer"}) {
-  const {user}=useOptionalSupabaseAuth();
+  const {user,signIn}=useOptionalSupabaseAuth();
+  const [loginUsername,setLoginUsername]=useState("");
+  const [loginPassword,setLoginPassword]=useState("");
+  const [loginError,setLoginError]=useState("");
+  const [loginBusy,setLoginBusy]=useState(false);
   const [orgs,setOrgs]=useState<Org[]>([]);
   const [selectedOrg,setSelectedOrg]=useState("");
   const [pendingOrgName,setPendingOrgName]=useState("");
@@ -138,7 +141,7 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
     return acc;
   },[]).sort((a:any,b:any)=>new Date(b.lastBookedAt).getTime()-new Date(a.lastBookedAt).getTime());
   const visibleRetailerPartners=retailerPartners.filter((partner:any)=>partner.name.toLowerCase().includes(partnerQuery.trim().toLowerCase()));
-  if(mode==="supplier"&&!user)return <SupplierPublicDemo/>;
+  if(mode==="supplier"&&!user)return <div className="min-h-screen bg-[#f7f8f4] text-[#20382c]"><PlatformTopbar role="supplier"/><main className="mx-auto max-w-xl px-4 py-12"><div className="rounded-2xl border border-[#dbe0d7] bg-white p-6"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#6d836f]">LOKLI · Supplier network</p><h1 className="mt-2 text-2xl font-semibold">Supplier sign in</h1><p className="mt-2 text-sm text-[#68756b]">Use the 9-character username and password issued by Lokli Company Admin. Supplier accounts are activated automatically in the test environment.</p><form className="mt-5 space-y-3" onSubmit={async event=>{event.preventDefault();setLoginError("");setLoginBusy(true);try{const result=await signIn(loginUsername.trim().toLowerCase()+"@suppliers.lokli.test",loginPassword);if(result.error)setLoginError(result.error);}catch(error){setLoginError(error instanceof Error?error.message:"Supplier sign-in failed.");}finally{setLoginBusy(false);}}}><label className="block text-xs font-semibold">Supplier username<input required minLength={9} maxLength={9} autoCapitalize="characters" autoComplete="username" value={loginUsername} onChange={event=>setLoginUsername(event.target.value.toUpperCase())} className="mt-1 w-full rounded-xl border border-[#d9ddd3] px-3 py-3 text-sm font-mono tracking-wider"/></label><label className="block text-xs font-semibold">Password<input required type="password" autoComplete="current-password" value={loginPassword} onChange={event=>setLoginPassword(event.target.value)} className="mt-1 w-full rounded-xl border border-[#d9ddd3] px-3 py-3 text-sm"/></label>{loginError?<p role="alert" className="rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{loginError}</p>:null}<button type="submit" disabled={loginBusy||loginUsername.trim().length!==9||!loginPassword} className="w-full rounded-full px-5 py-3 text-xs font-bold ink-button disabled:opacity-50">{loginBusy?"Signing in…":"Sign in to Supplier workspace"}</button></form><Link href="/" className="mt-5 inline-flex text-xs font-semibold text-[#58715e]">Back to Lokli home</Link></div></main></div>;
   const book=async(c:Campaign)=>{
     if(!selectedOrg){setError("Select your retailer organisation before booking.");return;}
     const lines=items.filter(i=>i.campaign_id===c.id).map(i=>({campaign_item_id:i.id,quantity:Number(quantities[i.id]||0)})).filter(x=>x.quantity>0);
