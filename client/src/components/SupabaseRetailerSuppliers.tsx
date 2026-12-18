@@ -3,6 +3,7 @@ import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {AlertTriangle,Building2,Check,Clock3,IndianRupee,Mail,MapPin,Phone,RefreshCw,Search,Truck} from "lucide-react";
 import {toast} from "sonner";
+import {SupplierTradeTermsPanel} from "@/components/SupplierTradeTermsPanel";
 
 type Supplier={
  supplier_organization_id:string;supplier_name:string;legal_name:string|null;gstin:string|null;supplier_status:string;
@@ -52,6 +53,7 @@ export function SupabaseRetailerSuppliers({storeId,storeName,organizationId,canM
     <div className="mt-5 border-t border-[#e7ebe4] pt-4"><div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Recent purchase orders</h3><span className="text-[10px] text-[#718176]">Last 12</span></div>{historyLoading?<p className="py-4 text-xs text-[#718176]">Loading purchase history…</p>:history.length?<div className="mt-2 divide-y divide-[#edf0e9]">{history.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><div><p className="text-xs font-semibold">{p.po_number}</p><p className="mt-1 text-[10px] text-[#718176]">{date(p.created_at)} · {p.order_source==="manual_reorder"?"Manual reorder":"Supplier group deal"}</p></div><div className="text-right"><p className="text-xs font-semibold">{inr(p.subtotal_paise)}</p><p className="mt-1 text-[10px] text-[#718176]">{p.status.replaceAll("_"," ")} · due {date(p.expected_delivery_date)}</p></div></div>)}</div>:<p className="py-4 text-xs text-[#718176]">No purchase orders found for this supplier.</p>}</div>
    </>:<div className="py-12 text-center text-sm text-[#718176]">Select a supplier to view its profile and performance.</div>}</section>
   </div>
+  <SupplierTradeTermsPanel mode="retailer" orgs={[{id:organizationId,name:storeName}]}/>
   <p className="mt-4 text-[11px] leading-5 text-[#718176]"><AlertTriangle className="mr-1 inline h-3.5 w-3.5"/>Performance is calculated only from Lokli purchase orders, recorded GRNs and supplier invoices. External purchases and unrecorded delivery delays are not included.</p>
  </main>;
 }
