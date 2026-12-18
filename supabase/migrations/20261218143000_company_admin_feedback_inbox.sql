@@ -403,3 +403,59 @@ revoke all on function public.get_lokli_promoted_emerging_brands() from public,a
 grant execute on function public.get_lokli_promoted_emerging_brands() to anon,authenticated;
 revoke all on function public.retailer_request_manufacturer_sample(uuid,uuid,uuid,numeric,text) from public,anon;
 grant execute on function public.retailer_request_manufacturer_sample(uuid,uuid,uuid,numeric,text) to authenticated;
+
+-- Manufacturer profiles are shown in the dedicated Newly Added Brands panel, not the distributor list.
+create or replace function public.get_lokli_retailer_suppliers(p_store_id uuid)
+returns table(
+ supplier_organization_id uuid,supplier_name text,legal_name text,gstin text,supplier_status text,
+ relationship_id uuid,contact_name text,contact_phone text,contact_email text,supplier_address text,
+ payment_terms_days integer,internal_notes text,is_preferred boolean,relationship_active boolean,
+ purchase_order_count bigint,purchase_value_paise bigint,open_po_count bigint,dispatched_po_count bigint,received_po_count bigint,
+ invoice_count bigint,invoiced_amount_paise bigint,paid_amount_paise bigint,outstanding_amount_paise bigint,overdue_invoice_count bigint,
+ on_time_receipt_count bigint,total_receipt_count bigint,last_purchase_at timestamptz
+)
+language plpgsql stable security definer set search_path='' as $function$
+declare v_buyer uuid;
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if not private.has_store_permission(p_store_id,'inventory.adjust') then raise exception 'Supplier management permission required' using errcode='42501'; end if;
+ select s.organization_id into v_buyer from public.stores s where s.id=p_store_id and s.status='active';
+ if v_buyer is null then raise exception 'Active store not found'; end if;
+ return query
+ with supplier_set as (
+  select o.id,o.name,o.legal_name,o.gstin,o.status from public.organizations o
+  where o.organization_type='supplier' and o.status='active'
+   and not exists(select 1 from private.manufacturer_profiles mp where mp.organization_id=o.id)
+   and (exists(select 1 from public.purchase_orders po where po.supplier_organization_id=o.id and po.buyer_organization_id=v_buyer)
+    or exists(select 1 from public.supplier_group_buy_campaigns c where c.supplier_organization_id=o.id and c.status in ('active','completed','closed')))
+ ), po_stats as (
+  select po.supplier_organization_id,count(*) po_count,coalesce(sum(po.subtotal_paise),0)::bigint value_paise,
+   count(*) filter(where po.status in ('pending_supplier_confirmation','confirmed','partially_dispatched')) open_count,
+   count(*) filter(where po.status in ('dispatched','partially_received')) dispatched_count,
+   count(*) filter(where po.status='received') received_count,max(po.created_at) last_at
+  from public.purchase_orders po where po.buyer_organization_id=v_buyer group by po.supplier_organization_id
+ ), invoice_stats as (
+  select po.supplier_organization_id,count(i.id) invoice_count,coalesce(sum(i.invoice_total_paise),0)::bigint invoiced,
+   coalesce(sum(i.paid_amount_paise),0)::bigint paid,
+   count(i.id) filter(where i.payment_status not in ('paid','settled') and i.due_date<current_date) overdue
+  from public.purchase_supplier_invoices i join public.purchase_orders po on po.id=i.purchase_order_id
+  where po.buyer_organization_id=v_buyer group by po.supplier_organization_id
+ ), receipt_stats as (
+  select po.supplier_organization_id,count(distinct gr.id) filter(where gr.received_at::date<=po.expected_delivery_date) on_time,
+   count(distinct gr.id) receipt_count
+  from public.purchase_goods_receipts gr join public.purchase_orders po on po.id=gr.purchase_order_id
+  where po.buyer_organization_id=v_buyer and po.expected_delivery_date is not null group by po.supplier_organization_id
+ )
+ select ss.id,ss.name,ss.legal_name,ss.gstin,ss.status,rel.id,rel.contact_name,rel.contact_phone,rel.contact_email,rel.supplier_address,
+  coalesce(rel.payment_terms_days,0),rel.internal_notes,coalesce(rel.is_preferred,false),coalesce(rel.is_active,true),
+  coalesce(ps.po_count,0),coalesce(ps.value_paise,0),coalesce(ps.open_count,0),coalesce(ps.dispatched_count,0),coalesce(ps.received_count,0),
+  coalesce(ins.invoice_count,0),coalesce(ins.invoiced,0),coalesce(ins.paid,0),greatest(coalesce(ins.invoiced,0)-coalesce(ins.paid,0),0),
+  coalesce(ins.overdue,0),coalesce(rs.on_time,0),coalesce(rs.receipt_count,0),ps.last_at
+ from supplier_set ss
+ left join public.retailer_supplier_relationships rel on rel.buyer_organization_id=v_buyer and rel.supplier_organization_id=ss.id
+ left join po_stats ps on ps.supplier_organization_id=ss.id
+ left join invoice_stats ins on ins.supplier_organization_id=ss.id
+ left join receipt_stats rs on rs.supplier_organization_id=ss.id
+ where coalesce(rel.is_active,true)=true
+ order by coalesce(rel.is_preferred,false) desc,coalesce(ps.last_at,'-infinity'::timestamptz) desc,ss.name;
+end;$function$;
