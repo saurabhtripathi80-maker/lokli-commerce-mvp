@@ -70,8 +70,10 @@ Deno.serve(async (req: Request) => {
 
   if (body.action !== "create") return json({ error: "unsupported_action" }, 400);
   const businessName = typeof body.businessName === "string" ? body.businessName.trim() : "";
+  const organizationId = typeof body.organizationId === "string" ? body.organizationId.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
   if (businessName.length < 2 || businessName.length > 160) return json({ error: "business_name_must_be_2_to_160_characters" }, 400);
+  if (organizationId && !/^[0-9a-f-]{36}$/i.test(organizationId)) return json({ error: "invalid_manufacturer_organization_id" }, 400);
   if (password.length < 8 || password.length > 72) return json({ error: "password_must_be_8_to_72_characters" }, 400);
 
   let createdUserId: string | null = null;
@@ -97,38 +99,49 @@ Deno.serve(async (req: Request) => {
       if (!created.user) throw new Error("supplier_auth_user_not_created");
       createdUserId = created.user.id;
 
-      const { data: organization, error: organizationError } = await admin
-        .from("organizations")
-        .insert({
-          name: businessName,
-          organization_type: "supplier",
+      let linkedOrganizationId = organizationId;
+      if (organizationId) {
+        const { error: linkError } = await caller.rpc("admin_attach_lokli_manufacturer_login", {
+          p_manufacturer_organization_id: organizationId,
+          p_supplier_auth_user_id: created.user.id,
+          p_username: username,
+        });
+        if (linkError) throw linkError;
+      } else {
+        const { data: organization, error: organizationError } = await admin
+          .from("organizations")
+          .insert({
+            name: businessName,
+            organization_type: "supplier",
+            status: "active",
+            created_by: callerData.user.id,
+          })
+          .select("id")
+          .single();
+        if (organizationError || !organization) throw organizationError ?? new Error("supplier_organization_not_created");
+        createdOrganizationId = organization.id;
+        linkedOrganizationId = organization.id;
+
+        const { error: membershipError } = await admin.from("organization_memberships").insert({
+          organization_id: organization.id,
+          user_id: created.user.id,
+          role: "owner",
           status: "active",
+          invited_by: callerData.user.id,
+        });
+        if (membershipError) throw membershipError;
+
+        const { error: accountError } = await admin.from("supplier_login_accounts").insert({
+          username,
+          auth_user_id: created.user.id,
+          organization_id: organization.id,
           created_by: callerData.user.id,
-        })
-        .select("id")
-        .single();
-      if (organizationError || !organization) throw organizationError ?? new Error("supplier_organization_not_created");
-      createdOrganizationId = organization.id;
+          status: "active",
+        });
+        if (accountError) throw accountError;
+      }
 
-      const { error: membershipError } = await admin.from("organization_memberships").insert({
-        organization_id: organization.id,
-        user_id: created.user.id,
-        role: "owner",
-        status: "active",
-        invited_by: callerData.user.id,
-      });
-      if (membershipError) throw membershipError;
-
-      const { error: accountError } = await admin.from("supplier_login_accounts").insert({
-        username,
-        auth_user_id: created.user.id,
-        organization_id: organization.id,
-        created_by: callerData.user.id,
-        status: "active",
-      });
-      if (accountError) throw accountError;
-
-      return json({ username, businessName, status: "active" }, 201);
+      return json({ username, businessName, organizationId: linkedOrganizationId, status: "active" }, 201);
     }
     throw new Error(lastError);
   } catch (error) {
