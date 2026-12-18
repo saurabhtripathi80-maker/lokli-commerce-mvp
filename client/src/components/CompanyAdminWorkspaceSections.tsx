@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "wouter";
-import { Activity, FileText } from "lucide-react";
+import { FileText } from "lucide-react";
 import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
 
 export type AdminWorkspaceSnapshot = {
