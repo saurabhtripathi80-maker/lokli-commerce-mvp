@@ -8,8 +8,8 @@ import { suggestLines } from "@/components/PurchaseInvoiceOCRIntake";
 
 const supabaseMocks = vi.hoisted(() => ({
   configured: true,
-  signInWithOtp: vi.fn(),
-  verifyOtp: vi.fn(),
+  signUp: vi.fn(),
+  signInWithPassword: vi.fn(),
   rpc: vi.fn(),
 }));
 
@@ -21,8 +21,8 @@ vi.mock("@/lib/supabase", () => ({
   isSupabaseConfigured: () => supabaseMocks.configured,
   getSupabaseClient: () => ({
     auth: {
-      signInWithOtp: supabaseMocks.signInWithOtp,
-      verifyOtp: supabaseMocks.verifyOtp,
+      signUp: supabaseMocks.signUp,
+      signInWithPassword: supabaseMocks.signInWithPassword,
     },
     rpc: supabaseMocks.rpc,
   }),
@@ -36,62 +36,53 @@ vi.mock("@/components/LokliMark", () => ({ LokliMark: () => createElement("div",
 afterEach(() => {
   cleanup();
   supabaseMocks.configured = true;
-  supabaseMocks.signInWithOtp.mockReset();
-  supabaseMocks.verifyOtp.mockReset();
+  supabaseMocks.signUp.mockReset();
+  supabaseMocks.signInWithPassword.mockReset();
   supabaseMocks.rpc.mockReset();
 });
 
-describe("Lokli first Company Super Admin OTP setup", () => {
-  it("shows owner identity fields and keeps mobile OTP disabled", () => {
+describe("Lokli Company Admin password test signup", () => {
+  it("shows only Email, Password and Confirm Password for signup", () => {
     render(createElement(CompanyCentralAdmin));
-    expect(screen.getByRole("heading", { name: "First Super Admin setup" })).toBeTruthy();
-    expect(screen.getByLabelText("Owner full name")).toBeTruthy();
-    expect(screen.getByLabelText("Owner email")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Send email verification/ })).toBeTruthy();
-    expect(screen.getByText(/Mobile OTP is temporarily disabled/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Mobile OTP/ })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Admin account signup" })).toBeTruthy();
+    expect(screen.getByLabelText("Email")).toBeTruthy();
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(screen.getByLabelText("Confirm Password")).toBeTruthy();
+    expect(screen.queryByLabelText("Owner full name")).toBeNull();
+    expect(screen.queryByLabelText("Owner email")).toBeNull();
+    expect(screen.queryByLabelText(/OTP|verification code/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "Create Admin account" })).toBeTruthy();
   });
 
-  it("does not send an OTP until the private owner record is configured", async () => {
-    supabaseMocks.rpc.mockResolvedValue({ data: false, error: null });
+  it("creates an Admin auth account with the dev-only signup intent and no profile fields", async () => {
+    supabaseMocks.signUp.mockResolvedValue({ data: { session: null, user: { id: "test-user" } }, error: null });
     render(createElement(CompanyCentralAdmin));
-    fireEvent.change(screen.getByLabelText("Owner full name"), { target: { value: "Lokli Owner" } });
-    fireEvent.change(screen.getByLabelText("Owner email"), { target: { value: "owner@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: /Send email verification/ }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "admin@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test-password-123" } });
+    fireEvent.change(screen.getByLabelText("Confirm Password"), { target: { value: "test-password-123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create Admin account" }));
 
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("private first-owner record is not configured yet");
-    expect(supabaseMocks.signInWithOtp).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Admin account created/)).toBeTruthy();
+    expect(supabaseMocks.signUp).toHaveBeenCalledWith({
+      email: "admin@example.com",
+      password: "test-password-123",
+      options: {
+        emailRedirectTo: `${window.location.origin}/company-admin/secure`,
+        data: { lokli_signup_intent: "company_admin_test" },
+      },
+    });
+    expect(supabaseMocks.rpc).not.toHaveBeenCalled();
   });
 
-  it("requests only email OTP after the private owner readiness check passes", async () => {
-    supabaseMocks.rpc.mockResolvedValue({ data: true, error: null });
-    supabaseMocks.signInWithOtp.mockResolvedValue({ error: null });
+  it("rejects mismatched confirmation passwords before calling Supabase Auth", async () => {
     render(createElement(CompanyCentralAdmin));
-    fireEvent.change(screen.getByLabelText("Owner full name"), { target: { value: "Lokli Owner" } });
-    fireEvent.change(screen.getByLabelText("Owner email"), { target: { value: "owner@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: /Send email verification/ }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "admin@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test-password-123" } });
+    fireEvent.change(screen.getByLabelText("Confirm Password"), { target: { value: "different-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create Admin account" }));
 
-    expect(await screen.findByText(/Email verification code requested/)).toBeTruthy();
-    expect(supabaseMocks.rpc).toHaveBeenCalledWith("lokli_company_admin_bootstrap_email_matches", { p_email: "owner@example.com" });
-    expect(supabaseMocks.signInWithOtp).toHaveBeenCalledWith(expect.objectContaining({
-      email: "owner@example.com",
-      options: expect.objectContaining({ shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/company-admin/secure` }),
-    }));
-  });
-
-  it("does not send an OTP when the submitted email is not the configured owner", async () => {
-    supabaseMocks.rpc
-      .mockResolvedValueOnce({ data: true, error: null })
-      .mockResolvedValueOnce({ data: false, error: null });
-    render(createElement(CompanyCentralAdmin));
-    fireEvent.change(screen.getByLabelText("Owner full name"), { target: { value: "Lokli Owner" } });
-    fireEvent.change(screen.getByLabelText("Owner email"), { target: { value: "someone@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: /Send email verification/ }));
-
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("not eligible for first-owner setup");
-    expect(supabaseMocks.signInWithOtp).not.toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Password and Confirm Password do not match");
+    expect(supabaseMocks.signUp).not.toHaveBeenCalled();
   });
 
   it("explains when Supabase Auth is not configured", () => {
