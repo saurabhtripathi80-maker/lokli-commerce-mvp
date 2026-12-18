@@ -2,9 +2,9 @@ name: Lokli CI
 
 on:
   pull_request:
-    branches: [main, 'feature/**', 'integration/**', 'security/**']
+    branches: [main, 'feature/**', 'integration/**', 'security/**', 'fix/**']
   push:
-    branches: [main, "feature/**"]
+    branches: [main, "feature/**", "fix/**"]
 
 permissions:
   contents: read
