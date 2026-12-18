@@ -155,6 +155,7 @@ create table if not exists private.manufacturer_profiles (
  check (payment_mode <> 'credit' or (credit_days > 0 and credit_limit_paise > 0))
 );
 create index if not exists manufacturer_profiles_discovery_idx on private.manufacturer_profiles(onboarding_status,is_lokli_promoted,created_at desc);
+create unique index if not exists manufacturer_profiles_brand_name_uidx on private.manufacturer_profiles (lower(brand_name));
 
 create table if not exists public.manufacturer_product_listings (
  id uuid primary key default gen_random_uuid(), manufacturer_organization_id uuid not null references public.organizations(id) on delete restrict,
@@ -277,7 +278,9 @@ begin
    (select count(*)::int from public.manufacturer_product_listings mpl where mpl.manufacturer_organization_id=o.id) as product_count,
    (select count(*)::int from private.manufacturer_sample_requests sr where sr.manufacturer_organization_id=o.id and sr.status='requested') as pending_sample_requests,
    coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'title',p.title,'brand_name',p.brand_name,'sku_id',sku.id,'sku_code',sku.sku_code,'pack_size_label',sku.pack_size_label,'mrp_paise',sku.mrp_paise,'wholesale_price_paise',mpl.wholesale_price_paise,'minimum_order_quantity',mpl.minimum_order_quantity,'status',mpl.availability_status) order by p.title)
-    from public.manufacturer_product_listings mpl join public.products p on p.id=mpl.product_id join public.product_skus sku on sku.id=mpl.sku_id where mpl.manufacturer_organization_id=o.id),'[]'::jsonb) as products
+    from public.manufacturer_product_listings mpl join public.products p on p.id=mpl.product_id join public.product_skus sku on sku.id=mpl.sku_id where mpl.manufacturer_organization_id=o.id),'[]'::jsonb) as products,
+   coalesce((select jsonb_agg(jsonb_build_object('id',off.id,'title',off.title,'status',off.status,'discount_type',off.discount_type,'discount_value',off.discount_value,'starts_at',off.starts_at,'ends_at',off.ends_at) order by off.created_at desc)
+    from private.manufacturer_offers off where off.manufacturer_organization_id=o.id),'[]'::jsonb) as offers
   from private.manufacturer_profiles mp join public.organizations o on o.id=mp.organization_id
   order by mp.created_at desc limit greatest(1,least(coalesce(p_limit,100),250))
  ) m;
