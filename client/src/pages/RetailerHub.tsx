@@ -12,6 +12,7 @@ import { SupabasePosTransactions } from "@/components/SupabasePosTransactions";
 import { SupabaseOrderManagement } from "@/components/SupabaseOrderManagement";
 import { SupabaseRetailerDelivery } from "@/components/SupabaseRetailerDelivery";
 import { SupabaseRetailerInventory } from "@/components/SupabaseRetailerInventory";
+import { SupabaseRetailerProductSetup } from "@/components/SupabaseRetailerProductSetup";
 import { SupabaseRetailerPurchasing } from "@/components/SupabaseRetailerPurchasing";
 import { SupabaseRetailerSuppliers } from "@/components/SupabaseRetailerSuppliers";
 import { SupabaseRetailerCustomers } from "@/components/SupabaseRetailerCustomers";
@@ -85,6 +86,13 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
             <button type="button" onClick={() => setLocation("/retailer/onboarding")} className="rounded-full border border-[#d8ddd3] bg-white px-5 py-3 text-sm font-semibold">Review store setup</button>
           </div>
         </section>
+        {initialView === "Inventory" ? (
+          <section className="mt-6 rounded-3xl border border-[#dce4d9] bg-white p-5 sm:p-7">
+            <h2 className="text-xl font-semibold">Product catalogue</h2>
+            <p className="mt-1 text-sm text-[#68736a]">Add and manage this store's products here. Stock quantities and operational inventory stay locked until activation.</p>
+            <div className="mt-5"><SupabaseRetailerProductSetup storeId={onboardingStoreMembership.store_id} storeName={storeName} /></div>
+          </section>
+        ) : null}
       </main>
     </RetailerWorkspaceShell>;
   }
