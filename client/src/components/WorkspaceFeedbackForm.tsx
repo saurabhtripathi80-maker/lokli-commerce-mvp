@@ -41,7 +41,8 @@ export default function WorkspaceFeedbackForm({ workspace }: { workspace: Worksp
       setSubject(""); setMessage(""); setRating(""); setCategory("app");
       setNotice("Thank you. Your feedback has been sent to Lokli Support.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Feedback could not be submitted. Please retry.");
+      const backendMessage = typeof cause === "object" && cause !== null && "message" in cause && typeof (cause as { message?: unknown }).message === "string" ? (cause as { message: string }).message : null;
+      setError(cause instanceof Error ? cause.message : backendMessage ?? "Feedback could not be submitted. Please retry.");
     } finally {
       setBusy(false);
     }
