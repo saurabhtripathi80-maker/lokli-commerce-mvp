@@ -459,3 +459,29 @@ begin
  where coalesce(rel.is_active,true)=true
  order by coalesce(rel.is_preferred,false) desc,coalesce(ps.last_at,'-infinity'::timestamptz) desc,ss.name;
 end;$function$;
+
+-- Bind sample requests to the selected retailer store, avoiding ambiguous multi-organisation membership.
+create or replace function public.retailer_request_manufacturer_sample(
+ p_store_id uuid,p_manufacturer_organization_id uuid,p_product_id uuid,p_sku_id uuid,p_quantity numeric default 1,p_note text default null
+) returns uuid language plpgsql security definer set search_path='' as $function$
+declare v_actor uuid:=auth.uid(); v_retailer uuid; v_id uuid;
+begin
+ if v_actor is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if not private.has_store_permission(p_store_id,'inventory.adjust') then raise exception 'Retailer supplier management permission required' using errcode='42501'; end if;
+ select s.organization_id into v_retailer from public.stores s where s.id=p_store_id and s.status='active';
+ if v_retailer is null or not exists(select 1 from public.organizations o where o.id=v_retailer and o.organization_type='retailer' and o.status='active') then
+  raise exception 'Active retailer store not found' using errcode='42501';
+ end if;
+ if coalesce(p_quantity,0)<=0 or p_quantity>100 then raise exception 'Sample quantity must be between 0 and 100' using errcode='22023'; end if;
+ if not exists(select 1 from public.manufacturer_product_listings mpl join private.manufacturer_profiles mp on mp.organization_id=mpl.manufacturer_organization_id
+  where mpl.manufacturer_organization_id=p_manufacturer_organization_id and mpl.product_id=p_product_id and mpl.sku_id=p_sku_id
+  and mpl.availability_status='active' and mp.sampling_available and mp.onboarding_status='approved') then
+  raise exception 'This manufacturer product is not available for sampling' using errcode='22023';
+ end if;
+ insert into private.manufacturer_sample_requests(manufacturer_organization_id,retailer_organization_id,product_id,sku_id,quantity,retailer_note,requested_by)
+ values(p_manufacturer_organization_id,v_retailer,p_product_id,p_sku_id,p_quantity,nullif(btrim(coalesce(p_note,'')),''),v_actor)
+ returning id into v_id;
+ return v_id;
+end;$function$;
+revoke all on function public.retailer_request_manufacturer_sample(uuid,uuid,uuid,uuid,numeric,text) from public,anon;
+grant execute on function public.retailer_request_manufacturer_sample(uuid,uuid,uuid,uuid,numeric,text) to authenticated;
