@@ -79,7 +79,7 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
           <p className="mt-3 text-sm leading-6 text-[#68736a]">Your retailer workspace is open. Use the left navigation to view the modules available to your owner or team role. Live store operations remain locked until Lokli activates this store.</p>
           <div className="mt-5 rounded-2xl border border-[#ead9b5] bg-[#fff9e9] p-4 text-sm">
             <p className="font-semibold text-[#76541e]">Pre-activation · setup in progress</p>
-            <p className="mt-1 text-[#806a43]">Store status: {onboardingStoreMembership.store?.[0]?.status ?? "draft"} · Organisation status: pending. Product catalogue setup is available from Inventory after the store is activated; POS, stock movements, orders, payments and customer visibility remain protected until activation.</p>
+            <p className="mt-1 text-[#806a43]">Store status: {onboardingStoreMembership.store?.[0]?.status ?? "draft"} · Organisation status: pending. Product catalogue setup is available now from Inventory; POS, stock movements, orders, payments and customer visibility remain protected until activation.</p>
           </div>
           <div className="mt-6 flex flex-wrap gap-3">
             <button type="button" onClick={() => setLocation("/retailer/settings")} className="rounded-full bg-[#244b36] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1c3e2d]">Open mart profile & settings</button>
