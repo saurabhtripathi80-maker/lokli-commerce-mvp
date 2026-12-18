@@ -1,6 +1,6 @@
 -- Live Admin product catalogue: retailer-owned inventory is visible with store attribution.
 -- Summary counts deduplicate equivalent products across retailer stores by normalized
--- product title + brand + category; SKU/pack variants remain visible under their listing.
+-- product title + brand (category is classification, not identity); SKU/pack variants remain visible under their listing.
 create or replace function public.get_lokli_company_admin_product_catalogue(
   p_query text default null,
   p_category_name text default null,
@@ -64,21 +64,20 @@ begin
   ),
   unique_rows as (
     select distinct
-      lower(btrim(p.title)) as normalized_title,
-      lower(btrim(coalesce(p.brand_name,''))) as normalized_brand,
-      coalesce(p.category_id::text,'') as normalized_category
+      lower(regexp_replace(btrim(p.title), '\\s+', ' ', 'g')) as normalized_title,
+      lower(regexp_replace(btrim(coalesce(p.brand_name,'')), '\\s+', ' ', 'g')) as normalized_brand
     from public.products p
   ),
   category_stats as (
     select coalesce(c.name,'Uncategorised') as label,
-      count(distinct (lower(btrim(p.title)),lower(btrim(coalesce(p.brand_name,''))),coalesce(p.category_id::text,'')))::int as product_count
+      count(distinct (lower(regexp_replace(btrim(p.title), '\\s+', ' ', 'g')),lower(regexp_replace(btrim(coalesce(p.brand_name,'')), '\\s+', ' ', 'g'))))::int as product_count
     from public.products p
     left join public.product_categories c on c.id=p.category_id
     group by coalesce(c.name,'Uncategorised')
   ),
   brand_stats as (
     select coalesce(nullif(btrim(p.brand_name),''),'Unbranded') as label,
-      count(distinct (lower(btrim(p.title)),lower(btrim(coalesce(p.brand_name,''))),coalesce(p.category_id::text,'')))::int as product_count
+      count(distinct (lower(regexp_replace(btrim(p.title), '\\s+', ' ', 'g')),lower(regexp_replace(btrim(coalesce(p.brand_name,'')), '\\s+', ' ', 'g'))))::int as product_count
     from public.products p
     group by coalesce(nullif(btrim(p.brand_name),''),'Unbranded')
   )
@@ -90,7 +89,7 @@ begin
       'duplicate_listings', greatest(0,(select count(*)::int from public.products)-(select count(*)::int from unique_rows)),
       'filtered_unique_products', (
         select count(*)::int from (
-          select distinct lower(btrim(title)),lower(btrim(coalesce(brand_name,''))),coalesce(category_id::text,'')
+          select distinct lower(regexp_replace(btrim(title), '\\s+', ' ', 'g')),lower(regexp_replace(btrim(coalesce(brand_name,'')), '\\s+', ' ', 'g'))
           from filtered_rows
         ) unique_filtered
       ),
