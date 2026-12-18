@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Activity, ArrowLeft, ArrowUpRight, Bell, CheckCircle2, Command, FileText, LayoutDashboard, LifeBuoy, RefreshCw, Search, ShieldCheck, ShieldEllipsis, Target, Truck, Users } from "lucide-react";
+import { Activity, ArrowLeft, ArrowUpRight, CheckCircle2, Command, FileText, LayoutDashboard, LifeBuoy, RefreshCw, Search, ShieldCheck, ShieldEllipsis, Target, Truck, Users } from "lucide-react";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
 import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
@@ -10,7 +10,6 @@ type KpiTarget = { id: string; metric_key: string; display_name: string; descrip
 type Staff = { user_id: string; staff_role: string; permissions: string[]; grant_status: string; grant_reason: string; granted_at: string; revoked_at: string | null };
 type CaseRow = { id: string; case_number: string; claimant_role: string; category: string; subject: string; description: string; status: string; priority: string; assigned_admin_user_id: string | null; resolution_note: string | null; created_at: string };
 type Audit = { id: string; action: string; reason: string; created_at: string; actor_user_id: string; target_user_id: string | null };
-const panel = "rounded-2xl border border-[#dce3d8] bg-white p-4 sm:p-5";
 const field = "mt-1 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#65866c]";
 const tabs = ["Overview", "KPI targets", "Disputes", "Staff & audit", "Supplier accounts"] as const;
 type Tab = typeof tabs[number];
@@ -160,7 +159,6 @@ export default function CompanyAdminDashboard() {
             <div className="ml-auto flex items-center gap-2 sm:gap-3">
               <span className="hidden rounded-full border border-[#e4eae3] px-3 py-2 text-[10px] font-semibold text-[#6e7d70] sm:inline-flex">Development environment</span>
               <button onClick={()=>void refresh()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-[#dfe7df] bg-white px-3 py-2.5 text-xs font-semibold text-[#405d48] hover:bg-[#f7faf6]"><RefreshCw className={loading?"h-3.5 w-3.5 animate-spin":"h-3.5 w-3.5"}/><span className="hidden sm:inline">Refresh data</span></button>
-              <button aria-label="Notifications" className="grid h-9 w-9 place-items-center rounded-xl border border-[#e5ebe4] text-[#718074]"><Bell className="h-4 w-4"/></button>
               <div className="hidden h-9 w-9 place-items-center rounded-full bg-[#e7eee5] text-xs font-bold text-[#31583c] sm:grid">{(user.email ?? "A").slice(0,1).toUpperCase()}</div>
             </div>
           </div>
