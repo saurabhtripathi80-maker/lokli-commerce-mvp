@@ -27,7 +27,6 @@ const items = [
   { label: "Supplier Bulk Deals", href: "/retailer/supplier-group-buying", icon: Store, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Transactions", href: "/retailer/transactions", icon: Activity, roles: ["owner","admin","manager","cashier"] },
   { label: "Products", href: "/retailer/products", icon: Boxes, roles: ["owner","admin","manager","stock_manager"] },
-  { label: "Team & access", href: "/retailer/settings", icon: UsersRound, roles: ["owner","admin","manager"] },
   { label: "Help & disputes", href: "/support", icon: LifeBuoy, roles: ["owner","admin","manager","cashier","stock_manager","viewer","setup"] },
   { label: "Settings", href: "/retailer/settings", icon: Settings, roles: ["owner","admin","manager","cashier","stock_manager","viewer","setup"] },
 ] as const;
