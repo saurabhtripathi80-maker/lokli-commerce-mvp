@@ -3,8 +3,8 @@ import { Link } from "wouter";
 import { Activity, ArrowLeft, ArrowUpRight, CheckCircle2, Command, FileText, LayoutDashboard, LifeBuoy, RefreshCw, Search, ShieldCheck, ShieldEllipsis, Target, Truck, Users } from "lucide-react";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
-import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
-import CompanyAdminStaffAccess from "@/components/CompanyAdminStaffAccess";\nimport CompanyAdminWorkspaceSections, { type AdminWorkspaceSnapshot } from "@/components/CompanyAdminWorkspaceSections";
+import CompanyAdminStaffAccess from "@/components/CompanyAdminStaffAccess";
+import CompanyAdminWorkspaceSections, { type AdminWorkspaceSnapshot } from "@/components/CompanyAdminWorkspaceSections";
 
 type KpiActual = { metric_key: string; display_name: string; period: string; target_value: number; target_unit: string; actual_value: number | null; actual_unit: string | null; source_status: string };
 type KpiTarget = { id: string; metric_key: string; display_name: string; description: string; target_value: number; unit: string; period: string; is_active: boolean };
@@ -26,7 +26,8 @@ export default function CompanyAdminDashboard() {
   const [targets, setTargets] = useState<KpiTarget[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [cases, setCases] = useState<CaseRow[]>([]);
-  const [audit, setAudit] = useState<Audit[]>([]);\n  const [snapshot, setSnapshot] = useState<AdminWorkspaceSnapshot | null>(null);
+  const [audit, setAudit] = useState<Audit[]>([]);
+  const [snapshot, setSnapshot] = useState<AdminWorkspaceSnapshot | null>(null);
   const [metricKey, setMetricKey] = useState("orders.count");
   const [metricName, setMetricName] = useState("Orders");
   const [targetValue, setTargetValue] = useState("100");
@@ -74,14 +75,16 @@ export default function CompanyAdminDashboard() {
       db.rpc("list_lokli_company_kpi_targets"),
       db.rpc("list_lokli_company_admin_staff"),
       db.rpc("list_lokli_company_admin_audit_events", { p_limit: 50 }),
-      db.rpc("list_lokli_platform_disputes", { p_status: null, p_limit: 100 }),\n      db.rpc("get_lokli_company_admin_workspace_snapshot"),
+      db.rpc("list_lokli_platform_disputes", { p_status: null, p_limit: 100 }),
+      db.rpc("get_lokli_company_admin_workspace_snapshot"),
     ]);
     const failures = calls.filter(x => x.error).map(x => x.error?.message ?? "Unknown error");
     if (calls[0].data) setActuals(calls[0].data as KpiActual[]);
     if (calls[1].data) setTargets(calls[1].data as KpiTarget[]);
     if (calls[2].data) setStaff(calls[2].data as Staff[]);
     if (calls[3].data) setAudit(calls[3].data as Audit[]);
-    if (calls[4].data) setCases(calls[4].data as CaseRow[]);\n    if (calls[5].data) setSnapshot(calls[5].data as AdminWorkspaceSnapshot);
+    if (calls[4].data) setCases(calls[4].data as CaseRow[]);
+    if (calls[5].data) setSnapshot(calls[5].data as AdminWorkspaceSnapshot);
     if (failures.length) setError(failures.join(" · "));
     setLoading(false);
   }, [user, accessState]);
@@ -204,7 +207,9 @@ export default function CompanyAdminDashboard() {
 
           
 
-          <CompanyAdminWorkspaceSections tab={tab} snapshot={snapshot} actuals={actuals} />\n\n          {tab==="Settings" && <div className="mt-7"><CompanyAdminStaffAccess staff={staff} onChanged={refresh}/><div className="grid gap-4 2xl:grid-cols-[.8fr_1.2fr]"><section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-[#63846a]"/><h2 className="text-base font-semibold">Company access directory</h2></div><p className="mt-1 text-xs text-[#87948a]">Current grants returned by the governance service.</p><div className="mt-4 space-y-2">{staff.map(item=><article key={item.user_id} className="rounded-xl border border-[#edf1ec] p-4"><p className="break-all text-xs font-semibold">{item.user_id}</p><div className="mt-2 flex flex-wrap gap-2"><span className="rounded-full bg-[#eef4ed] px-2.5 py-1 text-[9px] font-semibold capitalize text-[#47704e]">{item.staff_role.replaceAll("_"," ")}</span><span className="rounded-full bg-[#f4f5f2] px-2.5 py-1 text-[9px] font-semibold capitalize text-[#788579]">{item.grant_status}</span></div><p className="mt-2 text-[10px] leading-5 text-[#849087]">{item.permissions.join(" · ")||"No additional permissions"}</p></article>)}{staff.length===0?<p className="rounded-xl bg-[#f6f8f5] p-5 text-xs text-[#89958b]">No staff grants returned.</p>:null}</div></section><section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold">Immutable activity trail</h2><p className="mt-1 text-xs text-[#87948a]">Latest {audit.length} audit events</p></div><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9aa69c]"/><input value={auditSearch} onChange={e=>setAuditSearch(e.target.value)} placeholder="Search activity" className="w-full rounded-xl border border-[#e1e8e0] py-2.5 pl-9 pr-3 text-xs outline-none focus:border-[#7e9a82]"/></div></div><div className="mt-4 divide-y divide-[#eef2ed]">{filteredAudit.map(item=><article key={item.id} className="flex flex-wrap items-start gap-3 py-3"><div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#f0f4ef] text-[#66836d]"><FileText className="h-4 w-4"/></div><div className="min-w-0 flex-1"><p className="text-xs font-semibold text-[#425648]">{item.action}</p><p className="mt-1 text-[10px] leading-5 text-[#8b978d]">{item.reason}</p><p className="mt-1 break-all text-[9px] text-[#a0aaa1]">Actor {item.actor_user_id}{item.target_user_id? ` · Target ${item.target_user_id}`:""}</p></div><span className="whitespace-nowrap text-[10px] text-[#98a39a]">{new Date(item.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}</span></article>)}{filteredAudit.length===0?<p className="py-5 text-xs text-[#89958b]">No matching audit events.</p>:null}</div></section></div></div>}
+          <CompanyAdminWorkspaceSections tab={tab} snapshot={snapshot} actuals={actuals} />
+
+          {tab==="Settings" && <div className="mt-7"><CompanyAdminStaffAccess staff={staff} onChanged={refresh}/><div className="grid gap-4 2xl:grid-cols-[.8fr_1.2fr]"><section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-[#63846a]"/><h2 className="text-base font-semibold">Company access directory</h2></div><p className="mt-1 text-xs text-[#87948a]">Current grants returned by the governance service.</p><div className="mt-4 space-y-2">{staff.map(item=><article key={item.user_id} className="rounded-xl border border-[#edf1ec] p-4"><p className="break-all text-xs font-semibold">{item.user_id}</p><div className="mt-2 flex flex-wrap gap-2"><span className="rounded-full bg-[#eef4ed] px-2.5 py-1 text-[9px] font-semibold capitalize text-[#47704e]">{item.staff_role.replaceAll("_"," ")}</span><span className="rounded-full bg-[#f4f5f2] px-2.5 py-1 text-[9px] font-semibold capitalize text-[#788579]">{item.grant_status}</span></div><p className="mt-2 text-[10px] leading-5 text-[#849087]">{item.permissions.join(" · ")||"No additional permissions"}</p></article>)}{staff.length===0?<p className="rounded-xl bg-[#f6f8f5] p-5 text-xs text-[#89958b]">No staff grants returned.</p>:null}</div></section><section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold">Immutable activity trail</h2><p className="mt-1 text-xs text-[#87948a]">Latest {audit.length} audit events</p></div><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9aa69c]"/><input value={auditSearch} onChange={e=>setAuditSearch(e.target.value)} placeholder="Search activity" className="w-full rounded-xl border border-[#e1e8e0] py-2.5 pl-9 pr-3 text-xs outline-none focus:border-[#7e9a82]"/></div></div><div className="mt-4 divide-y divide-[#eef2ed]">{filteredAudit.map(item=><article key={item.id} className="flex flex-wrap items-start gap-3 py-3"><div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#f0f4ef] text-[#66836d]"><FileText className="h-4 w-4"/></div><div className="min-w-0 flex-1"><p className="text-xs font-semibold text-[#425648]">{item.action}</p><p className="mt-1 text-[10px] leading-5 text-[#8b978d]">{item.reason}</p><p className="mt-1 break-all text-[9px] text-[#a0aaa1]">Actor {item.actor_user_id}{item.target_user_id? ` · Target ${item.target_user_id}`:""}</p></div><span className="whitespace-nowrap text-[10px] text-[#98a39a]">{new Date(item.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}</span></article>)}{filteredAudit.length===0?<p className="py-5 text-xs text-[#89958b]">No matching audit events.</p>:null}</div></section></div></div>}
 
           <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#e2e9e1] pt-5 text-[10px] text-[#93a095]"><span className="inline-flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5"/> Permission-checked · Audit-aware · Dev environment</span><span>Lokli Company Operations · Internal control workspace</span><Link href="/" className="inline-flex items-center gap-1 font-semibold text-[#6c806f]"><ArrowLeft className="h-3.5 w-3.5"/> Exit to Lokli</Link></footer>
         </div>
