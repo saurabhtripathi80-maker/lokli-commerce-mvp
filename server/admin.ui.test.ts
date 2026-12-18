@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, waitFor } from "vitest";
 import CompanyCentralAdmin from "@/pages/CompanyCentralAdmin";
+import CompanyAdminOperations from "@/components/CompanyAdminOperations";
 import { buildUnavailableItemsWhatsAppUrl } from "@/components/SupabaseOrderManagement";
 import { suggestLines } from "@/components/PurchaseInvoiceOCRIntake";
 
@@ -90,6 +91,74 @@ describe("Lokli Company Admin password test signup", () => {
     supabaseMocks.configured = false;
     render(createElement(CompanyCentralAdmin));
     expect(screen.getByText(/Supabase Auth is not configured/)).toBeTruthy();
+  });
+});
+
+
+describe("Company Admin product catalogue", () => {
+  it("shows unique product totals while retaining retailer listings and category/brand charts", async () => {
+    supabaseMocks.rpc.mockResolvedValue({
+      data: {
+        summary: {
+          total_unique_products: 1,
+          total_product_listings: 2,
+          retailer_product_listings: 2,
+          duplicate_listings: 1,
+          filtered_unique_products: 1,
+          filtered_listings: 2,
+        },
+        categories: [
+          { label: "Beverages", product_count: 1 },
+          { label: "Cold Drinks", product_count: 1 },
+        ],
+        brands: [{ label: "Coca Cola", product_count: 1 }],
+        products: [
+          {
+            id: "product-1", title: "Coke 750ml", brand_name: "Coca Cola",
+            status: "active", category_name: "Beverages", category_id: "cat-1",
+            sku_count: 1, created_at: "2026-12-18T10:00:00Z",
+            owner_store_id: "store-1", store_name: "ABC MART", retailer_name: "ABC MART",
+          },
+          {
+            id: "product-2", title: "Coke 750ml", brand_name: "Coca Cola",
+            status: "active", category_name: "Cold Drinks", category_id: "cat-2",
+            sku_count: 1, created_at: "2026-12-18T09:00:00Z",
+            owner_store_id: "store-2", store_name: "XYZ MART", retailer_name: "XYZ MART",
+          },
+        ],
+      },
+      error: null,
+    });
+    render(createElement(CompanyAdminOperations, { tab: "Product Management" }));
+
+    expect(await screen.findByText("1", { selector: "p" })).toBeTruthy();
+    expect(screen.getByText("Total unique products")).toBeTruthy();
+    expect(screen.getByText("Retailer product listings")).toBeTruthy();
+    expect(screen.getByText("Category-wise products")).toBeTruthy();
+    expect(screen.getByText("Brand-wise products")).toBeTruthy();
+    expect(screen.getByText("ABC MART · ABC MART")).toBeTruthy();
+    expect(screen.getByText("XYZ MART · XYZ MART")).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Filter products by category" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Filter products by brand" })).toBeTruthy();
+  });
+
+  it("passes product search text to the guarded catalogue RPC", async () => {
+    supabaseMocks.rpc.mockResolvedValue({
+      data: {
+        summary: { total_unique_products: 0, total_product_listings: 0, retailer_product_listings: 0, duplicate_listings: 0, filtered_unique_products: 0, filtered_listings: 0 },
+        categories: [], brands: [], products: [],
+      },
+      error: null,
+    });
+    render(createElement(CompanyAdminOperations, { tab: "Product Management" }));
+    const search = screen.getByPlaceholderText(/Search product, brand, category, SKU, barcode or retailer/);
+    fireEvent.change(search, { target: { value: "Coke" } });
+
+    await waitFor(() => {
+      expect(supabaseMocks.rpc).toHaveBeenLastCalledWith("get_lokli_company_admin_product_catalogue", {
+        p_query: "Coke", p_category_name: null, p_brand_name: null, p_limit: 50, p_offset: 0,
+      });
+    });
   });
 });
 
