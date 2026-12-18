@@ -301,9 +301,9 @@ begin
    coalesce((select jsonb_agg(jsonb_build_object('id',off.id,'title',off.title,'description',off.description,'discount_type',off.discount_type,'discount_value',off.discount_value,'minimum_order_value_paise',off.minimum_order_value_paise,'starts_at',off.starts_at,'ends_at',off.ends_at) order by off.starts_at)
     from private.manufacturer_offers off where off.manufacturer_organization_id=mp.organization_id and off.status='active' and now() between off.starts_at and off.ends_at),'[]'::jsonb) as active_offers
   from private.manufacturer_profiles mp join public.organizations o on o.id=mp.organization_id
-  join public.manufacturer_product_listings mpl on mpl.manufacturer_organization_id=mp.organization_id and mpl.availability_status='active'
-  join public.products p on p.id=mpl.product_id and p.status='active' and p.owner_store_id is null
-  join public.product_skus sku on sku.id=mpl.sku_id and sku.status='active'
+  left join public.manufacturer_product_listings mpl on mpl.manufacturer_organization_id=mp.organization_id and mpl.availability_status='active'
+  left join public.products p on p.id=mpl.product_id and p.status='active' and p.owner_store_id is null
+  left join public.product_skus sku on sku.id=mpl.sku_id and sku.status='active'
   left join public.product_categories pc on pc.id=p.category_id
   where mp.onboarding_status='approved'
  ) row_data;
