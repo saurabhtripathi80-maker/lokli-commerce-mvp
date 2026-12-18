@@ -6,7 +6,6 @@ import { AlertTriangle, ArrowLeft, Award, Barcode, Bell, Boxes, CalendarDays, Ch
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { getSupabaseClient } from "@/lib/supabase";
 import { useOptionalSupabaseAuth, type LokliStoreMembership } from "@/contexts/SupabaseAuthContext";
 import { SupabasePosWorkspace } from "@/components/SupabasePosWorkspace";
 import { SupabasePosTransactions } from "@/components/SupabasePosTransactions";
@@ -429,57 +428,6 @@ function BrandDiscoveryView() {
   </div>;
 }
 
-type RetailerManufacturerBrand = {
- manufacturer_organization_id:string;manufacturer_name:string;brand_name:string;city:string|null;state:string|null;
- delivery_frequency:string;delivery_days:string[];etd_window:string|null;payment_mode:string;credit_days:number;credit_limit_paise:number;
- sampling_available:boolean;quality_certified:boolean;quality_certificate_name:string|null;is_emerging_brand:boolean;is_lokli_promoted:boolean;
- product_id:string|null;title:string|null;description:string|null;image_path:string|null;category_name:string|null;sku_id:string|null;sku_code:string|null;
- pack_size_label:string|null;mrp_paise:number|null;wholesale_price_paise:number|null;minimum_order_quantity:number|null;active_offers:Array<{id:string;title:string;discount_type:string;discount_value:number;ends_at:string}>;
-};
-function SuppliersView() {
- const [brands,setBrands]=useState<RetailerManufacturerBrand[]>([]);
- const [loading,setLoading]=useState(true);
- const [error,setError]=useState("");
- const [busy,setBusy]=useState("");
- const [requested,setRequested]=useState<string[]>([]);
- useEffect(()=>{
-  let active=true;
-  void getSupabaseClient().rpc("get_lokli_retailer_new_manufacturer_brands").then(({data,error:rpcError})=>{
-   if(!active)return;
-   if(rpcError)setError(rpcError.message);else setBrands((data??[]) as RetailerManufacturerBrand[]);
-   setLoading(false);
-  });
-  return ()=>{active=false;};
- },[]);
- const grouped=useMemo(()=>{
-  const map=new Map<string,{manufacturer:RetailerManufacturerBrand;products:RetailerManufacturerBrand[]}>();
-  for(const item of brands){const existing=map.get(item.manufacturer_organization_id);if(existing){if(item.product_id)existing.products.push(item);}else map.set(item.manufacturer_organization_id,{manufacturer:item,products:item.product_id?[item]:[]});}
-  return Array.from(map.values());
- },[brands]);
- async function requestSample(item:RetailerManufacturerBrand){
-  if(!item.product_id||!item.sku_id)return;
-  setBusy(item.sku_id);setError("");
-  const {error:rpcError}=await getSupabaseClient().rpc("retailer_request_manufacturer_sample",{
-   p_manufacturer_organization_id:item.manufacturer_organization_id,p_product_id:item.product_id,p_sku_id:item.sku_id,p_quantity:1,p_note:"Sample requested from Retailer Suppliers."
-  });
-  if(rpcError){setError(rpcError.message);toast.error(rpcError.message);}
-  else{setRequested(prev=>[...prev,item.sku_id!]);toast.success("Sample request sent to the manufacturer.");}
-  setBusy("");
- }
- return <div className="space-y-8">
-  <div><p className="mono-face text-[10px] uppercase tracking-[.16em] text-[#6d836f]">Supplier network</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.05em]">Discover brands selling directly to retailers.</h2><p className="mt-2 max-w-3xl text-sm text-[#747c74]">Lokli-onboarded manufacturers, their wholesale catalogue, quality credentials, delivery schedules, retailer terms and sampling options.</p></div>
-  <section>
-   <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="mono-face text-[10px] uppercase tracking-[.16em] text-[#6d836f]">Manufacturer marketplace</p><h3 className="mt-2 text-2xl font-semibold tracking-[-.04em]">Newly Added Brands</h3></div><span className="rounded-full bg-[#eaf1e9] px-3 py-1.5 text-xs font-semibold text-[#315e45]">{grouped.length} brands</span></div>
-   {error?<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-xs text-red-800">{error}</p>:null}
-   {loading?<p className="mt-5 text-sm text-[#747c74]">Loading newly added manufacturers…</p>:grouped.length===0?<div className={panel+" mt-5 p-5 text-sm text-[#747c74]"}>No newly added manufacturer brands are available yet. Lokli-approved brands will appear here as soon as Admin onboards them.</div>:<div className="mt-5 grid gap-4 xl:grid-cols-2">{grouped.map(group=>{const m=group.manufacturer;return <article key={m.manufacturer_organization_id} className={panel+" overflow-hidden"}>
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="mono-face text-[10px] uppercase tracking-[.13em] text-[#6d836f]">Newly added manufacturer</p><h4 className="mt-1 text-xl font-semibold">{m.brand_name}</h4><p className="mt-1 text-xs text-[#747c74]">{m.manufacturer_name} · {[m.city,m.state].filter(Boolean).join(", ")||"Location not listed"}</p></div><div className="flex flex-wrap gap-1.5">{m.is_lokli_promoted?<span className="rounded-full bg-[#eaf1e9] px-2.5 py-1 text-[10px] font-semibold text-[#315e45]">Lokli promoted</span>:null}{m.quality_certified?<span className="rounded-full bg-[#f2f5ec] px-2.5 py-1 text-[10px] font-semibold text-[#5d713e]">Quality certified</span>:null}{m.is_emerging_brand?<span className="rounded-full bg-[#f7f1e7] px-2.5 py-1 text-[10px] font-semibold text-[#8b6933]">Emerging brand</span>:null}</div></div>
-    <div className="mt-4 grid gap-2 rounded-xl bg-[#f8faf6] p-3 text-xs sm:grid-cols-2"><p>Delivery: <b className="capitalize">{m.delivery_frequency}</b> {m.delivery_days?.length?"· "+m.delivery_days.join(", "):""}</p><p>ETD: <b>{m.etd_window||"Confirm with manufacturer"}</b></p><p>Payment: <b className="capitalize">{m.payment_mode==="credit"?m.credit_days+" days credit":"Cash / prepaid"}</b></p><p>Sampling: <b>{m.sampling_available?"Available":"Not available"}</b></p></div>
-    {group.products.length?<div className="mt-4 space-y-3">{group.products.map(p=><div key={p.sku_id} className="flex flex-col gap-3 border-b border-[#edf0e9] pb-3 last:border-0 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><p className="font-semibold">{p.title}</p><p className="mt-1 text-[11px] text-[#747c74]">{p.category_name||"General"} · {p.pack_size_label||"Pack details pending"} · MOQ {p.minimum_order_quantity}</p><p className="mt-1 text-xs font-semibold text-[#315e45]">Wholesale ₹{((p.wholesale_price_paise??0)/100).toFixed(2)} <span className="font-normal text-[#747c74]">· MRP ₹{((p.mrp_paise??0)/100).toFixed(2)}</span></p>{p.active_offers?.length?<p className="mt-1 text-[10px] font-semibold text-[#8b6933]">{p.active_offers.map(o=>o.title).join(" · ")}</p>:null}</div>{m.sampling_available&&p.product_id&&p.sku_id?<button type="button" disabled={busy===p.sku_id||requested.includes(p.sku_id)} onClick={()=>void requestSample(p)} className="rounded-full border border-[#9eb9a3] px-4 py-2 text-xs font-semibold text-[#315e45] disabled:opacity-50">{requested.includes(p.sku_id)?"Requested":busy===p.sku_id?"Sending…":"Request sample"}</button>:null}</div>)}</div>:<p className="mt-4 rounded-xl bg-[#f8faf6] p-3 text-xs text-[#747c74]">Manufacturer onboarded. Product catalogue is being prepared.</p>}
-   </article>})}</div>}
-  </section>
-  <section><p className="mono-face text-[10px] uppercase tracking-[.16em] text-[#6d836f]">Your network</p><h3 className="mt-2 text-xl font-semibold">Connected suppliers</h3><p className="mt-1 text-sm text-[#747c74]">Your existing distributor relationships and purchase-order workflows remain separate from the Newly Added Brands discovery feed.</p><div className={panel+" mt-4 p-4 text-xs text-[#747c74]"}>Connected supplier records continue to be managed through your retailer purchasing and supplier relationship workflows. Manufacturer brands are displayed above as a separate discovery section.</div></section>
- </div>;
-}
 
 
 export function LedgerView() { const [tab, setTab] = useState<"customers" | "suppliers">("customers"); const [settled, setSettled] = useState<string[]>([]); const customerRows = [["Ramesh Verma", "₹1,420", "Due today", "12 orders · ₹18,240 lifetime", 142000], ["Nisha Singh", "₹860", "Open", "8 orders · ₹9,640 lifetime", 86000], ["Vikram Yadav", "₹2,120", "Overdue", "21 orders · ₹32,180 lifetime", 212000]]; const supplierRows = [["Northline Brands", "₹1.42L", "Due 28 Aug", "14 invoices", 142000], ["Gorakhpur FMCG", "₹86,400", "Due 30 Aug", "9 invoices", 86400]]; const rows = tab === "customers" ? customerRows : supplierRows; const recordDemoSettlement = (customerName: string) => { setSettled(current => [...current, customerName]); toast.info("Demo only. A real repayment must be confirmed by a verified payment event before Khata or loyalty is updated."); }; return <div><p className="mono-face text-[10px] uppercase tracking-[.16em] text-[#6d836f]">Udhaar / ledger</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.05em]">Two ledgers, one cash view.</h2><div className="mt-5 flex gap-2"><button className={tab === "customers" ? "rounded-full bg-[#1d4837] px-4 py-2 text-xs font-semibold text-white" : action} onClick={() => setTab("customers")}>Customer udhaar</button><button className={tab === "suppliers" ? "rounded-full bg-[#1d4837] px-4 py-2 text-xs font-semibold text-white" : action} onClick={() => setTab("suppliers")}>Supplier ledger</button></div><div className="mt-5 space-y-3">{rows.map(row => <article className={`${panel} flex flex-col justify-between gap-3 sm:flex-row sm:items-center`} key={row[0]}><div><h3 className="font-semibold">{row[0]}</h3><p className="mt-1 text-xs text-[#747c74]">{row[2]} · {row[3]}</p></div><div className="flex items-center gap-3"><strong>{row[1]}</strong>{tab === "customers" ? <><button className={action} onClick={() => toast(`Reminder prepared for ${row[0]}.`)}>Send reminder</button><button className={settled.includes(String(row[0])) ? "rounded-full bg-[#e5efe2] px-3 py-2 text-xs font-semibold text-[#315e45]" : action} disabled={settled.includes(String(row[0]))} onClick={() => recordDemoSettlement(String(row[0]))}>{settled.includes(String(row[0])) ? "Demo marked settled" : "Mark demo settlement"}</button></> : <button className={action} onClick={() => toast(`Supplier payment note prepared for ${row[0]}.`)}>Record payment</button>}</div></article>)}</div></div> }
