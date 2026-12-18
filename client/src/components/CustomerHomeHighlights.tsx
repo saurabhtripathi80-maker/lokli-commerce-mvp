@@ -7,6 +7,7 @@ type StoreRow = { store_id:string; store_name:string; area?:string|null; city?:s
 type ProductRow = { sku_id:string; title:string; brand:string|null; pack_size:string|null; selling_price_paise:number; mrp_paise:number; image_path:string|null; offer_created_at:string };
 type Campaign = { id:string; store_id:string; title:string; description:string|null; starts_at:string; ends_at:string; created_at:string; stores?:{name?:string;locality?:string|null;city?:string|null;postal_code?:string|null}|{name?:string;locality?:string|null;city?:string|null;postal_code?:string|null}[] };
 type CampaignItem = { campaign_id:string; discount_percent:number };
+type PromotedBrand = {manufacturer_organization_id:string;brand_name:string;city:string|null;quality_certified:boolean;quality_certificate_name:string|null;product_id:string;title:string;description:string|null;image_path:string|null;category_name:string|null};
 type DealCard = Campaign & { storeName:string; maxDiscount:number; itemCount:number };
 
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(paise)/100);
@@ -15,6 +16,7 @@ const imageUrl=(path:string|null)=>path?getSupabaseClient().storage.from("produc
 export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocation?:{locality:string;city:string;postalCode:string}|null}){
  const [deals,setDeals]=useState<DealCard[]>([]);
  const [offers,setOffers]=useState<Array<ProductRow&{storeName:string;storeId:string}>>([]);
+ const [promotedBrands,setPromotedBrands]=useState<PromotedBrand[]>([]);
  const [loading,setLoading]=useState(true);
  const [failed,setFailed]=useState(false);
 
@@ -24,12 +26,14 @@ export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocati
    setLoading(true);setFailed(false);
    const db=getSupabaseClient();
    const now=new Date().toISOString();
-   const [storeResult,campaignResult]=await Promise.all([
+   const [storeResult,campaignResult,brandResult]=await Promise.all([
     db.rpc("get_lokli_marketplace_stores_v2"),
-    db.from("market_group_buy_campaigns").select("id,store_id,title,description,starts_at,ends_at,created_at,stores(name,locality,city,postal_code)").eq("status","active").lte("starts_at",now).gt("ends_at",now).order("created_at",{ascending:false}).limit(6)
+    db.from("market_group_buy_campaigns").select("id,store_id,title,description,starts_at,ends_at,created_at,stores(name,locality,city,postal_code)").eq("status","active").lte("starts_at",now).gt("ends_at",now).order("created_at",{ascending:false}).limit(6),
+    db.rpc("get_lokli_promoted_emerging_brands")
    ]);
    if(!active)return;
    if(campaignResult.error||storeResult.error){setFailed(true);}
+   if(brandResult.error)setFailed(true);else setPromotedBrands((brandResult.data??[]) as PromotedBrand[]);
    const campaigns=(campaignResult.data??[]) as Campaign[];
    const locationScore=(row:{locality?:string|null;city?:string|null;postal_code?:string|null})=>{
     if(!preferredLocation)return 0;
@@ -104,6 +108,10 @@ export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocati
   <section aria-labelledby="lokli-latest-offers-heading" className="overflow-hidden rounded-[28px] border border-[#eee7ff] bg-gradient-to-br from-white via-[#fffaff] to-[#f4efff] p-5 shadow-[0_12px_38px_rgba(83,36,157,.08)] sm:rounded-[32px] sm:p-6">
    <div className="flex flex-wrap items-end justify-between gap-3"><div><div className="inline-flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[.16em] text-[#d52b83]"><Gift className="h-3.5 w-3.5"/> Worth a look</div><h2 id="lokli-latest-offers-heading" className="mt-1 text-xl font-black tracking-[-.04em] text-[#17223a] sm:text-2xl">Latest offers <span className="text-[#7a36d6]">near you.</span></h2><p className="mt-1 text-[11px] text-[#7b879c]">Freshly published discounts from active local marts</p></div><Link href="#shop-local" className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#6253c1]">Shop all <ArrowRight className="h-3.5 w-3.5"/></Link></div>
    {loading?<div className="mt-4 flex gap-3 overflow-hidden">{Array.from({length:4}).map((_,i)=><div key={i} className="h-48 min-w-[150px] flex-1 animate-pulse rounded-2xl bg-[#f2f4f8]"/>)}</div>:offers.length===0?<div className="mt-4 rounded-2xl bg-[#f7f8fc] p-5 text-center text-xs text-[#77839a]">{failed?"Offers are temporarily unavailable.":"No discounted products are live right now. Check back soon for fresh local deals."}</div>:<div className="-mx-1 mt-4 flex snap-x gap-3 overflow-x-auto px-1 pb-2">{offers.map((offer,index)=>{const discount=Math.round((Number(offer.mrp_paise)-Number(offer.selling_price_paise))/Number(offer.mrp_paise)*100);const src=imageUrl(offer.image_path);return <a href="#shop-local" aria-label={"Shop "+offer.title+" from "+offer.storeName} key={offer.sku_id+offer.storeId} className="w-[158px] shrink-0 snap-start overflow-hidden rounded-[20px] border border-[#e8ebf2] bg-white transition hover:-translate-y-1 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#7567c7] sm:w-[178px]"><div className={`relative grid h-28 place-items-center ${["bg-[#edf5e8]","bg-[#f1edff]","bg-[#eaf4fb]","bg-[#fff1e8]"][index%4]}`}>{src?<img src={src} alt={offer.title} loading="lazy" className="h-full w-full object-contain p-3"/>:<Sparkles className="h-8 w-8 text-[#8190a3]"/>}<span className="absolute left-2 top-2 rounded-full bg-[#e92c83] px-2 py-1 text-[9px] font-black text-white">{discount}% OFF</span></div><div className="p-3"><p className="truncate text-[9px] font-bold uppercase tracking-wide text-[#8b95a9]">{offer.brand||offer.storeName}</p><h3 className="mt-1 line-clamp-2 min-h-9 text-[11px] font-extrabold leading-4 text-[#202c46]">{offer.title}</h3><p className="mt-1 text-[9px] text-[#8994a9]">{offer.pack_size||"Standard pack"}</p><div className="mt-2 flex items-baseline gap-1.5"><strong className="text-sm text-[#202c46]">{money(offer.selling_price_paise)}</strong><span className="text-[9px] text-[#9ba3b1] line-through">{money(offer.mrp_paise)}</span></div><p className="mt-1 truncate text-[9px] text-[#7b879c]">{offer.storeName}</p></div></a>;})}</div>}
+  </section>
+  <section aria-labelledby="lokli-promoted-emerging-brands" className="overflow-hidden rounded-[28px] border border-[#e4eddf] bg-gradient-to-br from-[#f7fbf3] via-white to-[#eef7e9] p-5 sm:rounded-[32px] sm:p-6">
+   <div className="flex flex-wrap items-end justify-between gap-3"><div><div className="inline-flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[.16em] text-[#4f8155]"><Sparkles className="h-3.5 w-3.5"/> Lokli spotlight</div><h2 id="lokli-promoted-emerging-brands" className="mt-1 text-xl font-black tracking-[-.04em] text-[#172b22] sm:text-2xl">Lokli Promoted <span className="text-[#4d8b48]">Emerging Brands</span></h2><p className="mt-1 text-[11px] text-[#748477]">Discover promising brands selected by Lokli and introduced to the local marketplace.</p></div><span className="rounded-full bg-[#e5f1df] px-3 py-1.5 text-[10px] font-bold text-[#477348]">Lokli selected</span></div>
+   {promotedBrands.length===0?<div className="mt-4 rounded-2xl bg-white/80 p-4 text-xs text-[#778579]">New promoted brands will appear here after Lokli onboards and publishes their products.</div>:<div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{promotedBrands.map(item=>{const src=imageUrl(item.image_path);return <article key={item.product_id} className="overflow-hidden rounded-2xl border border-[#e5ecdf] bg-white"><div className="grid h-32 place-items-center bg-[#f3f8ef]">{src?<img src={src} alt={item.title} loading="lazy" className="h-full w-full object-contain p-4"/>:<Sparkles className="h-9 w-9 text-[#79a46d]"/>}</div><div className="p-4"><div className="flex flex-wrap items-center gap-1.5"><span className="rounded-full bg-[#eaf4e5] px-2 py-1 text-[9px] font-bold text-[#477348]">Emerging brand</span>{item.quality_certified?<span className="rounded-full bg-[#f2f5ec] px-2 py-1 text-[9px] font-bold text-[#657b40]">Quality certified</span>:null}</div><p className="mt-2 text-[10px] font-bold uppercase tracking-wide text-[#7a8a7a]">{item.brand_name} · {item.city||"India"}</p><h3 className="mt-1 text-sm font-extrabold text-[#20382c]">{item.title}</h3>{item.description?<p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[#7b897d]">{item.description}</p>:null}{item.category_name?<p className="mt-2 text-[10px] text-[#819082]">{item.category_name}</p>:null}</div></article>;})}</div>}
   </section>
  </div>;
 }
