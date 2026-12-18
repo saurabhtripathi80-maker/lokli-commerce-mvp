@@ -409,3 +409,30 @@ begin
 end;$function$;
 revoke all on function public.retailer_request_manufacturer_sample(uuid,uuid,uuid,uuid,numeric,text) from public,anon;
 grant execute on function public.retailer_request_manufacturer_sample(uuid,uuid,uuid,uuid,numeric,text) to authenticated;
+
+-- Let a retailer add a verified manufacturer SKU to its purchasing assortment.
+create or replace function public.retailer_add_manufacturer_product_to_assortment(
+ p_store_id uuid,p_manufacturer_organization_id uuid,p_product_id uuid,p_sku_id uuid
+) returns boolean language plpgsql security definer set search_path='' as $function$
+declare v_actor uuid:=auth.uid(); v_buyer uuid;
+begin
+ if v_actor is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if not private.has_store_permission(p_store_id,'inventory.adjust') then raise exception 'Retailer inventory permission required' using errcode='42501'; end if;
+ select s.organization_id into v_buyer from public.stores s join public.organizations o on o.id=s.organization_id
+ where s.id=p_store_id and s.status='active' and o.organization_type='retailer' and o.status='active';
+ if v_buyer is null then raise exception 'Active retailer store not found' using errcode='42501'; end if;
+ if not exists(select 1 from public.manufacturer_product_listings mpl
+  join private.manufacturer_profiles mp on mp.organization_id=mpl.manufacturer_organization_id
+  join public.products p on p.id=mpl.product_id
+  join public.product_skus sku on sku.id=mpl.sku_id
+  where mpl.manufacturer_organization_id=p_manufacturer_organization_id and mpl.product_id=p_product_id and mpl.sku_id=p_sku_id
+   and mpl.availability_status='active' and mp.onboarding_status='approved' and p.status='active' and p.owner_store_id is null and sku.status='active') then
+  raise exception 'This manufacturer SKU is not available for retailer assortment' using errcode='22023';
+ end if;
+ insert into public.retailer_assortments(retailer_organization_id,sku_id,status)
+ values(v_buyer,p_sku_id,'active')
+ on conflict(retailer_organization_id,sku_id) do update set status='active',updated_at=now();
+ return true;
+end;$function$;
+revoke all on function public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid) from public,anon;
+grant execute on function public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid) to authenticated;
