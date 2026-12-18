@@ -45,7 +45,7 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   const [, setLocation] = useLocation();
   const { user: supabaseUser, loading: authLoading, authorization, authorizationLoading, authorizationError } = useOptionalSupabaseAuth();
 
-  const { operationalStore: activeStoreMembership, onboardingStore: onboardingStoreMembership, organizationAdmin: activeOrganizationAdmin } =
+  const { operationalStore: activeStoreMembership, organizationAdmin: activeOrganizationAdmin } =
     resolveRetailerWorkspaceAccess(authorization);
   const canPublishOffers = Boolean(activeStoreMembership?.store?.[0]?.status === "active" && authorization?.organizationMemberships.some(m => m.organization_id === activeStoreMembership.organization_id && m.status === "active" && m.organization.some(o => o.organization_type === "retailer" && o.status === "active")));
 
@@ -65,66 +65,6 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   if (authorizationError) {
     return <div className="mx-auto max-w-xl p-8 text-[#20382c]"><h1 className="text-2xl font-semibold">We could not verify your account</h1><p className="mt-3 text-sm text-[#68736a]">{authorizationError}</p><button onClick={() => setLocation("/auth?next=/retailer")} className="mt-5 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Sign in again</button></div>;
   }
-  if (onboardingStoreMembership) {
-    const storeName = onboardingStoreMembership.store?.[0]?.name ?? "Your mart";
-    const draftModules = [
-      ["POS / Billing", "/retailer/pos", "Billing workspace · opens after store activation"],
-      ["Orders", "/retailer/orders", "Customer orders · opens after store activation"],
-      ["Inventory", "/retailer/inventory", "Add products now; live stock opens after activation"],
-      ["Purchasing", "/retailer/purchasing", "Purchase orders and receiving"],
-      ["Suppliers", "/retailer/suppliers", "Supplier relationships"],
-      ["Customers", "/retailer/customers", "Customer records and history"],
-      ["Khata / Credit", "/retailer/ledger", "Customer credit and repayments"],
-      ["Payments", "/retailer/payments", "Collections and payment records"],
-      ["Delivery", "/retailer/delivery", "Delivery operations"],
-      ["Offers", "/retailer/promotions", "Store offers and pricing"],
-      ["Reports", "/retailer/reports", "Sales, stock and GST reports"],
-      ["Business insights", "/retailer/analytics", "Store performance insights"],
-      ["Group Buying", "/retailer/group-buying", "Customer group deals"],
-      ["Supplier Bulk Deals", "/retailer/supplier-group-buying", "Supplier campaigns"],
-      ["Transactions", "/retailer/transactions", "POS transaction history"],
-      ["Products", "/retailer/products", "Product catalogue and assortment"],
-    ] as const;
-    return <RetailerWorkspaceShell
-      membership={onboardingStoreMembership}
-      organizationAdmin={false}
-      storeName={storeName}
-      email={supabaseUser.email ?? ""}
-    >
-      <main className="mx-auto max-w-7xl space-y-6 p-4 text-[#20382c] sm:p-7">
-        <section className="rounded-3xl border border-[#dce4d9] bg-white p-5 shadow-sm sm:p-7">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#6d836f]">Lokli · Retailer workspace</p>
-              <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">{storeName} dashboard</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-[#68736a]">Your mart dashboard is ready. Open your modules from the navigation or the workspace shortcuts below.</p>
-            </div>
-            <div className="rounded-2xl bg-[#edf4ec] p-3"><Store className="h-7 w-7 text-[#315b42]" /></div>
-          </div>
-          <div className="mt-5 rounded-2xl border border-[#ead9b5] bg-[#fff9e9] p-4">
-            <p className="font-semibold text-[#76541e]">Pre-activation · setup in progress</p>
-            <p className="mt-1 text-sm leading-6 text-[#806a43]">Store status: {onboardingStoreMembership.store?.[0]?.status ?? "draft"} · Organisation status: pending. You can manage your product catalogue in Inventory and all mart profile, delivery and team settings under Settings. Live transactions and customer visibility remain protected until activation.</p>
-          </div>
-        </section>
-        <section>
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div><h2 className="text-lg font-semibold">Your workspace</h2><p className="mt-1 text-xs text-[#778077]">Choose a module to continue.</p></div>
-            <button type="button" onClick={() => setLocation("/retailer/settings")} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2 text-xs font-semibold">Settings</button>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {draftModules.map(([label, href, description]) => {
-              const available = label === "Inventory";
-              return <button key={label} type="button" onClick={() => setLocation(href)} className="rounded-2xl border border-[#dce4d9] bg-white p-4 text-left shadow-sm transition hover:border-[#9ebba4] hover:bg-[#fbfdf9]">
-                <div className="flex items-center justify-between gap-2"><span className="font-semibold">{label}</span><span className={available ? "rounded-full bg-[#e8f3e8] px-2 py-1 text-[10px] font-semibold text-[#28613f]" : "rounded-full bg-[#f5f1e7] px-2 py-1 text-[10px] font-semibold text-[#806a43]"}>{available ? "Setup available" : "After activation"}</span></div>
-                <p className="mt-2 text-xs leading-5 text-[#778077]">{description}</p>
-              </button>;
-            })}
-          </div>
-        </section>
-      </main>
-    </RetailerWorkspaceShell>;
-  }
-
   if (!activeStoreMembership) {
     return <main className="grid min-h-screen place-items-center bg-[#f4f4ef] px-5 py-10 text-[#20382c]">
       <section className="w-full max-w-xl rounded-3xl border border-[#dce4d9] bg-white p-7 shadow-sm sm:p-9">
