@@ -132,6 +132,10 @@ Deno.serve(async (req: Request) => {
     }
     throw new Error(lastError);
   } catch (error) {
+    if (createdUserId) {
+      await admin.from("supplier_login_accounts").delete().eq("auth_user_id", createdUserId);
+      await admin.from("organization_memberships").delete().eq("user_id", createdUserId);
+    }
     if (createdOrganizationId) {
       await admin.from("organizations").delete().eq("id", createdOrganizationId);
     }
