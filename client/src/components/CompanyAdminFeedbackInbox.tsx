@@ -65,7 +65,7 @@ export default function CompanyAdminFeedbackInbox() {
           <button type="button" disabled={Boolean(busy)} onClick={() => void save(item)} className="rounded-lg bg-[#1d4932] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === item.id ? "Saving…" : "Save triage"}</button>
         </div>
       </article>)}
-      {items.length === 0 ? <p className="rounded-xl bg-[#f6f8f5] p-4 text-xs leading-5 text-[#788579]">No feedback has been submitted yet. The secure intake endpoint is ready; customer, retailer and supplier feedback forms still need to be connected.</p> : null}
+      {items.length === 0 ? <p className="rounded-xl bg-[#f6f8f5] p-4 text-xs leading-5 text-[#788579]">No feedback has been submitted yet. New submissions from Customer, Retailer and Supplier workspaces will appear here.</p> : null}
     </div>}
   </section>;
 }
