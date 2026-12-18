@@ -184,3 +184,12 @@ grant execute on function public.create_lokli_retailer_store(
   text,text,text,text,text,text,text,text,text,text,numeric
 ) to authenticated;
 
+-- Ensure quantity-only balance changes also execute the lifecycle/SKU guard.
+-- Without these columns in the UPDATE OF list, a caller could update quantities
+-- on an existing zero-balance placeholder without firing the trigger.
+drop trigger if exists store_inventory_owned_sku_scope on public.store_inventory;
+create trigger store_inventory_owned_sku_scope
+before insert or update of store_id, sku_id, on_hand_quantity, reserved_quantity
+on public.store_inventory
+for each row
+execute function private.enforce_store_owned_sku_scope();
