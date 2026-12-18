@@ -28,8 +28,9 @@ export default function CompanyCentralAdmin() {
     }
 
     setBusy(true);
-    void getSupabaseClient().rpc("grant_lokli_company_admin_test_access")
-      .then(({ error }) => {
+    void (async () => {
+      try {
+        const { error } = await getSupabaseClient().rpc("grant_lokli_company_admin_test_access");
         if (!active) return;
         if (error) {
           setErrorMessage(error.message);
@@ -38,15 +39,14 @@ export default function CompanyCentralAdmin() {
         }
         setErrorMessage("");
         setAdminAccessReady(true);
-      })
-      .catch((error: unknown) => {
+      } catch (error) {
         if (!active) return;
         setErrorMessage(error instanceof Error ? error.message : "Could not activate the Admin test account.");
         setAdminAccessReady(false);
-      })
-      .finally(() => {
+      } finally {
         if (active) setBusy(false);
-      });
+      }
+    })();
 
     return () => { active = false; };
   }, [user?.id]);
