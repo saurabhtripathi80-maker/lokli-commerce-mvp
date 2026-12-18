@@ -1,0 +1,10 @@
+begin;
+select plan(6);
+select has_function('public','admin_attach_lokli_manufacturer_login',array['uuid','uuid','text'],'manufacturer login attach RPC exists');
+select function_privs_are('anon','public','admin_attach_lokli_manufacturer_login',array['uuid','uuid','text'],array[]::text[],'anon cannot execute manufacturer login attach RPC');
+select function_privs_are('authenticated','public','admin_attach_lokli_manufacturer_login',array['uuid','uuid','text'],array['EXECUTE'],'authenticated can call guarded manufacturer login RPC');
+select ok(position('staff_role=''super_admin''' in pg_get_functiondef('public.admin_attach_lokli_manufacturer_login(uuid,uuid,text)'::regprocedure))>0,'RPC requires active Super Admin');
+select ok(position('private.manufacturer_profiles' in pg_get_functiondef('public.admin_attach_lokli_manufacturer_login(uuid,uuid,text)'::regprocedure))>0,'RPC validates manufacturer profile');
+select ok(position('company_admin.manufacturer.login_created' in pg_get_functiondef('public.admin_attach_lokli_manufacturer_login(uuid,uuid,text)'::regprocedure))>0,'RPC writes Admin audit event');
+select * from finish();
+rollback;
