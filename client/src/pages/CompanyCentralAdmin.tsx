@@ -88,7 +88,10 @@ export default function CompanyCentralAdmin() {
         const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/company-admin/secure` },
+          options: {
+            emailRedirectTo: `${window.location.origin}/company-admin/secure`,
+            data: { lokli_signup_intent: "company_admin_test" },
+          },
         });
         if (error) throw error;
         if (!data.session) {
