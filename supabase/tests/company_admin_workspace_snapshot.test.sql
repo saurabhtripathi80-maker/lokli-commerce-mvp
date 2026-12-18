@@ -73,7 +73,7 @@ select ok(
 
 select ok(
   to_regprocedure('public.retailer_request_manufacturer_sample(uuid,uuid,uuid,uuid,numeric,text)') is not null
-  and to_regprocedure('public.retailer_request_manufacturer_sample(uuid,uuid,uuid,numeric,text)') is not null
+  and to_regprocedure('public.retailer_request_manufacturer_sample(uuid,uuid,uuid,numeric,text)') is null
   and not has_function_privilege('anon','public.retailer_request_manufacturer_sample(uuid,uuid,uuid,uuid,numeric,text)','EXECUTE')
   and position('has_store_permission' in pg_get_functiondef('public.retailer_request_manufacturer_sample(uuid,uuid,uuid,uuid,numeric,text)'::regprocedure)) > 0,
   'sample requests are authenticated and scoped to a retailer store permission'
