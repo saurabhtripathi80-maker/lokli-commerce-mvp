@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(15);
 
 select ok(
   to_regprocedure('public.get_lokli_company_admin_workspace_snapshot()') is not null,
@@ -87,6 +87,14 @@ select ok(
 select ok(
   position('manufacturer_profiles' in pg_get_functiondef('public.get_lokli_retailer_suppliers(uuid)'::regprocedure)) > 0,
   'manufacturer brands are excluded from the standard distributor directory'
+);
+
+
+select ok(
+  has_function_privilege('authenticated','public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid)','EXECUTE')
+  and not has_function_privilege('anon','public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid)','EXECUTE')
+  and position('has_store_permission' in pg_get_functiondef('public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid)'::regprocedure)) > 0,
+  'retailer buying-list connection is authenticated and store-permission scoped'
 );
 
 select * from finish();
