@@ -4,7 +4,6 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Store } from "lucide-reac
 import { LokliMark } from "@/components/LokliMark";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
-import { SupabaseRetailerProductSetup } from "@/components/SupabaseRetailerProductSetup";
 
 export default function RetailerOnboarding() {
   const [, setLocation] = useLocation();
@@ -26,11 +25,6 @@ export default function RetailerOnboarding() {
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [created, setCreated] = useState(false);
-  const [additionalStoreName, setAdditionalStoreName] = useState("");
-  const [additionalCity, setAdditionalCity] = useState("");
-  const [additionalLocality, setAdditionalLocality] = useState("");
-  const [additionalAddress, setAdditionalAddress] = useState("");
-  const [additionalStoreCreated, setAdditionalStoreCreated] = useState(false);
   const [teamMembers, setTeamMembers] = useState<Array<{ membership_id: string; user_id: string; email: string | null; full_name: string | null; role: string; status: string; created_at: string }>>([]);
   const [teamInvitations, setTeamInvitations] = useState<Array<{ invitation_id: string; email: string; role: string; status: string; expires_at: string; created_at: string }>>([]);
   const [teamRoleDrafts, setTeamRoleDrafts] = useState<Record<string, string>>({});
@@ -538,39 +532,6 @@ export default function RetailerOnboarding() {
     } finally { setBusy(false); }
   }
 
-  async function handleAddStore(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!user || !existingRetailer) return;
-    setBusy(true);
-    setErrorMessage("");
-    try {
-      const { data, error } = await getSupabaseClient().rpc("create_lokli_store_for_organization", {
-        p_organization_id: existingRetailer.organization_id,
-        p_store_name: additionalStoreName.trim(),
-        p_address_line1: additionalAddress.trim() || null,
-        p_locality: additionalLocality.trim() || null,
-        p_city: additionalCity.trim() || null,
-        p_state: null,
-        p_postal_code: null,
-        p_delivery_radius_km: 5,
-      });
-      if (error) throw error;
-      if (!Array.isArray(data) || data.length !== 1 || !data[0]?.store_id) throw new Error("Lokli could not confirm the new store.");
-      // The store insert is confirmed. Keep the success state even if refreshing
-      // the membership cache fails, so the user is not prompted to create it twice.
-      setAdditionalStoreCreated(true);
-      setAdditionalStoreName("");
-      try {
-        await refreshAuthorization();
-      } catch {
-        setErrorMessage("The new store was created successfully, but account permissions could not refresh. Reload this page before making further changes; do not submit the store form again.");
-      }
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "The additional store could not be created.");
-    } finally { setBusy(false); }
-  }
-
-  const setupStoreId = existingRetailer ? onboardingScopes.find(scope => scope.organization_id === existingRetailer.organization_id && scope.store_status === "draft")?.store_id : undefined;
   const checking = loading || (Boolean(user) && authorizationLoading);
   if (!loading && !user) {
     return <main className="grid min-h-screen place-items-center bg-[#f8f7ef] px-5 text-[#223c2f]"><div className="rounded-2xl bg-white p-6 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin" /><p className="mt-3 text-sm">Redirecting to secure sign-in...</p></div></main>;
@@ -617,24 +578,9 @@ export default function RetailerOnboarding() {
               <div className="py-4">
                 <Store className="h-9 w-9 text-[#3e7951]" />
                 <h2 className="mt-4 text-2xl font-semibold">A retailer organisation already exists</h2>
-                <p className="mt-3 text-sm leading-6 text-[#66736a]">Add another location to this retailer organisation. Owners receive store-owner access; organisation admins receive manager-level access to the new store.</p>
+                <p className="mt-3 text-sm leading-6 text-[#66736a]">Manage your retailer organisation and team access from this workspace. Your mart profile, address and delivery coverage are maintained in Mart profile & delivery settings.</p>
                 <p className="mt-4 text-sm font-semibold">{existingRetailer.organization?.[0]?.name ?? "Your retailer organisation"}</p>
                 <p className="mt-1 text-xs text-[#7a857b]">Organisation status: {existingRetailer.organization?.[0]?.status ?? "unknown"} · Your role: {existingRetailer.role}</p>
-                {setupStoreId ? <SupabaseRetailerProductSetup storeId={setupStoreId} storeName={onboardingScopes.find(scope => scope.store_id === setupStoreId)?.store_status === "draft" ? (manageableStores.find(store => store.store_id === setupStoreId)?.store?.[0]?.name ?? existingRetailer.organization?.[0]?.name ?? "Your mart") : "Your mart"} /> : null}
-                {additionalStoreCreated ? <p className="mt-5 rounded-xl bg-[#eaf2e8] p-4 text-sm text-[#315e45]">New store saved successfully. You can add another location below.</p> : null}
-                {["owner", "admin"].includes(existingRetailer.role) ? (
-                <form onSubmit={handleAddStore} className="mt-6 space-y-4">
-                  <h3 className="text-lg font-semibold">Add another store</h3>
-                  <label className="block text-sm font-medium text-[#526258]">Store / mart name *<input required minLength={2} maxLength={160} value={additionalStoreName} onChange={e => setAdditionalStoreName(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" placeholder="e.g. Kumar Daily Mart - Taramandal" /></label>
-                  <label className="block text-sm font-medium text-[#526258]">Address<input value={additionalAddress} onChange={e => setAdditionalAddress(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" placeholder="Building, road, landmark" /></label>
-                  <label className="block text-sm font-medium text-[#526258]">Locality<input value={additionalLocality} onChange={e => setAdditionalLocality(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" /></label>
-                  <label className="block text-sm font-medium text-[#526258]">City<input value={additionalCity} onChange={e => setAdditionalCity(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" /></label>
-                  {errorMessage && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{errorMessage}</p>}
-                  <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-full bg-[#203e31] px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 className="h-4 w-4 animate-spin" />}Add store to this organisation {!busy && <ArrowRight className="h-4 w-4" />}</button>
-                </form>
-                ) : (
-                  <p className="mt-6 rounded-xl bg-[#f4f5ed] p-4 text-sm leading-6 text-[#66736a]">Only an active organisation owner or admin can add another store. Ask your organisation owner to create a new location or update your access.</p>
-                )}
                 {["owner", "admin"].includes(existingRetailer.role) ? (
                   <div className="mt-10 border-t border-[#e4e7dc] pt-7">
                     <div className="flex flex-wrap items-end justify-between gap-3">
