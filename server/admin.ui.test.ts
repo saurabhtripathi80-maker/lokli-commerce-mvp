@@ -131,8 +131,8 @@ describe("Company Admin product catalogue", () => {
     });
     render(createElement(CompanyAdminOperations, { tab: "Product Management" }));
 
-    expect(await screen.findByText("1", { selector: "p" })).toBeTruthy();
-    expect(screen.getByText("Total unique products")).toBeTruthy();
+    const uniqueProductCard = screen.getByText("Total unique products").parentElement;
+    expect(uniqueProductCard?.textContent).toContain("1");
     expect(screen.getByText("Retailer product listings")).toBeTruthy();
     expect(screen.getByText("Category-wise products")).toBeTruthy();
     expect(screen.getByText("Brand-wise products")).toBeTruthy();
