@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "wouter";
 import { FileText } from "lucide-react";
 import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
 import CompanyAdminFeedbackInbox from "@/components/CompanyAdminFeedbackInbox";
