@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { ArrowLeft, LifeBuoy, RefreshCw, Send, ShieldCheck } from "lucide-react";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
+import WorkspaceFeedbackForm from "@/components/WorkspaceFeedbackForm";
 
 type OrganizationOption = {
   id: string;
@@ -261,6 +262,7 @@ export default function PlatformSupportCenter() {
                 ) : <p className="mt-4 text-sm text-[#788279]">You have not submitted a support case yet.</p>}
               </section>
             </div>
+            <div className="mt-5"><WorkspaceFeedbackForm workspace="customer" /></div>
           </>
         )}
         {error ? <p role="alert" className="mt-4 rounded-xl bg-[#fff0e9] p-3 text-xs text-[#9a4934]">{error}</p> : null}
