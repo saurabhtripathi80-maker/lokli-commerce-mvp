@@ -25,11 +25,6 @@ export default function RetailerOnboarding() {
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [created, setCreated] = useState(false);
-  const [additionalStoreName, setAdditionalStoreName] = useState("");
-  const [additionalCity, setAdditionalCity] = useState("");
-  const [additionalLocality, setAdditionalLocality] = useState("");
-  const [additionalAddress, setAdditionalAddress] = useState("");
-  const [additionalStoreCreated, setAdditionalStoreCreated] = useState(false);
   const [teamMembers, setTeamMembers] = useState<Array<{ membership_id: string; user_id: string; email: string | null; full_name: string | null; role: string; status: string; created_at: string }>>([]);
   const [teamInvitations, setTeamInvitations] = useState<Array<{ invitation_id: string; email: string; role: string; status: string; expires_at: string; created_at: string }>>([]);
   const [teamRoleDrafts, setTeamRoleDrafts] = useState<Record<string, string>>({});
@@ -537,39 +532,6 @@ export default function RetailerOnboarding() {
     } finally { setBusy(false); }
   }
 
-  async function handleAddStore(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!user || !existingRetailer) return;
-    setBusy(true);
-    setErrorMessage("");
-    try {
-      const { data, error } = await getSupabaseClient().rpc("create_lokli_store_for_organization", {
-        p_organization_id: existingRetailer.organization_id,
-        p_store_name: additionalStoreName.trim(),
-        p_address_line1: additionalAddress.trim() || null,
-        p_locality: additionalLocality.trim() || null,
-        p_city: additionalCity.trim() || null,
-        p_state: null,
-        p_postal_code: null,
-        p_delivery_radius_km: 5,
-      });
-      if (error) throw error;
-      if (!Array.isArray(data) || data.length !== 1 || !data[0]?.store_id) throw new Error("Lokli could not confirm the new store.");
-      // The store insert is confirmed. Keep the success state even if refreshing
-      // the membership cache fails, so the user is not prompted to create it twice.
-      setAdditionalStoreCreated(true);
-      setAdditionalStoreName("");
-      try {
-        await refreshAuthorization();
-      } catch {
-        setErrorMessage("The new store was created successfully, but account permissions could not refresh. Reload this page before making further changes; do not submit the store form again.");
-      }
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "The additional store could not be created.");
-    } finally { setBusy(false); }
-  }
-
-  const setupStoreId = existingRetailer ? onboardingScopes.find(scope => scope.organization_id === existingRetailer.organization_id && scope.store_status === "draft")?.store_id : undefined;
   const checking = loading || (Boolean(user) && authorizationLoading);
   if (!loading && !user) {
     return <main className="grid min-h-screen place-items-center bg-[#f8f7ef] px-5 text-[#223c2f]"><div className="rounded-2xl bg-white p-6 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin" /><p className="mt-3 text-sm">Redirecting to secure sign-in...</p></div></main>;
