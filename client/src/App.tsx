@@ -64,9 +64,9 @@ function Router() {
       <Route path="/retailer/reports" component={() => <RetailerHub params={{}} initialView="Reports" />} />
       <Route path="/retailer/payments" component={() => <RetailerHub params={{}} initialView="Payments" />} />
       <Route path="/retailer/delivery" component={() => <RetailerHub params={{}} initialView="Delivery" />} />
-      <Route path="/retailer/analytics" component={() => <RetailerHub params={{}} initialView="Reports" />} />
+      <Route path="/retailer/analytics" component={() => <RetailerHub params={{}} initialView="Business insights" />} />
       <Route path="/retailer/settings" component={() => <RetailerWorkspaceRouteFrame><RetailerOnboarding /></RetailerWorkspaceRouteFrame>} />
-      <Route path="/retailer/promotions" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />
+      <Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Offers" />} />
       <Route path="/retailer" component={RetailerHub} />
       <Route path="/customer/settings" component={SupabaseCustomerSettings} />
       <Route path="/customer/loyalty" component={CustomerLoyalty} />
