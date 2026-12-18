@@ -15,10 +15,14 @@ export default function CompanyAdminOperations({tab}:{tab:"Product Management"|"
  const [query,setQuery]=useState("");
  async function refresh(){
   setLoading(true);setError("");
-  const {data,error}=await getSupabaseClient().rpc("get_lokli_company_admin_workspace_snapshot");
-  if(error)setError(error.message);
-  else {setProducts((data?.products??[]) as Product[]);setStores((data?.stores??[]) as Store[]);}
-  setLoading(false);
+  try {
+   const {data,error}=await getSupabaseClient().rpc("get_lokli_company_admin_workspace_snapshot");
+   if(error) throw error;
+   setProducts((data?.products??[]) as Product[]);
+   setStores((data?.stores??[]) as Store[]);
+  } catch(cause) {
+   setError(cause instanceof Error?cause.message:"Unable to load Admin catalogue and store records.");
+  } finally { setLoading(false); }
  }
  useEffect(()=>{void refresh();},[]);
  async function changeStatus(id:string,status:string){
@@ -27,10 +31,15 @@ export default function CompanyAdminOperations({tab}:{tab:"Product Management"|"
   setBusy(id);setError("");setNotice("");
   const fn=tab==="Product Management"?"admin_set_lokli_product_status":"admin_set_lokli_store_status";
   const args=tab==="Product Management"?{p_product_id:id,p_status:status,p_reason:note}:{p_store_id:id,p_status:status,p_reason:note};
-  const {error}=await getSupabaseClient().rpc(fn,args);
-  if(error)setError(error.message);
-  else {setNotice("Status updated and recorded in the Admin audit log.");setReason({...reason,[id]:""});await refresh();}
-  setBusy("");
+  try {
+   const {error}=await getSupabaseClient().rpc(fn,args);
+   if(error) throw error;
+   setNotice("Status updated and recorded in the Admin audit log.");
+   setReason(current=>({...current,[id]:""}));
+   await refresh();
+  } catch(cause) {
+   setError(cause instanceof Error?cause.message:"Unable to update this Admin status. Please retry.");
+  } finally { setBusy(""); }
  }
  const filteredProducts=products.filter(p=>[p.title,p.brand_name,p.category_name,p.status].some(x=>(x??"").toLowerCase().includes(query.toLowerCase())));
  const filteredStores=stores.filter(s=>[s.name,s.organization_name,s.city,s.locality,s.status].some(x=>(x??"").toLowerCase().includes(query.toLowerCase())));
