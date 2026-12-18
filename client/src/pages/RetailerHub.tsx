@@ -22,6 +22,7 @@ import { SupabaseCashRegister } from "@/components/SupabaseCashRegister";
 import { SupabaseCashRegisterManagerReview } from "@/components/SupabaseCashRegisterManagerReview";
 import { SupabaseRetailerReports } from "@/components/SupabaseRetailerReports";
 import { SupabaseRetailerGrowth } from "@/components/SupabaseRetailerGrowth";
+import { SupabaseRetailerOffers } from "@/components/SupabaseRetailerOffers";
 import { SupabaseRetailerDashboard } from "@/components/SupabaseRetailerDashboard";
 import { useLocation, type RouteComponentProps } from "wouter";
 import { RetailerWorkspaceShell } from "@/components/RetailerWorkspaceShell";
@@ -46,6 +47,7 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
 
   const { operationalStore: activeStoreMembership, onboardingStore: onboardingStoreMembership, organizationAdmin: activeOrganizationAdmin } =
     resolveRetailerWorkspaceAccess(authorization);
+  const canPublishOffers = Boolean(activeStoreMembership?.store?.[0]?.status === "active" && authorization?.organizationMemberships.some(m => m.organization_id === activeStoreMembership.organization_id && m.status === "active" && m.organization.some(o => o.organization_type === "retailer" && o.status === "active")));
 
   // Retailer routes always require a real Supabase session. Demo workspace is never an entry path.
   useEffect(() => {
@@ -136,13 +138,13 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   }
 
   return <RetailerWorkspaceShell membership={activeStoreMembership} organizationAdmin={activeOrganizationAdmin} storeName={activeStoreMembership?.store?.[0]?.name ?? "Your mart"} email={supabaseUser.email ?? ""}>
-    <SecureRetailerWorkspaceContent membership={activeStoreMembership} organizationAdmin={activeOrganizationAdmin} email={supabaseUser.email ?? ""} onManageTeam={() => setLocation("/retailer/settings")} initialView={initialView} />
+    <SecureRetailerWorkspaceContent membership={activeStoreMembership} organizationAdmin={activeOrganizationAdmin} canPublishOffers={canPublishOffers} email={supabaseUser.email ?? ""} onManageTeam={() => setLocation("/retailer/settings")} initialView={initialView} />
   </RetailerWorkspaceShell>;
 
 
 }
 
-function SecureRetailerWorkspaceContent({ membership, organizationAdmin, email, onManageTeam, initialView }: { membership?: LokliStoreMembership; organizationAdmin: boolean; email: string; onManageTeam: () => void; initialView?: string }) {
+function SecureRetailerWorkspaceContent({ membership, organizationAdmin, canPublishOffers, email, onManageTeam, initialView }: { membership?: LokliStoreMembership; organizationAdmin: boolean; canPublishOffers: boolean; email: string; onManageTeam: () => void; initialView?: string }) {
   if (initialView === "Group Buying" && membership && (organizationAdmin || ["owner","admin","manager","stock_manager"].includes(membership.role))) {
     const canManageGrowth = organizationAdmin || ["owner","admin","manager","stock_manager"].includes(membership.role);
     return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-6xl"><header className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{membership.store?.[0]?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><SupabaseRetailerGrowth storeId={membership.store_id} storeName={membership.store?.[0]?.name ?? "Your store"} canManage={canManageGrowth} /></div></div>;
@@ -165,6 +167,13 @@ function SecureRetailerWorkspaceContent({ membership, organizationAdmin, email, 
       storeName={store?.name ?? "Your store"}
       canViewReports={organizationAdmin || ["owner", "admin", "manager"].includes(membership.role)}
     />;
+  }
+  if (initialView === "Offers" && membership && allowed.includes("Offers")) {
+    const canManageOffers = organizationAdmin || ["owner", "admin", "manager", "stock_manager"].includes(membership.role);
+    return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{store?.name ?? "Your store"}</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><div className="mt-6"><SupabaseRetailerOffers storeId={membership.store_id} storeName={store?.name ?? "Your store"} canManage={canManageOffers} canPublish={canPublishOffers} /></div></div></div>;
+  }
+  if (initialView === "Business insights" && membership && allowed.includes("Business insights")) {
+    return <div className="min-h-screen bg-[#f4f4ef] p-5 text-[#20382c] sm:p-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Secure retailer workspace</p><h1 className="mt-1 text-xl font-semibold">{store?.name ?? "Your store"} · Business insights</h1></div><button type="button" onClick={() => { window.location.href = "/retailer"; }} className="rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-sm font-semibold">Back to workspace</button></header><div className="mt-6"><SupabaseRetailerReports storeId={membership.store_id} storeName={store?.name ?? "Your store"} canManageSchedule={organizationAdmin || ["owner", "admin", "manager"].includes(membership.role)} /></div></div></div>;
   }
   if (initialView === "Inventory" && membership && allowed.includes("Inventory")) {
     const canAdjustInventory = organizationAdmin || ["owner", "admin", "manager", "stock_manager"].includes(membership.role);
