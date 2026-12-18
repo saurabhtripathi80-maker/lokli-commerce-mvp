@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { LokliStoreMembership } from "@/contexts/SupabaseAuthContext";
+import WorkspaceFeedbackForm from "@/components/WorkspaceFeedbackForm";
 
 const items = [
   { label: "Dashboard", href: "/retailer", icon: LayoutDashboard, roles: ["owner","admin","manager","cashier","stock_manager","viewer","setup"] },
@@ -83,7 +84,7 @@ export function RetailerWorkspaceShell({ children, membership, organizationAdmin
           <Link href="/" className="rounded-full border border-[#dbe2d8] px-3 py-2 text-xs font-semibold text-[#526258]">Home</Link>
         </div>
       </header>
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0">{children}<div className="mx-auto max-w-7xl px-4 pb-7 sm:px-7"><WorkspaceFeedbackForm workspace="retailer"/></div></div>
     </div>
   </div>;
 }
