@@ -2,6 +2,18 @@
 -- Supplier and brand onboarding retain their existing pending lifecycle.
 -- Store/org membership, RLS and tenant isolation remain enforced.
 
+-- Permit an authenticated user to create their own retailer organisation
+-- directly in active state. Other organisation types retain pending setup.
+alter policy organizations_insert_self
+on public.organizations
+with check (
+  created_by = (select auth.uid())
+  and (
+    status = 'pending'
+    or (organization_type = 'retailer' and status = 'active')
+  )
+);
+
 create or replace function public.create_lokli_organization(
   p_name text,
   p_organization_type text,
