@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(18);
 
 select ok(
   to_regprocedure('public.get_lokli_company_admin_workspace_snapshot()') is not null,
@@ -103,6 +103,18 @@ select ok(
   and not has_function_privilege('anon','public.get_lokli_retailer_manufacturer_assortment_pricing(uuid)','EXECUTE')
   and position('has_store_permission' in pg_get_functiondef('public.get_lokli_retailer_manufacturer_assortment_pricing(uuid)'::regprocedure)) > 0,
   'manufacturer wholesale prices are visible only to the authenticated retailer store workspace'
+);
+
+
+select ok(
+  position('retailer_supplier_relationships' in pg_get_functiondef('public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid)'::regprocedure)) > 0
+  and position('supplier_retailer_trade_terms' in pg_get_functiondef('public.retailer_add_manufacturer_product_to_assortment(uuid,uuid,uuid,uuid)'::regprocedure)) > 0,
+  'adding a manufacturer SKU creates the retailer relationship and proposes the recorded commercial terms'
+);
+
+select ok(
+  exists(select 1 from pg_constraint where conrelid='private.manufacturer_profiles'::regclass and conname='manufacturer_profiles_credit_days_check' and pg_get_constraintdef(oid) like '%90%'),
+  'manufacturer credit terms stay within the existing 90-day supplier trade-term limit'
 );
 
 select * from finish();
