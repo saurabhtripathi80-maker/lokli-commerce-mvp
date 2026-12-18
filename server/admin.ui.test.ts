@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
-import { afterEach, describe, expect, it, vi, waitFor } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import CompanyCentralAdmin from "@/pages/CompanyCentralAdmin";
 import CompanyAdminOperations from "@/components/CompanyAdminOperations";
 import { buildUnavailableItemsWhatsAppUrl } from "@/components/SupabaseOrderManagement";
@@ -131,7 +131,8 @@ describe("Company Admin product catalogue", () => {
     });
     render(createElement(CompanyAdminOperations, { tab: "Product Management" }));
 
-    const uniqueProductCard = screen.getByText("Total unique products").parentElement;
+    const uniqueProductLabel = await screen.findByText("Total unique products");
+    const uniqueProductCard = uniqueProductLabel.parentElement;
     expect(uniqueProductCard?.textContent).toContain("1");
     expect(screen.getByText("Retailer product listings")).toBeTruthy();
     expect(screen.getByText("Category-wise products")).toBeTruthy();
