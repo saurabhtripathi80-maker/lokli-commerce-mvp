@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Check, Copy, RefreshCw, UserPlus } from "lucide-react";
+import { Copy, RefreshCw, UserPlus } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type SupplierAccount = {
