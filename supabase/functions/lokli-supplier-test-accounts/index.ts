@@ -58,6 +58,9 @@ Deno.serve(async (req: Request) => {
     return json({ error: "invalid_json_body" }, 400);
   }
 
+  const organizationId = typeof body.organizationId === "string" ? body.organizationId.trim() : "";
+  if (organizationId && !/^[0-9a-f-]{36}$/i.test(organizationId)) return json({ error: "invalid_manufacturer_organization_id" }, 400);
+
   if (body.action === "list") {
     let accountsQuery = admin
       .from("supplier_login_accounts")
@@ -72,10 +75,8 @@ Deno.serve(async (req: Request) => {
 
   if (body.action !== "create") return json({ error: "unsupported_action" }, 400);
   const businessName = typeof body.businessName === "string" ? body.businessName.trim() : "";
-  const organizationId = typeof body.organizationId === "string" ? body.organizationId.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
   if (businessName.length < 2 || businessName.length > 160) return json({ error: "business_name_must_be_2_to_160_characters" }, 400);
-  if (organizationId && !/^[0-9a-f-]{36}$/i.test(organizationId)) return json({ error: "invalid_manufacturer_organization_id" }, 400);
   if (password.length < 8 || password.length > 72) return json({ error: "password_must_be_8_to_72_characters" }, 400);
 
   let createdUserId: string | null = null;
