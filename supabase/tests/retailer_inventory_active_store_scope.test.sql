@@ -1,6 +1,6 @@
 begin;
 
-select plan(9);
+select plan(10);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -83,6 +83,18 @@ select is(
   private.has_store_permission('e6200000-0000-4000-8000-000000000021','inventory.read'),
   false,
   'draft store owner cannot use operational inventory permissions'
+);
+
+select ok(
+  exists (
+    select 1
+    from pg_trigger
+    where tgrelid = 'public.store_inventory'::regclass
+      and tgname = 'store_inventory_owned_sku_scope'
+      and pg_get_triggerdef(oid) like '%on_hand_quantity%'
+      and pg_get_triggerdef(oid) like '%reserved_quantity%'
+  ),
+  'quantity-only inventory balance updates fire the store lifecycle guard'
 );
 
 -- Bypass table RLS only for this assertion so the BEFORE trigger itself
