@@ -19,9 +19,9 @@ describe("Retailer live module routing", () => {
     expect(app).toContain('<Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Offers" />} />');
     expect(hub).toContain('initialView === "Offers" && membership && allowed.includes("Offers")');
     expect(hub).toContain("<SupabaseRetailerOffers");
+    expect(hub).toContain("canPublish={canPublishOffers}");
     expect(offers).toContain('db.from("product_skus")');
     expect(offers).toContain('db.from("store_product_offers")');
-    expect(offers).toContain('canPublish={canPublishOffers}');
   });
 
   it("routes Business insights to permission-gated live reports", () => {
@@ -30,9 +30,10 @@ describe("Retailer live module routing", () => {
     expect(hub).toContain("<SupabaseRetailerReports");
   });
 
-  it("keeps offer publishing gated to active retailer organization and store", () => {
-    expect(hub).toContain('const canPublishOffers = organization?.status === "active" && store?.status === "active"');
-    expect(offers).toContain('status: canPublish ? "published" : "draft"');
+  it("keeps offer publishing gated to an active retailer organization and store", () => {
+    expect(hub).toContain('const canPublishOffers = Boolean(activeStoreMembership?.store?.[0]?.status === "active" && authorization?.organizationMemberships.some(m => m.organization_id === activeStoreMembership.organization_id && m.status === "active" && m.organization.some(o => o.organization_type === "retailer" && o.status === "active")))' );
+    expect(offers).toContain('status:publish?"published":"draft"');
+    expect(offers).toContain('if(publish&&!canPublish)');
   });
 
   it("connects every retailer workspace module shortcut that has a live destination", () => {
