@@ -578,7 +578,7 @@ export default function RetailerOnboarding() {
               <div className="py-4">
                 <Store className="h-9 w-9 text-[#3e7951]" />
                 <h2 className="mt-4 text-2xl font-semibold">A retailer organisation already exists</h2>
-                <p className="mt-3 text-sm leading-6 text-[#66736a]">Add another location                 <p className="mt-3 text-sm leading-6 text-[#66736a]">Manage your retailer organisation and team access from this workspace. Your mart profile, address and delivery coverage are maintained in Mart profile & delivery settings.</p>
+                <p className="mt-3 text-sm leading-6 text-[#66736a]">Manage your retailer organisation and team access from this workspace. Your mart profile, address and delivery coverage are maintained in Mart profile & delivery settings.</p>
                 <p className="mt-4 text-sm font-semibold">{existingRetailer.organization?.[0]?.name ?? "Your retailer organisation"}</p>
                 <p className="mt-1 text-xs text-[#7a857b]">Organisation status: {existingRetailer.organization?.[0]?.status ?? "unknown"} · Your role: {existingRetailer.role}</p>
 <div className="mt-10 border-t border-[#e4e7dc] pt-7">
