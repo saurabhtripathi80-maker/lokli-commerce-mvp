@@ -159,6 +159,58 @@ function ManufacturerManagementView() {
  </div>;
 }
 
+
+type AdminNotification = { id:string; notification_key:string; reference:string; title:string; status:string; alert_type:"dispute"|"supplier_onboarding"; created_at:string; is_read:boolean; is_enabled:boolean };
+function CompanyAdminNotifications() {
+ const [items,setItems]=useState<AdminNotification[]>([]);
+ const [preferences,setPreferences]=useState({dispute:true,supplier_onboarding:true});
+ const [loading,setLoading]=useState(true);
+ const [busy,setBusy]=useState("");
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ const refresh=async()=>{
+  setLoading(true);setError("");
+  const {data,error:rpcError}=await getSupabaseClient().rpc("list_lokli_company_admin_notifications");
+  if(rpcError)setError(rpcError.message);
+  else {setItems((data?.items??[]) as AdminNotification[]);setPreferences({dispute:data?.preferences?.dispute??true,supplier_onboarding:data?.preferences?.supplier_onboarding??true});}
+  setLoading(false);
+ };
+ useEffect(()=>{void refresh();},[]);
+ async function markRead(item:AdminNotification,isRead:boolean){
+  setBusy(item.notification_key);setError("");setNotice("");
+  const {error:rpcError}=await getSupabaseClient().rpc("set_lokli_company_admin_notification_read",{p_notification_key:item.notification_key,p_is_read:isRead});
+  if(rpcError)setError(rpcError.message);
+  else {setItems(prev=>prev.map(row=>row.notification_key===item.notification_key?{...row,is_read:isRead}:row));setNotice(isRead?"Notification marked as read.":"Notification marked unread.");}
+  setBusy("");
+ }
+ async function setPreference(type:"dispute"|"supplier_onboarding",enabled:boolean){
+  setBusy("pref:"+type);setError("");setNotice("");
+  const {error:rpcError}=await getSupabaseClient().rpc("set_lokli_company_admin_notification_preference",{p_alert_type:type,p_is_enabled:enabled});
+  if(rpcError)setError(rpcError.message);
+  else {setPreferences(prev=>({...prev,[type]:enabled}));setNotice("Notification preference saved.");}
+  setBusy("");
+ }
+ const visible=items.filter(item=>preferences[item.alert_type]);
+ const unread=visible.filter(item=>!item.is_read).length;
+ return <section className="mt-7 space-y-5">
+  <div className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
+   <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-base font-semibold">Notifications & alerts</h2><p className="mt-1 text-xs text-[#87948a]">Live alerts from disputes and supplier onboarding, with saved read state for your Admin account.</p></div><div className="flex items-center gap-2"><span className="rounded-full bg-[#fff5e7] px-3 py-1 text-[10px] font-semibold text-[#936a2e]">{unread} unread</span><button type="button" onClick={()=>void refresh()} className="rounded-full border border-[#dce3d8] px-3 py-2 text-xs font-semibold">Refresh</button></div></div>
+   {error?<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-xs text-red-800">{error}</p>:null}
+   {notice?<p role="status" className="mt-4 rounded-xl bg-[#f2f8f1] p-3 text-xs text-[#315e45]">{notice}</p>:null}
+   {loading?<p className="py-6 text-xs text-[#89958b]">Loading notifications…</p>:<div className="mt-4 space-y-2">
+    {visible.map(item=><article key={item.notification_key} className={"flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 "+(item.is_read?"border-[#edf1ec] bg-white":"border-[#d8e5d7] bg-[#f8fbf7]")}>
+     <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-semibold">{item.title}</p>{!item.is_read?<span className="rounded-full bg-[#eaf3e8] px-2 py-0.5 text-[9px] font-bold text-[#315e45]">NEW</span>:null}</div><p className="mt-1 text-[10px] text-[#87948a]">{item.alert_type==="dispute"?"Dispute":"Supplier onboarding"} · {item.reference} · {new Date(item.created_at).toLocaleString("en-IN")}</p><p className="mt-1 text-[10px] capitalize text-[#9aa69c]">Status: {item.status.replaceAll("_"," ")}</p></div>
+     <button type="button" disabled={busy===item.notification_key} onClick={()=>void markRead(item,!item.is_read)} className="rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-[10px] font-semibold disabled:opacity-50">{busy===item.notification_key?"Saving…":item.is_read?"Mark unread":"Mark read"}</button>
+    </article>)}
+    {visible.length===0?<p className="rounded-xl bg-[#f6f8f5] p-4 text-xs text-[#788579]">{items.length?"All notification categories are switched off. Enable a category below to see its alerts.":"No active platform alerts."}</p>:null}
+   </div>}
+  </div>
+  <div className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6"><h2 className="text-sm font-semibold">Notification preferences</h2><p className="mt-1 text-xs text-[#87948a]">Preferences are saved per Admin account and do not change the underlying dispute or supplier records.</p><div className="mt-4 grid gap-3 sm:grid-cols-2">
+   {([{key:"dispute",label:"Dispute alerts",description:"New and open dispute cases"},{key:"supplier_onboarding",label:"Supplier onboarding alerts",description:"Suppliers pending review"}] as const).map(option=><label key={option.key} className="flex items-start gap-3 rounded-xl border border-[#edf1ec] p-4"><input type="checkbox" checked={preferences[option.key]} disabled={busy==="pref:"+option.key} onChange={event=>void setPreference(option.key,event.target.checked)} className="mt-0.5"/><span><span className="block text-xs font-semibold">{option.label}</span><span className="mt-1 block text-[10px] text-[#87948a]">{option.description}</span></span></label>)}
+  </div></div>
+ </section>;
+}
+
 export default function CompanyAdminWorkspaceSections({
   tab, snapshot, actuals,
 }: {
@@ -187,7 +239,7 @@ export default function CompanyAdminWorkspaceSections({
 
   if (tab === "Feedback") return <CompanyAdminFeedbackInbox/>;
 
-  if (tab === "Notifications") return <section className={card+" mt-7"}><h2 className="text-base font-semibold">Actionable platform alerts</h2><p className="mt-1 text-xs text-[#87948a]">Alerts are derived from real open disputes and pending supplier onboarding records.</p><div className="mt-4 space-y-2">{(snapshot?.alerts??[]).map(alert=><article key={alert.alert_type+alert.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#edf1ec] p-4"><div><p className="text-xs font-semibold">{alert.title}</p><p className="mt-1 text-[10px] text-[#87948a]">{alert.alert_type==="dispute"?"Dispute":"Supplier onboarding"} · {alert.reference} · {new Date(alert.created_at).toLocaleString("en-IN")}</p></div><span className="rounded-full bg-[#fff5e7] px-3 py-1 text-[10px] capitalize text-[#936a2e]">{alert.status.replaceAll("_"," ")}</span></article>)}{!snapshot?.alerts.length?<p className={empty}>No active platform alerts.</p>:null}</div></section>;
+  if (tab === "Notifications") return <CompanyAdminNotifications/>;
 
   return null;
 }
