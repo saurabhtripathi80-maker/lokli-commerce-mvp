@@ -85,15 +85,20 @@ select is(
   'draft store owner cannot use operational inventory permissions'
 );
 
+-- Bypass table RLS only for this assertion so the BEFORE trigger itself
+-- is exercised. The JWT subject remains the draft-store owner.
+set local role service_role;
 select throws_ok(
-  $ update public.store_inventory
+  $test$ update public.store_inventory
      set on_hand_quantity = 1
      where store_id = 'e6200000-0000-4000-8000-000000000021'
-       and sku_id = 'e6200000-0000-4000-8000-000000000041' $,
+       and sku_id = 'e6200000-0000-4000-8000-000000000041' $test$,
   '42501',
   null,
   'draft store owner cannot increase stock through a direct inventory balance write'
 );
+reset role;
+set local role authenticated;
 
 select set_config('request.jwt.claim.sub','e6200000-0000-4000-8000-000000000002',true);
 
