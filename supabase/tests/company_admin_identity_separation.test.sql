@@ -206,15 +206,18 @@ select ok(
 select ok(
   to_regprocedure('public.lokli_company_admin_bootstrap_ready()') is not null
   and pg_get_function_result('public.lokli_company_admin_bootstrap_ready()'::regprocedure) = 'boolean'
-  and has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE'),
-  'anonymous readiness probe reveals only a boolean and no owner contact data'
+  and not has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE'),
+  'retired owner OTP readiness probe is no longer callable by browser roles'
 );
 
 select ok(
-  has_function_privilege('authenticated', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE')
+  not has_function_privilege('authenticated', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE')
-  and not has_function_privilege('service_role', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE'),
-  'only authenticated owner sessions can invoke the claim RPC'
+  and not has_function_privilege('service_role', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.grant_lokli_company_admin_test_access()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.grant_lokli_company_admin_test_access()', 'EXECUTE'),
+  'password-authenticated Admin test accounts use the dev-gated grant RPC instead of the retired OTP claim'
 );
 
 select ok(
