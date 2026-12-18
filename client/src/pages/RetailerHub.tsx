@@ -64,19 +64,29 @@ export default function RetailerHub({ initialView = "Dashboard" }: RouteComponen
   }
   if (onboardingStoreMembership) {
     const storeName = onboardingStoreMembership.store?.[0]?.name ?? "Your mart";
-    return <main className="grid min-h-screen place-items-center bg-[#f4f4ef] px-5 py-10 text-[#20382c]">
-      <section className="w-full max-w-xl rounded-3xl border border-[#dce4d9] bg-white p-7 shadow-sm sm:p-9">
-        <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-[#edf4ec]"><Store className="h-6 w-6 text-[#315b42]" /></div>
-        <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#6d836f]">Lokli · Retailer setup</p>
-        <h1 className="mt-2 text-2xl font-semibold">{storeName}</h1>
-        <p className="mt-3 text-sm leading-6 text-[#68736a]">Your retailer account is saved. Complete your store settings and onboarding review before opening POS, inventory, orders or other live store operations.</p>
-        <div className="mt-5 rounded-2xl bg-[#f6f8f4] p-4 text-sm">
-          <p className="font-semibold">Current status</p>
-          <p className="mt-1 text-[#68736a]">Store status: Draft · Operational access is locked until activation.</p>
-        </div>
-        <button type="button" onClick={() => setLocation("/retailer/onboarding")} className="mt-6 w-full rounded-full bg-[#244b36] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1c3e2d]">Continue store setup</button>
-      </section>
-    </main>;
+    return <RetailerWorkspaceShell
+      membership={onboardingStoreMembership}
+      organizationAdmin={false}
+      storeName={storeName}
+      email={supabaseUser.email ?? ""}
+    >
+      <main className="mx-auto max-w-5xl p-5 text-[#20382c] sm:p-8">
+        <section className="rounded-3xl border border-[#dce4d9] bg-white p-7 shadow-sm sm:p-9">
+          <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-[#edf4ec]"><Store className="h-6 w-6 text-[#315b42]" /></div>
+          <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#6d836f]">Lokli · Retailer workspace</p>
+          <h1 className="mt-2 text-2xl font-semibold">{storeName} dashboard</h1>
+          <p className="mt-3 text-sm leading-6 text-[#68736a]">Your retailer workspace is open. Use the left navigation to view the modules available to your owner or team role. Live store operations remain locked until Lokli activates this store.</p>
+          <div className="mt-5 rounded-2xl border border-[#ead9b5] bg-[#fff9e9] p-4 text-sm">
+            <p className="font-semibold text-[#76541e]">Pre-activation · setup in progress</p>
+            <p className="mt-1 text-[#806a43]">Store status: {onboardingStoreMembership.store?.[0]?.status ?? "draft"} · Organisation status: pending. Product catalogue setup is available from Inventory after the store is activated; POS, stock movements, orders, payments and customer visibility remain protected until activation.</p>
+          </div>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button type="button" onClick={() => setLocation("/retailer/settings")} className="rounded-full bg-[#244b36] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1c3e2d]">Open mart profile & settings</button>
+            <button type="button" onClick={() => setLocation("/retailer/onboarding")} className="rounded-full border border-[#d8ddd3] bg-white px-5 py-3 text-sm font-semibold">Review store setup</button>
+          </div>
+        </section>
+      </main>
+    </RetailerWorkspaceShell>;
   }
 
   if (!activeStoreMembership) {
