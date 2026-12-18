@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { FileText } from "lucide-react";
 import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
 import CompanyAdminFeedbackInbox from "@/components/CompanyAdminFeedbackInbox";
+import { getSupabaseClient } from "@/lib/supabase";
 
 export type AdminWorkspaceSnapshot = {
   products: Array<{id:string;title:string;brand_name:string|null;status:string;category_name:string|null;sku_count:number;created_at:string}>;
@@ -14,6 +15,149 @@ export type AdminWorkspaceSnapshot = {
   alerts: Array<{id:string;reference:string;title:string;status:string;alert_type:string;created_at:string}>;
 };
 type KpiActual = { metric_key:string; display_name:string; period:string; target_value:number; target_unit:string; actual_value:number|null; actual_unit:string|null; source_status:string };
+
+
+type ManufacturerProduct = {id:string;title:string;sku_code:string;pack_size_label:string|null;mrp_paise:number;wholesale_price_paise:number;minimum_order_quantity:number;status:string};
+type ManufacturerRow = {id:string;name:string;legal_name:string|null;gstin:string|null;brand_name:string;contact_name:string|null;contact_email:string|null;contact_phone:string|null;city:string|null;state:string|null;onboarding_status:string;delivery_frequency:string;delivery_days:string[];etd_window:string|null;payment_mode:string;credit_days:number;credit_limit_paise:number;sampling_available:boolean;quality_certified:boolean;quality_certificate_name:string|null;quality_certificate_reference:string|null;quality_certificate_valid_until:string|null;is_emerging_brand:boolean;is_lokli_promoted:boolean;product_count:number;pending_sample_requests:number;products:ManufacturerProduct[]};
+type ManufacturerCategory = {id:string;name:string};
+const manufacturerField = "mt-1 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#65866c]";
+function ManufacturerManagementView() {
+ const [rows,setRows]=useState<ManufacturerRow[]>([]);
+ const [categories,setCategories]=useState<ManufacturerCategory[]>([]);
+ const [selected,setSelected]=useState("");
+ const [loading,setLoading]=useState(true);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ const [brand,setBrand]=useState({brandName:"",legalName:"",gstin:"",contactName:"",email:"",phone:"",address:"",city:"",state:"Uttar Pradesh",postalCode:"",frequency:"weekly",days:"Monday, Thursday",etd:"",payment:"cash",creditDays:"0",creditLimit:"0",sampling:true,certified:false,certName:"",certReference:"",certValidUntil:"",emerging:true,promoted:true,notes:""});
+ const [product,setProduct]=useState({title:"",brandName:"",categoryId:"",description:"",sku:"",barcode:"",pack:"",unit:"piece",packQuantity:"1",mrp:"",wholesale:"",gst:"0",hsn:"",moq:"1"});
+ const [offer,setOffer]=useState({title:"",description:"",discountType:"percentage",discountValue:"5",minimumOrder:"0",startsAt:"",endsAt:"",publish:true});
+ const money=(v:string)=>Math.round(Number(v||0)*100);
+ async function refresh() {
+  setLoading(true);setError("");
+  const results=await Promise.all([
+   getSupabaseClient().rpc("list_lokli_company_admin_manufacturers",{p_limit:100}),
+   getSupabaseClient().from("product_categories").select("id,name").eq("is_active",true).order("name")
+  ]);
+  if(results[0].error)setError(results[0].error.message);
+  else {const data=(results[0].data??[]) as ManufacturerRow[];setRows(data);if(!selected&&data[0])setSelected(data[0].id);}
+  if(!results[1].error)setCategories((results[1].data??[]) as ManufacturerCategory[]);
+  setLoading(false);
+ }
+ useEffect(()=>{void refresh();},[]);
+ const current=rows.find(x=>x.id===selected);
+ async function createManufacturer(event:React.FormEvent) {
+  event.preventDefault();setBusy(true);setError("");setNotice("");
+  if(brand.certified&&!brand.certReference.trim()){setError("Certificate reference is required when Quality Certified is selected.");setBusy(false);return;}
+  const result=await getSupabaseClient().rpc("admin_create_lokli_manufacturer",{
+   p_brand_name:brand.brandName,p_legal_name:brand.legalName||null,p_gstin:brand.gstin||null,p_contact_name:brand.contactName||null,p_contact_email:brand.email||null,p_contact_phone:brand.phone||null,
+   p_address_line:brand.address||null,p_city:brand.city||null,p_state:brand.state||null,p_postal_code:brand.postalCode||null,p_delivery_frequency:brand.frequency,
+   p_delivery_days:brand.days.split(",").map(x=>x.trim()).filter(Boolean),p_etd_window:brand.etd||null,p_payment_mode:brand.payment,p_credit_days:Number(brand.creditDays||0),p_credit_limit_paise:money(brand.creditLimit),
+   p_sampling_available:brand.sampling,p_quality_certified:brand.certified,p_quality_certificate_name:brand.certName||null,p_quality_certificate_reference:brand.certReference||null,p_quality_certificate_valid_until:brand.certValidUntil||null,
+   p_is_emerging_brand:brand.emerging,p_is_lokli_promoted:brand.promoted,p_notes:brand.notes||null
+  });
+  if(result.error)setError(result.error.message);
+  else {setSelected(result.data as string);setNotice("Manufacturer onboarded. Brand is now visible in Retailer Suppliers → Newly Added Brands.");await refresh();}
+  setBusy(false);
+ }
+ async function createProduct(event:React.FormEvent) {
+  event.preventDefault();if(!selected)return;setBusy(true);setError("");setNotice("");
+  const result=await getSupabaseClient().rpc("admin_create_lokli_manufacturer_product",{
+   p_manufacturer_organization_id:selected,p_title:product.title,p_brand_name:product.brandName||current?.brand_name||"",p_category_id:product.categoryId||null,
+   p_description:product.description||null,p_sku_code:product.sku||null,p_barcode:product.barcode||null,p_pack_size_label:product.pack||null,
+   p_quantity_unit:product.unit,p_pack_quantity:Number(product.packQuantity),p_mrp_paise:money(product.mrp),p_wholesale_price_paise:money(product.wholesale),
+   p_gst_rate:Number(product.gst),p_hsn_code:product.hsn||null,p_minimum_order_quantity:Number(product.moq)
+  });
+  if(result.error)setError(result.error.message);
+  else {setNotice("Product published to retailer discovery.");setProduct({title:"",brandName:"",categoryId:"",description:"",sku:"",barcode:"",pack:"",unit:"piece",packQuantity:"1",mrp:"",wholesale:"",gst:"0",hsn:"",moq:"1"});await refresh();}
+  setBusy(false);
+ }
+ async function createOffer(event:React.FormEvent) {
+  event.preventDefault();if(!selected)return;setBusy(true);setError("");setNotice("");
+  const result=await getSupabaseClient().rpc("admin_create_lokli_manufacturer_offer",{
+   p_manufacturer_organization_id:selected,p_title:offer.title,p_description:offer.description||null,p_discount_type:offer.discountType,
+   p_discount_value:Number(offer.discountValue),p_minimum_order_value_paise:money(offer.minimumOrder),
+   p_starts_at:new Date(offer.startsAt).toISOString(),p_ends_at:new Date(offer.endsAt).toISOString(),p_publish:offer.publish
+  });
+  if(result.error)setError(result.error.message);
+  else {setNotice("Retailer offer saved.");setOffer({title:"",description:"",discountType:"percentage",discountValue:"5",minimumOrder:"0",startsAt:"",endsAt:"",publish:true});await refresh();}
+  setBusy(false);
+ }
+ return <div className="mt-7 space-y-5">
+  <section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
+   <h2 className="text-base font-semibold">Manufacturer onboarding</h2>
+   <p className="mt-1 text-xs leading-5 text-[#87948a]">Add manufacturers that sell directly to Lokli retailers. Manufacturer profiles are separate from standard distributors while reusing the same supplier identity for existing procurement compatibility.</p>
+   {error?<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-xs text-red-800">{error}</p>:null}
+   {notice?<p role="status" className="mt-4 rounded-xl bg-[#f2f8f1] p-3 text-xs text-[#315e45]">{notice}</p>:null}
+   <form onSubmit={createManufacturer} className="mt-5 space-y-5">
+    <div><p className="text-xs font-semibold text-[#36513f]">Business & brand</p><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+     <label className="text-xs">Brand / Manufacturer name<input required minLength={2} className={manufacturerField} value={brand.brandName} onChange={e=>setBrand({...brand,brandName:e.target.value})}/></label>
+     <label className="text-xs">Legal company name<input className={manufacturerField} value={brand.legalName} onChange={e=>setBrand({...brand,legalName:e.target.value})}/></label>
+     <label className="text-xs">GSTIN<input className={manufacturerField} value={brand.gstin} onChange={e=>setBrand({...brand,gstin:e.target.value.toUpperCase()})}/></label>
+     <label className="text-xs">Contact person<input className={manufacturerField} value={brand.contactName} onChange={e=>setBrand({...brand,contactName:e.target.value})}/></label>
+     <label className="text-xs">Contact email<input type="email" className={manufacturerField} value={brand.email} onChange={e=>setBrand({...brand,email:e.target.value})}/></label>
+     <label className="text-xs">Contact phone<input className={manufacturerField} value={brand.phone} onChange={e=>setBrand({...brand,phone:e.target.value})}/></label>
+     <label className="text-xs sm:col-span-2">Address<input className={manufacturerField} value={brand.address} onChange={e=>setBrand({...brand,address:e.target.value})}/></label>
+     <label className="text-xs">City<input className={manufacturerField} value={brand.city} onChange={e=>setBrand({...brand,city:e.target.value})}/></label>
+     <label className="text-xs">State<input className={manufacturerField} value={brand.state} onChange={e=>setBrand({...brand,state:e.target.value})}/></label>
+     <label className="text-xs">PIN code<input className={manufacturerField} value={brand.postalCode} onChange={e=>setBrand({...brand,postalCode:e.target.value})}/></label>
+    </div></div>
+    <div><p className="text-xs font-semibold text-[#36513f]">Delivery & commercial terms</p><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+     <label className="text-xs">Delivery frequency<select className={manufacturerField} value={brand.frequency} onChange={e=>setBrand({...brand,frequency:e.target.value})}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+     <label className="text-xs">Delivery days<input className={manufacturerField} value={brand.days} onChange={e=>setBrand({...brand,days:e.target.value})} placeholder="Monday, Thursday"/></label>
+     <label className="text-xs">ETD window<input className={manufacturerField} value={brand.etd} onChange={e=>setBrand({...brand,etd:e.target.value})} placeholder="9 AM – 1 PM"/></label>
+     <label className="text-xs">Payment term<select className={manufacturerField} value={brand.payment} onChange={e=>setBrand({...brand,payment:e.target.value})}><option value="cash">Cash / Prepaid</option><option value="credit">Credit</option></select></label>
+     {brand.payment==="credit"?<><label className="text-xs">Credit days<input type="number" min="1" max="365" className={manufacturerField} value={brand.creditDays} onChange={e=>setBrand({...brand,creditDays:e.target.value})}/></label><label className="text-xs">Credit limit (₹)<input type="number" min="1" step="0.01" className={manufacturerField} value={brand.creditLimit} onChange={e=>setBrand({...brand,creditLimit:e.target.value})}/></label></>:null}
+    </div></div>
+    <div><p className="text-xs font-semibold text-[#36513f]">Quality, sampling & promotion</p><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+     <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={brand.sampling} onChange={e=>setBrand({...brand,sampling:e.target.checked})}/> Sampling available</label>
+     <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={brand.certified} onChange={e=>setBrand({...brand,certified:e.target.checked})}/> Quality certified</label>
+     <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={brand.emerging} onChange={e=>setBrand({...brand,emerging:e.target.checked})}/> Emerging brand</label>
+     <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={brand.promoted} onChange={e=>setBrand({...brand,promoted:e.target.checked})}/> Lokli promoted dashboard</label>
+     {brand.certified?<><label className="text-xs">Certificate name<input required className={manufacturerField} value={brand.certName} onChange={e=>setBrand({...brand,certName:e.target.value})} placeholder="FSSAI / ISO / AGMARK"/></label><label className="text-xs">Certificate reference<input required className={manufacturerField} value={brand.certReference} onChange={e=>setBrand({...brand,certReference:e.target.value})}/></label><label className="text-xs">Valid until<input type="date" className={manufacturerField} value={brand.certValidUntil} onChange={e=>setBrand({...brand,certValidUntil:e.target.value})}/></label></>:null}
+     <label className="text-xs sm:col-span-2 lg:col-span-3">Internal onboarding notes<textarea rows={2} className={manufacturerField} value={brand.notes} onChange={e=>setBrand({...brand,notes:e.target.value})}/></label>
+    </div></div>
+    <button disabled={busy} className="rounded-xl bg-[#1d4932] px-5 py-3 text-xs font-semibold text-white disabled:opacity-50">{busy?"Saving…":"Add Manufacturer to Lokli"}</button>
+   </form>
+  </section>
+  <section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
+   <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold">Manufacturer directory</h2><p className="mt-1 text-xs text-[#87948a]">Manage product listings and retailer offers for each onboarded brand.</p></div><button type="button" onClick={()=>void refresh()} className="rounded-lg border border-[#dce3d8] px-3 py-2 text-xs">Refresh</button></div>
+   {loading?<p className="py-5 text-xs text-[#87948a]">Loading…</p>:rows.length===0?<p className="py-5 text-xs text-[#87948a]">No manufacturers onboarded yet.</p>:<div className="mt-4 grid gap-3 lg:grid-cols-[270px_minmax(0,1fr)]">
+    <div className="space-y-2">{rows.map(item=><button type="button" key={item.id} onClick={()=>setSelected(item.id)} className={selected===item.id?"w-full rounded-xl border border-[#8aa98e] bg-[#eef4ed] p-3 text-left":"w-full rounded-xl border border-[#edf1ec] p-3 text-left"}><b className="block text-sm">{item.brand_name}</b><span className="mt-1 block text-[10px] text-[#87948a]">{item.city||"Location pending"} · {item.product_count} products</span><span className="mt-2 block text-[10px]">{item.delivery_frequency} delivery · {item.payment_mode} terms</span></button>)}</div>
+    {current?<div className="space-y-4"><article className="rounded-xl bg-[#f7faf6] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-base font-semibold">{current.brand_name}</h3><p className="mt-1 text-xs text-[#87948a]">{current.legal_name||current.name} · {current.city||"City pending"}</p></div><span className="rounded-full bg-[#e6f2e6] px-3 py-1 text-[10px] font-semibold text-[#386b48]">{current.onboarding_status}</span></div><div className="mt-3 grid gap-2 text-xs sm:grid-cols-3"><p>Delivery: <b>{current.delivery_frequency} {current.delivery_days?.join(", ")}</b></p><p>ETD: <b>{current.etd_window||"To be confirmed"}</b></p><p>Payment: <b>{current.payment_mode==="credit"?String(current.credit_days)+" days credit":"Cash / prepaid"}</b></p><p>Credit limit: <b>₹{(current.credit_limit_paise/100).toLocaleString("en-IN")}</b></p><p>Sampling: <b>{current.sampling_available?"Available":"Not offered"}</b></p><p>Quality: <b>{current.quality_certified?(current.quality_certificate_name||"Certified"):"Not certified"}</b></p><p>Pending sample requests: <b>{current.pending_sample_requests}</b></p><p>Emerging brand: <b>{current.is_emerging_brand?"Yes":"No"}</b></p><p>Lokli promoted: <b>{current.is_lokli_promoted?"Yes":"No"}</b></p></div></article>
+     <div className="rounded-xl border border-[#edf1ec] p-4"><h3 className="text-sm font-semibold">Products</h3>{current.products?.length?current.products.map(item=><div key={item.id} className="flex flex-wrap justify-between gap-2 border-b border-[#f0f3ef] py-2 text-xs"><div><b>{item.title}</b><p className="mt-1 text-[10px] text-[#87948a]">{item.sku_code} · {item.pack_size_label||"Pack not set"} · MOQ {item.minimum_order_quantity}</p></div><b>Wholesale ₹{(item.wholesale_price_paise/100).toFixed(2)} · MRP ₹{(item.mrp_paise/100).toFixed(2)}</b></div>):<p className="mt-2 text-xs text-[#87948a]">No products listed yet.</p>}</div>
+    </div>:<p className="p-4 text-xs text-[#87948a]">Select a manufacturer.</p>}
+   </div>}
+  </section>
+  {current?<div className="grid gap-4 xl:grid-cols-2">
+   <form onSubmit={createProduct} className="rounded-2xl border border-[#e3eae2] bg-white p-5"><h3 className="text-sm font-semibold">Add manufacturer product</h3><p className="mt-1 text-xs text-[#87948a]">Publish a product SKU to the retailer Newly Added Brands section.</p><div className="mt-4 grid gap-3 sm:grid-cols-2">
+    <label className="text-xs sm:col-span-2">Product name<input required className={manufacturerField} value={product.title} onChange={e=>setProduct({...product,title:e.target.value})}/></label>
+    <label className="text-xs">Brand<input required className={manufacturerField} value={product.brandName||current.brand_name} onChange={e=>setProduct({...product,brandName:e.target.value})}/></label>
+    <label className="text-xs">Category<select className={manufacturerField} value={product.categoryId} onChange={e=>setProduct({...product,categoryId:e.target.value})}><option value="">Choose category</option>{categories.map(cat=><option key={cat.id} value={cat.id}>{cat.name}</option>)}</select></label>
+    <label className="text-xs">Pack size<input className={manufacturerField} value={product.pack} onChange={e=>setProduct({...product,pack:e.target.value})}/></label>
+    <label className="text-xs">Quantity unit<input className={manufacturerField} value={product.unit} onChange={e=>setProduct({...product,unit:e.target.value})}/></label>
+    <label className="text-xs">Pack quantity<input type="number" min="0.001" step="0.001" className={manufacturerField} value={product.packQuantity} onChange={e=>setProduct({...product,packQuantity:e.target.value})}/></label>
+    <label className="text-xs">SKU code<input className={manufacturerField} value={product.sku} onChange={e=>setProduct({...product,sku:e.target.value})}/></label>
+    <label className="text-xs">Barcode<input className={manufacturerField} value={product.barcode} onChange={e=>setProduct({...product,barcode:e.target.value})}/></label>
+    <label className="text-xs">MRP (₹)<input type="number" min="0" step="0.01" required className={manufacturerField} value={product.mrp} onChange={e=>setProduct({...product,mrp:e.target.value})}/></label>
+    <label className="text-xs">Wholesale price (₹)<input type="number" min="0" step="0.01" required className={manufacturerField} value={product.wholesale} onChange={e=>setProduct({...product,wholesale:e.target.value})}/></label>
+    <label className="text-xs">MOQ<input type="number" min="0.001" step="0.001" className={manufacturerField} value={product.moq} onChange={e=>setProduct({...product,moq:e.target.value})}/></label>
+    <label className="text-xs">GST %<input type="number" min="0" max="100" step="0.01" className={manufacturerField} value={product.gst} onChange={e=>setProduct({...product,gst:e.target.value})}/></label>
+    <label className="text-xs">HSN<input className={manufacturerField} value={product.hsn} onChange={e=>setProduct({...product,hsn:e.target.value})}/></label>
+    <label className="text-xs sm:col-span-2">Description<textarea rows={2} className={manufacturerField} value={product.description} onChange={e=>setProduct({...product,description:e.target.value})}/></label>
+   </div><button disabled={busy} className="mt-4 rounded-xl bg-[#1d4932] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy?"Saving…":"Publish product"}</button></form>
+   <form onSubmit={createOffer} className="rounded-2xl border border-[#e3eae2] bg-white p-5"><h3 className="text-sm font-semibold">Retailer offers</h3><p className="mt-1 text-xs text-[#87948a]">Set time-bound manufacturer offers for retailers.</p><div className="mt-4 grid gap-3 sm:grid-cols-2">
+    <label className="text-xs sm:col-span-2">Offer title<input required className={manufacturerField} value={offer.title} onChange={e=>setOffer({...offer,title:e.target.value})}/></label>
+    <label className="text-xs">Discount type<select className={manufacturerField} value={offer.discountType} onChange={e=>setOffer({...offer,discountType:e.target.value})}><option value="percentage">Percentage</option><option value="fixed">Fixed amount (₹)</option></select></label>
+    <label className="text-xs">Discount value<input type="number" min="0.01" step="0.01" className={manufacturerField} value={offer.discountValue} onChange={e=>setOffer({...offer,discountValue:e.target.value})}/></label>
+    <label className="text-xs">Minimum order (₹)<input type="number" min="0" step="0.01" className={manufacturerField} value={offer.minimumOrder} onChange={e=>setOffer({...offer,minimumOrder:e.target.value})}/></label>
+    <label className="text-xs">Starts at<input required type="datetime-local" className={manufacturerField} value={offer.startsAt} onChange={e=>setOffer({...offer,startsAt:e.target.value})}/></label>
+    <label className="text-xs">Ends at<input required type="datetime-local" className={manufacturerField} value={offer.endsAt} onChange={e=>setOffer({...offer,endsAt:e.target.value})}/></label>
+    <label className="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={offer.publish} onChange={e=>setOffer({...offer,publish:e.target.checked})}/> Publish offer immediately</label>
+   </div><button disabled={busy} className="mt-4 rounded-xl bg-[#1d4932] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy?"Saving…":"Save retailer offer"}</button></form>
+  </div>:null}
+ </div>;
+}
 
 export default function CompanyAdminWorkspaceSections({
   tab, snapshot, actuals,
@@ -37,7 +181,7 @@ export default function CompanyAdminWorkspaceSections({
 
   if (tab === "Suppliers Management") return <div className="mt-7 space-y-4"><section className={card}><div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold">Shared supplier network</h2><p className="mt-1 text-xs text-[#87948a]">The same supplier organisations and retailer relationships used by Retailer → Suppliers. No duplicate supplier registry.</p></div><span className="rounded-full bg-[#eef4ed] px-3 py-1 text-[10px] font-semibold text-[#47704e]">{snapshot?.counts.suppliers??0} suppliers</span></div><div className="mt-4 grid gap-3 md:grid-cols-2">{(snapshot?.suppliers??[]).map(s=><article key={s.id} className="rounded-xl border border-[#edf1ec] p-4"><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">{s.name}</p><span className="rounded-full bg-[#f1f5f0] px-2 py-1 text-[9px] capitalize">{s.status}</span></div><p className="mt-1 text-[10px] text-[#87948a]">{s.legal_name??"Legal name not provided"}</p><div className="mt-3 flex gap-4 text-[10px] text-[#637366]"><span>{s.retailer_relationship_count} retailer links</span><span>{s.active_login_count} active logins</span></div></article>)}{!snapshot?.suppliers.length?<p className={empty}>No supplier organisations found.</p>:null}</div></section><CompanyAdminSupplierAccounts/></div>;
 
-  if (tab === "Manufacturer Management") return <section className={card+" mt-7"}><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold">Manufacturer directory</h2><p className="mt-1 text-xs text-[#87948a]">Manufacturer organisations are distinct from suppliers. Sourcing and retailer relationships continue through the existing Retailer Supplier Network.</p></div><Link href="/retailer/suppliers" className="rounded-xl bg-[#1d4932] px-4 py-2.5 text-xs font-semibold text-white">Open Retailer Supplier Network</Link></div><div className="mt-4 space-y-2">{(snapshot?.manufacturers??[]).map(m=><article key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#edf1ec] p-4"><div><p className="text-sm font-semibold">{m.name}</p><p className="mt-1 text-[10px] text-[#87948a]">{m.legal_name??"Legal name not provided"} · GSTIN {m.gstin??"not provided"}</p></div><span className="rounded-full bg-[#f1f5f0] px-3 py-1 text-[10px] capitalize">{m.status}</span></article>)}{!snapshot?.manufacturers.length?<p className={empty}>No manufacturer organisations are registered yet. No manufacturer records have been invented.</p>:null}</div></section>;
+  if (tab === "Manufacturer Management") return <ManufacturerManagementView/>;
 
   if (tab === "Promotions") return <section className={card+" mt-7"}><h2 className="text-base font-semibold">Marketplace promotion campaigns</h2><p className="mt-1 text-xs text-[#87948a]">Retailer and supplier group-buy campaigns are combined here from their existing sources.</p><div className="mt-4 space-y-2">{(snapshot?.promotions??[]).map(p=><article key={p.campaign_type+p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#edf1ec] p-4"><div><p className="text-sm font-semibold">{p.title}</p><p className="mt-1 text-[10px] text-[#87948a]">{p.owner_name??"Owner not recorded"} · {p.campaign_type==="retailer_group_buy"?"Retailer group buy":"Supplier group buy"}</p><p className="mt-1 text-[10px] text-[#9aa69c]">{p.starts_at?new Date(p.starts_at).toLocaleDateString("en-IN"):"Start not set"} – {p.ends_at?new Date(p.ends_at).toLocaleDateString("en-IN"):"End not set"}</p></div><span className="rounded-full bg-[#f1f5f0] px-3 py-1 text-[10px] capitalize">{p.status}</span></article>)}{!snapshot?.promotions.length?<p className={empty}>No promotion campaigns found.</p>:null}</div></section>;
 
