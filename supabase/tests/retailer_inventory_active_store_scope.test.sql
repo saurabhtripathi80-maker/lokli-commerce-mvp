@@ -86,10 +86,10 @@ select is(
 );
 
 select throws_ok(
-  $ update public.store_inventory
+  $$ update public.store_inventory
      set on_hand_quantity = 1
      where store_id = 'e6200000-0000-4000-8000-000000000021'
-       and sku_id = 'e6200000-0000-4000-8000-000000000041' $,
+       and sku_id = 'e6200000-0000-4000-8000-000000000041' $$,
   '42501',
   null,
   'draft store owner cannot increase an existing stock balance'
