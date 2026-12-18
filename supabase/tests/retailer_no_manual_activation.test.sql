@@ -1,6 +1,18 @@
 begin;
 
-select plan(4);
+select plan(5);
+
+select ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'organizations'
+      and policyname = 'organizations_insert_self'
+      and with_check like '%organization_type = ''retailer''::text%'
+      and with_check like '%status = ''active''::text%'
+  ),
+  'RLS permits users to create their own active retailer organisation only'
+);
 
 select has_function(
   'public',
