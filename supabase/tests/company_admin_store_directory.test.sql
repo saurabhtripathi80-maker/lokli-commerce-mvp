@@ -1,0 +1,16 @@
+begin;
+select plan(12);
+select has_function('public','get_lokli_company_admin_store_directory',array['text','text','text','integer','integer'],'Store directory RPC exists');
+select ok(not has_function_privilege('anon','public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)','EXECUTE'),'Anonymous users cannot execute the store directory RPC');
+select ok(has_function_privilege('authenticated','public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)','EXECUTE'),'Authenticated users can call the permission-guarded RPC');
+select ok(position('auth.uid()' in pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure)) > 0,'Store directory requires an authenticated user');
+select ok(position('company_admin_grants' in pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure)) > 0,'Store directory checks active company admin grants');
+select ok(position('platform.read' in pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure)) > 0,'Store directory requires platform read permission');
+select ok(position('organization_memberships' in pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure)) > 0,'Store directory includes retailer ownership context');
+select ok(position('store_memberships' in pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure)) > 0,'Store directory includes team membership counts');
+select ok(position('store_orders' in pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure)) > 0,'Store directory includes order performance');
+select ok(position('owner_store_id' in pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure)) > 0,'Store directory includes retailer-owned product counts');
+select ok(position('greatest(1, least(coalesce(p_limit, 50), 200))' in lower(pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure))) > 0,'Store directory bounds pagination');
+select ok(position('v_status not in' in lower(pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure))) > 0,'Store directory validates status filters');
+select * from finish();
+rollback;
