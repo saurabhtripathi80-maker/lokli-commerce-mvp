@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(17);
 
 select ok(to_regclass('private.company_admin_notification_state') is not null,
   'per-admin notification read state is stored in private schema');
@@ -48,5 +48,19 @@ select ok(
   position('manufacturer_onboarding' in pg_get_functiondef('public.set_lokli_company_admin_notification_read(text,boolean)'::regprocedure)) > 0
   and position('supplier_dispatch' in pg_get_functiondef('public.set_lokli_company_admin_notification_read(text,boolean)'::regprocedure)) > 0,
   'new notification categories support per-admin read state');
+select ok(
+  position('store_onboarding' in pg_get_functiondef('public.list_lokli_company_admin_notifications()'::regprocedure)) > 0
+  and position('company_store_onboarding_reviews' in pg_get_functiondef('public.list_lokli_company_admin_notifications()'::regprocedure)) > 0,
+  'retailer store onboarding queue is included in live Admin alerts');
+select ok(
+  position('store_onboarding' in pg_get_functiondef('public.set_lokli_company_admin_notification_preference(text,boolean)'::regprocedure)) > 0
+  and exists(select 1 from pg_constraint where conrelid='private.company_admin_notification_preferences'::regclass and pg_get_constraintdef(oid) like '%store_onboarding%'),
+  'store onboarding supports per-admin notification preferences');
+select ok(
+  position('store_onboarding' in pg_get_functiondef('public.set_lokli_company_admin_notification_read(text,boolean)'::regprocedure)) > 0,
+  'store onboarding notifications support per-admin read state');
+select ok(
+  position('store_onboarding' in pg_get_functiondef('public.list_lokli_company_admin_notifications()'::regprocedure)) > 0,
+  'store onboarding alerts are returned with a distinct notification category');
 select * from finish();
 rollback;
