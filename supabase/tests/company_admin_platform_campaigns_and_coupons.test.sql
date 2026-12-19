@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(29);
 select has_table('private','company_admin_platform_campaigns','Lokli platform campaigns are stored privately');
 select has_table('private','company_admin_campaign_events','Campaign impressions, clicks and conversions are stored');
 select has_table('private','company_admin_campaign_audience_assignments','Campaign holdout assignments are stored privately');
@@ -22,6 +22,8 @@ select has_function('public','update_lokli_supplier_group_buy_campaign',array['u
 select has_function('private','is_lokli_customer_in_campaign_segment',array['uuid','text','jsonb'],'Customer campaign segments use live customer and order data');
 select ok(position('high_value_customers' in pg_get_functiondef('public.manage_lokli_company_admin_platform_campaign(uuid,text,text,text,text,jsonb,timestamp with time zone,timestamp with time zone,bigint,text)'::regprocedure))>0,'Admin platform campaigns support behavioural customer segments');
 select ok(not exists(select 1 from information_schema.triggers where trigger_schema='public' and event_object_table in ('market_group_buy_booking_items','supplier_group_buy_booking_items') and trigger_name like 'enforce_company_admin%group_buy_controls'),'Retailer and supplier group buys have no Admin booking-control trigger');
+select ok(not has_function_privilege('authenticated','public.manage_lokli_company_admin_group_buy_controls(text,uuid,bigint,integer,integer,text,uuid[],text)','EXECUTE'),'Admin cannot change retailer/supplier campaign budgets or eligibility');
+select ok(not has_function_privilege('authenticated','public.manage_lokli_company_admin_group_buy_lifecycle(text,uuid,text,text)','EXECUTE'),'Admin cannot approve, pause or cancel retailer/supplier campaigns');
 select ok(not has_function_privilege('anon','public.manage_lokli_platform_coupon(uuid,text,text,text,text,numeric,bigint,bigint,integer,integer,text,jsonb,timestamp with time zone,timestamp with time zone,bigint,text)','EXECUTE'),'Anonymous users cannot manage coupons');
 select ok(not has_function_privilege('anon','public.place_lokli_checkout_with_coupon(uuid,text,text,uuid,text,uuid)','EXECUTE'),'Anonymous users cannot redeem coupons');
 select ok(position('discount_total_paise' in pg_get_functiondef('public.place_lokli_checkout_with_coupon(uuid,text,text,uuid,text,uuid)'::regprocedure))>0 and position('lokli_coupon_redemptions' in pg_get_functiondef('public.place_lokli_checkout_with_coupon(uuid,text,text,uuid,text,uuid)'::regprocedure))>0,'Checkout writes actual coupon discounts and redemption records');
