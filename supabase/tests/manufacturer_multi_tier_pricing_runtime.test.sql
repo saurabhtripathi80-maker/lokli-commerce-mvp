@@ -66,11 +66,13 @@ select set_config(
  )::text,true
 );
 
+reset role;
 select is(
  (select count(*)::int from private.manufacturer_price_list_items where price_list_id=current_setting('test.manufacturer_price_list_id')::uuid),
  3,
  'Admin RPC resolves SKU UUID to manufacturer listing and stores all quantity tiers'
 );
+set local role authenticated;
 
 select is(
  (select (tier->>'unit_price_paise')::bigint
