@@ -21,13 +21,13 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('authenticated','public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)','EXECUTE')
-  and not has_function_privilege('anon','public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)','EXECUTE'),
+  has_function_privilege('authenticated','public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean,uuid,text,numeric,numeric)','EXECUTE')
+  and not has_function_privilege('anon','public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean,uuid,text,numeric,numeric)','EXECUTE'),
   'KPI target writes are authenticated-only'
 );
 
 select ok(
-  position('on conflict (metric_key, period)' in lower(pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)'::regprocedure))) > 0,
+  position('on conflict (metric_key, period)' in lower(pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean,uuid,text,numeric,numeric)'::regprocedure))) > 0,
   'target upsert uses the composite metric and period conflict key'
 );
 
