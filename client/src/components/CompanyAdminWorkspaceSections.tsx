@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
+import CompanyAdminManufacturerProcurement from "@/components/CompanyAdminManufacturerProcurement";
 import CompanyAdminFeedbackInbox from "@/components/CompanyAdminFeedbackInbox";
 import CompanyAdminOperations from "@/components/CompanyAdminOperations";
 import CompanyAdminAnalytics, { type DashboardAnalytics } from "@/components/CompanyAdminAnalytics";
@@ -145,6 +146,7 @@ function ManufacturerManagementView() {
       <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input aria-label="Reason for manufacturer status change" required minLength={5} maxLength={1000} className={manufacturerField+" sm:flex-1"} placeholder="Reason for this action (required)" value={manufacturerActionReason} onChange={e=>setManufacturerActionReason(e.target.value)}/><button type="button" disabled={busy||manufacturerActionReason.trim().length<5} onClick={()=>void changeManufacturerStatus()} className={current.onboarding_status==="suspended"?"rounded-xl bg-[#1d4932] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50":"rounded-xl bg-red-700 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"}>{busy?"Saving…":current.onboarding_status==="suspended"?"Reactivate manufacturer":"Suspend manufacturer"}</button></div>
       <p className="mt-2 text-[10px] text-[#87948a]">Suspension hides the brand from retailer discovery without deleting catalogue, SKU, offer, purchase or audit history.</p>
      </section>
+     <CompanyAdminManufacturerProcurement manufacturerOrganizationId={selected} manufacturerName={current.brand_name}/>
      <div className="rounded-xl border border-[#edf1ec] p-4"><h3 className="text-sm font-semibold">Products</h3>{current.products?.length?current.products.map(item=><div key={item.id} className="flex flex-wrap justify-between gap-2 border-b border-[#f0f3ef] py-2 text-xs"><div><b>{item.title}</b><p className="mt-1 text-[10px] text-[#87948a]">{item.sku_code} · {item.pack_size_label||"Pack not set"} · MOQ {item.minimum_order_quantity}</p></div><b>Wholesale ₹{(item.wholesale_price_paise/100).toFixed(2)} · MRP ₹{(item.mrp_paise/100).toFixed(2)}</b></div>):<p className="mt-2 text-xs text-[#87948a]">No products listed yet.</p>}</div>
      <div className="rounded-xl border border-[#edf1ec] p-4"><h3 className="text-sm font-semibold">Retailer offers</h3>{current.offers?.length?current.offers.map(item=><div key={item.id} className="flex flex-wrap justify-between gap-2 border-b border-[#f0f3ef] py-2 text-xs"><b>{item.title}</b><span className="capitalize">{item.discount_value}{item.discount_type==="percentage"?"%":" fixed"} · {item.status}</span></div>):<p className="mt-2 text-xs text-[#87948a]">No offers created yet.</p>}</div>
     </div>:<p className="p-4 text-xs text-[#87948a]">Select a manufacturer.</p>}
