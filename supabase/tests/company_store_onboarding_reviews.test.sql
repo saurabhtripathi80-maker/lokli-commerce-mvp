@@ -1,0 +1,16 @@
+begin;
+select plan(12);
+select has_table('private','company_store_onboarding_reviews','Store onboarding review table exists');
+select ok((select relrowsecurity from pg_class where oid='private.company_store_onboarding_reviews'::regclass),'Store onboarding review table has RLS enabled');
+select ok(not has_table_privilege('anon','private.company_store_onboarding_reviews','SELECT'),'Anonymous users cannot read private onboarding reviews');
+select has_function('public','get_lokli_company_admin_store_onboarding_queue',array[]::text[],'Store onboarding queue RPC exists');
+select has_function('public','review_lokli_company_admin_store_onboarding',array['uuid','text','text'],'Store onboarding review RPC exists');
+select ok(not has_function_privilege('anon','public.get_lokli_company_admin_store_onboarding_queue()','EXECUTE'),'Anonymous users cannot execute onboarding queue RPC');
+select ok(not has_function_privilege('anon','public.review_lokli_company_admin_store_onboarding(uuid,text,text)','EXECUTE'),'Anonymous users cannot execute onboarding review RPC');
+select ok(has_function_privilege('authenticated','public.get_lokli_company_admin_store_onboarding_queue()','EXECUTE'),'Authenticated users can call permission-guarded queue RPC');
+select ok(position('platform.stores.manage' in pg_get_functiondef('public.get_lokli_company_admin_store_onboarding_queue()'::regprocedure))>0,'Queue requires store management permission');
+select ok(position('platform.stores.manage' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))>0,'Review RPC requires store management permission');
+select ok(position('organization_memberships' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))>0,'Approval validates active retailer owner membership');
+select ok(position('latitude' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))>0,'Approval validates complete store geolocation');
+select * from finish();
+rollback;
