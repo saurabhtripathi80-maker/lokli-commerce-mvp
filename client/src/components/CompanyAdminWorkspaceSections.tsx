@@ -3,6 +3,7 @@ import { FileText } from "lucide-react";
 import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
 import CompanyAdminManufacturerProcurement from "@/components/CompanyAdminManufacturerProcurement";
 import CompanyAdminManufacturerWorkspace from "@/components/CompanyAdminManufacturerWorkspace";
+import CompanyAdminPromotions from "@/components/CompanyAdminPromotions";
 import CompanyAdminFeedbackInbox from "@/components/CompanyAdminFeedbackInbox";
 import CompanyAdminOperations from "@/components/CompanyAdminOperations";
 import CompanyAdminAnalytics, { type DashboardAnalytics } from "@/components/CompanyAdminAnalytics";
@@ -326,7 +327,7 @@ export default function CompanyAdminWorkspaceSections({
 
   if (tab === "Manufacturer Management") return <ManufacturerManagementView/>;
 
-  if (tab === "Promotions") return <section className={card+" mt-7"}><h2 className="text-base font-semibold">Marketplace promotion campaigns</h2><p className="mt-1 text-xs text-[#87948a]">Retailer and supplier group-buy campaigns are combined here from their existing sources.</p><div className="mt-4 space-y-2">{(snapshot?.promotions??[]).map(p=><article key={p.campaign_type+p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#edf1ec] p-4"><div><p className="text-sm font-semibold">{p.title}</p><p className="mt-1 text-[10px] text-[#87948a]">{p.owner_name??"Owner not recorded"} · {p.campaign_type==="retailer_group_buy"?"Retailer group buy":"Supplier group buy"}</p><p className="mt-1 text-[10px] text-[#9aa69c]">{p.starts_at?new Date(p.starts_at).toLocaleDateString("en-IN"):"Start not set"} – {p.ends_at?new Date(p.ends_at).toLocaleDateString("en-IN"):"End not set"}</p></div><span className="rounded-full bg-[#f1f5f0] px-3 py-1 text-[10px] capitalize">{p.status}</span></article>)}{!snapshot?.promotions.length?<p className={empty}>No promotion campaigns found.</p>:null}</div></section>;
+  if (tab === "Promotions") return <CompanyAdminPromotions/>;
 
   if (tab === "Feedback") return <CompanyAdminFeedbackInbox/>;
 
