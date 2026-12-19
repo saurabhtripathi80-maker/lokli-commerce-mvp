@@ -1,0 +1,18 @@
+begin;
+select plan(14);
+select has_table('public','product_brands','brand master table exists');
+select ok((select relrowsecurity from pg_class where oid='public.product_brands'::regclass),'brand master has RLS enabled');
+select ok(not has_table_privilege('anon','public.product_brands','INSERT'),'anon cannot insert brands directly');
+select has_table('public','supplier_product_catalogue_mappings','supplier mapping table exists');
+select ok((select relrowsecurity from pg_class where oid='public.supplier_product_catalogue_mappings'::regclass),'supplier mapping table has RLS enabled');
+select ok(not has_table_privilege('authenticated','public.supplier_product_catalogue_mappings','INSERT'),'authenticated users cannot bypass mapping RPC');
+select has_table('private','product_catalogue_identity_matches','private identity match audit table exists');
+select ok(not has_table_privilege('authenticated','private.product_catalogue_identity_matches','SELECT'),'identity match records are not directly readable');
+select ok(not has_function_privilege('anon','public.admin_list_product_governance()','EXECUTE'),'anon cannot execute governance listing');
+select ok(has_function_privilege('authenticated','public.admin_list_product_governance()','EXECUTE'),'authenticated can call guarded governance listing');
+select ok(position('platform.catalog.manage' in pg_get_functiondef('public.admin_save_product_category(uuid,text,uuid,boolean)'::regprocedure))>0,'category writes require catalogue management permission');
+select ok(position('platform.catalog.manage' in pg_get_functiondef('public.admin_save_product_brand(uuid,text,boolean)'::regprocedure))>0,'brand writes require catalogue management permission');
+select ok(position('platform.catalog.manage' in pg_get_functiondef('public.admin_save_supplier_product_mapping(uuid,text,text,uuid,text)'::regprocedure))>0,'supplier mapping writes require catalogue management permission');
+select ok(position('owner_store_id' in pg_get_functiondef('public.admin_confirm_product_identity_match(uuid,uuid,text)'::regprocedure))=0,'identity confirmation does not mutate retailer stock or price');
+select * from finish();
+rollback;
