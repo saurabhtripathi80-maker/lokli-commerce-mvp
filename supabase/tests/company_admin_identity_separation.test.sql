@@ -143,14 +143,14 @@ select ok(
 
 select ok(
   has_function_privilege('authenticated', 'public.list_lokli_company_kpi_targets()', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean,uuid,text,numeric,numeric)', 'EXECUTE')
   and position('auth.uid()' in pg_get_functiondef('public.list_lokli_company_kpi_targets()'::regprocedure)) > 0
-  and position('kpi.manage' in pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)'::regprocedure)) > 0,
+  and position('kpi.manage' in pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean,uuid,text,numeric,numeric)'::regprocedure)) > 0,
   'KPI target RPCs are permission-gated against the caller own active grant'
 );
 
 select ok(
-  position('company_admin_audit_events' in pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)'::regprocedure)) > 0,
+  position('company_admin_audit_events' in pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean,uuid,text,numeric,numeric)'::regprocedure)) > 0,
   'KPI target changes append an audit event'
 );
 
