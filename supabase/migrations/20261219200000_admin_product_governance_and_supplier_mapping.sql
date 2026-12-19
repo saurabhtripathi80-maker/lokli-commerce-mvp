@@ -107,8 +107,15 @@ begin
   if p_parent_id is not null and (p_id=p_parent_id or not exists(select 1 from public.product_categories where id=p_parent_id)) then
     raise exception 'Valid parent category required' using errcode='22023';
   end if;
+  if exists(select 1 from public.product_categories c where lower(btrim(c.name))=lower(btrim(p_name))
+      and c.parent_id is not distinct from p_parent_id and c.id is distinct from p_id) then
+    raise exception 'A category with this name already exists under the selected parent' using errcode='23505';
+  end if;
   v_slug:=trim(both '-' from regexp_replace(lower(btrim(p_name)),'[^a-z0-9]+','-','g'));
   if v_slug='' then v_slug:='category-'||substr(gen_random_uuid()::text,1,8); end if;
+  if exists(select 1 from public.product_categories c where c.slug=v_slug and c.id is distinct from p_id) then
+    v_slug:=v_slug||'-'||substr(gen_random_uuid()::text,1,8);
+  end if;
   if p_id is null then
     insert into public.product_categories(name,slug,parent_id,is_active)
     values(btrim(p_name),v_slug,p_parent_id,coalesce(p_is_active,true)) returning * into v_row;
