@@ -27,7 +27,7 @@ select ok(
 );
 
 select ok(
-  position('onconflict(metric_key,period)' in regexp_replace(lower(pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean,uuid,text,numeric,numeric)'::regprocedure)), '\\s+', '', 'g')) > 0,
+  position('onconflict(metric_key,period)' in regexp_replace(lower(pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean,uuid,text,numeric,numeric)'::regprocedure)), '[[:space:]]+', '', 'g')) > 0,
   'target upsert uses the composite metric and period conflict key'
 );
 
