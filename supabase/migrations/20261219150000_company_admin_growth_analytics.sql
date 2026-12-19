@@ -124,8 +124,8 @@ begin
   ),
   delivery_metrics as (
     select count(*) filter (where delivered_at is not null)::int delivered_orders,
-           round(avg(extract(epoch from (delivered_at - accepted_at))/60)
-             filter (where delivered_at is not null and accepted_at is not null and delivered_at >= accepted_at), 1) average_fulfilment_minutes
+           round((avg(extract(epoch from (delivered_at - accepted_at))/60)
+             filter (where delivered_at is not null and accepted_at is not null and delivered_at >= accepted_at))::numeric, 1) average_fulfilment_minutes
     from valid_orders
   )
   select jsonb_build_object(
