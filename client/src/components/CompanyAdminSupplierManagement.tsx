@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
 import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
+import CompanyAdminSupplierOperationalDetail from "@/components/CompanyAdminSupplierOperationalDetail";
 
 type RetailerLink = { organization_id:string; name:string; status:string; is_active:boolean; is_preferred:boolean };
 type Supplier = {
@@ -108,5 +109,6 @@ export default function CompanyAdminSupplierManagement(){
     <div className={card}><h3 className="text-sm font-semibold">Operational alerts</h3>{filteredAlerts.filter(a=>a.supplier_id===current.id).length?<div className="mt-3 space-y-2">{filteredAlerts.filter(a=>a.supplier_id===current.id).map((a,i)=><div key={a.alert_type+i} className="rounded-xl border border-[#edf1ec] p-3"><p className="text-[10px] font-semibold capitalize">{a.alert_type.replaceAll("_"," ")}</p><p className="mt-1 text-[10px] text-[#87948a]">{a.detail}</p></div>)}</div>:<p className="mt-2 text-xs text-[#87948a]">No open supplier alerts.</p>}</div>
    </div>
   </div>:null}
+  {current?<CompanyAdminSupplierOperationalDetail organizationId={current.id}/>:null}
  </section>;
 }
