@@ -79,6 +79,8 @@ $function$;
 revoke all on function public.list_lokli_company_kpi_targets() from public, anon;
 grant execute on function public.list_lokli_company_kpi_targets() to authenticated;
 
+drop function if exists public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean);
+
 create or replace function public.upsert_lokli_company_kpi_target(
   p_metric_key text,
   p_display_name text,
