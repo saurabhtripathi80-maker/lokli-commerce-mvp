@@ -1,3 +1,43 @@
+-- Ensure the relationship table exists in a clean migration replay before its Admin RPCs.
+create table if not exists public.retailer_supplier_relationships (
+ id uuid primary key default gen_random_uuid(),
+ buyer_organization_id uuid not null references public.organizations(id) on delete cascade,
+ supplier_organization_id uuid not null references public.organizations(id) on delete restrict,
+ contact_name text,
+ contact_phone text check(contact_phone is null or contact_phone ~ '^[+0-9() .-]{7,20}$'),
+ contact_email text check(contact_email is null or length(contact_email)<=254),
+ supplier_address text,
+ payment_terms_days integer not null default 0 check(payment_terms_days between 0 and 365),
+ internal_notes text,
+ is_preferred boolean not null default false,
+ is_active boolean not null default true,
+ created_by uuid not null references auth.users(id),
+ updated_by uuid not null references auth.users(id),
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now(),
+ constraint retailer_supplier_relationships_buyer_supplier_key unique(buyer_organization_id,supplier_organization_id)
+);
+alter table public.retailer_supplier_relationships enable row level security;
+revoke all on public.retailer_supplier_relationships from public,anon,authenticated;
+grant select,insert,update on public.retailer_supplier_relationships to authenticated;
+drop policy if exists retailer_supplier_relationships_member_read on public.retailer_supplier_relationships;
+create policy retailer_supplier_relationships_member_read on public.retailer_supplier_relationships for select to authenticated
+using (
+ exists(select 1 from public.organization_memberships m where m.organization_id=buyer_organization_id and m.user_id=(select auth.uid()) and m.status='active')
+ or exists(select 1 from public.organization_memberships m where m.organization_id=supplier_organization_id and m.user_id=(select auth.uid()) and m.status='active')
+ or private.has_platform_dispute_permission((select auth.uid()),'platform.read')
+);
+drop policy if exists retailer_supplier_relationships_member_write on public.retailer_supplier_relationships;
+create policy retailer_supplier_relationships_member_write on public.retailer_supplier_relationships for all to authenticated
+using (
+ exists(select 1 from public.organization_memberships m where m.organization_id=buyer_organization_id and m.user_id=(select auth.uid()) and m.status='active')
+ or exists(select 1 from public.organization_memberships m where m.organization_id=supplier_organization_id and m.user_id=(select auth.uid()) and m.status='active')
+)
+with check (
+ exists(select 1 from public.organization_memberships m where m.organization_id=buyer_organization_id and m.user_id=(select auth.uid()) and m.status='active')
+ or exists(select 1 from public.organization_memberships m where m.organization_id=supplier_organization_id and m.user_id=(select auth.uid()) and m.status='active')
+);
+
 create or replace function public.get_lokli_company_admin_supplier_relationships(p_supplier_organization_id uuid)
 returns jsonb language plpgsql stable security definer set search_path=''
 as $function$
