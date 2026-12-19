@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(14);
 select has_table('private','company_store_onboarding_reviews','Store onboarding review table exists');
 select ok((select relrowsecurity from pg_class where oid='private.company_store_onboarding_reviews'::regclass),'Store onboarding review table has RLS enabled');
 select ok(not has_table_privilege('anon','private.company_store_onboarding_reviews','SELECT'),'Anonymous users cannot read private onboarding reviews');
@@ -12,5 +12,7 @@ select ok(position('platform.stores.manage' in pg_get_functiondef('public.get_lo
 select ok(position('platform.stores.manage' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))>0,'Review RPC requires store management permission');
 select ok(position('organization_memberships' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))>0,'Approval validates active retailer owner membership');
 select ok(position('latitude' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))>0,'Approval validates complete store geolocation');
+select ok(position('left join public.stores' in lower(pg_get_functiondef('public.get_lokli_company_admin_store_onboarding_queue()'::regprocedure)))>0,'Queue includes retailer applications before a store profile exists');
+select ok(position('v_org.status <> ''pending'' and v_store.status <> ''draft''' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))>0,'Review cannot be started for an already active retailer store');
 select * from finish();
 rollback;
