@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(10);
 
 select ok(
   to_regclass('private.platform_feedback') is not null,
@@ -45,6 +45,16 @@ select ok(
 select ok(
   position('auth.uid()' in pg_get_functiondef('public.submit_lokli_platform_feedback(text,text,text,text,smallint)'::regprocedure)) > 0,
   'feedback submitter identity is derived from the authenticated session'
+);
+
+select ok(
+  position('organization_memberships' in pg_get_functiondef('public.submit_lokli_platform_feedback(text,text,text,text,smallint)'::regprocedure)) > 0,
+  'retailer and supplier feedback requires an active organization membership'
+);
+
+select ok(
+  position('o.organization_type = p_source_workspace' in pg_get_functiondef('public.submit_lokli_platform_feedback(text,text,text,text,smallint)'::regprocedure)) > 0,
+  'feedback workspace type must match the member organization type'
 );
 
 select * from finish();
