@@ -1,5 +1,5 @@
 begin;
-select plan(22);
+select plan(27);
 
 select has_table('private','manufacturer_compliance_documents','Manufacturer compliance documents table exists');
 select has_table('private','manufacturer_price_lists','Manufacturer price lists exist');
