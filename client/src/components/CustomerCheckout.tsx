@@ -11,6 +11,7 @@ type Address = {
   locality: string; city: string; state: string; postal_code: string;
   delivery_instructions: string | null; is_default: boolean;
 };
+type CouponPreview = { coupon_id: string; campaign_id: string | null; code: string; title: string; subtotal_paise: number; discount_paise: number; payable_paise: number };
 type CartLine = {
   id: string; quantity: number; store_id: string;
   store_product_offers: {
@@ -32,6 +33,10 @@ export default function CustomerCheckout() {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [selectedAddress, setSelectedAddress] = useState("");
   const [note, setNote] = useState("");
+  const [couponCode, setCouponCode] = useState("");
+  const [couponPreview, setCouponPreview] = useState<CouponPreview | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [campaignAttributionId, setCampaignAttributionId] = useState<string | null>(() => { try { return sessionStorage.getItem("lokli.campaign.attribution"); } catch { return null; } });
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [addressSaving, setAddressSaving] = useState(false);
   const [newAddress, setNewAddress] = useState({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" });
@@ -130,19 +135,36 @@ export default function CustomerCheckout() {
     }
   };
 
+  const applyCoupon = async () => {
+    if (!couponCode.trim() || couponBusy) return;
+    setCouponBusy(true); setError("");
+    try {
+      const { data, error: couponError } = await getSupabaseClient().rpc("preview_lokli_platform_coupon", { p_code: couponCode.trim() });
+      if (couponError) throw couponError;
+      setCouponPreview(data as CouponPreview);
+      setCouponCode((data as CouponPreview).code);
+    } catch (couponError) {
+      setCouponPreview(null);
+      setError(couponError instanceof Error ? couponError.message : "Coupon could not be applied.");
+    } finally { setCouponBusy(false); }
+  };
+
   const placeOrder = async () => {
     if (!user || !selectedAddress || !lines.length || submitting) return;
     setSubmitting(true); setError("");
     try {
       try { sessionStorage.setItem("lokli.checkout.request", requestId); } catch { /* session storage is optional */ }
-      const { error: rpcError } = await getSupabaseClient().rpc("place_lokli_checkout_v2", {
+      const { error: rpcError } = await getSupabaseClient().rpc("place_lokli_checkout_with_coupon", {
         p_address_id: selectedAddress,
         p_customer_note: note.trim() || null,
         p_payment_method: "cod",
         p_request_id: requestId,
+        p_coupon_code: couponPreview?.code ?? null,
+        p_campaign_id: couponPreview?.campaign_id ?? campaignAttributionId,
       });
       if (rpcError) throw rpcError;
-      try { sessionStorage.removeItem("lokli.checkout.request"); } catch { /* optional */ }
+      try { sessionStorage.removeItem("lokli.checkout.request"); sessionStorage.removeItem("lokli.campaign.attribution"); } catch { /* optional */ }
+      setCampaignAttributionId(null);
       setRequestId(newRequestId());
       navigate("/customer/orders");
     } catch (err) {
@@ -192,6 +214,14 @@ export default function CustomerCheckout() {
         {showAddressForm ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{(["label","recipient_name","phone","address_line1","address_line2","landmark","locality","city","state","postal_code","delivery_instructions"] as const).map(field => <input key={field} aria-label={field.replaceAll("_"," ")} value={newAddress[field]} onChange={event => setNewAddress(current => ({ ...current, [field]: event.target.value }))} placeholder={({label:"Label (Home/Work)",recipient_name:"Recipient name",phone:"10-digit mobile number",address_line1:"House / street / building",address_line2:"Area details (optional)",landmark:"Landmark (optional)",locality:"Locality / area",city:"City",state:"State",postal_code:"6-digit PIN code",delivery_instructions:"Delivery instructions (optional)"} as Record<string,string>)[field]} className="rounded-xl border border-[#d7e1d5] px-3 py-2.5 text-sm" />)}<button type="button" onClick={() => void saveAddress()} disabled={addressSaving} className="rounded-xl bg-[#202c46] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{addressSaving ? "Saving…" : "Save address"}</button></div> : null}
       </section>
       <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
+        <h2 className="font-semibold">Coupon code</h2>
+        <div className="mt-3 flex gap-2">
+          <input value={couponCode} onChange={event => { setCouponCode(event.target.value.toUpperCase()); setCouponPreview(null); }} placeholder="Enter coupon code" className="min-w-0 flex-1 rounded-xl border border-[#d7e1d5] px-3 py-2.5 text-sm" />
+          <button type="button" onClick={() => void applyCoupon()} disabled={!couponCode.trim() || couponBusy} className="rounded-xl bg-[#202c46] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40">{couponBusy ? "Checking…" : "Apply"}</button>
+        </div>
+        {couponPreview ? <div className="mt-3 rounded-xl bg-[#f1f7ee] p-3 text-sm"><p className="font-semibold">{couponPreview.title} · {couponPreview.code}</p><p className="mt-1 text-xs text-[#637067]">Discount {money(couponPreview.discount_paise)} · Payable after coupon {money(couponPreview.payable_paise)}</p><button type="button" onClick={() => { setCouponPreview(null); setCouponCode(""); }} className="mt-2 text-xs font-semibold text-[#6253c1]">Remove coupon</button></div> : null}
+      </section>
+      <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
         <h2 className="flex items-center gap-2 font-semibold"><Truck className="h-4 w-4" /> Delivery instructions (optional)</h2>
         <textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={2} placeholder="Landmark, gate, or delivery instructions" className="mt-3 w-full rounded-xl border border-[#d7e1d5] p-3 text-sm outline-none focus:border-[#8b7be0]" />
       </section>
@@ -202,10 +232,10 @@ export default function CustomerCheckout() {
           <span className="text-sm"><strong>Cash on Delivery (COD)</strong><span className="mt-1 block text-xs text-[#8792a8]">Pay the mart when your order is delivered. Final payable amount is confirmed by the mart after availability and billing review.</span></span>
         </label>
         <p className="mt-3 text-xs text-[#77839a]">Online payment is not enabled yet. Delivery fee is not added at checkout until each mart's delivery pricing is configured.</p>
-        <div className="mt-4 flex justify-between border-t border-[#d8e5d3] pt-3 text-base"><span>Current item subtotal</span><strong>{money(subtotal)}</strong></div>
+        <div className="mt-4 flex justify-between border-t border-[#d8e5d3] pt-3 text-sm"><span>Items subtotal</span><strong>{money(subtotal)}</strong></div>{couponPreview ? <div className="mt-2 flex justify-between text-sm text-[#2f7043]"><span>Coupon discount</span><strong>−{money(couponPreview.discount_paise)}</strong></div> : null}<div className="mt-2 flex justify-between text-base"><span>Payable before delivery</span><strong>{money(couponPreview?.payable_paise ?? subtotal)}</strong></div>
       </section>
       <button onClick={() => void placeOrder()} disabled={!lines.length || !selectedAddress || submitting} className="rounded-xl bg-[#202c46] px-5 py-3.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
-        {submitting ? "Placing order…" : `Place COD order · ${money(subtotal)}`}
+        {submitting ? "Placing order…" : `Place COD order · ${money(couponPreview?.payable_paise ?? subtotal)}`}
       </button>
       <p className="text-center text-[11px] text-[#8792a8]">Secure account-scoped checkout · duplicate retries are protected · each mart receives only its own order</p>
     </main>

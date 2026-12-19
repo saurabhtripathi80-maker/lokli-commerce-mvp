@@ -64,9 +64,9 @@ function Router() {
       <Route path="/retailer/reports" component={() => <RetailerHub params={{}} initialView="Reports" />} />
       <Route path="/retailer/payments" component={() => <RetailerHub params={{}} initialView="Payments" />} />
       <Route path="/retailer/delivery" component={() => <RetailerHub params={{}} initialView="Delivery" />} />
-      <Route path="/retailer/analytics" component={() => <RetailerHub params={{}} initialView="Reports" />} />
+      <Route path="/retailer/analytics" component={() => <RetailerHub params={{}} initialView="Business insights" />} />
       <Route path="/retailer/settings" component={() => <RetailerWorkspaceRouteFrame><RetailerOnboarding /></RetailerWorkspaceRouteFrame>} />
-      <Route path="/retailer/promotions" component={() => <RetailerWorkspaceRouteFrame><SupabaseRetailerCataloguePage /></RetailerWorkspaceRouteFrame>} />
+      <Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Offers" />} />
       <Route path="/retailer" component={RetailerHub} />
       <Route path="/customer/settings" component={SupabaseCustomerSettings} />
       <Route path="/customer/loyalty" component={CustomerLoyalty} />
@@ -75,7 +75,8 @@ function Router() {
       <Route path="/customer/checkout" component={CustomerCheckout} />
       <Route path="/customer" component={CustomerHome} />
       <Route path="/company-admin/secure" component={CompanyCentralAdmin} />
-      <Route path="/company-admin" component={CompanyAdminDemo} />
+      <Route path="/company-admin" component={CompanyCentralAdmin} />
+      <Route path="/company-admin/demo" component={CompanyAdminDemo} />
       <Route path="/admin" component={() => <Redirect to="/company-admin" />} />
       <Route path="/admin/controls" component={() => <Redirect to="/company-admin" />} />
       <Route path="/admin/catalogue/import/review" component={() => <Redirect to="/company-admin" />} />

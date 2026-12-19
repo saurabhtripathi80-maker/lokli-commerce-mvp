@@ -41,8 +41,8 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('authenticated', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE'),
-  'authenticated users may invoke the guarded OTP claim function'
+  not has_function_privilege('authenticated', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE'),
+  'legacy OTP claim RPC is no longer executable by authenticated users'
 );
 
 select ok(
@@ -64,8 +64,8 @@ select has_function(
 );
 
 select ok(
-  has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE'),
-  'anonymous users may read only the boolean bootstrap readiness state'
+  not has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE'),
+  'legacy OTP readiness RPC is no longer executable by anonymous users'
 );
 
 select ok(
@@ -86,9 +86,9 @@ select has_function(
 );
 
 select ok(
-  has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_email_matches(text)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.lokli_company_admin_bootstrap_email_matches(text)', 'EXECUTE'),
-  'OTP setup can check email eligibility without reading owner PII'
+  not has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_email_matches(text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.lokli_company_admin_bootstrap_email_matches(text)', 'EXECUTE'),
+  'legacy owner-email eligibility RPC is no longer executable by browser roles'
 );
 
 select * from finish();

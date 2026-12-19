@@ -1,6 +1,6 @@
 begin;
 
-select plan(18);
+select plan(23);
 
 -- Runtime contract for the public retailer GRN RPC. All fixtures are rolled back.
 insert into auth.users (
@@ -280,6 +280,79 @@ select is(
      and sku_id='b2200000-0000-4000-8000-000000000008'),
   2,
   'idempotent retry does not duplicate second-SKU inventory lots'
+);
+
+
+-- Continue the same real PO -> dispatch -> GRN transaction through invoice
+-- submission, retailer review, and supplier payment. Fixtures are rolled back.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+select set_config(
+  'lokli.test.invoice_id',
+  (public.submit_lokli_supplier_tax_invoice(
+    current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,
+    null,null,null,0,
+    jsonb_build_array(
+      jsonb_build_object(
+        'dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),
+        'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',0,
+        'cgst_paise',0,'sgst_paise',0,'igst_paise',0,'cess_paise',0,'line_total_paise',500
+      ),
+      jsonb_build_object(
+        'dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),
+        'invoiced_quantity',3,'unit_rate_paise',200,'taxable_amount_paise',600,'gst_rate',0,
+        'cgst_paise',0,'sgst_paise',0,'igst_paise',0,'cess_paise',0,'line_total_paise',600
+      )
+    )
+  )->>'invoice_id'),
+  true
+);
+reset role;
+
+select is(
+  (select invoice_total_paise from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  1100::bigint,
+  'supplier invoice is submitted against the exact dispatch and totals the invoiced quantities'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+select public.review_lokli_supplier_tax_invoice(current_setting('lokli.test.invoice_id')::uuid,'accept','Runtime acceptance test');
+reset role;
+
+select is(
+  (select reconciliation_status from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  'matched',
+  'retailer review matches invoice quantities to accepted GRN quantities'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+select set_config(
+  'lokli.test.payment_id',
+  (public.record_lokli_supplier_invoice_payment(
+    current_setting('lokli.test.invoice_id')::uuid,
+    1100,'upi',current_date,'QA-UTR-123456','Runtime end-to-end payment test',
+    'b2200000-0000-4000-8000-000000000013'
+  )->>'payment_id'),
+  true
+);
+reset role;
+
+select is(
+  (select payment_status from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  'paid',
+  'retailer payment settles the accepted supplier invoice'
+);
+select is(
+  (select count(*)::int from public.purchase_supplier_invoice_payments where invoice_id=current_setting('lokli.test.invoice_id')::uuid and amount_paise=1100),
+  1,
+  'settlement is recorded once in the supplier invoice payment ledger'
+);
+select is(
+  (select paid_amount_paise from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  1100::bigint,
+  'invoice paid amount equals the posted payment ledger total'
 );
 
 select * from finish();
