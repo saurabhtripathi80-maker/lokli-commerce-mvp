@@ -3,6 +3,7 @@ import { FileText } from "lucide-react";
 import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
 import CompanyAdminFeedbackInbox from "@/components/CompanyAdminFeedbackInbox";
 import CompanyAdminOperations from "@/components/CompanyAdminOperations";
+import CompanyAdminAnalytics, { type DashboardAnalytics } from "@/components/CompanyAdminAnalytics";
 import { getSupabaseClient } from "@/lib/supabase";
 
 export type AdminWorkspaceSnapshot = {
@@ -15,6 +16,7 @@ export type AdminWorkspaceSnapshot = {
   alerts: Array<{id:string;reference:string;title:string;status:string;alert_type:string;created_at:string}>;
 };
 type KpiActual = { metric_key:string; display_name:string; period:string; target_value:number; target_unit:string; actual_value:number|null; actual_unit:string|null; source_status:string };
+
 
 
 type ManufacturerProduct = {id:string;title:string;sku_code:string;pack_size_label:string|null;mrp_paise:number;wholesale_price_paise:number;minimum_order_quantity:number;status:string};
@@ -214,20 +216,24 @@ function CompanyAdminNotifications() {
 }
 
 export default function CompanyAdminWorkspaceSections({
-  tab, snapshot, actuals,
+  tab, snapshot, actuals, dashboardAnalytics, dashboardPeriod, onDashboardPeriodChange,
 }: {
   tab: string;
   snapshot: AdminWorkspaceSnapshot | null;
   actuals: KpiActual[];
+  dashboardAnalytics: DashboardAnalytics | null;
+  dashboardPeriod: string;
+  onDashboardPeriodChange: (period: string) => void;
 }) {
   const card = "rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6";
   const empty = "py-5 text-xs text-[#89958b]";
-  if (tab === "Analytics & Insights") return <div className="mt-7 space-y-5">
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {[["Products",snapshot?.counts.products??0],["Stores",snapshot?.counts.stores??0],["Suppliers",snapshot?.counts.suppliers??0],["Open disputes",snapshot?.counts.open_disputes??0]].map(([label,value])=><article key={String(label)} className={card}><p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#839187]">{label}</p><p className="mt-2 text-2xl font-semibold text-[#1d4932]">{Number(value).toLocaleString("en-IN")}</p><p className="mt-1 text-[10px] text-[#9aa69c]">Live count from Lokli dev data</p></article>)}
-    </div>
-    <section className={card}><h2 className="text-base font-semibold">KPI performance signals</h2><p className="mt-1 text-xs text-[#87948a]">Only metrics returned by the connected KPI service are shown; missing metrics are not estimated.</p><div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{actuals.map(metric=><article key={metric.metric_key+metric.period} className="rounded-xl border border-[#edf1ec] p-4"><p className="text-xs font-semibold">{metric.display_name}</p><p className="mt-2 text-xl font-semibold text-[#315e45]">{metric.actual_value===null?"—":metric.actual_value.toLocaleString("en-IN")} <span className="text-xs font-medium text-[#849087]">{metric.actual_unit??metric.target_unit}</span></p><p className="mt-1 text-[10px] text-[#8b978d]">Target {metric.target_value.toLocaleString("en-IN")} · {metric.period} · {metric.source_status}</p></article>)}{actuals.length===0?<p className={empty}>No actual KPI measurements are currently available.</p>:null}</div></section>
-  </div>;
+  if (tab === "Analytics & Insights") return <CompanyAdminAnalytics
+    analytics={dashboardAnalytics}
+    period={dashboardPeriod}
+    onPeriodChange={onDashboardPeriodChange}
+    actuals={actuals}
+    snapshot={snapshot}
+  />;
 
   if (tab === "Product Management" || tab === "Store Management") return <CompanyAdminOperations tab={tab}/>;
 
