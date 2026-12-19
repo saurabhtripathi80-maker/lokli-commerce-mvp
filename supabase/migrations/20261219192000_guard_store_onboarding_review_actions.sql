@@ -19,7 +19,7 @@ begin
   if v_actor is null or not private.has_platform_dispute_permission(v_actor, 'platform.stores.manage') then
     raise exception 'Company Admin store management permission required' using errcode = '42501';
   end if;
-  if p_store_id is null or p_action not in ('start_review','request_changes','approve','reject') then
+  if p_store_id is null or p_action is null or p_action not in ('start_review','request_changes','approve','reject') then
     raise exception 'Invalid store onboarding action' using errcode = '22023';
   end if;
   if p_reason is null or char_length(btrim(p_reason)) < 5 or char_length(btrim(p_reason)) > 1000 then
@@ -72,38 +72,7 @@ begin
           reviewed_at=now(),updated_at=now()
       where store_id=v_store.id;
   elsif p_action = 'approve' then
-    if v_review.review_status <> 'in_review' then
-      raise exception 'Start review before approving an application' using errcode = '22023';
-    end if;
-    select om.user_id into v_owner_user_id
-    from public.organization_memberships om
-    where om.organization_id=v_org.id and om.role='owner' and om.status='active'
-    order by om.created_at asc limit 1;
-
-    if v_org.status = 'suspended' then
-      raise exception 'A suspended retailer organisation cannot be approved' using errcode='23514';
-    end if;
-    if v_store.status <> 'draft' then
-      raise exception 'Only draft stores can be approved through onboarding' using errcode='23514';
-    end if;
-    if v_owner_user_id is null then
-      raise exception 'An active verified owner membership is required before approval' using errcode='23514';
-    end if;
-    if nullif(btrim(coalesce(v_store.address_line1,'')),'') is null
-      or nullif(btrim(coalesce(v_store.city,'')),'') is null
-      or nullif(btrim(coalesce(v_store.postal_code,'')),'') is null
-      or v_store.latitude is null or v_store.longitude is null then
-      raise exception 'Complete store address, city, PIN code and map coordinates before approval' using errcode='23514';
-    end if;
-
-    update public.organizations set status='active',updated_at=now()
-      where id=v_org.id and status in ('pending','active');
-    update public.stores set status='active',updated_at=now()
-      where id=v_store.id and status='draft';
-    update private.company_store_onboarding_reviews
-      set review_status='approved',review_note=btrim(p_reason),reviewed_by=v_actor,
-          reviewed_at=now(),updated_at=now()
-      where store_id=v_store.id;
+    raise exception 'Final approval is blocked until secure document upload and verification are implemented' using errcode='0A000';
   end if;
 
   select * into v_org from public.organizations where id=v_org.id;
