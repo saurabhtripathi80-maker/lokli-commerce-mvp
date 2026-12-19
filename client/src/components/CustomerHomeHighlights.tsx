@@ -6,7 +6,7 @@ import { getSupabaseClient } from "@/lib/supabase";
 type StoreRow = { store_id:string; store_name:string; area?:string|null; city?:string|null; postal_code?:string|null };
 type ProductRow = { sku_id:string; title:string; brand:string|null; pack_size:string|null; selling_price_paise:number; mrp_paise:number; image_path:string|null; offer_created_at:string };
 type Campaign = { id:string; store_id:string; title:string; description:string|null; starts_at:string; ends_at:string; created_at:string; stores?:{name?:string;locality?:string|null;city?:string|null;postal_code?:string|null}|{name?:string;locality?:string|null;city?:string|null;postal_code?:string|null}[] };
-type CampaignItem = { campaign_id:string; discount_percent:number };
+type CampaignItem = { campaign_id:string; discount_percent:number };\ntype PlatformCampaignCard = {id:string;name:string;description:string|null;campaign_type:string;starts_at:string;ends_at:string};
 type PromotedBrand = {manufacturer_organization_id:string;brand_name:string;city:string|null;quality_certified:boolean;quality_certificate_name:string|null;product_id:string|null;title:string|null;description:string|null;image_path:string|null;category_name:string|null};
 type DealCard = Campaign & { storeName:string; maxDiscount:number; itemCount:number };
 
@@ -16,7 +16,7 @@ const imageUrl=(path:string|null)=>path?getSupabaseClient().storage.from("produc
 export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocation?:{locality:string;city:string;postalCode:string}|null}){
  const [deals,setDeals]=useState<DealCard[]>([]);
  const [offers,setOffers]=useState<Array<ProductRow&{storeName:string;storeId:string}>>([]);
- const [promotedBrands,setPromotedBrands]=useState<PromotedBrand[]>([]);
+ const [promotedBrands,setPromotedBrands]=useState<PromotedBrand[]>([]);\n const [platformCampaigns,setPlatformCampaigns]=useState<PlatformCampaignCard[]>([]);
  const [loading,setLoading]=useState(true);
  const [failed,setFailed]=useState(false);
 
@@ -33,7 +33,7 @@ export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocati
    ]);
    if(!active)return;
    if(campaignResult.error||storeResult.error){setFailed(true);}
-   if(brandResult.error)setFailed(true);else setPromotedBrands((brandResult.data??[]) as PromotedBrand[]);
+   if(brandResult.error)setFailed(true);else setPromotedBrands((brandResult.data??[]) as PromotedBrand[]);\n   setPlatformCampaigns(platformCampaignResult.error?[]:(platformCampaignResult.data??[]) as PlatformCampaignCard[]);
    const campaigns=(campaignResult.data??[]) as Campaign[];
    const locationScore=(row:{locality?:string|null;city?:string|null;postal_code?:string|null})=>{
     if(!preferredLocation)return 0;
@@ -87,6 +87,7 @@ export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocati
  const featuredDeal=deals[0];
  const extraDeals=useMemo(()=>deals.slice(1,4),[deals]);
  return <div className="mt-5 space-y-4">
+  {platformCampaigns.length>0?<section aria-label="Lokli platform campaigns" className="overflow-hidden rounded-[26px] border border-[#e7e1ff] bg-gradient-to-r from-[#fff7fc] via-white to-[#f1efff] p-4 sm:p-5"><div className="flex items-center justify-between gap-2"><div><p className="text-[9px] font-extrabold uppercase tracking-[.16em] text-[#7a36d6]">Lokli campaigns</p><h2 className="mt-1 text-lg font-black text-[#202c46]">Offers picked for you</h2></div><span className="rounded-full bg-[#eee8ff] px-2.5 py-1 text-[9px] font-bold text-[#6745b8]">Limited time</span></div><div className="mt-3 grid gap-2 sm:grid-cols-2">{platformCampaigns.map(campaign=><Link key={campaign.id} href="#shop-local" onClick={()=>{void getSupabaseClient().rpc("track_lokli_platform_campaign_event",{p_campaign_id:campaign.id,p_event_type:"click"});}} className="rounded-2xl border border-[#e8e3f5] bg-white p-3 transition hover:-translate-y-0.5 hover:shadow-md"><p className="text-xs font-extrabold text-[#202c46]">{campaign.name}</p>{campaign.description?<p className="mt-1 line-clamp-2 text-[10px] text-[#77839a]">{campaign.description}</p>:null}<p className="mt-2 text-[9px] font-bold text-[#7a36d6]">Explore campaign · Ends {new Date(campaign.ends_at).toLocaleDateString("en-IN")}</p></Link>)}</div></section>:null}
   <section aria-labelledby="lokli-group-buying-heading" className="relative isolate overflow-hidden rounded-[28px] bg-gradient-to-br from-[#5011bd] via-[#7116d2] to-[#211064] p-5 text-white shadow-[0_18px_50px_rgba(39,27,75,.16)] sm:rounded-[32px] sm:p-7">
    <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-[#ff4fbd]/40 blur-3xl"/>
    <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 right-[35%] h-52 w-52 rounded-full bg-[#c8ff3d]/25 blur-3xl"/>
