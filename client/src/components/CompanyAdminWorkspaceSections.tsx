@@ -243,17 +243,25 @@ function CompanyAdminNotifications() {
  useEffect(()=>{void refresh();},[]);
  async function markRead(item:AdminNotification,isRead:boolean){
   setBusy(item.notification_key);setError("");setNotice("");
-  const {error:rpcError}=await getSupabaseClient().rpc("set_lokli_company_admin_notification_read",{p_notification_key:item.notification_key,p_is_read:isRead});
-  if(rpcError)setError(rpcError.message);
-  else {setItems(prev=>prev.map(row=>row.notification_key===item.notification_key?{...row,is_read:isRead}:row));setNotice(isRead?"Notification marked as read.":"Notification marked unread.");}
-  setBusy("");
+  try {
+   const {error:rpcError}=await getSupabaseClient().rpc("set_lokli_company_admin_notification_read",{p_notification_key:item.notification_key,p_is_read:isRead});
+   if(rpcError)throw rpcError;
+   setItems(prev=>prev.map(row=>row.notification_key===item.notification_key?{...row,is_read:isRead}:row));
+   setNotice(isRead?"Notification marked as read.":"Notification marked unread.");
+  } catch(cause) {
+   setError(cause instanceof Error?cause.message:"Notification read state could not be updated.");
+  } finally {setBusy("");}
  }
  async function setPreference(type:"dispute"|"supplier_onboarding"|"manufacturer_onboarding"|"supplier_dispatch",enabled:boolean){
   setBusy("pref:"+type);setError("");setNotice("");
-  const {error:rpcError}=await getSupabaseClient().rpc("set_lokli_company_admin_notification_preference",{p_alert_type:type,p_is_enabled:enabled});
-  if(rpcError)setError(rpcError.message);
-  else {setPreferences(prev=>({...prev,[type]:enabled}));setNotice("Notification preference saved.");}
-  setBusy("");
+  try {
+   const {error:rpcError}=await getSupabaseClient().rpc("set_lokli_company_admin_notification_preference",{p_alert_type:type,p_is_enabled:enabled});
+   if(rpcError)throw rpcError;
+   setPreferences(prev=>({...prev,[type]:enabled}));
+   setNotice("Notification preference saved.");
+  } catch(cause) {
+   setError(cause instanceof Error?cause.message:"Notification preference could not be saved.");
+  } finally {setBusy("");}
  }
  const visible=items.filter(item=>preferences[item.alert_type]);
  const unread=visible.filter(item=>!item.is_read).length;
