@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(30);
 
 select has_table('private','manufacturer_compliance_documents','Manufacturer compliance documents table exists');
 select has_table('private','manufacturer_price_lists','Manufacturer price lists exist');
@@ -37,5 +37,9 @@ select ok(position('quantity_dispatched' in pg_get_functiondef('public.get_lokli
 select ok(position('platform.manage' in pg_get_functiondef('public.manage_lokli_company_admin_manufacturer_workspace(uuid,text,jsonb)'::regprocedure))>0,'Workspace writes require platform management permission');
 select ok(position('platform.read' in pg_get_functiondef('public.get_lokli_company_admin_manufacturer_workspace(uuid)'::regprocedure))>0,'Workspace reads require platform read permission');
 
+select has_function('public','bulk_import_lokli_company_admin_manufacturer_catalogue',array['uuid','text','jsonb'],'Bulk catalogue import supports new and existing SKUs');
+select ok(not has_function_privilege('anon','public.bulk_import_lokli_company_admin_manufacturer_catalogue(uuid,text,jsonb)','EXECUTE')
+ and has_function_privilege('authenticated','public.bulk_import_lokli_company_admin_manufacturer_catalogue(uuid,text,jsonb)','EXECUTE'),'Bulk catalogue import is authenticated-only');
+select ok(position('admin_create_lokli_manufacturer_product' in pg_get_functiondef('public.bulk_import_lokli_company_admin_manufacturer_catalogue(uuid,text,jsonb)'::regprocedure))>0,'Bulk catalogue import creates new live product and SKU records through existing validation');
 select * from finish();
 rollback;
