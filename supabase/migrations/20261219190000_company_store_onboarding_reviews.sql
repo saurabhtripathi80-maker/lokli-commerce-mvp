@@ -158,6 +158,9 @@ begin
   v_before := jsonb_build_object('organization',to_jsonb(v_org),'store',to_jsonb(v_store),'review',to_jsonb(v_review));
 
   if p_action = 'start_review' then
+    if v_org.status <> 'pending' and v_store.status <> 'draft' then
+      raise exception 'Only pending retailer organisations or draft store branches can enter onboarding review' using errcode='22023';
+    end if;
     if v_review.review_status not in ('pending','changes_requested','rejected') then
       raise exception 'Only pending, returned or rejected applications can enter review' using errcode = '22023';
     end if;
