@@ -215,6 +215,64 @@ function CompanyAdminNotifications() {
  </section>;
 }
 
+
+type GrowthAnalytics = {
+ period:string;
+ customer_retention:{active_buyers:number;repeat_buyers:number;repeat_purchase_rate_pct:number};
+ category_sales:Array<{label:string;order_count:number;sales_inr:number}>;
+ brand_sales:Array<{label:string;order_count:number;sales_inr:number}>;
+ group_buy:{retailer_campaigns:number;active_retailer_campaigns:number;retailer_bookings:number;retailer_converted_bookings:number;retailer_cancelled_bookings:number;retailer_conversion_rate_pct:number;supplier_campaigns:number;active_supplier_campaigns:number;supplier_bookings:number;supplier_progressed_bookings:number;supplier_cancelled_bookings:number};
+ supplier_performance:Array<{supplier_organization_id:string|null;supplier_name:string;purchase_order_count:number;purchase_value_inr:number}>;
+ geographic_demand:Array<{locality:string;city:string;order_count:number;gmv_inr:number}>;
+ delivery:{delivered_orders:number;average_fulfilment_minutes:number|null};
+};
+function CompanyAdminGrowthAnalytics({period}:{period:string}) {
+ const [data,setData]=useState<GrowthAnalytics|null>(null);
+ const [loading,setLoading]=useState(true);
+ const [error,setError]=useState("");
+ useEffect(()=>{
+  let active=true;
+  setLoading(true);setError("");
+  void getSupabaseClient().rpc("get_lokli_company_admin_growth_analytics",{p_period:period})
+   .then(({data,error})=>{if(!active)return;if(error){setError(error.message);setData(null);}else setData(data as GrowthAnalytics);})
+   .catch(cause=>{if(!active)return;setError(cause instanceof Error?cause.message:"Unable to load growth analytics.");setData(null);})
+   .finally(()=>{if(active)setLoading(false);});
+  return ()=>{active=false;};
+ },[period]);
+ const money=(value:number)=>"₹"+Number(value??0).toLocaleString("en-IN",{maximumFractionDigits:2});
+ const number=(value:number)=>Number(value??0).toLocaleString("en-IN");
+ const card="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6";
+ if(loading)return <section className={card}><h3 className="text-sm font-semibold">Growth & commercial insights</h3><p className="mt-3 text-xs text-[#87948a]">Loading additional live metrics…</p></section>;
+ if(error)return <section className={card}><h3 className="text-sm font-semibold">Growth & commercial insights</h3><p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-xs text-red-800">Additional analytics could not load: {error}</p><p className="mt-2 text-[10px] text-[#87948a]">Core Analytics remains available. Check the Company Admin grant and growth analytics migration.</p></section>;
+ if(!data)return null;
+ const groups=data.group_buy;
+ const lists=[{title:"Category-wise sales",rows:data.category_sales},{title:"Brand-wise sales",rows:data.brand_sales}];
+ return <div className="mt-5 space-y-4">
+  <section className={card}>
+   <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#7e9181]">Growth intelligence</p><h3 className="mt-1 text-base font-semibold">Customer retention & fulfilment</h3></div>
+   <div className="mt-4 grid gap-3 sm:grid-cols-3">
+    {[["Active buyers",number(data.customer_retention.active_buyers)],["Repeat buyers",number(data.customer_retention.repeat_buyers)],["Repeat purchase rate",Number(data.customer_retention.repeat_purchase_rate_pct??0).toFixed(1)+"%"]].map(([label,value])=><article key={label} className="rounded-xl border border-[#e8eee6] bg-[#fbfdfb] p-4"><p className="text-[10px] font-bold uppercase tracking-wide text-[#839187]">{label}</p><p className="mt-2 text-2xl font-semibold text-[#1d4932]">{value}</p></article>)}
+   </div>
+   <p className="mt-3 text-[10px] text-[#87948a]">Repeat purchase rate = buyers with at least two non-cancelled store orders in the selected period ÷ all buyers in that period.</p>
+   <div className="mt-3 rounded-xl bg-[#f7faf6] p-4"><p className="text-xs font-semibold">Delivery performance</p><p className="mt-1 text-sm text-[#315e45]">{number(data.delivery.delivered_orders)} delivered orders · {data.delivery.average_fulfilment_minutes===null?"No accepted-to-delivered timings":Number(data.delivery.average_fulfilment_minutes).toFixed(1)+" average minutes"}</p></div>
+  </section>
+  <div className="grid gap-4 2xl:grid-cols-2">
+   {lists.map(group=><section key={group.title} className={card}><h3 className="text-sm font-semibold">{group.title}</h3><div className="mt-3 space-y-2">{group.rows.map(row=><div key={row.label} className="flex items-center justify-between gap-3 border-b border-[#f0f3ef] pb-2"><div className="min-w-0"><p className="truncate text-xs font-semibold">{row.label}</p><p className="text-[10px] text-[#87948a]">{number(row.order_count)} orders</p></div><strong className="shrink-0 text-xs text-[#315e45]">{money(row.sales_inr)}</strong></div>)}{group.rows.length===0?<p className="text-xs text-[#87948a]">No sales records in this period.</p>:null}</div></section>)}
+  </div>
+  <section className={card}>
+   <h3 className="text-sm font-semibold">Group-buy funnel</h3><p className="mt-1 text-[10px] text-[#87948a]">Retailer bookings convert when linked to a store order or conversion timestamp. Supplier progression uses recorded booking statuses.</p>
+   <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    {[["Retailer campaigns",groups.retailer_campaigns],["Retailer bookings",groups.retailer_bookings],["Retailer converted",groups.retailer_converted_bookings],["Retailer conversion",Number(groups.retailer_conversion_rate_pct).toFixed(1)+"%"],["Supplier campaigns",groups.supplier_campaigns],["Supplier bookings",groups.supplier_bookings],["Supplier progressed",groups.supplier_progressed_bookings],["Active campaigns",groups.active_retailer_campaigns+groups.active_supplier_campaigns]].map(([label,value])=><article key={String(label)} className="rounded-xl border border-[#edf1ec] p-3"><p className="text-[9px] uppercase tracking-wide text-[#87948a]">{label}</p><p className="mt-1 text-xl font-semibold text-[#315e45]">{typeof value==="number"?number(value):value}</p></article>)}
+   </div>
+   {groups.retailer_bookings===0&&groups.supplier_bookings===0?<p className="mt-3 rounded-lg bg-[#f7faf6] p-3 text-[10px] text-[#87948a]">No group-buy bookings recorded in this period. Conversion metrics will populate when genuine bookings are created.</p>:null}
+  </section>
+  <div className="grid gap-4 2xl:grid-cols-2">
+   <section className={card}><h3 className="text-sm font-semibold">Supplier procurement performance</h3><div className="mt-3 space-y-2">{data.supplier_performance.map((row,index)=><div key={row.supplier_organization_id??row.supplier_name} className="flex items-center justify-between gap-3 border-b border-[#f0f3ef] pb-2"><div className="min-w-0"><p className="truncate text-xs font-semibold">{index+1}. {row.supplier_name}</p><p className="text-[10px] text-[#87948a]">{number(row.purchase_order_count)} purchase orders</p></div><strong className="shrink-0 text-xs text-[#315e45]">{money(row.purchase_value_inr)}</strong></div>)}{data.supplier_performance.length===0?<p className="text-xs text-[#87948a]">No supplier purchase orders in this period.</p>:null}</div></section>
+   <section className={card}><h3 className="text-sm font-semibold">Geographic demand</h3><p className="mt-1 text-[10px] text-[#87948a]">Customer delivery-address locality and city snapshots from store orders.</p><div className="mt-3 space-y-2">{data.geographic_demand.map((row,index)=><div key={row.city+"-"+row.locality} className="flex items-center justify-between gap-3 border-b border-[#f0f3ef] pb-2"><div className="min-w-0"><p className="truncate text-xs font-semibold">{index+1}. {row.locality}</p><p className="text-[10px] text-[#87948a]">{row.city} · {number(row.order_count)} orders</p></div><strong className="shrink-0 text-xs text-[#315e45]">{money(row.gmv_inr)}</strong></div>)}{data.geographic_demand.length===0?<p className="text-xs text-[#87948a]">No delivery-address demand records in this period.</p>:null}</div></section>
+  </div>
+ </div>;
+}
+
 export default function CompanyAdminWorkspaceSections({
   tab, snapshot, actuals, dashboardAnalytics, dashboardPeriod, onDashboardPeriodChange,
 }: {
@@ -227,12 +285,10 @@ export default function CompanyAdminWorkspaceSections({
 }) {
   const card = "rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6";
   const empty = "py-5 text-xs text-[#89958b]";
-  if (tab === "Analytics & Insights") return <CompanyAdminAnalytics
-    analytics={dashboardAnalytics}
-    period={dashboardPeriod}
-    onPeriodChange={onDashboardPeriodChange}
-    actuals={actuals}
-  />;
+  if (tab === "Analytics & Insights") return <>
+   <CompanyAdminAnalytics analytics={dashboardAnalytics} period={dashboardPeriod} onPeriodChange={onDashboardPeriodChange} actuals={actuals}/>
+   <CompanyAdminGrowthAnalytics period={dashboardPeriod}/>
+  </>;
 
   if (tab === "Product Management" || tab === "Store Management") return <CompanyAdminOperations tab={tab}/>;
 
