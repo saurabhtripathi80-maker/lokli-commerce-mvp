@@ -35,10 +35,14 @@ select has_function(
 
 select ok(
   position(
-    'case when p_organization_type = ''retailer'' then ''active'' else ''pending'' end'
+    'when p_organization_type in (''retailer'', ''supplier'') then ''active'''
+    in pg_get_functiondef('public.create_lokli_organization(text,text,text,text)'::regprocedure)
+  ) > 0
+  and position(
+    'else ''pending'' end'
     in pg_get_functiondef('public.create_lokli_organization(text,text,text,text)'::regprocedure)
   ) > 0,
-  'retailer organisations start active while supplier and brand organisations retain pending onboarding'
+  'retailer and supplier organisations start active in development while brand onboarding remains pending'
 );
 
 select has_function(
