@@ -19,7 +19,7 @@ create table if not exists private.company_store_onboarding_documents (
     foreign key (store_id, organization_id)
     references public.stores(id, organization_id) on delete cascade,
   constraint company_store_onboarding_documents_path_format
-    check (storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(pdf|jpg|jpeg|png|webp)$')
+    check (storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}[.](pdf|jpg|jpeg|png|webp)$')
 );
 create index if not exists company_store_onboarding_documents_store_status_idx
   on private.company_store_onboarding_documents(store_id, document_type, review_status, created_at desc);
@@ -75,7 +75,7 @@ begin
     or p_original_filename is null or char_length(btrim(p_original_filename)) not between 1 and 255
     or p_mime_type not in ('application/pdf','image/jpeg','image/png','image/webp')
     or p_byte_size is null or p_byte_size not between 1 and 10485760
-    or p_storage_path is null or p_storage_path !~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(pdf|jpg|jpeg|png|webp)$'
+    or p_storage_path is null or p_storage_path !~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}[.](pdf|jpg|jpeg|png|webp)$'
   then raise exception 'Invalid onboarding document details' using errcode='22023'; end if;
   select * into v_store from public.stores where id=p_store_id;
   if not found or v_store.status not in ('draft','active') then raise exception 'Eligible store not found' using errcode='P0002'; end if;
