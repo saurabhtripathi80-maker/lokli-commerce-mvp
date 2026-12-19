@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
 import CompanyAdminProductGovernance from "@/components/CompanyAdminProductGovernance";
+import CompanyAdminStoreManagement from "@/components/CompanyAdminStoreManagement";
 
 type Product = {
  id:string; title:string; brand_name:string|null; status:string; category_name:string|null;
@@ -50,6 +51,8 @@ export default function CompanyAdminOperations({tab}:{tab:"Product Management"|"
   } finally { setLoading(false); }
  }
  useEffect(()=>{void refresh();},[tab,query,category,brand,page]);
+
+ if (tab === "Store Management") return <CompanyAdminStoreManagement/>;
 
  async function changeStatus(id:string,status:string){
   const note=(reason[id]??"").trim();
