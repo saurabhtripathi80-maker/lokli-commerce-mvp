@@ -8,6 +8,7 @@ type WorkspaceData = {
  warehouses: Array<{id:string;warehouse_code:string;name:string;city:string;state:string;postal_code:string;is_primary:boolean;is_active:boolean}>;
  territories: Array<{id:string;territory_name:string;state:string;city:string|null;postal_codes:string[];lead_time_days:number;is_active:boolean}>;
  quality_checks: Array<{id:string;batch_number:string;check_type:string;result:string;rejected_quantity:number;defect_code:string|null;inspected_at:string}>;
+ inventory_batches: Array<{id:string;store_id:string;sku_id:string;sku_code:string;product_name:string;batch_number:string;manufactured_on:string|null;expires_on:string|null;quantity_received:number;remaining_quantity:number;unit_cost_paise:number|null}>;
  return_claims: Array<{id:string;claim_number:string;claim_type:string;status:string;reason:string;requested_amount_paise:number;approved_amount_paise:number;created_at:string}>;
  recalls: Array<{id:string;recall_number:string;title:string;severity:string;status:string;reason:string;created_at:string}>;
  credit: {payment_mode:string;credit_days:number;credit_limit_paise:number;outstanding_paise:number;overdue_paise:number;age_1_30_paise:number;age_31_60_paise:number;age_61_90_paise:number;age_over_90_paise:number};
