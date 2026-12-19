@@ -6,7 +6,6 @@ import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
 import RetailerStoreConfiguration from "@/components/RetailerStoreConfiguration";
 import RetailerOnboardingDocuments from "@/components/RetailerOnboardingDocuments";
-import RetailerOnboardingDocuments from "@/components/RetailerOnboardingDocuments";
 
 export default function RetailerOnboarding() {
   const [, setLocation] = useLocation();
