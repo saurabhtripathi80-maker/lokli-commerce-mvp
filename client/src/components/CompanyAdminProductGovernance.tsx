@@ -23,7 +23,8 @@ export default function CompanyAdminProductGovernance(){
  const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const [categoryId,setCategoryId]=useState("");const [categoryName,setCategoryName]=useState("");const [parentId,setParentId]=useState("");const [categoryActive,setCategoryActive]=useState(true);
- const [brandId,setBrandId]=useState("");const [brandName,setBrandName]=useState("");const [brandActive,setBrandActive]=useState(true);\n const [taxonomyProductId,setTaxonomyProductId]=useState("");const [taxonomyCategoryId,setTaxonomyCategoryId]=useState("");const [taxonomyBrandId,setTaxonomyBrandId]=useState("");
+ const [brandId,setBrandId]=useState("");const [brandName,setBrandName]=useState("");const [brandActive,setBrandActive]=useState(true);
+ const [taxonomyProductId,setTaxonomyProductId]=useState("");const [taxonomyCategoryId,setTaxonomyCategoryId]=useState("");const [taxonomyBrandId,setTaxonomyBrandId]=useState("");
  const [supplierId,setSupplierId]=useState("");const [supplierProductName,setSupplierProductName]=useState("");const [supplierSku,setSupplierSku]=useState("");const [lokliProductId,setLokliProductId]=useState("");
  const [matchChoices,setMatchChoices]=useState<Record<string,{canonical:string;matched:string;reason:string}>>({});
  const client=getSupabaseClient();
