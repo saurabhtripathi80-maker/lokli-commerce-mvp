@@ -1,0 +1,15 @@
+begin;
+select plan(11);
+select has_table('public','supplier_onboarding_details','Optional supplier onboarding detail table exists');
+select has_table('public','supplier_onboarding_documents','Supplier document metadata table exists');
+select ok((select not public from storage.buckets where id='supplier-onboarding-documents'),'Supplier documents use a private storage bucket');
+select ok(not has_table_privilege('anon','public.supplier_onboarding_documents','SELECT'),'Anonymous users cannot read supplier document metadata');
+select ok(not has_function_privilege('anon','public.get_lokli_company_admin_supplier_operational_detail(uuid)','EXECUTE'),'Anonymous users cannot read supplier operational detail');
+select has_function('public','get_lokli_company_admin_supplier_operational_detail',array['uuid'],'Supplier operational drill-down RPC exists');
+select has_function('public','admin_review_lokli_supplier_document',array['uuid','text','text'],'Supplier document review RPC exists');
+select has_function('public','get_lokli_company_admin_supplier_audit_history',array['uuid','integer'],'Supplier audit history RPC exists');
+select ok(position('otif_percent' in pg_get_functiondef('public.get_lokli_company_admin_supplier_operational_detail(uuid)'::regprocedure))>0,'Supplier operational detail exposes OTIF calculation');
+select ok(position('credit_limit_risks' in pg_get_functiondef('public.get_lokli_company_admin_supplier_operational_detail(uuid)'::regprocedure))>0,'Supplier operational detail exposes credit-limit alerts');
+select ok(position('platform.supplier.manage' in pg_get_functiondef('public.admin_review_lokli_supplier_document(uuid,text,text)'::regprocedure))>0,'Document review requires supplier management permission');
+select * from finish();
+rollback;
