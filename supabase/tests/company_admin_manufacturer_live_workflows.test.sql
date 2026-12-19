@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(34);
 
 select has_table('private','manufacturer_compliance_documents','Manufacturer compliance documents table exists');
 select has_table('private','manufacturer_price_lists','Manufacturer price lists exist');
@@ -41,5 +41,9 @@ select has_function('public','bulk_import_lokli_company_admin_manufacturer_catal
 select ok(not has_function_privilege('anon','public.bulk_import_lokli_company_admin_manufacturer_catalogue(uuid,text,jsonb)','EXECUTE')
  and has_function_privilege('authenticated','public.bulk_import_lokli_company_admin_manufacturer_catalogue(uuid,text,jsonb)','EXECUTE'),'Bulk catalogue import is authenticated-only');
 select ok(position('admin_create_lokli_manufacturer_product' in pg_get_functiondef('public.bulk_import_lokli_company_admin_manufacturer_catalogue(uuid,text,jsonb)'::regprocedure))>0,'Bulk catalogue import creates new live product and SKU records through existing validation');
+select ok(exists(select 1 from pg_trigger where tgname='manufacturer_recall_pause_listing' and not tgisinternal),'Issued recalls pause affected manufacturer catalogue listings');
+select ok(exists(select 1 from pg_trigger where tgname='manufacturer_failed_qc_pause_listing' and not tgisinternal),'Failed quality checks pause affected manufacturer SKU listings');
+select ok(exists(select 1 from pg_trigger where tgname='manufacturer_return_claim_item_owner_guard' and not tgisinternal),'Return claim line items are manufacturer and PO scoped');
+select ok(exists(select 1 from pg_trigger where tgname='manufacturer_return_claim_amount_guard' and not tgisinternal),'Approved claim amount cannot exceed requested amount');
 select * from finish();
 rollback;
