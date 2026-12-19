@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Store } from "lucide-reac
 import { LokliMark } from "@/components/LokliMark";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
+import RetailerOnboardingDocuments from "@/components/RetailerOnboardingDocuments";
 
 export default function RetailerOnboarding() {
   const [, setLocation] = useLocation();
@@ -678,6 +679,7 @@ export default function RetailerOnboarding() {
                           {storeProfileMessage ? <p role="status" className="mt-3 rounded-xl bg-[#f0f4eb] p-3 text-sm text-[#526258]">{storeProfileMessage}</p> : null}
                           <button type="submit" disabled={storeProfileBusy || storeProfileLoading} className="mt-4 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{storeProfileBusy ? "Saving…" : "Save mart settings"}</button>
                         </form>
+                        <RetailerOnboardingDocuments storeId={selectedStoreMembership.store_id} organizationId={selectedStoreMembership.organization_id} role={selectedStoreMembership.role} />
                         <form onSubmit={handleStoreInvite} className="mt-5 grid gap-3 sm:grid-cols-[1fr_170px_auto]">
                           <input type="email" required maxLength={254} value={storeInviteEmail} onChange={e => setStoreInviteEmail(e.target.value)} className="w-full rounded-xl border border-[#d9dfd3] px-4 py-3 text-sm outline-none focus:border-[#67866e]" placeholder="Staff email address" />
                           <select value={storeInviteRole} onChange={e => setStoreInviteRole(e.target.value)} className="rounded-xl border border-[#d9dfd3] px-3 py-3 text-sm">
