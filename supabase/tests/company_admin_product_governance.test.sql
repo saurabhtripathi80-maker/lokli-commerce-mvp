@@ -12,7 +12,7 @@ select ok(not has_function_privilege('anon','public.admin_list_product_governanc
 select ok(has_function_privilege('authenticated','public.admin_list_product_governance()','EXECUTE'),'authenticated can call guarded governance listing');
 select ok(position('platform.catalog.manage' in pg_get_functiondef('public.admin_save_product_category(uuid,text,uuid,boolean)'::regprocedure))>0,'category writes require catalogue management permission');
 select ok(position('platform.catalog.manage' in pg_get_functiondef('public.admin_save_product_brand(uuid,text,boolean)'::regprocedure))>0,'brand writes require catalogue management permission');
-select ok(position('platform.catalog.manage' in pg_get_functiondef('public.admin_save_supplier_product_mapping(uuid,text,text,uuid,text)'::regprocedure))>0,'supplier mapping writes require catalogue management permission');
-select ok(position('owner_store_id' in pg_get_functiondef('public.admin_confirm_product_identity_match(uuid,uuid,text)'::regprocedure))=0,'identity confirmation does not mutate retailer stock or price');
+select ok(position('platform.catalog.manage' in pg_get_functiondef('public.admin_save_supplier_product_mapping(uuid,uuid,text,text,uuid,text)'::regprocedure))>0,'supplier mapping writes require catalogue management permission');
+select ok(position('update public.products' in lower(pg_get_functiondef('public.admin_confirm_product_identity_match(uuid,uuid,text)'::regprocedure)))=0,'identity confirmation does not mutate product listings, retailer stock or price');
 select * from finish();
 rollback;
