@@ -34,7 +34,19 @@ export default function CompanyAdminManufacturerWorkspace({organizationId,manufa
  const [claim,setClaim]=useState({buyerId:"",poId:"",invoiceId:"",type:"shortage",reason:"",amount:"0",skuId:"",batch:"",quantity:"1",unitRate:"0"});
  const [recall,setRecall]=useState({title:"",reason:"",severity:"high",productId:"",skuId:"",batch:"",quantity:""});
  const [terms,setTerms]=useState({mode:"cash",days:"0",limit:"0"});
- const refresh=useCallback(async()=>{setLoading(true);setError("");const {data:result,error:rpcError}=await getSupabaseClient().rpc("get_lokli_company_admin_manufacturer_workspace",{p_manufacturer_organization_id:organizationId});if(rpcError){setError(rpcError.message);setData(null);}else{setData(result as WorkspaceData);setTerms({mode:result.credit.payment_mode,days:String(result.credit.credit_days),limit:String(result.credit.credit_limit_paise/100)});}setLoading(false);},[organizationId]);
+ const refresh=useCallback(async()=>{
+  setLoading(true);setError("");
+  try {
+   const {data:result,error:rpcError}=await getSupabaseClient().rpc("get_lokli_company_admin_manufacturer_workspace",{p_manufacturer_organization_id:organizationId});
+   if(rpcError)throw rpcError;
+   if(!result)throw new Error("Manufacturer workspace returned no data.");
+   setData(result as WorkspaceData);
+   setTerms({mode:result.credit.payment_mode,days:String(result.credit.credit_days),limit:String(result.credit.credit_limit_paise/100)});
+  } catch(cause) {
+   setData(null);
+   setError(cause instanceof Error?cause.message:"Unable to load manufacturer workspace.");
+  } finally {setLoading(false);}
+ },[organizationId]);
  useEffect(()=>{void refresh();},[refresh]);
  async function act(action:string,payload:Record<string,unknown>={}){setBusy(true);setError("");setNotice("");try{const {data:result,error:rpcError}=await getSupabaseClient().rpc("manage_lokli_company_admin_manufacturer_workspace",{p_manufacturer_organization_id:organizationId,p_action:action,p_payload:payload});if(rpcError)throw rpcError;setNotice(action==="bulk_import_catalogue"?`Catalogue import complete: ${result.imported_rows} imported, ${result.skipped_rows} skipped.`:"Changes saved to live manufacturer records.");await refresh();onChanged();return result;}catch(cause){setError(cause instanceof Error?cause.message:"Manufacturer workflow failed.");return null;}finally{setBusy(false);}}
  async function uploadCertificate(event:FormEvent){event.preventDefault();if(!document.name.trim()){setError("Enter a document name.");return;}setBusy(true);setError("");setNotice("");let path="";try{const file=(document as typeof document & {file?:File}).file;if(!file)throw new Error("Choose a certificate PDF or image.");path=organizationId+"/"+crypto.randomUUID()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const {error:uploadError}=await getSupabaseClient().storage.from("manufacturer-compliance-documents").upload(path,file,{contentType:file.type,upsert:false});if(uploadError)throw uploadError;const {error:rpcError}=await getSupabaseClient().rpc("manage_lokli_company_admin_manufacturer_workspace",{p_manufacturer_organization_id:organizationId,p_action:"add_compliance_document",p_payload:{document_type:document.type,document_name:document.name,document_reference:document.reference||null,document_path:path,issued_on:document.issued||null,expires_on:document.expires||null}});if(rpcError)throw rpcError;setNotice("Certificate uploaded and queued for verification.");setDocument({type:"gst",name:"",reference:"",issued:"",expires:""});await refresh();}catch(cause){if(path)await getSupabaseClient().storage.from("manufacturer-compliance-documents").remove([path]);setError(cause instanceof Error?cause.message:"Certificate upload failed.");}finally{setBusy(false);}}
