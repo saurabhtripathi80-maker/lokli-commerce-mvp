@@ -124,9 +124,15 @@ export default function CompanyAdminStoreOnboarding() {
   }
 
   async function openDocument(document:OnboardingDocument) {
-    const {data:result,error:storageError}=await getSupabaseClient().storage.from("retailer-onboarding-documents").createSignedUrl(document.storage_path,60);
-    if(storageError || !result?.signedUrl) { setError(storageError?.message ?? "Unable to create secure document link."); return; }
-    window.open(result.signedUrl,"_blank","noopener,noreferrer");
+    setError("");
+    try {
+      const {data:result,error:storageError}=await getSupabaseClient().storage.from("retailer-onboarding-documents").createSignedUrl(document.storage_path,60);
+      if(storageError)throw storageError;
+      if(!result?.signedUrl)throw new Error("Unable to create secure document link.");
+      window.open(result.signedUrl,"_blank","noopener,noreferrer");
+    } catch(cause) {
+      setError(cause instanceof Error?cause.message:"Unable to open this retailer document. Please retry.");
+    }
   }
 
   const summary = data?.summary;
