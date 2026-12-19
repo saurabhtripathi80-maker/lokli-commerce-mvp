@@ -40,9 +40,10 @@ select ok(
   'Operational history is bounded for dashboard performance');
 
 select ok(
-  position('security definer' in lower(pg_get_functiondef('public.get_lokli_company_admin_manufacturer_operations(uuid)'::regprocedure))) > 0
-  and position('set search_path to ''''' in lower(pg_get_functiondef('public.get_lokli_company_admin_manufacturer_operations(uuid)'::regprocedure))) > 0,
-  'RPC uses hardened search path');
+  (select prosecdef and proconfig @> array['search_path=""']::text[]
+   from pg_proc
+   where oid='public.get_lokli_company_admin_manufacturer_operations(uuid)'::regprocedure),
+  'RPC uses hardened definer privileges and an empty search path');
 
 select * from finish();
 rollback;
