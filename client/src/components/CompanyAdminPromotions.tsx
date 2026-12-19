@@ -19,7 +19,8 @@ export default function CompanyAdminPromotions(){
   const [overviewResult,campaignResult,couponResult,riskResult]=await Promise.all([
    getSupabaseClient().rpc("get_lokli_company_admin_promotion_overview"),
    getSupabaseClient().rpc("get_lokli_company_admin_platform_campaigns"),
-   getSupabaseClient().rpc("get_lokli_company_admin_coupon_overview")
+   getSupabaseClient().rpc("get_lokli_company_admin_coupon_overview"),
+   getSupabaseClient().rpc("get_lokli_company_admin_promotion_risk_overview")
   ]);
   if(overviewResult.error||campaignResult.error||couponResult.error||riskResult.error){setError(overviewResult.error?.message||campaignResult.error?.message||couponResult.error?.message||riskResult.error?.message||"Promotion data could not be loaded.");}
   setData((overviewResult.data??null) as Overview|null);setPlatform((campaignResult.data??[]) as PlatformCampaign[]);setCoupons((couponResult.data??[]) as Coupon[]);setRisk((riskResult.data??null) as RiskOverview|null);setLoading(false);
