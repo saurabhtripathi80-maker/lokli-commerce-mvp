@@ -34,6 +34,7 @@ type OnboardingStore = {
   legal_name_provided: boolean;
   gstin_provided: boolean;
 };
+type OnboardingDocument = { id:string; document_type:string; storage_path:string; original_filename:string; mime_type:string; byte_size:number; review_status:"pending"|"verified"|"rejected"; review_note:string|null; uploaded_at:string; reviewed_at:string|null };
 type QueueData = {
   summary: { total_queue: number; pending: number; in_review: number; changes_requested: number; rejected: number; approved: number };
   stores: OnboardingStore[];
@@ -56,6 +57,8 @@ export default function CompanyAdminStoreOnboarding() {
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
+  const [documents,setDocuments] = useState<Record<string,OnboardingDocument[]>>({});
+  const [documentsBusy,setDocumentsBusy] = useState("");
 
   async function refresh() {
     setLoading(true);
@@ -97,6 +100,37 @@ export default function CompanyAdminStoreOnboarding() {
     } catch(cause) {
       setError(cause instanceof Error ? cause.message : "Unable to update onboarding review.");
     } finally { setBusy(""); }
+  }
+
+  async function loadDocuments(storeId:string) {
+    setDocumentsBusy(storeId); setError("");
+    try {
+      const {data:result,error:rpcError}=await getSupabaseClient().rpc("get_lokli_company_admin_store_documents",{p_store_id:storeId});
+      if(rpcError) throw rpcError;
+      setDocuments(current=>({...current,[storeId]:(result ?? []) as OnboardingDocument[]}));
+    } catch(cause) { setError(cause instanceof Error ? cause.message : "Unable to load store documents."); }
+    finally { setDocumentsBusy(""); }
+  }
+
+  async function reviewDocument(document:OnboardingDocument,decision:"verified"|"rejected",storeId:string) {
+    const reason=(reasons[storeId] ?? "").trim();
+    if(reason.length<5) { setError("Enter a review reason of at least 5 characters before verifying or rejecting a document."); return; }
+    setDocumentsBusy(document.id); setError(""); setNotice("");
+    try {
+      const {error:rpcError}=await getSupabaseClient().rpc("review_lokli_store_onboarding_document",{
+        p_document_id:document.id,p_decision:decision,p_reason:reason
+      });
+      if(rpcError) throw rpcError;
+      setNotice(document.original_filename+": "+decision+". Decision audit logged.");
+      await loadDocuments(storeId);
+    } catch(cause) { setError(cause instanceof Error ? cause.message : "Unable to review document."); }
+    finally { setDocumentsBusy(""); }
+  }
+
+  async function openDocument(document:OnboardingDocument) {
+    const {data:result,error:storageError}=await getSupabaseClient().storage.from("retailer-onboarding-documents").createSignedUrl(document.storage_path,60);
+    if(storageError || !result?.signedUrl) { setError(storageError?.message ?? "Unable to create secure document link."); return; }
+    window.open(result.signedUrl,"_blank","noopener,noreferrer");
   }
 
   const summary = data?.summary;
@@ -153,9 +187,27 @@ export default function CompanyAdminStoreOnboarding() {
               </div>
 
               <div className="mt-3 rounded-lg bg-[#fbf8ef] p-3 text-[10px] leading-4 text-[#776743]">
-                {store.store_id ? (ready ? "Basic owner and location checks passed. Final activation remains locked until secure document upload and verification are connected." : "Approval is blocked until the active owner and complete store address, PIN code and map coordinates are present. GSTIN is displayed as a check but is not universally mandatory.") : "This retailer organisation has not submitted a store location yet. It remains visible for tracking, but store-level review actions are unavailable until a store profile exists."}
+                {store.store_id ? (ready ? "Basic owner and location checks passed. Final activation remains locked until the required documents are uploaded and verified." : "Approval is blocked until the active owner and complete store address, PIN code and map coordinates are present. GSTIN is displayed as a check but is not universally mandatory.") : "This retailer organisation has not submitted a store location yet. It remains visible for tracking, but store-level review actions are unavailable until a store profile exists."}
               </div>
               {store.review_note ? <p className="mt-2 text-[10px] text-[#87948a]">Latest review note: {store.review_note}</p> : null}
+              {store.store_id ? <div className="mt-3 rounded-xl border border-[#e5ece4] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold">Business documents</p>
+                  <button type="button" onClick={()=>void loadDocuments(store.store_id as string)} disabled={documentsBusy===store.store_id} className={field}>{documentsBusy===store.store_id ? "Loading…" : "Load documents"}</button>
+                </div>
+                {(documents[store.store_id] ?? []).length ? <div className="mt-3 space-y-2">
+                  {(documents[store.store_id] ?? []).map(document=><div key={document.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f8faf7] p-3">
+                    <div className="min-w-0"><p className="text-[10px] font-semibold">{document.document_type.replaceAll("_"," ")}</p><p className="text-[10px] text-[#87948a]">{document.original_filename} · {(document.byte_size/1024).toFixed(0)} KB</p><p className="text-[9px] font-semibold capitalize text-[#53665a]">{document.review_status}</p>{document.review_note ? <p className="text-[9px] text-[#87948a]">{document.review_note}</p> : null}</div>
+                    <div className="flex flex-wrap gap-1">
+                      <button type="button" onClick={()=>void openDocument(document)} className={field}>Secure view</button>
+                      {document.review_status==="pending" ? <>
+                        <button type="button" disabled={documentsBusy===document.id} onClick={()=>void reviewDocument(document,"verified",store.store_id as string)} className={field}>Verify</button>
+                        <button type="button" disabled={documentsBusy===document.id} onClick={()=>void reviewDocument(document,"rejected",store.store_id as string)} className={field}>Reject</button>
+                      </> : null}
+                    </div>
+                  </div>)}
+                </div> : documents[store.store_id] ? <p className="mt-2 text-[10px] text-[#87948a]">No documents uploaded for this store yet.</p> : <p className="mt-2 text-[10px] text-[#87948a]">Load the secure document list to review submitted files.</p>}
+              </div> : null}
 
               {store.store_id ? <div className="mt-4 flex flex-col gap-2 border-t border-[#edf1ec] pt-3">
                 <input aria-label={"Review reason for " + (store.store_name ?? store.organization_name)} value={reasons[rowKey] ?? ""} onChange={event => setReasons(current => ({...current,[rowKey]:event.target.value}))} placeholder="Review reason / evidence inspected (minimum 5 characters)" className={field + " w-full"} />
@@ -163,7 +215,7 @@ export default function CompanyAdminStoreOnboarding() {
                   {store.review_status !== "in_review" && store.review_status !== "approved" ? <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"start_review")} className={field + " disabled:opacity-50"}>{busy === store.store_id ? "Saving…" : "Start review"}</button> : null}
                   {store.review_status === "in_review" ? <>
                     <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"request_changes")} className={field + " disabled:opacity-50"}>Request changes</button>
-                    <button type="button" disabled className={field + " cursor-not-allowed opacity-50"} title="Secure document upload and verification are not yet connected">Final approval locked · documents pending</button>
+                    <button type="button" disabled className={field + " cursor-not-allowed opacity-50"} title="Required business documents must be verified before approval">Final approval locked · documents pending</button>
                     <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"reject")} className={field + " disabled:opacity-50"}>Reject application</button>
                   </> : null}
                   {store.review_status === "approved" ? <span className="self-center text-[10px] font-semibold text-[#356844]">Approved and activated</span> : null}
