@@ -81,11 +81,6 @@ export default function CompanyAdminStoreOnboarding() {
       setError("Enter a clear review reason of at least 5 characters.");
       return;
     }
-    const ready = store.owner_verified && store.location_complete && store.store_status === "draft" && store.organization_status !== "suspended";
-    if(action === "approve" && !ready) {
-      setError("Approval is blocked until an active owner and complete store address, PIN code and map coordinates are present, and the retailer is not suspended.");
-      return;
-    }
     setBusy(store.store_id);
     setError("");
     setNotice("");
