@@ -25,8 +25,8 @@ values
 insert into private.company_admin_grants(user_id,staff_role,permissions,grant_status,granted_by,grant_reason)
 values ('c5200000-0000-4000-8000-000000000001','super_admin',array['platform.manage','platform.read']::text[],'active','c5200000-0000-4000-8000-000000000001','Runtime test fixture');
 
-insert into private.manufacturer_profiles(organization_id,brand_name,created_by,updated_by)
-values ('c5200000-0000-4000-8000-000000000002','Tier Runtime Brand','c5200000-0000-4000-8000-000000000001','c5200000-0000-4000-8000-000000000001');
+insert into private.manufacturer_profiles(organization_id,brand_name,onboarding_status,created_by,updated_by)
+values ('c5200000-0000-4000-8000-000000000002','Tier Runtime Brand','approved','c5200000-0000-4000-8000-000000000001','c5200000-0000-4000-8000-000000000001');
 
 insert into public.products(id,title,brand_name,status)
 values ('c5200000-0000-4000-8000-000000000004','Tier Runtime Product','Tier Runtime Brand','active');
