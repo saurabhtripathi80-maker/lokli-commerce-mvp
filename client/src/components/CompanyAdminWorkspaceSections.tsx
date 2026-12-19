@@ -232,7 +232,6 @@ export default function CompanyAdminWorkspaceSections({
     period={dashboardPeriod}
     onPeriodChange={onDashboardPeriodChange}
     actuals={actuals}
-    snapshot={snapshot}
   />;
 
   if (tab === "Product Management" || tab === "Store Management") return <CompanyAdminOperations tab={tab}/>;
