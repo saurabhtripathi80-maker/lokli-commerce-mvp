@@ -53,9 +53,27 @@ Deno.serve(async (req: Request) => {
   }
 
   if (body.action === "list") {
-    const { data, error } = await caller.rpc("list_lokli_company_admin_staff");
-    if (error) return json({ error: "staff_directory_failed", detail: error.message }, 500);
-    return json({ staff: data ?? [] });
+    const { data: staff, error: staffError } = await caller.rpc("list_lokli_company_admin_staff");
+    if (staffError) return json({ error: "staff_directory_failed", detail: staffError.message }, 500);
+
+    const grantedIds = new Set((staff ?? []).map((member: { user_id: string }) => member.user_id));
+    const candidates: Array<{ user_id: string; email: string | null; created_at: string; last_sign_in_at: string | null }> = [];
+    for (let page = 1; page <= 20; page += 1) {
+      const { data: usersPage, error: usersError } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (usersError) return json({ error: "staff_candidate_directory_failed", detail: usersError.message }, 500);
+      const users = usersPage?.users ?? [];
+      for (const target of users) {
+        if (target.app_metadata?.lokli_identity_type !== "company_staff" || grantedIds.has(target.id)) continue;
+        candidates.push({
+          user_id: target.id,
+          email: target.email ?? null,
+          created_at: target.created_at,
+          last_sign_in_at: target.last_sign_in_at ?? null,
+        });
+      }
+      if (users.length < 1000) break;
+    }
+    return json({ staff: staff ?? [], candidates });
   }
 
   const targetUserId = typeof body.targetUserId === "string" ? body.targetUserId.trim() : "";
