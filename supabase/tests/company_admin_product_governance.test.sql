@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(18);
 select has_table('public','product_brands','brand master table exists');
 select ok((select relrowsecurity from pg_class where oid='public.product_brands'::regclass),'brand master has RLS enabled');
 select ok(not has_table_privilege('anon','public.product_brands','INSERT'),'anon cannot insert brands directly');
@@ -16,5 +16,7 @@ select ok(position('platform.catalog.manage' in pg_get_functiondef('public.admin
 select ok(position('update public.products' in lower(pg_get_functiondef('public.admin_confirm_product_identity_match(uuid,uuid,text)'::regprocedure)))=0,'identity confirmation does not mutate product listings, retailer stock or price');
 select ok(has_function_privilege('authenticated','public.admin_assign_product_taxonomy(uuid,uuid,uuid)','EXECUTE') and not has_function_privilege('anon','public.admin_assign_product_taxonomy(uuid,uuid,uuid)','EXECUTE'),'product taxonomy assignment RPC is authenticated-only');
 select ok(position('platform.catalog.manage' in pg_get_functiondef('public.admin_assign_product_taxonomy(uuid,uuid,uuid)'::regprocedure))>0,'product taxonomy assignment requires catalogue management permission');
+select ok(position('cannot be moved below one of its own descendants' in pg_get_functiondef('public.admin_save_product_category(uuid,text,uuid,boolean)'::regprocedure))>0,'category hierarchy prevents circular parent assignments');
+select ok(position('same normalized product name and brand' in pg_get_functiondef('public.admin_confirm_product_identity_match(uuid,uuid,text)'::regprocedure))>0,'product identity matches are restricted to the same normalized title and brand');
 select * from finish();
 rollback;
