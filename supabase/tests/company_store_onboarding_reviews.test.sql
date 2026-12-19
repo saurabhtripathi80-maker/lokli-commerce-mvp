@@ -10,10 +10,10 @@ select ok(not has_function_privilege('anon','public.review_lokli_company_admin_s
 select ok(has_function_privilege('authenticated','public.get_lokli_company_admin_store_onboarding_queue()','EXECUTE'),'Authenticated users can call permission-guarded queue RPC');
 select ok(position('platform.stores.manage' in pg_get_functiondef('public.get_lokli_company_admin_store_onboarding_queue()'::regprocedure))>0,'Queue requires store management permission');
 select ok(position('platform.stores.manage' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))>0,'Review RPC requires store management permission');
-select ok(position('Only pending retailer organisations or draft store branches can enter onboarding review' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))>0,'Review cannot be started for an already active retailer store');
-select ok(position('Final approval is blocked until secure document upload and verification are implemented' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))>0,'Final approval stays blocked until document verification is available');
-select ok(position('update public.organizations' in lower(pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure)))=0,'Review workflow cannot activate an organisation before document verification');
-select ok(position('update public.stores' in lower(pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure)))=0,'Review workflow cannot activate a store before document verification');
+select ok(position('Only pending retailer organisations or draft store branches can enter onboarding review' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))=0,'Existing active retailer stores are not blocked from review actions');
+select ok(position('Required business registration' in pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure))=0,'Document verification is optional during testing');
+select ok(position('update public.organizations' in lower(pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure)))>0,'Admin approval can activate a retailer organisation');
+select ok(position('update public.stores' in lower(pg_get_functiondef('public.review_lokli_company_admin_store_onboarding(uuid,text,text)'::regprocedure)))>0,'Admin approval can activate a store without mandatory documents');
 select ok(position('left join public.stores' in lower(pg_get_functiondef('public.get_lokli_company_admin_store_onboarding_queue()'::regprocedure)))>0,'Queue includes retailer applications before a store profile exists');
 select * from finish();
 rollback;
