@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
+import CompanyAdminStoreOnboarding from "@/components/CompanyAdminStoreOnboarding";
 
 type StoreRow = {
   id: string;
@@ -58,6 +59,7 @@ function money(paise: number) {
 
 export default function CompanyAdminStoreManagement() {
   const [data, setData] = useState<StoreDirectory | null>(null);
+  const [view, setView] = useState<"directory" | "onboarding">("directory");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [city, setCity] = useState("");
@@ -130,6 +132,19 @@ export default function CompanyAdminStoreManagement() {
     }
   }
 
+  if (view === "onboarding") return (
+    <section className="mt-7 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3eae2] bg-white p-4">
+        <div><h2 className="text-base font-semibold">Store Management</h2><p className="mt-1 text-xs text-[#87948a]">Manage retailer locations and onboarding in one workspace.</p></div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setView("directory")} className={field}>Store directory</button>
+          <button type="button" onClick={() => setView("onboarding")} className={field + " border-[#315e45] bg-[#f2f8f1] font-semibold text-[#315e45]"}>Onboarding & verification</button>
+        </div>
+      </div>
+      <CompanyAdminStoreOnboarding />
+    </section>
+  );
+
   return (
     <section className="mt-7 space-y-5">
       <div className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
@@ -141,9 +156,13 @@ export default function CompanyAdminStoreManagement() {
               Central directory for retailer organisations and their operating stores. Search ownership, location, GSTIN and store details; review live orders, product coverage and team access.
             </p>
           </div>
-          <button type="button" onClick={() => void refresh()} disabled={loading} className={field}>
-            {loading ? "Refreshing…" : "Refresh directory"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setView("directory")} className={field + " border-[#315e45] bg-[#f2f8f1] font-semibold text-[#315e45]"}>Store directory</button>
+            <button type="button" onClick={() => setView("onboarding")} className={field}>Onboarding & verification</button>
+            <button type="button" onClick={() => void refresh()} disabled={loading} className={field}>
+              {loading ? "Refreshing…" : "Refresh directory"}
+            </button>
+          </div>
         </div>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
