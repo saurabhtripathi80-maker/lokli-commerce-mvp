@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(15);
 select has_function('public','get_lokli_company_admin_supplier_directory',array['text','text','integer','integer'],'Admin supplier directory RPC exists');
 select ok(not has_function_privilege('anon','public.get_lokli_company_admin_supplier_directory(text,text,integer,integer)','EXECUTE'),'Anonymous users cannot execute supplier directory RPC');
 select ok(has_function_privilege('authenticated','public.get_lokli_company_admin_supplier_directory(text,text,integer,integer)','EXECUTE'),'Authenticated users can call the permission-guarded supplier directory RPC');
@@ -14,5 +14,6 @@ select has_function('public','admin_set_lokli_supplier_status',array['uuid','tex
 select ok(not has_function_privilege('anon','public.admin_set_lokli_supplier_status(uuid,text,text)','EXECUTE'),'Anonymous users cannot change supplier status');
 select ok(position('platform.supplier.manage' in pg_get_functiondef('public.admin_set_lokli_supplier_status(uuid,text,text)'::regprocedure))>0,'Supplier status action checks supplier management permission');
 select ok(position('company_admin_audit_events' in pg_get_functiondef('public.admin_set_lokli_supplier_status(uuid,text,text)'::regprocedure))>0,'Supplier status action records an audit event');
+select ok(position('p_status is null' in lower(pg_get_functiondef('public.admin_set_lokli_supplier_status(uuid,text,text)'::regprocedure)))>0,'Supplier status action explicitly rejects null status values');
 select * from finish();
 rollback;
