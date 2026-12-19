@@ -40,7 +40,7 @@ begin
       s.id as store_id,
       s.name as store_name,
       s.store_code,
-      s.organization_id,
+      o.id as organization_id,
       s.address_line1,
       s.address_line2,
       s.locality,
@@ -71,8 +71,8 @@ begin
         and s.latitude is not null and s.longitude is not null) as location_complete,
       (nullif(btrim(coalesce(o.legal_name,'')), '') is not null) as legal_name_provided,
       (nullif(btrim(coalesce(o.gstin,'')), '') is not null) as gstin_provided
-    from public.stores s
-    join public.organizations o on o.id = s.organization_id
+    from public.organizations o
+    left join public.stores s on s.organization_id = o.id
     left join private.company_store_onboarding_reviews r on r.store_id = s.id
     left join lateral (
       select om.user_id
@@ -89,7 +89,7 @@ begin
       and (
         o.status = 'pending'
         or s.status = 'draft'
-        or coalesce(r.review_status, 'pending') in ('pending','in_review','changes_requested','rejected')
+        or r.review_status in ('pending','in_review','changes_requested','rejected')
       )
   )
   select jsonb_build_object(
@@ -102,7 +102,7 @@ begin
       'approved', (select count(*)::integer from private.company_store_onboarding_reviews where review_status = 'approved')
     ),
     'stores', coalesce((
-      select jsonb_agg(to_jsonb(q) order by q.store_created_at desc, q.store_id)
+      select jsonb_agg(to_jsonb(q) order by q.store_created_at desc nulls last, q.organization_id)
       from queue q
     ), '[]'::jsonb)
   ) into v_result;
