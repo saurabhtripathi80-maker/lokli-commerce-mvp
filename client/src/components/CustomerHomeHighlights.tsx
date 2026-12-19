@@ -6,7 +6,8 @@ import { getSupabaseClient } from "@/lib/supabase";
 type StoreRow = { store_id:string; store_name:string; area?:string|null; city?:string|null; postal_code?:string|null };
 type ProductRow = { sku_id:string; title:string; brand:string|null; pack_size:string|null; selling_price_paise:number; mrp_paise:number; image_path:string|null; offer_created_at:string };
 type Campaign = { id:string; store_id:string; title:string; description:string|null; starts_at:string; ends_at:string; created_at:string; stores?:{name?:string;locality?:string|null;city?:string|null;postal_code?:string|null}|{name?:string;locality?:string|null;city?:string|null;postal_code?:string|null}[] };
-type CampaignItem = { campaign_id:string; discount_percent:number };\ntype PlatformCampaignCard = {id:string;name:string;description:string|null;campaign_type:string;starts_at:string;ends_at:string};
+type CampaignItem = { campaign_id:string; discount_percent:number };
+type PlatformCampaignCard = {id:string;name:string;description:string|null;campaign_type:string;starts_at:string;ends_at:string};
 type PromotedBrand = {manufacturer_organization_id:string;brand_name:string;city:string|null;quality_certified:boolean;quality_certificate_name:string|null;product_id:string|null;title:string|null;description:string|null;image_path:string|null;category_name:string|null};
 type DealCard = Campaign & { storeName:string; maxDiscount:number; itemCount:number };
 
@@ -16,7 +17,8 @@ const imageUrl=(path:string|null)=>path?getSupabaseClient().storage.from("produc
 export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocation?:{locality:string;city:string;postalCode:string}|null}){
  const [deals,setDeals]=useState<DealCard[]>([]);
  const [offers,setOffers]=useState<Array<ProductRow&{storeName:string;storeId:string}>>([]);
- const [promotedBrands,setPromotedBrands]=useState<PromotedBrand[]>([]);\n const [platformCampaigns,setPlatformCampaigns]=useState<PlatformCampaignCard[]>([]);
+ const [promotedBrands,setPromotedBrands]=useState<PromotedBrand[]>([]);
+ const [platformCampaigns,setPlatformCampaigns]=useState<PlatformCampaignCard[]>([]);
  const [loading,setLoading]=useState(true);
  const [failed,setFailed]=useState(false);
 
@@ -26,14 +28,16 @@ export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocati
    setLoading(true);setFailed(false);
    const db=getSupabaseClient();
    const now=new Date().toISOString();
-   const [storeResult,campaignResult,brandResult]=await Promise.all([
+   const [storeResult,campaignResult,brandResult,platformCampaignResult]=await Promise.all([
     db.rpc("get_lokli_marketplace_stores_v2"),
     db.from("market_group_buy_campaigns").select("id,store_id,title,description,starts_at,ends_at,created_at,stores(name,locality,city,postal_code)").eq("status","active").lte("starts_at",now).gt("ends_at",now).order("created_at",{ascending:false}).limit(6),
-    db.rpc("get_lokli_promoted_emerging_brands")
+    db.rpc("get_lokli_promoted_emerging_brands"),
+    db.rpc("get_lokli_customer_platform_campaigns")
    ]);
    if(!active)return;
    if(campaignResult.error||storeResult.error){setFailed(true);}
-   if(brandResult.error)setFailed(true);else setPromotedBrands((brandResult.data??[]) as PromotedBrand[]);\n   setPlatformCampaigns(platformCampaignResult.error?[]:(platformCampaignResult.data??[]) as PlatformCampaignCard[]);
+   if(brandResult.error)setFailed(true);else setPromotedBrands((brandResult.data??[]) as PromotedBrand[]);
+   setPlatformCampaigns(platformCampaignResult.error?[]:(platformCampaignResult.data??[]) as PlatformCampaignCard[]);
    const campaigns=(campaignResult.data??[]) as Campaign[];
    const locationScore=(row:{locality?:string|null;city?:string|null;postal_code?:string|null})=>{
     if(!preferredLocation)return 0;
