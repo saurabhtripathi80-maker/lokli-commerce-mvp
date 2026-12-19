@@ -74,3 +74,52 @@ $function$;
 
 revoke all on function public.admin_list_product_governance() from public,anon;
 grant execute on function public.admin_list_product_governance() to authenticated;
+
+-- Preserve the selected product's existing inactive classification when editing another field.
+-- Inactive categories/brands cannot be newly assigned, but an existing assignment can remain.
+create or replace function public.admin_assign_product_taxonomy(
+  p_product_id uuid,p_category_id uuid,p_brand_id uuid
+) returns jsonb
+language plpgsql security definer set search_path=''
+as $function$
+declare
+  v_actor uuid:=auth.uid();
+  v_before jsonb;
+  v_after jsonb;
+  v_current_category_id uuid;
+  v_current_brand text;
+  v_brand_name text;
+  v_brand_active boolean;
+begin
+  if v_actor is null or not private.has_platform_dispute_permission(v_actor,'platform.catalog.manage') then
+    raise exception 'Company Admin catalogue management permission required' using errcode='42501';
+  end if;
+  if p_product_id is null then raise exception 'Product is required' using errcode='22023'; end if;
+  select p.category_id,p.brand_name,to_jsonb(p)
+    into v_current_category_id,v_current_brand,v_before
+    from public.products p where p.id=p_product_id for update;
+  if v_before is null then raise exception 'Product not found' using errcode='P0002'; end if;
+  if p_category_id is not null
+    and not exists(select 1 from public.product_categories where id=p_category_id and is_active=true)
+    and v_current_category_id is distinct from p_category_id then
+    raise exception 'Selected category is not active or does not exist' using errcode='22023';
+  end if;
+  if p_brand_id is not null then
+    select name,is_active into v_brand_name,v_brand_active from public.product_brands where id=p_brand_id;
+    if v_brand_name is null then raise exception 'Selected brand does not exist' using errcode='22023'; end if;
+    if not v_brand_active
+      and lower(regexp_replace(btrim(v_brand_name),'[[:space:]]+',' ','g'))
+        <> lower(regexp_replace(btrim(coalesce(v_current_brand,'')),'[[:space:]]+',' ','g')) then
+      raise exception 'Selected brand is inactive and cannot be newly assigned' using errcode='22023';
+    end if;
+  end if;
+  update public.products set category_id=p_category_id,brand_name=v_brand_name,updated_at=now()
+    where id=p_product_id returning to_jsonb(products) into v_after;
+  insert into private.company_admin_audit_events(actor_user_id,action,reason,before_state,after_state)
+  values(v_actor,'company_admin.product.taxonomy_assigned','Admin assigned product category and brand',
+    v_before,v_after);
+  return jsonb_build_object('product_id',p_product_id,'category_id',p_category_id,'brand_name',v_brand_name);
+end;
+$function$;
+revoke all on function public.admin_assign_product_taxonomy(uuid,uuid,uuid) from public,anon;
+grant execute on function public.admin_assign_product_taxonomy(uuid,uuid,uuid) to authenticated;
