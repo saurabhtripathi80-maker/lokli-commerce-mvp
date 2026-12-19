@@ -133,6 +133,6 @@ select ok(
  'Retailer-specific tier rate is persisted into the purchase order line'
 );
 
-select * from finish();
 reset role;
+select * from finish();
 rollback;
