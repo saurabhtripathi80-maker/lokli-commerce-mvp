@@ -201,7 +201,7 @@ export default function CompanyAdminDashboard() {
             <section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#7e9181]">Live marketplace intelligence</p><h2 className="mt-1 text-lg font-semibold tracking-tight">Business performance & growth</h2><p className="mt-1 text-[10px] text-[#87948a]">Live Supabase records · GMV is gross sales value, not Lokli platform revenue.</p></div>
-                <select aria-label="Dashboard reporting period" value={dashboardPeriod} onChange={e=>setDashboardPeriod(e.target.value)} className="rounded-xl border border-[#dce5dc] bg-white px-3 py-2 text-xs font-semibold text-[#405d48]"><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option><option value="12m">Last 12 months</option></select>
+                <select aria-label="Dashboard reporting period" value={dashboardPeriod} onChange={e=>setDashboardPeriod(e.target.value)} className="rounded-xl border border-[#dce5dc] bg-white px-3 py-2 text-xs font-semibold text-[#405d48]"><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option><option value="12w">Last 12 weeks</option><option value="12m">Last 12 months</option></select>
               </div>
               {dashboardAnalytics ? <>
                 <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
