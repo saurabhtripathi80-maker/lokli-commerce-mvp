@@ -1,11 +1,13 @@
 begin;
-select plan(16);
+select plan(18);
 select has_table('private','company_store_onboarding_documents','Private retailer onboarding document metadata exists');
 select ok((select relrowsecurity from pg_class where oid='private.company_store_onboarding_documents'::regclass),'Document metadata has RLS enabled');
 select ok(not has_table_privilege('anon','private.company_store_onboarding_documents','SELECT'),'Anonymous users cannot read document metadata');
 select ok(not has_table_privilege('authenticated','private.company_store_onboarding_documents','SELECT'),'Browser cannot directly read private document metadata');
 select ok((select not public from storage.buckets where id='retailer-onboarding-documents'),'Retailer document bucket is private');
 select ok((select file_size_limit=10485760 from storage.buckets where id='retailer-onboarding-documents'),'Document upload is capped at 10 MB');
+select ok(position('[.]' in (select pg_get_constraintdef(oid) from pg_constraint where conrelid='private.company_store_onboarding_documents'::regclass and conname='company_store_onboarding_documents_path_format'))>0,'Document storage path enforces a literal file extension separator');
+select ok(position('[.]' in pg_get_functiondef('public.submit_lokli_store_onboarding_document(uuid,text,text,text,text,bigint)'::regprocedure))>0,'Document submission validates the exact file extension');
 select has_function('public','submit_lokli_store_onboarding_document',array['uuid','text','text','text','text','bigint'],'Owner document submission RPC exists');
 select has_function('public','get_lokli_company_admin_store_documents',array['uuid'],'Admin document queue RPC exists');
 select has_function('public','review_lokli_store_onboarding_document',array['uuid','text','text'],'Admin document review RPC exists');
