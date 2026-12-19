@@ -38,7 +38,7 @@ begin
  if v_actor is null or not exists (select 1 from private.company_admin_grants g where g.user_id=v_actor and g.grant_status='active' and g.revoked_at is null and g.staff_role='super_admin') then raise exception 'Super Admin permission required' using errcode='42501'; end if;
  return jsonb_build_object(
   'controls',(select coalesce(jsonb_agg(jsonb_build_object('control_key',c.control_key,'display_name',c.display_name,'description',c.description,'is_enabled',c.is_enabled,'updated_at',c.updated_at,'change_reason',c.change_reason) order by c.display_name),'[]'::jsonb) from private.company_admin_platform_controls c),
-  'requests',(select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'control_key',r.control_key,'display_name',c.display_name,'proposed_value',r.proposed_value,'reason',r.reason,'requested_by',r.requested_by,'requested_at',r.requested_at) order by r.requested_at desc),'[]'::jsonb) from private.company_admin_platform_control_requests r join private.company_admin_platform_controls c using(control_key) where r.status='pending')
+  'requests',(select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'control_key',r.control_key,'display_name',c.display_name,'proposed_value',r.proposed_value,'reason',r.reason,'requested_by',r.requested_by,'requested_at',r.requested_at,'status',r.status,'reviewed_by',r.reviewed_by,'reviewed_at',r.reviewed_at,'review_reason',r.review_reason) order by r.requested_at desc),'[]'::jsonb) from private.company_admin_platform_control_requests r join private.company_admin_platform_controls c using(control_key) where r.status='pending')
  );
 end; $$;
 
