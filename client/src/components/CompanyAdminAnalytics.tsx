@@ -24,7 +24,7 @@ const money = (value:number) => "₹" + Number(value ?? 0).toLocaleString("en-IN
 const number = (value:number) => Number(value ?? 0).toLocaleString("en-IN");
 const periods = [{value:"7d",label:"Last 7 days"},{value:"30d",label:"Last 30 days"},{value:"90d",label:"Last 90 days"},{value:"12w",label:"Last 12 weeks"},{value:"12m",label:"Last 12 months"}];
 
-export default function CompanyAdminAnalytics({analytics,period,onPeriodChange,actuals,snapshot}:{analytics:DashboardAnalytics|null;period:string;onPeriodChange:(period:string)=>void;actuals:KpiActual[];snapshot:Snapshot}) {
+export default function CompanyAdminAnalytics({analytics,period,onPeriodChange,actuals}:{analytics:DashboardAnalytics|null;period:string;onPeriodChange:(period:string)=>void;actuals:KpiActual[]}) {
   if (!analytics) return <section className={card+" mt-7"}><h2 className="text-base font-semibold">Analytics are loading</h2><p className="mt-2 text-xs text-[#87948a]">Live analytics are not available yet. Refresh the Admin dashboard and review any permission or data-source error shown above.</p></section>;
   const trend = analytics.trends ?? [];
   const maxGmv = Math.max(1,...trend.map(point=>point.gmv_inr));
