@@ -51,6 +51,7 @@ export default function CompanyAdminStaffAccess({
   const [candidates, setCandidates] = useState<StaffCandidate[]>([]);
   const [candidatesLoading, setCandidatesLoading] = useState(true);
   const [candidateError, setCandidateError] = useState("");
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   async function loadAudit() {
     setAuditLoading(true);
@@ -71,6 +72,14 @@ export default function CompanyAdminStaffAccess({
     setCandidatesLoading(true);
     setCandidateError("");
     try {
+      const { data: grant, error: grantError } = await getSupabaseClient().rpc("get_lokli_company_admin_grant");
+      if (grantError) throw grantError;
+      if (grant?.staff_role !== "super_admin") {
+        setIsSuperAdmin(false);
+        setCandidates([]);
+        return;
+      }
+      setIsSuperAdmin(true);
       const { data, error: invokeError } = await getSupabaseClient().functions.invoke(
         "lokli-company-admin-staff",
         { body: { action: "list" } },
@@ -93,6 +102,10 @@ export default function CompanyAdminStaffAccess({
   async function act(userId: string, action: "grant" | "revoke") {
     setError("");
     setNotice("");
+    if (!isSuperAdmin) {
+      setError("Super Admin access is required to change Company Staff permissions.");
+      return;
+    }
     const reason = (reasonsByUser[userId] ?? "").trim();
     if (reason.length < 5) {
       setError("Enter a reason with at least 5 characters before changing access.");
@@ -135,13 +148,13 @@ export default function CompanyAdminStaffAccess({
           {roles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <input aria-label="Reason for access change" value={reasonsByUser[member.user_id] ?? ""} onChange={event => setReasonsByUser(current => ({ ...current, [member.user_id]: event.target.value }))} placeholder="Reason (required)" maxLength={1000} className="rounded-lg border border-[#dfe7df] px-3 py-2 text-xs"/>
-        <button type="button" disabled={Boolean(busyUser)} onClick={() => void act(member.user_id, "grant")} className="rounded-lg bg-[#1d4932] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busyUser === member.user_id ? "Saving…" : "Apply role"}</button>
-        <button type="button" disabled={Boolean(busyUser) || member.grant_status !== "active"} onClick={() => void act(member.user_id, "revoke")} className="rounded-lg border border-[#efd8d4] px-3 py-2 text-xs font-semibold text-[#a04b40] disabled:opacity-40">Revoke</button>
+        <button type="button" disabled={Boolean(busyUser) || !isSuperAdmin} onClick={() => void act(member.user_id, "grant") className="rounded-lg bg-[#1d4932] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busyUser === member.user_id ? "Saving…" : "Apply role"}</button>
+        <button type="button" disabled={Boolean(busyUser) || !isSuperAdmin || member.grant_status !== "active"} onClick={() => void act(member.user_id, "revoke") className="rounded-lg border border-[#efd8d4] px-3 py-2 text-xs font-semibold text-[#a04b40] disabled:opacity-40">Revoke</button>
       </article>)}
       {staff.length === 0 ? <p className="rounded-xl bg-[#f6f8f5] p-4 text-xs text-[#89958b]">No staff grants are available to manage.</p> : null}
     </div>
 
-    <div className="mt-7 border-t border-[#edf1ec] pt-5">
+    {isSuperAdmin ? <div className="mt-7 border-t border-[#edf1ec] pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h3 className="text-sm font-semibold">Eligible Company Staff identities</h3><p className="mt-1 text-xs text-[#87948a]">Existing development identities marked as Company Staff that do not yet have an Admin grant. No account or invitation is created here.</p></div>
         <button type="button" onClick={() => void loadCandidates()} disabled={candidatesLoading} className="rounded-lg border border-[#dfe7df] px-3 py-2 text-xs font-semibold disabled:opacity-50">{candidatesLoading ? "Loading…" : "Refresh candidates"}</button>
@@ -159,7 +172,7 @@ export default function CompanyAdminStaffAccess({
           </article>)}
         </div>
       )}
-    </div>
+    </div> : null}
 
     <div className="mt-7 border-t border-[#edf1ec] pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
