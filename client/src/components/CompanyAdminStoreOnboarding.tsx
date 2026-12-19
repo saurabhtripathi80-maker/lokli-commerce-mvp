@@ -2,8 +2,8 @@ import React, { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type OnboardingStore = {
-  store_id: string;
-  store_name: string;
+  store_id: string | null;
+  store_name: string | null;
   store_code: string | null;
   organization_id: string;
   address_line1: string | null;
@@ -15,7 +15,7 @@ type OnboardingStore = {
   latitude: number | null;
   longitude: number | null;
   delivery_radius_km: number | null;
-  store_status: string;
+  store_status: string | null;
   store_created_at: string;
   organization_name: string;
   legal_name: string | null;
@@ -72,7 +72,7 @@ export default function CompanyAdminStoreOnboarding() {
   useEffect(() => { void refresh(); }, []);
 
   async function act(store:OnboardingStore, action:"start_review"|"request_changes"|"approve"|"reject") {
-    const reason = (reasons[store.store_id] ?? "").trim();
+    if (!store.store_id) { setError("This retailer has not submitted a store location yet. Store onboarding review can start after the store profile is created."); return; }\n    const reason = (reasons[store.store_id] ?? "").trim();
     if(reason.length < 5) {
       setError("Enter a clear review reason of at least 5 characters.");
       return;
@@ -134,12 +134,12 @@ export default function CompanyAdminStoreOnboarding() {
             return <article key={store.store_id} className={card}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><h4 className="text-sm font-semibold">{store.store_name}</h4><span className={"rounded-full px-2.5 py-1 text-[9px] font-semibold " + (statusStyle[store.review_status] ?? statusStyle.pending)}>{store.review_status.replaceAll("_"," ")}</span></div>
-                  <p className="mt-1 text-xs text-[#53665a]">{store.organization_name} · {store.store_code ?? "Store code not assigned"}</p>
+                  <div className="flex flex-wrap items-center gap-2"><h4 className="text-sm font-semibold">{store.store_name ?? (store.organization_name + " · store profile pending")}</h4><span className={"rounded-full px-2.5 py-1 text-[9px] font-semibold " + (statusStyle[store.review_status] ?? statusStyle.pending)}>{store.review_status.replaceAll("_"," ")}</span></div>
+                  <p className="mt-1 text-xs text-[#53665a]">{store.organization_name} · {store.store_code ?? (store.store_id ? "Store code not assigned" : "No store record yet")}</p>
                   <p className="mt-1 text-[10px] text-[#87948a]">{[store.locality,store.city,store.state,store.postal_code].filter(Boolean).join(", ") || "Store address not provided"}</p>
                   <p className="mt-1 text-[10px] text-[#87948a]">Owner: {store.owner_name ?? "No active owner"}{store.owner_email ? " · " + store.owner_email : ""}{store.owner_phone ? " · " + store.owner_phone : ""}</p>
                 </div>
-                <div className="text-right text-[10px] text-[#87948a]"><p>Organisation: <b className="capitalize text-[#53665a]">{store.organization_status}</b></p><p className="mt-1">Store: <b className="capitalize text-[#53665a]">{store.store_status}</b></p></div>
+                <div className="text-right text-[10px] text-[#87948a]"><p>Organisation: <b className="capitalize text-[#53665a]">{store.organization_status}</b></p><p className="mt-1">Store: <b className="capitalize text-[#53665a]">{store.store_status ?? "not submitted"}</b></p></div>
               </div>
 
               <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -156,8 +156,8 @@ export default function CompanyAdminStoreOnboarding() {
               </div>
               {store.review_note ? <p className="mt-2 text-[10px] text-[#87948a]">Latest review note: {store.review_note}</p> : null}
 
-              <div className="mt-4 flex flex-col gap-2 border-t border-[#edf1ec] pt-3">
-                <input aria-label={"Review reason for " + store.store_name} value={reasons[store.store_id] ?? ""} onChange={event => setReasons(current => ({...current,[store.store_id]:event.target.value}))} placeholder="Review reason / evidence inspected (minimum 5 characters)" className={field + " w-full"} />
+              {store.store_id ? <div className="mt-4 flex flex-col gap-2 border-t border-[#edf1ec] pt-3">
+                <input aria-label={"Review reason for " + store.store_name} value={reasons[rowKey] ?? ""} onChange={event => setReasons(current => ({...current,[rowKey]:event.target.value}))} placeholder="Review reason / evidence inspected (minimum 5 characters)" className={field + " w-full"} />
                 <div className="flex flex-wrap gap-2">
                   {store.review_status !== "in_review" && store.review_status !== "approved" ? <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"start_review")} className={field + " disabled:opacity-50"}>{busy === store.store_id ? "Saving…" : "Start review"}</button> : null}
                   {store.review_status === "in_review" ? <>
