@@ -74,16 +74,12 @@ export default function CompanyAdminStoreOnboarding() {
 
   useEffect(() => { void refresh(); }, []);
 
-  async function act(store:OnboardingStore, action:"start_review"|"request_changes"|"reject") {
+  async function act(store:OnboardingStore, action:"start_review"|"request_changes"|"reject"|"approve") {
     if(!store.store_id) {
       setError("This retailer has not submitted a store location yet. Store review actions are unavailable until a store profile exists.");
       return;
     }
-    const reason = (reasons[store.store_id] ?? "").trim();
-    if(reason.length < 5) {
-      setError("Enter a clear review reason of at least 5 characters.");
-      return;
-    }
+    const reason = (reasons[store.store_id] ?? "").trim() || "Testing phase action";
     setBusy(store.store_id);
     setError("");
     setNotice("");
@@ -179,15 +175,15 @@ export default function CompanyAdminStoreOnboarding() {
 
               <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 {[
-                  ["Active owner",store.owner_verified],
+                  ["Active owner signal",store.owner_verified],
                   ["Legal business name",store.legal_name_provided],
-                  ["Complete address & map pin",store.location_complete],
+                  ["Address & map pin",store.location_complete],
                   ["GSTIN provided",store.gstin_provided],
                 ].map(([label,ok]) => <div key={String(label)} className="flex items-center justify-between gap-2 rounded-lg bg-[#f8faf7] px-3 py-2"><span className="text-[10px] text-[#68776d]">{label}</span><span className={"text-[9px] font-semibold " + (ok ? "text-[#356844]" : "text-[#a16c24]")}>{ok ? "Available" : "Missing"}</span></div>)}
               </div>
 
               <div className="mt-3 rounded-lg bg-[#fbf8ef] p-3 text-[10px] leading-4 text-[#776743]">
-                {store.store_id ? (ready ? "Basic owner and location checks passed. Final activation remains locked until the required documents are uploaded and verified." : "Approval is blocked until the active owner and complete store address, PIN code and map coordinates are present. GSTIN is displayed as a check but is not universally mandatory.") : "This retailer organisation has not submitted a store location yet. It remains visible for tracking, but store-level review actions are unavailable until a store profile exists."}
+                {store.store_id ? (ready ? "Basic owner and location checks passed. Documents and address checks are optional during testing; you can still activate this store." : "Readiness signals are informational during testing. Missing documents, GSTIN or location details will not block the available review actions.") : "This retailer organisation has not submitted a store location yet. It remains visible for tracking, but store-level review actions are unavailable until a store profile exists."}
               </div>
               {store.review_note ? <p className="mt-2 text-[10px] text-[#87948a]">Latest review note: {store.review_note}</p> : null}
               {store.store_id ? <div className="mt-3 rounded-xl border border-[#e5ece4] p-3">
@@ -212,10 +208,10 @@ export default function CompanyAdminStoreOnboarding() {
               {store.store_id ? <div className="mt-4 flex flex-col gap-2 border-t border-[#edf1ec] pt-3">
                 <input aria-label={"Review reason for " + (store.store_name ?? store.organization_name)} value={reasons[rowKey] ?? ""} onChange={event => setReasons(current => ({...current,[rowKey]:event.target.value}))} placeholder="Review reason / evidence inspected (minimum 5 characters)" className={field + " w-full"} />
                 <div className="flex flex-wrap gap-2">
-                  {store.review_status !== "in_review" && store.review_status !== "approved" ? <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"start_review")} className={field + " disabled:opacity-50"}>{busy === store.store_id ? "Saving…" : "Start review"}</button> : null}
+                  {store.review_status !== "approved" ? <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"start_review")} className={field + " disabled:opacity-50"}>{busy === store.store_id ? "Saving…" : "Start review (optional)"}</button> : null}
                   {store.review_status === "in_review" ? <>
                     <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"request_changes")} className={field + " disabled:opacity-50"}>Request changes</button>
-                    <button type="button" disabled className={field + " cursor-not-allowed opacity-50"} title="Required business documents must be verified before approval">Final approval locked · documents pending</button>
+                    <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"approve")} className={field + " disabled:opacity-50"}>{busy === store.store_id ? "Saving…" : "Approve & activate (testing)"}</button>
                     <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"reject")} className={field + " disabled:opacity-50"}>Reject application</button>
                   </> : null}
                   {store.review_status === "approved" ? <span className="self-center text-[10px] font-semibold text-[#356844]">Approved and activated</span> : null}
