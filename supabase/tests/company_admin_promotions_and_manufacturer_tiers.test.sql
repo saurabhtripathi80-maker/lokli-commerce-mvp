@@ -1,0 +1,16 @@
+begin;
+select plan(12);
+select has_function('public','create_lokli_company_admin_manufacturer_price_list_tiers',array['uuid','text','timestamp with time zone','timestamp with time zone','jsonb'],'Multi-tier manufacturer price-list RPC exists');
+select ok(not has_function_privilege('anon','public.create_lokli_company_admin_manufacturer_price_list_tiers(uuid,text,timestamp with time zone,timestamp with time zone,jsonb)','EXECUTE') and has_function_privilege('authenticated','public.create_lokli_company_admin_manufacturer_price_list_tiers(uuid,text,timestamp with time zone,timestamp with time zone,jsonb)','EXECUTE'),'Multi-tier price-list writes are authenticated-only');
+select ok((select prosecdef and proconfig @> array['search_path=""']::text[] from pg_proc where oid='public.create_lokli_company_admin_manufacturer_price_list_tiers(uuid,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure),'Multi-tier price-list RPC uses hardened definer execution');
+select ok(position('platform.manage' in pg_get_functiondef('public.create_lokli_company_admin_manufacturer_price_list_tiers(uuid,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))>0,'Multi-tier price-list writes require platform management permission');
+select ok(position('jsonb_array_length(p_tiers)>200' in pg_get_functiondef('public.create_lokli_company_admin_manufacturer_price_list_tiers(uuid,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))>0,'Multi-tier payload is bounded');
+select ok(position('organization_type=''retailer''' in pg_get_functiondef('public.create_lokli_company_admin_manufacturer_price_list_tiers(uuid,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))>0,'Retailer-specific tiers validate active retailer organisation');
+select has_function('public','get_lokli_company_admin_promotion_overview',array[]::text[],'Admin promotion overview RPC exists');
+select ok(not has_function_privilege('anon','public.get_lokli_company_admin_promotion_overview()','EXECUTE') and has_function_privilege('authenticated','public.get_lokli_company_admin_promotion_overview()','EXECUTE'),'Promotion overview is authenticated-only');
+select ok((select prosecdef and proconfig @> array['search_path=""']::text[] from pg_proc where oid='public.get_lokli_company_admin_promotion_overview()'::regprocedure),'Promotion overview uses hardened definer execution');
+select ok(position('platform.read' in pg_get_functiondef('public.get_lokli_company_admin_promotion_overview()'::regprocedure))>0,'Promotion overview requires platform read permission');
+select ok(position('market_group_buy_bookings' in pg_get_functiondef('public.get_lokli_company_admin_promotion_overview()'::regprocedure))>0,'Promotion overview reports retailer booking outcomes');
+select ok(position('manufacturer_offers' in pg_get_functiondef('public.get_lokli_company_admin_promotion_overview()'::regprocedure))>0,'Promotion overview includes manufacturer offers');
+select * from finish();
+rollback;
