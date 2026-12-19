@@ -18,7 +18,6 @@ export type DashboardAnalytics = {
   operational: { open_disputes: number; pending_suppliers: number; open_orders: number };
 };
 type KpiActual = { metric_key:string; display_name:string; period:string; target_value:number; target_unit:string; actual_value:number|null; actual_unit:string|null; source_status:string };
-type Snapshot = { counts?: { products:number; stores:number; suppliers:number; open_disputes:number } } | null;
 
 const card = "rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6";
 const money = (value:number) => "₹" + Number(value ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
