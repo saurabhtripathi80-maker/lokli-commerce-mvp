@@ -36,6 +36,7 @@ export default function CustomerCheckout() {
   const [couponCode, setCouponCode] = useState("");
   const [couponPreview, setCouponPreview] = useState<CouponPreview | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
+  const [campaignAttributionId, setCampaignAttributionId] = useState<string | null>(() => { try { return sessionStorage.getItem("lokli.campaign.attribution"); } catch { return null; } });
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [addressSaving, setAddressSaving] = useState(false);
   const [newAddress, setNewAddress] = useState({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" });
@@ -159,10 +160,11 @@ export default function CustomerCheckout() {
         p_payment_method: "cod",
         p_request_id: requestId,
         p_coupon_code: couponPreview?.code ?? null,
-        p_campaign_id: couponPreview?.campaign_id ?? null,
+        p_campaign_id: couponPreview?.campaign_id ?? campaignAttributionId,
       });
       if (rpcError) throw rpcError;
-      try { sessionStorage.removeItem("lokli.checkout.request"); } catch { /* optional */ }
+      try { sessionStorage.removeItem("lokli.checkout.request"); sessionStorage.removeItem("lokli.campaign.attribution"); } catch { /* optional */ }
+      setCampaignAttributionId(null);
       setRequestId(newRequestId());
       navigate("/customer/orders");
     } catch (err) {
