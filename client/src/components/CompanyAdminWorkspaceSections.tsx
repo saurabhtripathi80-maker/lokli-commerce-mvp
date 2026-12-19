@@ -42,14 +42,20 @@ function ManufacturerManagementView() {
  const money=(v:string)=>Math.round(Number(v||0)*100);
  async function refresh() {
   setLoading(true);setError("");
-  const results=await Promise.all([
-   getSupabaseClient().rpc("list_lokli_company_admin_manufacturers",{p_limit:100}),
-   getSupabaseClient().from("product_categories").select("id,name").eq("is_active",true).order("name")
-  ]);
-  if(results[0].error)setError(results[0].error.message);
-  else {const data=(results[0].data??[]) as ManufacturerRow[];setRows(data);if(!selected&&data[0])setSelected(data[0].id);}
-  if(!results[1].error)setCategories((results[1].data??[]) as ManufacturerCategory[]);
-  setLoading(false);
+  try {
+   const results=await Promise.all([
+    getSupabaseClient().rpc("list_lokli_company_admin_manufacturers",{p_limit:100}),
+    getSupabaseClient().from("product_categories").select("id,name").eq("is_active",true).order("name")
+   ]);
+   if(results[0].error)throw results[0].error;
+   const data=(results[0].data??[]) as ManufacturerRow[];
+   setRows(data);
+   if(!selected&&data[0])setSelected(data[0].id);
+   if(results[1].error)throw results[1].error;
+   setCategories((results[1].data??[]) as ManufacturerCategory[]);
+  } catch(cause) {
+   setError(cause instanceof Error?cause.message:"Unable to load manufacturer records.");
+  } finally {setLoading(false);}
  }
  useEffect(()=>{void refresh();},[]);
  const current=rows.find(x=>x.id===selected);
@@ -66,18 +72,24 @@ function ManufacturerManagementView() {
   setBusy(false);
  }
  async function createManufacturer(event:React.FormEvent) {
-  event.preventDefault();setBusy(true);setError("");setNotice("");
-  if(brand.certified&&!brand.certReference.trim()){setError("Certificate reference is required when Quality Certified is selected.");setBusy(false);return;}
-  const result=await getSupabaseClient().rpc("admin_create_lokli_manufacturer",{
-   p_brand_name:brand.brandName,p_legal_name:brand.legalName||null,p_gstin:brand.gstin||null,p_contact_name:brand.contactName||null,p_contact_email:brand.email||null,p_contact_phone:brand.phone||null,
-   p_address_line:brand.address||null,p_city:brand.city||null,p_state:brand.state||null,p_postal_code:brand.postalCode||null,p_delivery_frequency:brand.frequency,
-   p_delivery_days:brand.days.split(",").map(x=>x.trim()).filter(Boolean),p_etd_window:brand.etd||null,p_payment_mode:brand.payment,p_credit_days:Number(brand.creditDays||0),p_credit_limit_paise:money(brand.creditLimit),
-   p_sampling_available:brand.sampling,p_quality_certified:brand.certified,p_quality_certificate_name:brand.certName||null,p_quality_certificate_reference:brand.certReference||null,p_quality_certificate_valid_until:brand.certValidUntil||null,
-   p_is_emerging_brand:brand.emerging,p_is_lokli_promoted:brand.promoted,p_notes:brand.notes||null
-  });
-  if(result.error)setError(result.error.message);
-  else {setSelected(result.data as string);setNotice("Manufacturer onboarded. Brand is now visible in Retailer Suppliers → Newly Added Brands.");await refresh();}
-  setBusy(false);
+  event.preventDefault();setError("");setNotice("");
+  if(brand.certified&&!brand.certReference.trim()){setError("Add a certificate reference if you mark this manufacturer as quality certified.");return;}
+  setBusy(true);
+  try {
+   const result=await getSupabaseClient().rpc("admin_create_lokli_manufacturer",{
+    p_brand_name:brand.brandName,p_legal_name:brand.legalName||null,p_gstin:brand.gstin||null,p_contact_name:brand.contactName||null,p_contact_email:brand.email||null,p_contact_phone:brand.phone||null,
+    p_address_line:brand.address||null,p_city:brand.city||null,p_state:brand.state||null,p_postal_code:brand.postalCode||null,p_delivery_frequency:brand.frequency,
+    p_delivery_days:brand.days.split(",").map(x=>x.trim()).filter(Boolean),p_etd_window:brand.etd||null,p_payment_mode:brand.payment,p_credit_days:Number(brand.creditDays||0),p_credit_limit_paise:money(brand.creditLimit),
+    p_sampling_available:brand.sampling,p_quality_certified:brand.certified,p_quality_certificate_name:brand.certName||null,p_quality_certificate_reference:brand.certReference||null,p_quality_certificate_valid_until:brand.certValidUntil||null,
+    p_is_emerging_brand:brand.emerging,p_is_lokli_promoted:brand.promoted,p_notes:brand.notes||null
+   });
+   if(result.error)throw result.error;
+   setSelected(result.data as string);
+   setNotice("Manufacturer onboarded. Brand is now visible in Retailer Suppliers → Newly Added Brands.");
+   await refresh();
+  } catch(cause) {
+   setError(cause instanceof Error?cause.message:"Unable to create manufacturer.");
+  } finally {setBusy(false);}
  }
  async function createProduct(event:React.FormEvent) {
   event.preventDefault();if(!selected)return;setBusy(true);setError("");setNotice("");
@@ -93,14 +105,23 @@ function ManufacturerManagementView() {
  }
  async function createOffer(event:React.FormEvent) {
   event.preventDefault();if(!selected)return;setBusy(true);setError("");setNotice("");
-  const result=await getSupabaseClient().rpc("admin_create_lokli_manufacturer_offer",{
-   p_manufacturer_organization_id:selected,p_title:offer.title,p_description:offer.description||null,p_discount_type:offer.discountType,
-   p_discount_value:Number(offer.discountValue),p_minimum_order_value_paise:money(offer.minimumOrder),
-   p_starts_at:new Date(offer.startsAt).toISOString(),p_ends_at:new Date(offer.endsAt).toISOString(),p_publish:offer.publish
-  });
-  if(result.error)setError(result.error.message);
-  else {setNotice("Retailer offer saved.");setOffer({title:"",description:"",discountType:"percentage",discountValue:"5",minimumOrder:"0",startsAt:"",endsAt:"",publish:true});await refresh();}
-  setBusy(false);
+  try {
+   if(!offer.startsAt||!offer.endsAt||Number.isNaN(new Date(offer.startsAt).getTime())||Number.isNaN(new Date(offer.endsAt).getTime())) {
+    throw new Error("Enter a valid offer start and end date.");
+   }
+   if(new Date(offer.endsAt)<=new Date(offer.startsAt)) throw new Error("Offer end must be after its start.");
+   const result=await getSupabaseClient().rpc("admin_create_lokli_manufacturer_offer",{
+    p_manufacturer_organization_id:selected,p_title:offer.title,p_description:offer.description||null,p_discount_type:offer.discountType,
+    p_discount_value:Number(offer.discountValue),p_minimum_order_value_paise:money(offer.minimumOrder),
+    p_starts_at:new Date(offer.startsAt).toISOString(),p_ends_at:new Date(offer.endsAt).toISOString(),p_publish:offer.publish
+   });
+   if(result.error)throw result.error;
+   setNotice("Retailer offer saved.");
+   setOffer({title:"",description:"",discountType:"percentage",discountValue:"5",minimumOrder:"0",startsAt:"",endsAt:"",publish:true});
+   await refresh();
+  } catch(cause) {
+   setError(cause instanceof Error?cause.message:"Unable to save manufacturer offer.");
+  } finally {setBusy(false);}
  }
  return <div className="mt-7 space-y-5">
   <section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
