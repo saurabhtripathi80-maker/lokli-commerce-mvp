@@ -37,6 +37,7 @@ export default function CompanyAdminDashboard() {
   const [casePriority, setCasePriority] = useState("normal");
   const [resolution, setResolution] = useState("");
   const [selectedCase, setSelectedCase] = useState("");
+  const [caseBusy, setCaseBusy] = useState(false);
   const [caseSearch, setCaseSearch] = useState("");
   const [auditSearch, setAuditSearch] = useState("");
 
@@ -100,15 +101,26 @@ export default function CompanyAdminDashboard() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   async function updateCase(event: React.FormEvent) {
-    event.preventDefault(); setError(""); setNotice("");
-    if (!selectedCase) return;
-    const { error: rpcError } = await getSupabaseClient().rpc("admin_update_lokli_platform_dispute", {
-      p_dispute_id: selectedCase, p_status: caseStatus, p_priority: casePriority,
-      p_assigned_admin_user_id: user?.id ?? null, p_resolution_note: resolution,
-      p_internal_note: null,
-    });
-    if (rpcError) { setError(rpcError.message); return; }
-    setNotice("Dispute case updated and audit logged."); setResolution(""); await refresh();
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    if (!selectedCase || caseBusy) return;
+    setCaseBusy(true);
+    try {
+      const { error: rpcError } = await getSupabaseClient().rpc("admin_update_lokli_platform_dispute", {
+        p_dispute_id: selectedCase, p_status: caseStatus, p_priority: casePriority,
+        p_assigned_admin_user_id: user?.id ?? null, p_resolution_note: resolution,
+        p_internal_note: null,
+      });
+      if (rpcError) throw rpcError;
+      setNotice("Dispute case updated and audit logged.");
+      setResolution("");
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Dispute update failed. Please retry.");
+    } finally {
+      setCaseBusy(false);
+    }
   }
 
   if (authLoading) return <main className="grid min-h-screen place-items-center bg-[#f7f8f2] text-sm text-[#526258]">Checking your Lokli session…</main>;
@@ -219,7 +231,7 @@ export default function CompanyAdminDashboard() {
 
           {tab==="KPI Management" && <CompanyAdminKpiManagement targets={targets} actuals={actuals} staff={staff} onSaved={refresh}/>}
 
-          {tab==="Dispute Management" && <div className="mt-7 grid gap-4 2xl:grid-cols-[1.1fr_.9fr]"><section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold">Platform case queue</h2><p className="mt-1 text-xs text-[#87948a]">{cases.length} total · {openCases.length} require attention</p></div><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9aa69c]"/><input value={caseSearch} onChange={e=>setCaseSearch(e.target.value)} placeholder="Search case or subject" className="w-full rounded-xl border border-[#e1e8e0] py-2.5 pl-9 pr-3 text-xs outline-none focus:border-[#7e9a82]"/></div></div><div className="mt-4 space-y-2">{filteredCases.map(item=><button key={item.id} onClick={()=>{setSelectedCase(item.id);setCaseStatus(item.status);setCasePriority(item.priority);setResolution(item.resolution_note??"");}} className={selectedCase===item.id?"w-full rounded-xl border border-[#8cae91] bg-[#f0f6ef] p-4 text-left":"w-full rounded-xl border border-[#edf1ec] p-4 text-left hover:bg-[#fafcf9]"}><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-[10px] text-[#829086]">{item.case_number}</span><span className="text-[10px] font-semibold capitalize text-[#728174]">{item.priority} priority</span></div><p className="mt-1 text-sm font-semibold">{item.subject}</p><p className="mt-1 text-[10px] capitalize text-[#87948a]">{item.claimant_role} · {item.status.replaceAll("_"," ")}</p></button>)}{filteredCases.length===0?<p className="rounded-xl bg-[#f6f8f5] p-5 text-xs text-[#89958b]">No matching cases.</p>:null}</div></section><form onSubmit={updateCase} className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6"><div className="flex items-center gap-2"><LifeBuoy className="h-4 w-4 text-[#63846a]"/><h2 className="text-base font-semibold">Case resolution desk</h2></div>{!selectedCase?<p className="mt-4 rounded-xl bg-[#f6f8f5] p-5 text-xs text-[#89958b]">Select a case to review and update its status.</p>:<><p className="mt-3 text-[10px] font-semibold text-[#7b8c7e]">{cases.find(item=>item.id===selectedCase)?.case_number}</p><label className="mt-4 block text-xs font-semibold">Case status<select value={caseStatus} onChange={e=>setCaseStatus(e.target.value)} className={field}>{["open","under_review","awaiting_response","resolved","closed"].map(v=><option key={v} value={v}>{v.replaceAll("_"," ")}</option>)}</select></label><label className="mt-3 block text-xs font-semibold">Priority<select value={casePriority} onChange={e=>setCasePriority(e.target.value)} className={field}>{["low","normal","high","urgent"].map(v=><option key={v}>{v}</option>)}</select></label><label className="mt-3 block text-xs font-semibold">Resolution / case note<textarea value={resolution} onChange={e=>setResolution(e.target.value)} maxLength={2000} rows={5} className={field}/></label><button className="mt-4 w-full rounded-xl bg-[#1d4932] px-5 py-3 text-xs font-semibold text-white">Save case update</button></>}</form></div>}
+          {tab==="Dispute Management" && <div className="mt-7 grid gap-4 2xl:grid-cols-[1.1fr_.9fr]"><section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold">Platform case queue</h2><p className="mt-1 text-xs text-[#87948a]">{cases.length} total · {openCases.length} require attention</p></div><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9aa69c]"/><input value={caseSearch} onChange={e=>setCaseSearch(e.target.value)} placeholder="Search case or subject" className="w-full rounded-xl border border-[#e1e8e0] py-2.5 pl-9 pr-3 text-xs outline-none focus:border-[#7e9a82]"/></div></div><div className="mt-4 space-y-2">{filteredCases.map(item=><button key={item.id} onClick={()=>{setSelectedCase(item.id);setCaseStatus(item.status);setCasePriority(item.priority);setResolution(item.resolution_note??"");}} className={selectedCase===item.id?"w-full rounded-xl border border-[#8cae91] bg-[#f0f6ef] p-4 text-left":"w-full rounded-xl border border-[#edf1ec] p-4 text-left hover:bg-[#fafcf9]"}><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-[10px] text-[#829086]">{item.case_number}</span><span className="text-[10px] font-semibold capitalize text-[#728174]">{item.priority} priority</span></div><p className="mt-1 text-sm font-semibold">{item.subject}</p><p className="mt-1 text-[10px] capitalize text-[#87948a]">{item.claimant_role} · {item.status.replaceAll("_"," ")}</p></button>)}{filteredCases.length===0?<p className="rounded-xl bg-[#f6f8f5] p-5 text-xs text-[#89958b]">No matching cases.</p>:null}</div></section><form onSubmit={updateCase} className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6"><div className="flex items-center gap-2"><LifeBuoy className="h-4 w-4 text-[#63846a]"/><h2 className="text-base font-semibold">Case resolution desk</h2></div>{!selectedCase?<p className="mt-4 rounded-xl bg-[#f6f8f5] p-5 text-xs text-[#89958b]">Select a case to review and update its status.</p>:<><p className="mt-3 text-[10px] font-semibold text-[#7b8c7e]">{cases.find(item=>item.id===selectedCase)?.case_number}</p><label className="mt-4 block text-xs font-semibold">Case status<select value={caseStatus} onChange={e=>setCaseStatus(e.target.value)} className={field}>{["open","under_review","awaiting_response","resolved","closed"].map(v=><option key={v} value={v}>{v.replaceAll("_"," ")}</option>)}</select></label><label className="mt-3 block text-xs font-semibold">Priority<select value={casePriority} onChange={e=>setCasePriority(e.target.value)} className={field}>{["low","normal","high","urgent"].map(v=><option key={v}>{v}</option>)}</select></label><label className="mt-3 block text-xs font-semibold">Resolution / case note<textarea value={resolution} onChange={e=>setResolution(e.target.value)} maxLength={2000} rows={5} className={field}/></label><button disabled={caseBusy || !selectedCase} className="mt-4 w-full rounded-xl bg-[#1d4932] px-5 py-3 text-xs font-semibold text-white disabled:opacity-50">{caseBusy ? "Saving…" : "Save case update"}</button></>}</form></div>}
 
           
 
