@@ -9,7 +9,7 @@ if not exists(select 1 from private.company_admin_grants g where g.user_id=v_act
 v_days:=case p_period when '7d' then 7 when '90d' then 90 when '12w' then 84 when '12m' then 365 else 30 end;
 v_grain:=case when p_period='12m' then 'month' when p_period='12w' then 'week' else 'day' end;
 v_step:=case when p_period='12m' then interval '1 month' when p_period='12w' then interval '1 week' else interval '1 day' end;
-v_start:=date_trunc(v_grain,now()-make_interval(days=>v_days-1));
+v_start:=case when p_period='12w' then date_trunc('week',now())-interval '11 weeks' else date_trunc(v_grain,now()-make_interval(days=>v_days-1)) end;
 with order_sales as (
 select o.id,o.store_id,o.created_at,o.grand_total_paise,o.status,o.payment_status from public.store_orders o where o.status<>'cancelled'
 union all select p.id,p.store_id,p.created_at,p.grand_total_paise,p.status,'paid'::text from public.pos_sales p where p.source_store_order_id is null and p.status not in ('void','cancelled')
