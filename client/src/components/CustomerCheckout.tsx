@@ -11,7 +11,7 @@ type Address = {
   locality: string; city: string; state: string; postal_code: string;
   delivery_instructions: string | null; is_default: boolean;
 };
-type CouponPreview = { coupon_id: string; code: string; title: string; subtotal_paise: number; discount_paise: number; payable_paise: number };
+type CouponPreview = { coupon_id: string; campaign_id: string | null; code: string; title: string; subtotal_paise: number; discount_paise: number; payable_paise: number };
 type CartLine = {
   id: string; quantity: number; store_id: string;
   store_product_offers: {
@@ -159,7 +159,7 @@ export default function CustomerCheckout() {
         p_payment_method: "cod",
         p_request_id: requestId,
         p_coupon_code: couponPreview?.code ?? null,
-        p_campaign_id: null,
+        p_campaign_id: couponPreview?.campaign_id ?? null,
       });
       if (rpcError) throw rpcError;
       try { sessionStorage.removeItem("lokli.checkout.request"); } catch { /* optional */ }
