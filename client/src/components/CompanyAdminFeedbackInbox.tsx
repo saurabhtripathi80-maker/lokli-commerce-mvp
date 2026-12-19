@@ -25,10 +25,16 @@ export default function CompanyAdminFeedbackInbox() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const { data, error: rpcError } = await getSupabaseClient().rpc("list_lokli_company_admin_feedback", { p_limit: 100 });
-    if (rpcError) setError(rpcError.message);
-    else setItems((data ?? []) as FeedbackRow[]);
-    setLoading(false);
+    setError("");
+    try {
+      const { data, error: rpcError } = await getSupabaseClient().rpc("list_lokli_company_admin_feedback", { p_limit: 100 });
+      if (rpcError) throw rpcError;
+      setItems((data ?? []) as FeedbackRow[]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Feedback inbox could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
@@ -37,14 +43,20 @@ export default function CompanyAdminFeedbackInbox() {
     setBusy(item.id);
     setError("");
     setNotice("");
-    const { error: rpcError } = await getSupabaseClient().rpc("admin_update_lokli_company_admin_feedback", {
-      p_feedback_id: item.id,
-      p_status: statuses[item.id] ?? item.status,
-      p_admin_note: notes[item.id] ?? item.admin_note ?? "",
-    });
-    if (rpcError) setError(rpcError.message);
-    else { setNotice("Feedback triage saved and audit logged."); await refresh(); }
-    setBusy("");
+    try {
+      const { error: rpcError } = await getSupabaseClient().rpc("admin_update_lokli_company_admin_feedback", {
+        p_feedback_id: item.id,
+        p_status: statuses[item.id] ?? item.status,
+        p_admin_note: notes[item.id] ?? item.admin_note ?? "",
+      });
+      if (rpcError) throw rpcError;
+      setNotice("Feedback triage saved and audit logged.");
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Feedback triage could not be saved.");
+    } finally {
+      setBusy("");
+    }
   }
 
   return <section className="mt-7 rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
