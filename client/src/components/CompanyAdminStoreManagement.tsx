@@ -96,8 +96,8 @@ export default function CompanyAdminStoreManagement() {
   }
 
   useEffect(() => {
-    void refresh();
-  }, [query, status, city, page]);
+    if (view === "directory") void refresh();
+  }, [query, status, city, page, view]);
 
   const stores = data?.stores ?? [];
   const cityOptions = useMemo(
