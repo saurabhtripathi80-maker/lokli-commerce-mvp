@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
+import CompanyAdminSupplierManagement from "@/components/CompanyAdminSupplierManagement";
 import CompanyAdminManufacturerProcurement from "@/components/CompanyAdminManufacturerProcurement";
 import CompanyAdminManufacturerWorkspace from "@/components/CompanyAdminManufacturerWorkspace";
 import CompanyAdminPromotions from "@/components/CompanyAdminPromotions";
@@ -182,7 +183,7 @@ function ManufacturerManagementView() {
     <label className="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={offer.publish} onChange={e=>setOffer({...offer,publish:e.target.checked})}/> Publish offer immediately</label>
    </div><button disabled={busy} className="mt-4 rounded-xl bg-[#1d4932] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy?"Saving…":"Save retailer offer"}</button></form>
   </div>:null}
-  {current?<CompanyAdminSupplierAccounts organizationId={selected} initialBusinessName={current.brand_name}/>:null}
+  {current?<CompanyAdminSupplierAccounts organizationId={selected} organizationType="manufacturer" initialBusinessName={current.brand_name}/>:null}
  </div>;
 }
 
@@ -323,7 +324,7 @@ export default function CompanyAdminWorkspaceSections({
 
   if (tab === "Product Management" || tab === "Store Management") return <CompanyAdminOperations tab={tab}/>;
 
-  if (tab === "Suppliers Management") return <div className="mt-7 space-y-4"><section className={card}><div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold">Shared supplier network</h2><p className="mt-1 text-xs text-[#87948a]">The same supplier organisations and retailer relationships used by Retailer → Suppliers. No duplicate supplier registry.</p></div><span className="rounded-full bg-[#eef4ed] px-3 py-1 text-[10px] font-semibold text-[#47704e]">{snapshot?.counts.suppliers??0} suppliers</span></div><div className="mt-4 grid gap-3 md:grid-cols-2">{(snapshot?.suppliers??[]).map(s=><article key={s.id} className="rounded-xl border border-[#edf1ec] p-4"><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">{s.name}</p><span className="rounded-full bg-[#f1f5f0] px-2 py-1 text-[9px] capitalize">{s.status}</span></div><p className="mt-1 text-[10px] text-[#87948a]">{s.legal_name??"Legal name not provided"}</p><div className="mt-3 flex gap-4 text-[10px] text-[#637366]"><span>{s.retailer_relationship_count} retailer links</span><span>{s.active_login_count} active logins</span></div></article>)}{!snapshot?.suppliers.length?<p className={empty}>No supplier organisations found.</p>:null}</div></section><CompanyAdminSupplierAccounts/></div>;
+  if (tab === "Suppliers Management") return <CompanyAdminSupplierManagement/>;
 
   if (tab === "Manufacturer Management") return <ManufacturerManagementView/>;
 
