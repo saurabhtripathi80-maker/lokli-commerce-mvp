@@ -1,11 +1,13 @@
 begin;
-select plan(7);
+select plan(9);
 select ok(to_regprocedure('public.get_lokli_company_admin_dashboard_analytics(text)') is not null,'dashboard analytics RPC exists');
 select ok(not has_function_privilege('anon','public.get_lokli_company_admin_dashboard_analytics(text)','EXECUTE'),'dashboard analytics remains unavailable to anonymous sessions');
-select ok(position('private.manufacturer_profiles' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0,'manufacturer counts read the private manufacturer profile source');
-select ok(position('not exists' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0,'manufacturer organisations are excluded from supplier counts');
-select ok(position('private.manufacturer_profiles' in pg_get_functiondef('public.get_lokli_company_kpi_actuals()'::regprocedure))>0,'KPI actuals distinguish manufacturers from suppliers');
+select ok(position('private.manufacturer_profiles' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0,'latest dashboard analytics uses manufacturer profile records');
+select ok(position('not exists' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0,'latest dashboard analytics excludes manufacturers from supplier totals');
+select ok(position('private.manufacturer_profiles' in pg_get_functiondef('public.get_lokli_company_kpi_actuals()'::regprocedure))>0,'latest KPI actuals use manufacturer profile records');
 select ok(position('manufacturers.active' in pg_get_functiondef('public.get_lokli_company_kpi_actuals()'::regprocedure))>0,'active manufacturer KPI is supported');
-select ok(has_function_privilege('authenticated','public.get_lokli_company_admin_dashboard_analytics(text)','EXECUTE'),'authenticated execution remains granted');
+select ok(position('not exists' in pg_get_functiondef('public.get_lokli_company_kpi_actuals()'::regprocedure))>0,'active supplier KPI excludes manufacturer profiles');
+select ok(has_function_privilege('authenticated','public.get_lokli_company_admin_dashboard_analytics(text)','EXECUTE'),'authenticated dashboard execution remains granted');
+select ok(has_function_privilege('authenticated','public.get_lokli_company_kpi_actuals()','EXECUTE'),'authenticated KPI execution remains granted');
 select * from finish();
 rollback;
