@@ -31,6 +31,7 @@ function ManufacturerManagementView() {
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
+ const [manufacturerActionReason,setManufacturerActionReason]=useState("");
  const [brand,setBrand]=useState({brandName:"",legalName:"",gstin:"",contactName:"",email:"",phone:"",address:"",city:"",state:"Uttar Pradesh",postalCode:"",frequency:"weekly",days:"Monday, Thursday",etd:"",payment:"cash",creditDays:"0",creditLimit:"0",sampling:true,certified:false,certName:"",certReference:"",certValidUntil:"",emerging:true,promoted:true,notes:""});
  const [product,setProduct]=useState({title:"",brandName:"",categoryId:"",description:"",sku:"",barcode:"",pack:"",unit:"piece",packQuantity:"1",mrp:"",wholesale:"",gst:"0",hsn:"",moq:"1"});
  const [offer,setOffer]=useState({title:"",description:"",discountType:"percentage",discountValue:"5",minimumOrder:"0",startsAt:"",endsAt:"",publish:true});
@@ -48,6 +49,18 @@ function ManufacturerManagementView() {
  }
  useEffect(()=>{void refresh();},[]);
  const current=rows.find(x=>x.id===selected);
+ async function changeManufacturerStatus() {
+  if(!current)return;
+  const nextStatus=current.onboarding_status==="suspended"?"approved":"suspended";
+  if(manufacturerActionReason.trim().length<5){setError("Enter a reason of at least 5 characters.");return;}
+  setBusy(true);setError("");setNotice("");
+  const result=await getSupabaseClient().rpc("admin_set_lokli_manufacturer_status",{
+   p_manufacturer_organization_id:current.id,p_status:nextStatus,p_reason:manufacturerActionReason.trim()
+  });
+  if(result.error)setError(result.error.message);
+  else {setNotice(nextStatus==="suspended"?"Manufacturer suspended. Retailer brand discovery is disabled; existing records are preserved.":"Manufacturer reactivated and restored to retailer brand discovery.");setManufacturerActionReason("");await refresh();}
+  setBusy(false);
+ }
  async function createManufacturer(event:React.FormEvent) {
   event.preventDefault();setBusy(true);setError("");setNotice("");
   if(brand.certified&&!brand.certReference.trim()){setError("Certificate reference is required when Quality Certified is selected.");setBusy(false);return;}
@@ -127,6 +140,11 @@ function ManufacturerManagementView() {
    {loading?<p className="py-5 text-xs text-[#87948a]">Loading…</p>:rows.length===0?<p className="py-5 text-xs text-[#87948a]">No manufacturers onboarded yet.</p>:<div className="mt-4 grid gap-3 lg:grid-cols-[270px_minmax(0,1fr)]">
     <div className="space-y-2">{rows.map(item=><button type="button" key={item.id} onClick={()=>setSelected(item.id)} className={selected===item.id?"w-full rounded-xl border border-[#8aa98e] bg-[#eef4ed] p-3 text-left":"w-full rounded-xl border border-[#edf1ec] p-3 text-left"}><b className="block text-sm">{item.brand_name}</b><span className="mt-1 block text-[10px] text-[#87948a]">{item.city||"Location pending"} · {item.product_count} products</span><span className="mt-2 block text-[10px]">{item.delivery_frequency} delivery · {item.payment_mode} terms</span></button>)}</div>
     {current?<div className="space-y-4"><article className="rounded-xl bg-[#f7faf6] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-base font-semibold">{current.brand_name}</h3><p className="mt-1 text-xs text-[#87948a]">{current.legal_name||current.name} · {current.city||"City pending"}</p></div><span className="rounded-full bg-[#e6f2e6] px-3 py-1 text-[10px] font-semibold text-[#386b48]">{current.onboarding_status}</span></div><div className="mt-3 grid gap-2 text-xs sm:grid-cols-3"><p>Delivery: <b>{current.delivery_frequency} {current.delivery_days?.join(", ")}</b></p><p>ETD: <b>{current.etd_window||"To be confirmed"}</b></p><p>Payment: <b>{current.payment_mode==="credit"?String(current.credit_days)+" days credit":"Cash / prepaid"}</b></p><p>Credit limit: <b>₹{(current.credit_limit_paise/100).toLocaleString("en-IN")}</b></p><p>Sampling: <b>{current.sampling_available?"Available":"Not offered"}</b></p><p>Quality: <b>{current.quality_certified?(current.quality_certificate_name||"Certified"):"Not certified"}</b></p><p>Pending sample requests: <b>{current.pending_sample_requests}</b></p><p>Emerging brand: <b>{current.is_emerging_brand?"Yes":"No"}</b></p><p>Lokli promoted: <b>{current.is_lokli_promoted?"Yes":"No"}</b></p></div></article>
+     <section className="rounded-xl border border-[#e6ebe4] bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Manufacturer lifecycle control</h3><p className="mt-1 text-[10px] text-[#87948a]">Organisation status: {current.status} · Retailer discovery: {current.onboarding_status}</p></div><span className={current.onboarding_status==="suspended"?"rounded-full bg-red-50 px-3 py-1 text-[10px] font-semibold text-red-700":"rounded-full bg-[#e6f2e6] px-3 py-1 text-[10px] font-semibold text-[#386b48]"}>{current.onboarding_status==="suspended"?"Suspended":"Active"}</span></div>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input aria-label="Reason for manufacturer status change" required minLength={5} maxLength={1000} className={manufacturerField+" sm:flex-1"} placeholder="Reason for this action (required)" value={manufacturerActionReason} onChange={e=>setManufacturerActionReason(e.target.value)}/><button type="button" disabled={busy||manufacturerActionReason.trim().length<5} onClick={()=>void changeManufacturerStatus()} className={current.onboarding_status==="suspended"?"rounded-xl bg-[#1d4932] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50":"rounded-xl bg-red-700 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"}>{busy?"Saving…":current.onboarding_status==="suspended"?"Reactivate manufacturer":"Suspend manufacturer"}</button></div>
+      <p className="mt-2 text-[10px] text-[#87948a]">Suspension hides the brand from retailer discovery without deleting catalogue, SKU, offer, purchase or audit history.</p>
+     </section>
      <div className="rounded-xl border border-[#edf1ec] p-4"><h3 className="text-sm font-semibold">Products</h3>{current.products?.length?current.products.map(item=><div key={item.id} className="flex flex-wrap justify-between gap-2 border-b border-[#f0f3ef] py-2 text-xs"><div><b>{item.title}</b><p className="mt-1 text-[10px] text-[#87948a]">{item.sku_code} · {item.pack_size_label||"Pack not set"} · MOQ {item.minimum_order_quantity}</p></div><b>Wholesale ₹{(item.wholesale_price_paise/100).toFixed(2)} · MRP ₹{(item.mrp_paise/100).toFixed(2)}</b></div>):<p className="mt-2 text-xs text-[#87948a]">No products listed yet.</p>}</div>
      <div className="rounded-xl border border-[#edf1ec] p-4"><h3 className="text-sm font-semibold">Retailer offers</h3>{current.offers?.length?current.offers.map(item=><div key={item.id} className="flex flex-wrap justify-between gap-2 border-b border-[#f0f3ef] py-2 text-xs"><b>{item.title}</b><span className="capitalize">{item.discount_value}{item.discount_type==="percentage"?"%":" fixed"} · {item.status}</span></div>):<p className="mt-2 text-xs text-[#87948a]">No offers created yet.</p>}</div>
     </div>:<p className="p-4 text-xs text-[#87948a]">Select a manufacturer.</p>}
