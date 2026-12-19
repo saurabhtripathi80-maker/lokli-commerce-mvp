@@ -20,7 +20,7 @@ export default function SupplierOnboardingDocuments({organizationId,userId}:{org
   if(docs.error)throw docs.error;
   if(info.error)throw info.error;
   setRows((docs.data??[]) as DocumentRow[]);
-  setDetails(v=>({...v,...(info.data??{})}));
+  setDetails((v:any)=>({...v,...(info.data??{})}));
  },[db,organizationId]);
  useEffect(()=>{void refresh().catch(e=>setError(e instanceof Error?e.message:"Unable to load supplier onboarding details."));},[refresh]);
  async function upload(file?:File){
