@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(21);
 select has_table('public','product_brands','brand master table exists');
 select ok((select relrowsecurity from pg_class where oid='public.product_brands'::regclass),'brand master has RLS enabled');
 select ok(not has_table_privilege('anon','public.product_brands','INSERT'),'anon cannot insert brands directly');
@@ -18,5 +18,8 @@ select ok(has_function_privilege('authenticated','public.admin_assign_product_ta
 select ok(position('platform.catalog.manage' in pg_get_functiondef('public.admin_assign_product_taxonomy(uuid,uuid,uuid)'::regprocedure))>0,'product taxonomy assignment requires catalogue management permission');
 select ok(position('cannot be moved below one of its own descendants' in pg_get_functiondef('public.admin_save_product_category(uuid,text,uuid,boolean)'::regprocedure))>0,'category hierarchy prevents circular parent assignments');
 select ok(position('same normalized product name and brand' in pg_get_functiondef('public.admin_confirm_product_identity_match(uuid,uuid,text)'::regprocedure))>0,'product identity matches are restricted to the same normalized title and brand');
+select ok(exists(select 1 from pg_trigger where tgrelid='public.products'::regclass and tgname='products_sync_brand_master' and not tgisinternal),'retailer product brand changes sync into the Admin brand master');
+select ok(position('category_id' in pg_get_functiondef('public.admin_list_product_governance()'::regprocedure))>0,'product governance snapshot includes current category assignment');
+select ok(position('v_current_category_id is distinct from p_category_id' in pg_get_functiondef('public.admin_assign_product_taxonomy(uuid,uuid,uuid)'::regprocedure))>0,'taxonomy edits may preserve an existing inactive category without assigning it to new products');
 select * from finish();
 rollback;
