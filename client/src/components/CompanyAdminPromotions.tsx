@@ -11,34 +11,108 @@ const pct=(a:number,b:number)=>b>0?((a/b)*100).toFixed(1)+"%":"—";
 const localDate=(offsetHours:number)=>{const d=new Date(Date.now()+offsetHours*3600000);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 export default function CompanyAdminPromotions(){
  const [data,setData]=useState<Overview|null>(null),[platform,setPlatform]=useState<PlatformCampaign[]>([]),[coupons,setCoupons]=useState<Coupon[]>([]),[risk,setRisk]=useState<RiskOverview|null>(null);
- const [loading,setLoading]=useState(true),[error,setError]=useState(""),[query,setQuery]=useState(""),[kind,setKind]=useState("all"),[reason,setReason]=useState(""),[busyId,setBusyId]=useState("");
+ const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[query,setQuery]=useState(""),[kind,setKind]=useState("all"),[reason,setReason]=useState(""),[busyId,setBusyId]=useState("");
  const [editingCampaign,setEditingCampaign]=useState<string|null>(null),[campaignName,setCampaignName]=useState(""),[campaignDescription,setCampaignDescription]=useState(""),[campaignType,setCampaignType]=useState("discount"),[audience,setAudience]=useState("all_customers"),[area,setArea]=useState(""),[city,setCity]=useState(""),[stateName,setStateName]=useState(""),[newDays,setNewDays]=useState("30"),[inactiveDays,setInactiveDays]=useState("30"),[minSpend,setMinSpend]=useState("5000"),[sessionStart,setSessionStart]=useState("17:00"),[sessionEnd,setSessionEnd]=useState("21:00"),[campaignStart,setCampaignStart]=useState(localDate(0)),[campaignEnd,setCampaignEnd]=useState(localDate(48)),[campaignBudget,setCampaignBudget]=useState(""),[holdoutPercent,setHoldoutPercent]=useState("10");
  const [couponCode,setCouponCode]=useState(""),[couponTitle,setCouponTitle]=useState(""),[couponDescription,setCouponDescription]=useState(""),[couponDiscountType,setCouponDiscountType]=useState("percentage"),[couponDiscountValue,setCouponDiscountValue]=useState("10"),[couponMaxDiscount,setCouponMaxDiscount]=useState(""),[couponMinOrder,setCouponMinOrder]=useState(""),[couponMaxUses,setCouponMaxUses]=useState(""),[couponPerCustomer,setCouponPerCustomer]=useState("1"),[couponAudience,setCouponAudience]=useState("all_customers"),[couponArea,setCouponArea]=useState(""),[couponState,setCouponState]=useState(""),[couponStart,setCouponStart]=useState(localDate(0)),[couponEnd,setCouponEnd]=useState(localDate(168)),[couponBudget,setCouponBudget]=useState(""),[couponCampaignId,setCouponCampaignId]=useState("");
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");
-  const [overviewResult,campaignResult,couponResult,riskResult]=await Promise.all([
-   getSupabaseClient().rpc("get_lokli_company_admin_promotion_overview"),
-   getSupabaseClient().rpc("get_lokli_company_admin_platform_campaigns"),
-   getSupabaseClient().rpc("get_lokli_company_admin_coupon_overview"),
-   getSupabaseClient().rpc("get_lokli_company_admin_promotion_risk_overview")
-  ]);
-  if(overviewResult.error||campaignResult.error||couponResult.error||riskResult.error){setError(overviewResult.error?.message||campaignResult.error?.message||couponResult.error?.message||riskResult.error?.message||"Promotion data could not be loaded.");}
-  setData((overviewResult.data??null) as Overview|null);setPlatform((campaignResult.data??[]) as PlatformCampaign[]);setCoupons((couponResult.data??[]) as Coupon[]);setRisk((riskResult.data??null) as RiskOverview|null);setLoading(false);
+  try {
+   const [overviewResult,campaignResult,couponResult,riskResult]=await Promise.all([
+    getSupabaseClient().rpc("get_lokli_company_admin_promotion_overview"),
+    getSupabaseClient().rpc("get_lokli_company_admin_platform_campaigns"),
+    getSupabaseClient().rpc("get_lokli_company_admin_coupon_overview"),
+    getSupabaseClient().rpc("get_lokli_company_admin_promotion_risk_overview")
+   ]);
+   const failure=overviewResult.error||campaignResult.error||couponResult.error||riskResult.error;
+   if(failure)throw failure;
+   setData((overviewResult.data??null) as Overview|null);
+   setPlatform((campaignResult.data??[]) as PlatformCampaign[]);
+   setCoupons((couponResult.data??[]) as Coupon[]);
+   setRisk((riskResult.data??null) as RiskOverview|null);
+  } catch(cause) {
+   setError(cause instanceof Error?cause.message:"Promotion data could not be loaded.");
+  } finally {setLoading(false);}
  },[]);
  useEffect(()=>{void refresh();},[refresh]);
  const sections=useMemo(()=>[{key:"retailer",title:"Retailer group buys",rows:data?.retailer_group_buys??[]},{key:"supplier",title:"Supplier group buys",rows:data?.supplier_group_buys??[]},{key:"manufacturer",title:"Manufacturer offers",rows:data?.manufacturer_offers??[]},{key:"store",title:"Store product offers",rows:data?.store_product_offers??[]}].filter(s=>kind==="all"||s.key===kind).map(s=>({...s,rows:s.rows.filter(x=>(x.title+" "+(x.store_name||"")+" "+(x.retailer_name||"")+" "+(x.supplier_name||x.supplier_organization_name||"")+" "+(x.manufacturer_name||"")+" "+(x.product_name||"")).toLowerCase().includes(query.toLowerCase()))})),[data,kind,query]);
  const resetCampaign=()=>{setEditingCampaign(null);setCampaignName("");setCampaignDescription("");setCampaignType("discount");setAudience("all_customers");setArea("");setCity("");setStateName("");setNewDays("30");setInactiveDays("30");setMinSpend("5000");setCampaignStart(localDate(0));setCampaignEnd(localDate(48));setCampaignBudget("");setHoldoutPercent("10");};
- const saveCampaign=async()=>{if(!campaignName.trim()||!campaignStart||!campaignEnd){setError("Campaign name and schedule are required.");return;}const targeting:Record<string,string>={holdout_percent:holdoutPercent};if(audience==="area"){targeting.area=area.trim();targeting.city=city.trim();}if(audience==="state")targeting.state=stateName.trim();if(audience==="new_customers"||audience==="new_retailers")targeting[audience==="new_customers"?"new_customer_days":"new_retailer_days"]=newDays;if(audience==="inactive_customers")targeting.inactive_days=inactiveDays;if(audience==="high_value_customers")targeting.min_spend_paise=String(Math.round(Number(minSpend)*100));if(audience==="time_session"){targeting.session_start=sessionStart;targeting.session_end=sessionEnd;}setBusyId(editingCampaign||"new-platform-campaign");setError("");const {error:rpcError}=await getSupabaseClient().rpc("manage_lokli_company_admin_platform_campaign",{p_campaign_id:editingCampaign,p_name:campaignName.trim(),p_description:campaignDescription.trim()||null,p_campaign_type:campaignType,p_audience_level:audience,p_targeting:targeting,p_starts_at:new Date(campaignStart).toISOString(),p_ends_at:new Date(campaignEnd).toISOString(),p_budget_paise:campaignBudget.trim()?Math.round(Number(campaignBudget)*100):null,p_action:editingCampaign?"update":"create"});if(rpcError)setError(rpcError.message);else{resetCampaign();await refresh();}setBusyId("");};
+ const saveCampaign=async()=>{
+  if(!campaignName.trim()||!campaignStart||!campaignEnd){setError("Campaign name and schedule are required.");return;}
+  if(Number.isNaN(new Date(campaignStart).getTime())||Number.isNaN(new Date(campaignEnd).getTime())||new Date(campaignEnd)<=new Date(campaignStart)){setError("Enter a valid campaign schedule; end must be after start.");return;}
+  const targeting:Record<string,string>={holdout_percent:holdoutPercent};
+  if(audience==="area"){targeting.area=area.trim();targeting.city=city.trim();}
+  if(audience==="state")targeting.state=stateName.trim();
+  if(audience==="new_customers"||audience==="new_retailers")targeting[audience==="new_customers"?"new_customer_days":"new_retailer_days"]=newDays;
+  if(audience==="inactive_customers")targeting.inactive_days=inactiveDays;
+  if(audience==="high_value_customers")targeting.min_spend_paise=String(Math.round(Number(minSpend)*100));
+  if(audience==="time_session"){targeting.session_start=sessionStart;targeting.session_end=sessionEnd;}
+  setBusyId(editingCampaign||"new-platform-campaign");setError("");setNotice("");
+  try {
+   const {error:rpcError}=await getSupabaseClient().rpc("manage_lokli_company_admin_platform_campaign",{p_campaign_id:editingCampaign,p_name:campaignName.trim(),p_description:campaignDescription.trim()||null,p_campaign_type:campaignType,p_audience_level:audience,p_targeting:targeting,p_starts_at:new Date(campaignStart).toISOString(),p_ends_at:new Date(campaignEnd).toISOString(),p_budget_paise:campaignBudget.trim()?Math.round(Number(campaignBudget)*100):null,p_action:editingCampaign?"update":"create"});
+   if(rpcError)throw rpcError;
+   resetCampaign();setNotice("Platform campaign saved.");await refresh();
+  } catch(cause) {setError(cause instanceof Error?cause.message:"Unable to save platform campaign.");}
+  finally {setBusyId("");}
+ };
  const editCampaign=(c:PlatformCampaign)=>{setEditingCampaign(c.id);setCampaignName(c.name);setCampaignDescription(c.description||"");setCampaignType(c.campaign_type);setAudience(c.audience_level);setArea(c.targeting.area||"");setCity(c.targeting.city||"");setStateName(c.targeting.state||"");setNewDays(c.targeting.new_customer_days||c.targeting.new_retailer_days||"30");setInactiveDays(c.targeting.inactive_days||"30");setMinSpend(c.targeting.min_spend_paise?String(Number(c.targeting.min_spend_paise)/100):"5000");setSessionStart(c.targeting.session_start||"17:00");setSessionEnd(c.targeting.session_end||"21:00");setCampaignStart(new Date(new Date(c.starts_at).getTime()-new Date(c.starts_at).getTimezoneOffset()*60000).toISOString().slice(0,16));setCampaignEnd(new Date(new Date(c.ends_at).getTime()-new Date(c.ends_at).getTimezoneOffset()*60000).toISOString().slice(0,16));setCampaignBudget(c.budget_paise==null?"":String(c.budget_paise/100));setHoldoutPercent(c.targeting.holdout_percent||"10");};
- const campaignAction=async(c:PlatformCampaign,action:"pause"|"resume"|"cancel")=>{setBusyId(c.id);setError("");const {error:rpcError}=await getSupabaseClient().rpc("manage_lokli_company_admin_platform_campaign",{p_campaign_id:c.id,p_name:null,p_description:null,p_campaign_type:null,p_audience_level:null,p_targeting:null,p_starts_at:null,p_ends_at:null,p_budget_paise:null,p_action:action});if(rpcError)setError(rpcError.message);else await refresh();setBusyId("");};
- const saveCoupon=async()=>{if(!couponCode.trim()||!couponTitle.trim()||!couponStart||!couponEnd){setError("Coupon code, title and schedule are required.");return;}const targeting:Record<string,string>={};if(couponAudience==="area")targeting.area=couponArea.trim();if(couponAudience==="state")targeting.state=couponState.trim();if(couponCampaignId)targeting.campaign_id=couponCampaignId;setBusyId("new-coupon");setError("");const {error:rpcError}=await getSupabaseClient().rpc("manage_lokli_platform_coupon",{p_coupon_id:null,p_code:couponCode.trim(),p_title:couponTitle.trim(),p_description:couponDescription.trim()||null,p_discount_type:couponDiscountType,p_discount_value:Number(couponDiscountValue),p_max_discount_paise:couponMaxDiscount.trim()?Math.round(Number(couponMaxDiscount)*100):null,p_minimum_order_paise:couponMinOrder.trim()?Math.round(Number(couponMinOrder)*100):0,p_max_redemptions:couponMaxUses.trim()?Number(couponMaxUses):null,p_max_per_customer:Number(couponPerCustomer),p_audience_level:couponAudience,p_targeting:targeting,p_starts_at:new Date(couponStart).toISOString(),p_ends_at:new Date(couponEnd).toISOString(),p_budget_paise:couponBudget.trim()?Math.round(Number(couponBudget)*100):null,p_action:"create"});if(rpcError)setError(rpcError.message);else{setCouponCode("");setCouponTitle("");setCouponDescription("");setCouponMaxDiscount("");setCouponMinOrder("");setCouponMaxUses("");setCouponBudget("");setCouponCampaignId("");await refresh();}setBusyId("");};
- const couponAction=async(c:Coupon,action:"activate"|"pause"|"cancel")=>{setBusyId(c.id);setError("");const {error:rpcError}=await getSupabaseClient().rpc("manage_lokli_platform_coupon",{p_coupon_id:c.id,p_code:null,p_title:null,p_description:null,p_discount_type:null,p_discount_value:null,p_max_discount_paise:null,p_minimum_order_paise:null,p_max_redemptions:null,p_max_per_customer:null,p_audience_level:null,p_targeting:null,p_starts_at:null,p_ends_at:null,p_budget_paise:null,p_action:action});if(rpcError)setError(rpcError.message);else await refresh();setBusyId("");};
- const manageOffer=async(row:Campaign,type:"manufacturer_offer"|"store_product_offer",action:"pause"|"activate"|"publish")=>{if(reason.trim().length<5){setError("Enter an Admin action reason of at least 5 characters.");return;}setBusyId(row.id);setError("");const {error:rpcError}=await getSupabaseClient().rpc("manage_lokli_company_admin_promotion_offer",{p_promotion_type:type,p_promotion_id:row.id,p_action:action,p_reason:reason.trim()});if(rpcError)setError(rpcError.message);else{setReason("");await refresh();}setBusyId("");};
- const runAutomation=async()=>{setBusyId("automation");setError("");const {data:result,error:rpcError}=await getSupabaseClient().rpc("run_lokli_promotion_automation");if(rpcError)setError(rpcError.message);else{setError("Automation run: "+JSON.stringify(result));await refresh();}setBusyId("");};
+ const campaignAction=async(c:PlatformCampaign,action:"pause"|"resume"|"cancel")=>{
+  setBusyId(c.id);setError("");setNotice("");
+  try {
+   const {error:rpcError}=await getSupabaseClient().rpc("manage_lokli_company_admin_platform_campaign",{p_campaign_id:c.id,p_name:null,p_description:null,p_campaign_type:null,p_audience_level:null,p_targeting:null,p_starts_at:null,p_ends_at:null,p_budget_paise:null,p_action:action});
+   if(rpcError)throw rpcError;
+   setNotice("Campaign "+action+" action completed.");await refresh();
+  } catch(cause) {setError(cause instanceof Error?cause.message:"Unable to update campaign.");}
+  finally {setBusyId("");}
+ };
+ const saveCoupon=async()=>{
+  if(!couponCode.trim()||!couponTitle.trim()||!couponStart||!couponEnd){setError("Coupon code, title and schedule are required.");return;}
+  if(Number.isNaN(new Date(couponStart).getTime())||Number.isNaN(new Date(couponEnd).getTime())||new Date(couponEnd)<=new Date(couponStart)){setError("Enter a valid coupon schedule; end must be after start.");return;}
+  const targeting:Record<string,string>={};
+  if(couponAudience==="area")targeting.area=couponArea.trim();
+  if(couponAudience==="state")targeting.state=couponState.trim();
+  if(couponCampaignId)targeting.campaign_id=couponCampaignId;
+  setBusyId("new-coupon");setError("");setNotice("");
+  try {
+   const {error:rpcError}=await getSupabaseClient().rpc("manage_lokli_platform_coupon",{p_coupon_id:null,p_code:couponCode.trim(),p_title:couponTitle.trim(),p_description:couponDescription.trim()||null,p_discount_type:couponDiscountType,p_discount_value:Number(couponDiscountValue),p_max_discount_paise:couponMaxDiscount.trim()?Math.round(Number(couponMaxDiscount)*100):null,p_minimum_order_paise:couponMinOrder.trim()?Math.round(Number(couponMinOrder)*100):0,p_max_redemptions:couponMaxUses.trim()?Number(couponMaxUses):null,p_max_per_customer:Number(couponPerCustomer),p_audience_level:couponAudience,p_targeting:targeting,p_starts_at:new Date(couponStart).toISOString(),p_ends_at:new Date(couponEnd).toISOString(),p_budget_paise:couponBudget.trim()?Math.round(Number(couponBudget)*100):null,p_action:"create"});
+   if(rpcError)throw rpcError;
+   setCouponCode("");setCouponTitle("");setCouponDescription("");setCouponMaxDiscount("");setCouponMinOrder("");setCouponMaxUses("");setCouponBudget("");setCouponCampaignId("");
+   setNotice("Coupon created and connected to checkout.");await refresh();
+  } catch(cause) {setError(cause instanceof Error?cause.message:"Unable to create coupon.");}
+  finally {setBusyId("");}
+ };
+ const couponAction=async(c:Coupon,action:"activate"|"pause"|"cancel")=>{
+  setBusyId(c.id);setError("");setNotice("");
+  try {
+   const {error:rpcError}=await getSupabaseClient().rpc("manage_lokli_platform_coupon",{p_coupon_id:c.id,p_code:null,p_title:null,p_description:null,p_discount_type:null,p_discount_value:null,p_max_discount_paise:null,p_minimum_order_paise:null,p_max_redemptions:null,p_max_per_customer:null,p_audience_level:null,p_targeting:null,p_starts_at:null,p_ends_at:null,p_budget_paise:null,p_action:action});
+   if(rpcError)throw rpcError;
+   setNotice("Coupon "+action+" action completed.");await refresh();
+  } catch(cause) {setError(cause instanceof Error?cause.message:"Unable to update coupon.");}
+  finally {setBusyId("");}
+ };
+ const manageOffer=async(row:Campaign,type:"manufacturer_offer"|"store_product_offer",action:"pause"|"activate"|"publish")=>{
+  if(reason.trim().length<5){setError("Enter an Admin action reason of at least 5 characters.");return;}
+  setBusyId(row.id);setError("");setNotice("");
+  try {
+   const {error:rpcError}=await getSupabaseClient().rpc("manage_lokli_company_admin_promotion_offer",{p_promotion_type:type,p_promotion_id:row.id,p_action:action,p_reason:reason.trim()});
+   if(rpcError)throw rpcError;
+   setReason("");setNotice("Offer action saved and audit logged.");await refresh();
+  } catch(cause) {setError(cause instanceof Error?cause.message:"Unable to update offer.");}
+  finally {setBusyId("");}
+ };
+ const runAutomation=async()=>{
+  setBusyId("automation");setError("");setNotice("");
+  try {
+   const {data:result,error:rpcError}=await getSupabaseClient().rpc("run_lokli_promotion_automation");
+   if(rpcError)throw rpcError;
+   setNotice("Scheduled checks completed: "+JSON.stringify(result));await refresh();
+  } catch(cause) {setError(cause instanceof Error?cause.message:"Promotion automation could not run.");}
+  finally {setBusyId("");}
+ };
  if(loading)return <section className={card+" mt-7"}><p className="text-xs text-[#87948a]">Loading live promotion records…</p></section>;
  return <section className="mt-7 space-y-4">
   <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold">Promotions & campaigns</h2><p className="mt-1 text-xs text-[#87948a]">Lokli platform campaigns are managed here. Retailer and supplier campaigns remain self-managed and read-only in Admin.</p></div><div className="flex gap-2"><button onClick={()=>void runAutomation()} disabled={!!busyId} className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40">{busyId==="automation"?"Running…":"Run scheduled checks"}</button><button onClick={()=>void refresh()} className="rounded-lg border px-3 py-2 text-xs">Refresh</button></div></div>
   {error?<p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-800">{error}</p>:null}
+  {notice?<p role="status" className="rounded-lg bg-[#f2f8f1] p-3 text-xs text-[#315e45]">{notice}</p>:null}
   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Retailer group buys",data?.summary.retailer_group_buy_count],["Supplier group buys",data?.summary.supplier_group_buy_count],["Manufacturer offers",data?.summary.manufacturer_offer_count],["Store product offers",data?.summary.store_product_offer_count],["Active group-buy campaigns",data?.summary.active_campaign_count],["Retailer bookings",data?.summary.retailer_booking_count],["Converted bookings",data?.summary.retailer_converted_booking_count],["Supplier bookings",data?.summary.supplier_booking_count]].map(([label,value])=><article key={String(label)} className={card}><p className="text-[10px] uppercase tracking-wide text-[#87948a]">{label}</p><p className="mt-2 text-2xl font-semibold">{Number(value||0).toLocaleString("en-IN")}</p></article>)}</div>
   <article className={card}><h3 className="text-sm font-semibold">Lokli platform campaign manager</h3><p className="mt-1 text-xs text-[#87948a]">Create, edit and schedule campaigns for customers, new customers, area/state audiences, time sessions, retailers, new retailers, suppliers and manufacturers.</p>
    <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
