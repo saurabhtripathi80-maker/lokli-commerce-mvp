@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(9);
 
 select ok(
   exists (
@@ -56,6 +56,18 @@ select ok(
 select ok(
   to_regclass('private.company_admin_test_mode') is not null,
   'supplier account issuance is backed by the private dev test-mode control'
+);
+
+select ok(
+  exists (
+    select 1 from information_schema.columns
+    where table_schema='public'
+      and table_name='supplier_login_accounts'
+      and column_name='must_change_password'
+      and is_nullable='NO'
+      and column_default='true'
+  ),
+  'every newly issued supplier login requires a password change by default'
 );
 
 select * from finish();
