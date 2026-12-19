@@ -71,7 +71,7 @@ export default function CompanyAdminStoreOnboarding() {
 
   useEffect(() => { void refresh(); }, []);
 
-  async function act(store:OnboardingStore, action:"start_review"|"request_changes"|"approve"|"reject") {
+  async function act(store:OnboardingStore, action:"start_review"|"request_changes"|"reject") {
     if(!store.store_id) {
       setError("This retailer has not submitted a store location yet. Store review actions are unavailable until a store profile exists.");
       return;
@@ -158,7 +158,7 @@ export default function CompanyAdminStoreOnboarding() {
               </div>
 
               <div className="mt-3 rounded-lg bg-[#fbf8ef] p-3 text-[10px] leading-4 text-[#776743]">
-                {store.store_id ? (ready ? "Basic owner and location checks passed. Admin must still inspect the submitted business evidence before final verification." : "Approval is blocked until the active owner and complete store address, PIN code and map coordinates are present. GSTIN is displayed as a check but is not universally mandatory.") : "This retailer organisation has not submitted a store location yet. It remains visible for tracking, but store-level review actions are unavailable until a store profile exists."}
+                {store.store_id ? (ready ? "Basic owner and location checks passed. Final activation remains locked until secure document upload and verification are connected." : "Approval is blocked until the active owner and complete store address, PIN code and map coordinates are present. GSTIN is displayed as a check but is not universally mandatory.") : "This retailer organisation has not submitted a store location yet. It remains visible for tracking, but store-level review actions are unavailable until a store profile exists."}
               </div>
               {store.review_note ? <p className="mt-2 text-[10px] text-[#87948a]">Latest review note: {store.review_note}</p> : null}
 
@@ -168,7 +168,7 @@ export default function CompanyAdminStoreOnboarding() {
                   {store.review_status !== "in_review" && store.review_status !== "approved" ? <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"start_review")} className={field + " disabled:opacity-50"}>{busy === store.store_id ? "Saving…" : "Start review"}</button> : null}
                   {store.review_status === "in_review" ? <>
                     <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"request_changes")} className={field + " disabled:opacity-50"}>Request changes</button>
-                    <button type="button" disabled={busy === store.store_id || !ready} onClick={() => void act(store,"approve")} className={field + " disabled:opacity-40"}>Approve & activate store</button>
+                    <button type="button" disabled className={field + " cursor-not-allowed opacity-50"} title="Secure document upload and verification are not yet connected">Final approval locked · documents pending</button>
                     <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"reject")} className={field + " disabled:opacity-50"}>Reject application</button>
                   </> : null}
                   {store.review_status === "approved" ? <span className="self-center text-[10px] font-semibold text-[#356844]">Approved and activated</span> : null}
