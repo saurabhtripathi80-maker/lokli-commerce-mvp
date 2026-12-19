@@ -38,6 +38,7 @@ const field = "mt-1 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2
 const card = "rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6";
 const number = (value: number) => Number(value ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const shortId = (id: string) => id.slice(0, 8) + "…";
+const localDateKey = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 
 function score(target: KpiTarget, actual: KpiActual | undefined) {
   if (!actual || actual.actual_value === null || actual.source_status !== "live") {
@@ -109,7 +110,7 @@ export default function CompanyAdminKpiManagement({
   const warningCount = scored.filter(item => item.result.severity === "warning").length;
   const achievedCount = scored.filter(item => item.result.achieved).length;
   const openActions = actions.filter(action => action.status !== "completed");
-  const overdueActions = openActions.filter(action => action.due_date && action.due_date < new Date().toISOString().slice(0, 10));
+  const overdueActions = openActions.filter(action => action.due_date && action.due_date < localDateKey());
 
   async function loadActions() {
     setActionsLoading(true);
