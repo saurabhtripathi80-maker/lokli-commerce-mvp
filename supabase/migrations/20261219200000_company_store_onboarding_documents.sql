@@ -54,15 +54,11 @@ for select to authenticated
 using (
   bucket_id='retailer-onboarding-documents'
   and array_length(storage.foldername(name),1)=2
-  and exists (
-    select 1 from private.company_store_onboarding_documents d
-    where d.storage_path=name
-      and (
-        exists (select 1 from public.organization_memberships m
-          where m.organization_id=d.organization_id and m.user_id=(select auth.uid())
-            and m.role in ('owner','admin','manager') and m.status='active')
-        or private.has_platform_dispute_permission((select auth.uid()),'platform.stores.manage')
-      )
+  and (
+    exists (select 1 from public.organization_memberships m
+      where m.organization_id=(storage.foldername(name))[1]::uuid
+        and m.user_id=(select auth.uid()) and m.role in ('owner','admin','manager') and m.status='active')
+    or private.has_platform_dispute_permission((select auth.uid()),'platform.stores.manage')
   )
 );
 
