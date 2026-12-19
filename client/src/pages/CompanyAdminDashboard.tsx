@@ -68,27 +68,33 @@ export default function CompanyAdminDashboard() {
 
   const refresh = useCallback(async () => {
     if (!user || accessState !== "granted") return;
-    setLoading(true); setError("");
-    const db = getSupabaseClient();
-    const calls = await Promise.all([
-      db.rpc("get_lokli_company_kpi_actuals"),
-      db.rpc("list_lokli_company_kpi_targets"),
-      db.rpc("list_lokli_company_admin_staff"),
-      db.rpc("list_lokli_company_admin_audit_events", { p_limit: 50 }),
-      db.rpc("list_lokli_platform_disputes", { p_status: null, p_limit: 100 }),
-      db.rpc("get_lokli_company_admin_workspace_snapshot"),
-      db.rpc("get_lokli_company_admin_dashboard_analytics", { p_period: dashboardPeriod }),
-    ]);
-    const failures = calls.filter(x => x.error).map(x => x.error?.message ?? "Unknown error");
-    if (calls[0].data) setActuals(calls[0].data as KpiActual[]);
-    if (calls[1].data) setTargets(calls[1].data as KpiTarget[]);
-    if (calls[2].data) setStaff(calls[2].data as Staff[]);
-    if (calls[3].data) setAudit(calls[3].data as Audit[]);
-    if (calls[4].data) setCases(calls[4].data as CaseRow[]);
-    if (calls[5].data) setSnapshot(calls[5].data as AdminWorkspaceSnapshot);
-    if (calls[6].data) setDashboardAnalytics(calls[6].data as DashboardAnalytics);
-    if (failures.length) setError(failures.join(" · "));
-    setLoading(false);
+    setLoading(true);
+    setError("");
+    try {
+      const db = getSupabaseClient();
+      const calls = await Promise.all([
+        db.rpc("get_lokli_company_kpi_actuals"),
+        db.rpc("list_lokli_company_kpi_targets"),
+        db.rpc("list_lokli_company_admin_staff"),
+        db.rpc("list_lokli_company_admin_audit_events", { p_limit: 50 }),
+        db.rpc("list_lokli_platform_disputes", { p_status: null, p_limit: 100 }),
+        db.rpc("get_lokli_company_admin_workspace_snapshot"),
+        db.rpc("get_lokli_company_admin_dashboard_analytics", { p_period: dashboardPeriod }),
+      ]);
+      const failures = calls.filter(x => x.error).map(x => x.error?.message ?? "Unknown error");
+      if (calls[0].data) setActuals(calls[0].data as KpiActual[]);
+      if (calls[1].data) setTargets(calls[1].data as KpiTarget[]);
+      if (calls[2].data) setStaff(calls[2].data as Staff[]);
+      if (calls[3].data) setAudit(calls[3].data as Audit[]);
+      if (calls[4].data) setCases(calls[4].data as CaseRow[]);
+      if (calls[5].data) setSnapshot(calls[5].data as AdminWorkspaceSnapshot);
+      if (calls[6].data) setDashboardAnalytics(calls[6].data as DashboardAnalytics);
+      if (failures.length) setError(failures.join(" · "));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Company Admin data could not be refreshed. Please retry.");
+    } finally {
+      setLoading(false);
+    }
   }, [user, accessState, dashboardPeriod]);
 
   useEffect(() => { void refresh(); }, [refresh]);
