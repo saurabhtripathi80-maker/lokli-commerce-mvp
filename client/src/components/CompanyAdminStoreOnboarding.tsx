@@ -16,7 +16,7 @@ type OnboardingStore = {
   longitude: number | null;
   delivery_radius_km: number | null;
   store_status: string | null;
-  store_created_at: string;
+  store_created_at: string | null;
   organization_name: string;
   legal_name: string | null;
   gstin: string | null;
@@ -72,12 +72,17 @@ export default function CompanyAdminStoreOnboarding() {
   useEffect(() => { void refresh(); }, []);
 
   async function act(store:OnboardingStore, action:"start_review"|"request_changes"|"approve"|"reject") {
-    if (!store.store_id) { setError("This retailer has not submitted a store location yet. Store onboarding review can start after the store profile is created."); return; }\n    const reason = (reasons[store.store_id] ?? "").trim();
+    if(!store.store_id) {
+      setError("This retailer has not submitted a store location yet. Store review actions are unavailable until a store profile exists.");
+      return;
+    }
+    const reason = (reasons[store.store_id] ?? "").trim();
     if(reason.length < 5) {
       setError("Enter a clear review reason of at least 5 characters.");
       return;
     }
-    if(action === "approve" && (!store.owner_verified || !store.location_complete || store.store_status !== "draft" || store.organization_status === "suspended")) {
+    const ready = store.owner_verified && store.location_complete && store.store_status === "draft" && store.organization_status !== "suspended";
+    if(action === "approve" && !ready) {
       setError("Approval is blocked until an active owner and complete store address, PIN code and map coordinates are present, and the retailer is not suspended.");
       return;
     }
@@ -91,8 +96,8 @@ export default function CompanyAdminStoreOnboarding() {
         p_reason:reason,
       });
       if(rpcError) throw rpcError;
-      setNotice(store.store_name + ": " + String(result?.review_status ?? action).replaceAll("_"," ") + ". The decision is audit logged.");
-      setReasons(current => ({...current,[store.store_id]:""}));
+      setNotice((store.store_name ?? store.organization_name) + ": " + String(result?.review_status ?? action).replaceAll("_"," ") + ". The decision is audit logged.");
+      setReasons(current => ({...current,[store.store_id as string]:""}));
       await refresh();
     } catch(cause) {
       setError(cause instanceof Error ? cause.message : "Unable to update onboarding review.");
@@ -130,8 +135,9 @@ export default function CompanyAdminStoreOnboarding() {
       {loading ? <p className="py-8 text-center text-xs text-[#87948a]">Loading retailer applications…</p> : (
         <div className="mt-4 space-y-3">
           {(data?.stores ?? []).map(store => {
-            const ready = store.owner_verified && store.location_complete && store.store_status === "draft" && store.organization_status !== "suspended";
-            return <article key={store.store_id} className={card}>
+            const rowKey = store.store_id ?? store.organization_id;
+            const ready = Boolean(store.store_id) && store.owner_verified && store.location_complete && store.store_status === "draft" && store.organization_status !== "suspended";
+            return <article key={rowKey} className={card}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2"><h4 className="text-sm font-semibold">{store.store_name ?? (store.organization_name + " · store profile pending")}</h4><span className={"rounded-full px-2.5 py-1 text-[9px] font-semibold " + (statusStyle[store.review_status] ?? statusStyle.pending)}>{store.review_status.replaceAll("_"," ")}</span></div>
@@ -152,12 +158,12 @@ export default function CompanyAdminStoreOnboarding() {
               </div>
 
               <div className="mt-3 rounded-lg bg-[#fbf8ef] p-3 text-[10px] leading-4 text-[#776743]">
-                {ready ? "Basic owner and location checks passed. Admin must still inspect the submitted business evidence before final verification." : "Approval is blocked until the active owner and complete store address, PIN code and map coordinates are present. GSTIN is displayed as a check but is not universally mandatory."}
+                {store.store_id ? (ready ? "Basic owner and location checks passed. Admin must still inspect the submitted business evidence before final verification." : "Approval is blocked until the active owner and complete store address, PIN code and map coordinates are present. GSTIN is displayed as a check but is not universally mandatory.") : "This retailer organisation has not submitted a store location yet. It remains visible for tracking, but store-level review actions are unavailable until a store profile exists."}
               </div>
               {store.review_note ? <p className="mt-2 text-[10px] text-[#87948a]">Latest review note: {store.review_note}</p> : null}
 
               {store.store_id ? <div className="mt-4 flex flex-col gap-2 border-t border-[#edf1ec] pt-3">
-                <input aria-label={"Review reason for " + store.store_name} value={reasons[rowKey] ?? ""} onChange={event => setReasons(current => ({...current,[rowKey]:event.target.value}))} placeholder="Review reason / evidence inspected (minimum 5 characters)" className={field + " w-full"} />
+                <input aria-label={"Review reason for " + (store.store_name ?? store.organization_name)} value={reasons[rowKey] ?? ""} onChange={event => setReasons(current => ({...current,[rowKey]:event.target.value}))} placeholder="Review reason / evidence inspected (minimum 5 characters)" className={field + " w-full"} />
                 <div className="flex flex-wrap gap-2">
                   {store.review_status !== "in_review" && store.review_status !== "approved" ? <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"start_review")} className={field + " disabled:opacity-50"}>{busy === store.store_id ? "Saving…" : "Start review"}</button> : null}
                   {store.review_status === "in_review" ? <>
@@ -167,7 +173,7 @@ export default function CompanyAdminStoreOnboarding() {
                   </> : null}
                   {store.review_status === "approved" ? <span className="self-center text-[10px] font-semibold text-[#356844]">Approved and activated</span> : null}
                 </div>
-              </div>
+              </div> : null}
             </article>;
           })}
           {!data?.stores.length ? <p className="py-8 text-center text-xs text-[#87948a]">No pending retailer onboarding applications or draft store branches.</p> : null}
