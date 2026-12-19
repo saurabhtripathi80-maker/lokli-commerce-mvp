@@ -1,16 +1,12 @@
 begin;
 select plan(8);
-select has_table('private','company_admin_promotion_reviews','Admin promotion review queue exists');
-select has_function('public','manage_lokli_company_admin_group_buy_lifecycle',array['text','uuid','text','text'],'Admin campaign lifecycle RPC exists');
-select ok((select prosecdef from pg_proc where oid='public.manage_lokli_company_admin_group_buy_lifecycle(text,uuid,text,text)'::regprocedure),'Lifecycle RPC is SECURITY DEFINER');
-select ok(not has_function_privilege('anon','public.manage_lokli_company_admin_group_buy_lifecycle(text,uuid,text,text)','EXECUTE'),'Anonymous users cannot manage campaigns');
-select ok(has_function_privilege('authenticated','public.manage_lokli_company_admin_group_buy_lifecycle(text,uuid,text,text)','EXECUTE'),'Authenticated callers use the permission-checked RPC');
-select ok((select pg_get_constraintdef(oid) like '%paused%' from pg_constraint where conname='market_group_buy_campaigns_status_check'),'Retailer campaigns support paused lifecycle state');
-select ok((select pg_get_constraintdef(oid) like '%paused%' from pg_constraint where conname='supplier_group_buy_campaigns_status_check'),'Supplier campaigns support paused lifecycle state');
-select ok(position('''draft''' in pg_get_functiondef('private.create_lokli_market_group_buy_campaign(uuid,text,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))>0
- and position('''pending''' in pg_get_functiondef('private.create_lokli_market_group_buy_campaign(uuid,text,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))>0
- and position('''draft''' in pg_get_functiondef('private.create_lokli_supplier_group_buy_campaign(uuid,text,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))>0
- and position('''pending''' in pg_get_functiondef('private.create_lokli_supplier_group_buy_campaign(uuid,text,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))>0,
- 'New retailer and supplier group buys wait in the Admin review queue');
+select has_table('private','company_admin_promotion_reviews','Legacy review records remain private during transition');
+select has_function('public','manage_lokli_company_admin_group_buy_lifecycle',array['text','uuid','text','text'],'Legacy Admin lifecycle RPC remains defined but disabled');
+select ok((select prosecdef and proconfig @> array['search_path=""']::text[] from pg_proc where oid='public.manage_lokli_company_admin_group_buy_lifecycle(text,uuid,text,text)'::regprocedure),'Disabled legacy lifecycle RPC retains hardened definer execution');
+select ok(not has_function_privilege('authenticated','public.manage_lokli_company_admin_group_buy_lifecycle(text,uuid,text,text)','EXECUTE'),'Admin cannot approve, reject, pause or cancel retailer/supplier campaigns');
+select ok(position('platform.manage' in pg_get_functiondef('public.manage_lokli_company_admin_group_buy_lifecycle(text,uuid,text,text)'::regprocedure))>0,'Legacy lifecycle RPC retains its Admin permission guard');
+select ok(position('company_admin_audit_events' in pg_get_functiondef('public.manage_lokli_company_admin_group_buy_lifecycle(text,uuid,text,text)'::regprocedure))>0,'Legacy lifecycle RPC retains audit logging');
+select ok(position('''active''' in pg_get_functiondef('private.create_lokli_market_group_buy_campaign(uuid,text,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))>0 and position('pending' in pg_get_functiondef('private.create_lokli_market_group_buy_campaign(uuid,text,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))=0,'Retailer campaigns activate or schedule without Admin approval');
+select ok(position('''active''' in pg_get_functiondef('private.create_lokli_supplier_group_buy_campaign(uuid,text,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))>0 and position('pending' in pg_get_functiondef('private.create_lokli_supplier_group_buy_campaign(uuid,text,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))=0,'Supplier campaigns activate or schedule without Admin approval');
 select * from finish();
 rollback;
