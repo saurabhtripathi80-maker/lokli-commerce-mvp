@@ -24,6 +24,7 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
   const [loginError,setLoginError]=useState("");
   const [loginBusy,setLoginBusy]=useState(false);
   const [supplierAuthState,setSupplierAuthState]=useState<"signed-out"|"checking"|"must-change"|"change-password"|"ready"|"error">("signed-out");
+  const [supplierAuthUserId,setSupplierAuthUserId]=useState<string|null>(null);
   const [supplierAuthError,setSupplierAuthError]=useState("");
   const [newSupplierPassword,setNewSupplierPassword]=useState("");
   const [confirmSupplierPassword,setConfirmSupplierPassword]=useState("");
@@ -61,7 +62,7 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
     try{
       const db=getSupabaseClient();
       if(!user)return;
-      if(mode==="supplier"&&supplierAuthState!=="ready")return;
+      if(mode==="supplier"&&(supplierAuthState!=="ready"||supplierAuthUserId!==user.id))return;
       const orgResult=await db.from("organization_memberships").select("organization_id,role,status,organizations(id,name,organization_type,status)").eq("user_id",user.id).eq("status","active").in("role",["owner","admin","manager"]);
       if(orgResult.error)throw orgResult.error;
       const allMemberOrgs=(orgResult.data??[]).flatMap((m:any)=>Array.isArray(m.organizations)?m.organizations:m.organizations?[m.organizations]:[]).filter((o:Org)=>o.organization_type===(mode==="supplier"?"supplier":"retailer")) as Org[];
@@ -103,22 +104,24 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
     }finally{
       setLoading(false);
     }
-  },[user,mode,selectedOrg,skuChoice,supplierAuthState]);
+  },[user,mode,selectedOrg,skuChoice,supplierAuthState,supplierAuthUserId]);
   useEffect(()=>{void load();},[load]);
   useEffect(()=>{
     if(mode!=="supplier")return;
-    if(!user){setSupplierAuthState("signed-out");setSupplierAuthError("");return;}
+    if(!user){setSupplierAuthUserId(null);setSupplierAuthState("signed-out");setSupplierAuthError("");return;}
     let active=true;
-    setSupplierAuthState("checking");setSupplierAuthError("");
+    setSupplierAuthUserId(null);setSupplierAuthState("checking");setSupplierAuthError("");
     void getSupabaseClient().functions.invoke("lokli-supplier-test-accounts",{body:{action:"status"}})
       .then(({data,error:invokeError})=>{
         if(!active)return;
         if(invokeError)throw invokeError;
         if(data?.status!=="active")throw new Error(data?.error??"An active Admin-issued supplier login was not found.");
+        setSupplierAuthUserId(user.id);
         setSupplierAuthState(data.mustChangePassword===true?"must-change":"ready");
       })
       .catch(cause=>{
         if(!active)return;
+        setSupplierAuthUserId(user.id);
         setSupplierAuthError(cause instanceof Error?cause.message:"Supplier account verification failed.");
         setSupplierAuthState("error");
       });
@@ -133,7 +136,7 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
       const {data,error:invokeError}=await getSupabaseClient().functions.invoke("lokli-supplier-test-accounts",{body:{action:"change_password",newPassword:newSupplierPassword}});
       if(invokeError)throw invokeError;
       if(data?.success!==true)throw new Error(data?.error??"Password could not be changed.");
-      setNewSupplierPassword("");setConfirmSupplierPassword("");setSupplierAuthState("ready");setSupplierAuthError("");
+      setNewSupplierPassword("");setConfirmSupplierPassword("");setSupplierAuthUserId(user?.id??null);setSupplierAuthState("ready");setSupplierAuthError("");
     }catch(cause){setSupplierAuthError(cause instanceof Error?cause.message:"Password could not be changed. Please retry.");}
     finally{setPasswordChangeBusy(false);}
   };
@@ -192,9 +195,9 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
   },[]).sort((a:any,b:any)=>new Date(b.lastBookedAt).getTime()-new Date(a.lastBookedAt).getTime());
   const visibleRetailerPartners=retailerPartners.filter((partner:any)=>partner.name.toLowerCase().includes(partnerQuery.trim().toLowerCase()));
   if(mode==="supplier"&&!user)return <div className="min-h-screen bg-[#f7f8f4] text-[#20382c]"><PlatformTopbar role="supplier"/><main className="mx-auto max-w-xl px-4 py-12"><div className="rounded-2xl border border-[#dbe0d7] bg-white p-6"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#6d836f]">LOKLI · Supplier network</p><h1 className="mt-2 text-2xl font-semibold">Supplier sign in</h1><p className="mt-2 text-sm text-[#68756b]">Enter the unique Supplier Login ID and temporary password issued by Lokli Company Admin.</p><form className="mt-5 space-y-3" onSubmit={async event=>{event.preventDefault();setLoginError("");setLoginBusy(true);try{const result=await getSupabaseClient().auth.signInWithPassword({email:loginUsername.trim().toLowerCase()+"@suppliers.lokli.test",password:loginPassword});if(result.error)setLoginError(result.error.message);}catch(error){setLoginError(error instanceof Error?error.message:"Supplier sign-in failed.");}finally{setLoginBusy(false);}}}><label className="block text-xs font-semibold">Supplier Login ID<input required minLength={9} maxLength={9} autoCapitalize="characters" autoComplete="username" value={loginUsername} onChange={event=>setLoginUsername(event.target.value.toUpperCase())} className="mt-1 w-full rounded-xl border border-[#d9ddd3] px-3 py-3 text-sm font-mono tracking-wider"/></label><label className="block text-xs font-semibold">Temporary / current password<input required type="password" autoComplete="current-password" value={loginPassword} onChange={event=>setLoginPassword(event.target.value)} className="mt-1 w-full rounded-xl border border-[#d9ddd3] px-3 py-3 text-sm"/></label>{loginError?<p role="alert" className="rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{loginError}</p>:null}<button type="submit" disabled={loginBusy||loginUsername.trim().length!==9||!loginPassword} className="w-full rounded-full px-5 py-3 text-xs font-bold ink-button disabled:opacity-50">{loginBusy?"Signing in…":"Sign in to Supplier workspace"}</button></form><Link href="/" className="mt-5 inline-flex text-xs font-semibold text-[#58715e]">Back to Lokli home</Link></div></main></div>;
-  if(mode==="supplier"&&user&&supplierAuthState==="checking")return <div className="min-h-screen grid place-items-center bg-[#f7f8f4] text-sm text-[#68756b]">Verifying supplier account…</div>;
-  if(mode==="supplier"&&user&&(supplierAuthState==="must-change"||supplierAuthState==="change-password"))return <div className="min-h-screen bg-[#f7f8f4] text-[#20382c]"><PlatformTopbar role="supplier"/><main className="mx-auto max-w-xl px-4 py-12"><div className="rounded-2xl border border-[#dbe0d7] bg-white p-6"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#6d836f]">LOKLI · Supplier account security</p><h1 className="mt-2 text-2xl font-semibold">{supplierAuthState==="must-change"?"Set your new password":"Change your password"}</h1><p className="mt-2 text-sm text-[#68756b]">{supplierAuthState==="must-change"?"This is your first login. Change the temporary password issued by Lokli Company Admin before opening the Supplier workspace.":"Choose a new password for your Supplier Login ID."}</p><form className="mt-5 space-y-3" onSubmit={changeSupplierPassword}><label className="block text-xs font-semibold">New password<input required minLength={8} maxLength={72} type="password" autoComplete="new-password" value={newSupplierPassword} onChange={event=>setNewSupplierPassword(event.target.value)} className="mt-1 w-full rounded-xl border border-[#d9ddd3] px-3 py-3 text-sm"/></label><label className="block text-xs font-semibold">Confirm new password<input required minLength={8} maxLength={72} type="password" autoComplete="new-password" value={confirmSupplierPassword} onChange={event=>setConfirmSupplierPassword(event.target.value)} className="mt-1 w-full rounded-xl border border-[#d9ddd3] px-3 py-3 text-sm"/></label>{supplierAuthError?<p role="alert" className="rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{supplierAuthError}</p>:null}<button type="submit" disabled={passwordChangeBusy||newSupplierPassword.length<8||newSupplierPassword!==confirmSupplierPassword} className="w-full rounded-full px-5 py-3 text-xs font-bold ink-button disabled:opacity-50">{passwordChangeBusy?"Saving password…":"Save new password"}</button></form>{supplierAuthState==="change-password"?<button type="button" onClick={()=>setSupplierAuthState("ready")} className="mt-4 text-xs font-semibold text-[#58715e]">Cancel</button>:null}<button type="button" onClick={()=>void signOut()} className="mt-4 ml-4 text-xs font-semibold text-[#58715e]">Sign out</button></div></main></div>;
-  if(mode==="supplier"&&user&&supplierAuthState==="error")return <div className="min-h-screen grid place-items-center bg-[#f7f8f4] p-5"><div className="max-w-md rounded-2xl border border-[#dbe0d7] bg-white p-6"><h1 className="text-xl font-semibold">Supplier account unavailable</h1><p className="mt-2 text-sm text-[#68756b]">{supplierAuthError}</p><button type="button" onClick={()=>void signOut()} className="mt-4 rounded-full bg-[#244b36] px-5 py-2.5 text-xs font-semibold text-white">Sign out</button></div></div>;
+  if(mode==="supplier"&&user&&(supplierAuthUserId!==user.id||supplierAuthState==="checking"))return <div className="min-h-screen grid place-items-center bg-[#f7f8f4] text-sm text-[#68756b]">Verifying supplier account…</div>;
+  if(mode==="supplier"&&user&&supplierAuthUserId===user.id&&(supplierAuthState==="must-change"||supplierAuthState==="change-password"))return <div className="min-h-screen bg-[#f7f8f4] text-[#20382c]"><PlatformTopbar role="supplier"/><main className="mx-auto max-w-xl px-4 py-12"><div className="rounded-2xl border border-[#dbe0d7] bg-white p-6"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#6d836f]">LOKLI · Supplier account security</p><h1 className="mt-2 text-2xl font-semibold">{supplierAuthState==="must-change"?"Set your new password":"Change your password"}</h1><p className="mt-2 text-sm text-[#68756b]">{supplierAuthState==="must-change"?"This is your first login. Change the temporary password issued by Lokli Company Admin before opening the Supplier workspace.":"Choose a new password for your Supplier Login ID."}</p><form className="mt-5 space-y-3" onSubmit={changeSupplierPassword}><label className="block text-xs font-semibold">New password<input required minLength={8} maxLength={72} type="password" autoComplete="new-password" value={newSupplierPassword} onChange={event=>setNewSupplierPassword(event.target.value)} className="mt-1 w-full rounded-xl border border-[#d9ddd3] px-3 py-3 text-sm"/></label><label className="block text-xs font-semibold">Confirm new password<input required minLength={8} maxLength={72} type="password" autoComplete="new-password" value={confirmSupplierPassword} onChange={event=>setConfirmSupplierPassword(event.target.value)} className="mt-1 w-full rounded-xl border border-[#d9ddd3] px-3 py-3 text-sm"/></label>{supplierAuthError?<p role="alert" className="rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{supplierAuthError}</p>:null}<button type="submit" disabled={passwordChangeBusy||newSupplierPassword.length<8||newSupplierPassword!==confirmSupplierPassword} className="w-full rounded-full px-5 py-3 text-xs font-bold ink-button disabled:opacity-50">{passwordChangeBusy?"Saving password…":"Save new password"}</button></form>{supplierAuthState==="change-password"?<button type="button" onClick={()=>setSupplierAuthState("ready")} className="mt-4 text-xs font-semibold text-[#58715e]">Cancel</button>:null}<button type="button" onClick={()=>void signOut()} className="mt-4 ml-4 text-xs font-semibold text-[#58715e]">Sign out</button></div></main></div>;
+  if(mode==="supplier"&&user&&supplierAuthUserId===user.id&&supplierAuthState==="error")return <div className="min-h-screen grid place-items-center bg-[#f7f8f4] p-5"><div className="max-w-md rounded-2xl border border-[#dbe0d7] bg-white p-6"><h1 className="text-xl font-semibold">Supplier account unavailable</h1><p className="mt-2 text-sm text-[#68756b]">{supplierAuthError}</p><button type="button" onClick={()=>void signOut()} className="mt-4 rounded-full bg-[#244b36] px-5 py-2.5 text-xs font-semibold text-white">Sign out</button></div></div>;
   const book=async(c:Campaign)=>{
     if(!selectedOrg){setError("Select your retailer organisation before booking.");return;}
     const lines=items.filter(i=>i.campaign_id===c.id).map(i=>({campaign_item_id:i.id,quantity:Number(quantities[i.id]||0)})).filter(x=>x.quantity>0);
