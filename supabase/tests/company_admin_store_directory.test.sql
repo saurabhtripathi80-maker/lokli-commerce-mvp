@@ -12,6 +12,6 @@ select ok(position('store_orders' in pg_get_functiondef('public.get_lokli_compan
 select ok(position('owner_store_id' in pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure)) > 0,'Store directory includes retailer-owned product counts');
 select ok(position('greatest(1, least(coalesce(p_limit, 50), 200))' in lower(pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure))) > 0,'Store directory bounds pagination');
 select ok(position('v_status not in' in lower(pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure))) > 0,'Store directory validates status filters');
-select ok(position($'cities'$ in pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure)) > 0,'Store directory returns complete city options independent of current page and filters');
+select ok(position('cities' in pg_get_functiondef('public.get_lokli_company_admin_store_directory(text,text,text,integer,integer)'::regprocedure)) > 0,'Store directory returns complete city options independent of current page and filters');
 select * from finish();
 rollback;
