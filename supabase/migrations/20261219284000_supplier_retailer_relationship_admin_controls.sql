@@ -23,19 +23,19 @@ grant select,insert,update on public.retailer_supplier_relationships to authenti
 drop policy if exists retailer_supplier_relationships_member_read on public.retailer_supplier_relationships;
 create policy retailer_supplier_relationships_member_read on public.retailer_supplier_relationships for select to authenticated
 using (
- exists(select 1 from public.organization_memberships m where m.organization_id=buyer_organization_id and m.user_id=(select auth.uid()) and m.status='active')
- or exists(select 1 from public.organization_memberships m where m.organization_id=supplier_organization_id and m.user_id=(select auth.uid()) and m.status='active')
+ exists(select 1 from public.organization_memberships m where m.organization_id=buyer_organization_id and m.user_id=(select auth.uid()) and m.status='active' and m.role in ('owner','admin','manager'))
+ or exists(select 1 from public.organization_memberships m where m.organization_id=supplier_organization_id and m.user_id=(select auth.uid()) and m.status='active' and m.role in ('owner','admin','manager'))
  or private.has_platform_dispute_permission((select auth.uid()),'platform.read')
 );
 drop policy if exists retailer_supplier_relationships_member_write on public.retailer_supplier_relationships;
 create policy retailer_supplier_relationships_member_write on public.retailer_supplier_relationships for all to authenticated
 using (
- exists(select 1 from public.organization_memberships m where m.organization_id=buyer_organization_id and m.user_id=(select auth.uid()) and m.status='active')
- or exists(select 1 from public.organization_memberships m where m.organization_id=supplier_organization_id and m.user_id=(select auth.uid()) and m.status='active')
+ exists(select 1 from public.organization_memberships m where m.organization_id=buyer_organization_id and m.user_id=(select auth.uid()) and m.status='active' and m.role in ('owner','admin','manager'))
+ or exists(select 1 from public.organization_memberships m where m.organization_id=supplier_organization_id and m.user_id=(select auth.uid()) and m.status='active' and m.role in ('owner','admin','manager'))
 )
 with check (
- exists(select 1 from public.organization_memberships m where m.organization_id=buyer_organization_id and m.user_id=(select auth.uid()) and m.status='active')
- or exists(select 1 from public.organization_memberships m where m.organization_id=supplier_organization_id and m.user_id=(select auth.uid()) and m.status='active')
+ exists(select 1 from public.organization_memberships m where m.organization_id=buyer_organization_id and m.user_id=(select auth.uid()) and m.status='active' and m.role in ('owner','admin','manager'))
+ or exists(select 1 from public.organization_memberships m where m.organization_id=supplier_organization_id and m.user_id=(select auth.uid()) and m.status='active' and m.role in ('owner','admin','manager'))
 );
 
 create or replace function public.get_lokli_company_admin_supplier_relationships(p_supplier_organization_id uuid)
