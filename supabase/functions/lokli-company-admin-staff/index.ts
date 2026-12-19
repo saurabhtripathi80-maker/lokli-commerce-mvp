@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "target_must_be_a_company_staff_auth_identity" }, 403);
     }
     const permissionSets: Record<string, string[]> = {
-      operations_admin: ["platform.read", "operations.manage", "support.disputes.read"],
+      operations_admin: ["platform.read", "operations.manage", "support.disputes.read", "platform.supplier.manage"],
       support_disputes_admin: ["platform.read", "support.disputes.read", "support.disputes.manage"],
       finance_admin: ["platform.read", "finance.read", "finance.manage"],
       catalogue_admin: ["platform.read", "catalogue.read", "catalogue.manage"],
