@@ -233,10 +233,18 @@ function CompanyAdminGrowthAnalytics({period}:{period:string}) {
  useEffect(()=>{
   let active=true;
   setLoading(true);setError("");
-  void getSupabaseClient().rpc("get_lokli_company_admin_growth_analytics",{p_period:period})
-   .then(({data,error})=>{if(!active)return;if(error){setError(error.message);setData(null);}else setData(data as GrowthAnalytics);})
-   .catch(cause=>{if(!active)return;setError(cause instanceof Error?cause.message:"Unable to load growth analytics.");setData(null);})
-   .finally(()=>{if(active)setLoading(false);});
+  void (async()=>{
+   try {
+    const {data,error}=await getSupabaseClient().rpc("get_lokli_company_admin_growth_analytics",{p_period:period});
+    if(!active)return;
+    if(error){setError(error.message);setData(null);}else setData(data as GrowthAnalytics);
+   } catch(cause) {
+    if(!active)return;
+    setError(cause instanceof Error?cause.message:"Unable to load growth analytics.");setData(null);
+   } finally {
+    if(active)setLoading(false);
+   }
+  })();
   return ()=>{active=false;};
  },[period]);
  const money=(value:number)=>"₹"+Number(value??0).toLocaleString("en-IN",{maximumFractionDigits:2});
