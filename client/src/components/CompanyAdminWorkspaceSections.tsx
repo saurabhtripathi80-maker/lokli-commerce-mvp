@@ -225,7 +225,7 @@ function ManufacturerManagementView() {
 }
 
 
-type AdminNotification = { id:string; notification_key:string; reference:string; title:string; status:string; alert_type:"dispute"|"supplier_onboarding"|"manufacturer_onboarding"|"supplier_dispatch"|"store_onboarding"|"store_onboarding"; created_at:string; is_read:boolean; is_enabled:boolean };
+type AdminNotification = { id:string; notification_key:string; reference:string; title:string; status:string; alert_type:"dispute"|"supplier_onboarding"|"manufacturer_onboarding"|"supplier_dispatch"|"store_onboarding"; created_at:string; is_read:boolean; is_enabled:boolean };
 function CompanyAdminNotifications() {
  const [items,setItems]=useState<AdminNotification[]>([]);
  const [preferences,setPreferences]=useState({dispute:true,supplier_onboarding:true,manufacturer_onboarding:true,supplier_dispatch:true,store_onboarding:true});
@@ -258,7 +258,7 @@ function CompanyAdminNotifications() {
    setError(cause instanceof Error?cause.message:"Notification read state could not be updated.");
   } finally {setBusy("");}
  }
- async function setPreference(type:"dispute"|"supplier_onboarding"|"manufacturer_onboarding"|"supplier_dispatch",enabled:boolean){
+ async function setPreference(type:"dispute"|"supplier_onboarding"|"manufacturer_onboarding"|"supplier_dispatch"|"store_onboarding",enabled:boolean){
   setBusy("pref:"+type);setError("");setNotice("");
   try {
    const {error:rpcError}=await getSupabaseClient().rpc("set_lokli_company_admin_notification_preference",{p_alert_type:type,p_is_enabled:enabled});
