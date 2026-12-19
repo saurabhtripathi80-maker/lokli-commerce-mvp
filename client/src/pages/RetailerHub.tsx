@@ -3,31 +3,51 @@ import { brandDirectory, currency, demoProducts } from "@/data/demoCatalog";
 import RetailerPromotions from "@/pages/RetailerPromotions";
 import RetailerDecisionDashboard, { buildPurchaseRecommendations } from "@/components/RetailerDecisionDashboard";
 import { AlertTriangle, ArrowLeft, Award, Barcode, Bell, Boxes, CalendarDays, Check, ChevronRight, ClipboardList, CreditCard, Download, Eye, FileText, LayoutDashboard, LineChart, Mail, PackagePlus, Pencil, Percent, Printer, ReceiptText, Search, ShoppingCart, Store, Truck, UsersRound, WalletCards, X } from "lucide-react";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useOptionalSupabaseAuth, type LokliStoreMembership } from "@/contexts/SupabaseAuthContext";
-import { SupabasePosWorkspace } from "@/components/SupabasePosWorkspace";
-import { SupabasePosTransactions } from "@/components/SupabasePosTransactions";
-import { SupabaseOrderManagement } from "@/components/SupabaseOrderManagement";
-import { SupabaseRetailerDelivery } from "@/components/SupabaseRetailerDelivery";
-import { SupabaseRetailerInventory } from "@/components/SupabaseRetailerInventory";
-import { SupabaseRetailerProductSetup } from "@/components/SupabaseRetailerProductSetup";
-import { SupabaseRetailerPurchasing } from "@/components/SupabaseRetailerPurchasing";
-import { SupabaseRetailerSuppliers } from "@/components/SupabaseRetailerSuppliers";
-import { SupabaseRetailerCustomers } from "@/components/SupabaseRetailerCustomers";
-import { SupabaseRetailerKhata } from "@/components/SupabaseRetailerKhata";
-import { SupabaseRetailerPayments } from "@/components/SupabaseRetailerPayments";
-import { SupabaseCashRegister } from "@/components/SupabaseCashRegister";
-import { SupabaseCashRegisterManagerReview } from "@/components/SupabaseCashRegisterManagerReview";
-import { SupabaseRetailerReports } from "@/components/SupabaseRetailerReports";
-import { SupabaseRetailerGrowth } from "@/components/SupabaseRetailerGrowth";
-import { SupabaseRetailerOffers } from "@/components/SupabaseRetailerOffers";
-import { SupabaseRetailerDashboard } from "@/components/SupabaseRetailerDashboard";
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { useLocation, type RouteComponentProps } from "wouter";
 import { RetailerWorkspaceShell } from "@/components/RetailerWorkspaceShell";
 import { applyInventorySale, filterLowStockRows, getInventoryStatus, isBelowReorderPoint, searchInventoryRows, searchRetailItems, validateInventoryInput, validateReorderPoint } from "@shared/retailerInventory";
 import { resolveRetailerWorkspaceAccess } from "@/lib/retailerWorkspaceAccess";
+
+// Keep retailer workspaces out of the initial RetailerHub download. Each operational area
+// is loaded only when its view is opened, reducing the first dashboard payload.
+const SupabasePosWorkspace = lazy(() => import("@/components/SupabasePosWorkspace").then(module => ({ default: module.SupabasePosWorkspace })));
+const SupabasePosTransactions = lazy(() => import("@/components/SupabasePosTransactions").then(module => ({ default: module.SupabasePosTransactions })));
+const SupabaseOrderManagement = lazy(() => import("@/components/SupabaseOrderManagement").then(module => ({ default: module.SupabaseOrderManagement })));
+const SupabaseRetailerDelivery = lazy(() => import("@/components/SupabaseRetailerDelivery").then(module => ({ default: module.SupabaseRetailerDelivery })));
+const SupabaseRetailerInventory = lazy(() => import("@/components/SupabaseRetailerInventory").then(module => ({ default: module.SupabaseRetailerInventory })));
+const SupabaseRetailerProductSetup = lazy(() => import("@/components/SupabaseRetailerProductSetup").then(module => ({ default: module.SupabaseRetailerProductSetup })));
+const SupabaseRetailerPurchasing = lazy(() => import("@/components/SupabaseRetailerPurchasing").then(module => ({ default: module.SupabaseRetailerPurchasing })));
+const SupabaseRetailerSuppliers = lazy(() => import("@/components/SupabaseRetailerSuppliers").then(module => ({ default: module.SupabaseRetailerSuppliers })));
+const SupabaseRetailerCustomers = lazy(() => import("@/components/SupabaseRetailerCustomers").then(module => ({ default: module.SupabaseRetailerCustomers })));
+const SupabaseRetailerKhata = lazy(() => import("@/components/SupabaseRetailerKhata").then(module => ({ default: module.SupabaseRetailerKhata })));
+const SupabaseRetailerPayments = lazy(() => import("@/components/SupabaseRetailerPayments").then(module => ({ default: module.SupabaseRetailerPayments })));
+const SupabaseCashRegister = lazy(() => import("@/components/SupabaseCashRegister").then(module => ({ default: module.SupabaseCashRegister })));
+const SupabaseCashRegisterManagerReview = lazy(() => import("@/components/SupabaseCashRegisterManagerReview").then(module => ({ default: module.SupabaseCashRegisterManagerReview })));
+const SupabaseRetailerReports = lazy(() => import("@/components/SupabaseRetailerReports").then(module => ({ default: module.SupabaseRetailerReports })));
+const SupabaseRetailerGrowth = lazy(() => import("@/components/SupabaseRetailerGrowth").then(module => ({ default: module.SupabaseRetailerGrowth })));
+const SupabaseRetailerOffers = lazy(() => import("@/components/SupabaseRetailerOffers").then(module => ({ default: module.SupabaseRetailerOffers })));
+const SupabaseRetailerDashboard = lazy(() => import("@/components/SupabaseRetailerDashboard").then(module => ({ default: module.SupabaseRetailerDashboard })));
 
 const navigation = [
   ["Dashboard", LayoutDashboard], ["POS / Billing", ReceiptText], ["Cash Register", WalletCards], ["Orders", ClipboardList], ["Inventory", PackagePlus], ["Purchasing", ShoppingCart], ["Suppliers", Store], ["Customers", UsersRound], ["Khata / Credit", WalletCards], ["Payments", CreditCard], ["Delivery", Truck], ["Offers", Percent], ["Reports", FileText], ["Business insights", LineChart], ["Group Buying", UsersRound], ["Supplier Bulk Deals", Store], ["Transactions", ReceiptText], ["Products", Boxes], ["Brand Discovery", Store], ["Team & access", UsersRound], ["Settings", Bell],
