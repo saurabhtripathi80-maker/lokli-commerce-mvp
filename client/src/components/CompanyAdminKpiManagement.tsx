@@ -114,10 +114,16 @@ export default function CompanyAdminKpiManagement({
 
   async function loadActions() {
     setActionsLoading(true);
-    const { data, error: rpcError } = await getSupabaseClient().rpc("list_lokli_company_kpi_actions", { p_target_id: null });
-    if (rpcError) setActionError(rpcError.message);
-    else setActions((data ?? []) as KpiAction[]);
-    setActionsLoading(false);
+    setActionError("");
+    try {
+      const { data, error: rpcError } = await getSupabaseClient().rpc("list_lokli_company_kpi_actions", { p_target_id: null });
+      if (rpcError) throw rpcError;
+      setActions((data ?? []) as KpiAction[]);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "KPI corrective actions could not be loaded.");
+    } finally {
+      setActionsLoading(false);
+    }
   }
   useEffect(() => { void loadActions(); }, []);
 
