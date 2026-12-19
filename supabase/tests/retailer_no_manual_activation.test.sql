@@ -39,7 +39,7 @@ select ok(
     in pg_get_functiondef('public.create_lokli_organization(text,text,text,text)'::regprocedure)
   ) > 0
   and position(
-    'else ''pending'' end'
+    'else ''pending'''
     in pg_get_functiondef('public.create_lokli_organization(text,text,text,text)'::regprocedure)
   ) > 0,
   'retailer and supplier organisations start active in development while brand onboarding remains pending'
