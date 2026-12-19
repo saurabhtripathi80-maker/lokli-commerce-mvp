@@ -11,6 +11,7 @@ type KpiTarget = { id: string; metric_key: string; display_name: string; descrip
 type Staff = { user_id: string; staff_role: string; permissions: string[]; grant_status: string; grant_reason: string; granted_at: string; revoked_at: string | null };
 type CaseRow = { id: string; case_number: string; claimant_role: string; category: string; subject: string; description: string; status: string; priority: string; assigned_admin_user_id: string | null; resolution_note: string | null; created_at: string };
 type Audit = { id: string; action: string; reason: string; created_at: string; actor_user_id: string; target_user_id: string | null };
+type DashboardAnalytics = { period:string; summary:{customers:number;retailers:number;suppliers:number;manufacturers:number;products:number;stores:number;active_stores:number;orders:number;gmv_inr:number;paid_order_value_inr:number;pos_collected_inr:number}; trends:Array<{bucket:string;orders:number;gmv_inr:number;new_customers:number}>; payment_status:Array<{status:string;order_count:number;amount_inr:number}>; store_performance:Array<{store_id:string;store_name:string;retailer_name:string|null;order_count:number;gmv_inr:number}>; operational:{open_disputes:number;pending_suppliers:number;open_orders:number} };
 const field = "mt-1 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#65866c]";
 const tabs = ["Dashboard", "Analytics & Insights", "Product Management", "Store Management", "Suppliers Management", "Manufacturer Management", "Promotions", "KPI Management", "Dispute Management", "Feedback", "Notifications", "Settings"] as const;
 type Tab = typeof tabs[number];
@@ -28,6 +29,8 @@ export default function CompanyAdminDashboard() {
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [audit, setAudit] = useState<Audit[]>([]);
   const [snapshot, setSnapshot] = useState<AdminWorkspaceSnapshot | null>(null);
+  const [dashboardAnalytics, setDashboardAnalytics] = useState<DashboardAnalytics | null>(null);
+  const [dashboardPeriod, setDashboardPeriod] = useState("30d");
   const [metricKey, setMetricKey] = useState("orders.count");
   const [metricName, setMetricName] = useState("Orders");
   const [targetValue, setTargetValue] = useState("100");
@@ -77,6 +80,7 @@ export default function CompanyAdminDashboard() {
       db.rpc("list_lokli_company_admin_audit_events", { p_limit: 50 }),
       db.rpc("list_lokli_platform_disputes", { p_status: null, p_limit: 100 }),
       db.rpc("get_lokli_company_admin_workspace_snapshot"),
+      db.rpc("get_lokli_company_admin_dashboard_analytics", { p_period: dashboardPeriod }),
     ]);
     const failures = calls.filter(x => x.error).map(x => x.error?.message ?? "Unknown error");
     if (calls[0].data) setActuals(calls[0].data as KpiActual[]);
@@ -85,9 +89,10 @@ export default function CompanyAdminDashboard() {
     if (calls[3].data) setAudit(calls[3].data as Audit[]);
     if (calls[4].data) setCases(calls[4].data as CaseRow[]);
     if (calls[5].data) setSnapshot(calls[5].data as AdminWorkspaceSnapshot);
+    if (calls[6].data) setDashboardAnalytics(calls[6].data as DashboardAnalytics);
     if (failures.length) setError(failures.join(" · "));
     setLoading(false);
-  }, [user, accessState]);
+  }, [user, accessState, dashboardPeriod]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -192,6 +197,41 @@ export default function CompanyAdminDashboard() {
               <article className="rounded-2xl border border-[#e3eae2] bg-white p-5"><div className="flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-[.13em] text-[#819084]">Stores</span><Users className="h-4 w-4 text-[#6c8a71]"/></div><p className="mt-4 text-3xl font-semibold tracking-tight text-[#1c3828]">{snapshot?.counts.stores??"—"}</p><p className="mt-2 text-[10px] text-[#8a978c]">Onboarded retailer stores</p></article>
               <article className="rounded-2xl border border-[#e3eae2] bg-white p-5"><div className="flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-[.13em] text-[#819084]">Suppliers</span><Truck className="h-4 w-4 text-[#6c8a71]"/></div><p className="mt-4 text-3xl font-semibold tracking-tight text-[#1c3828]">{snapshot?.counts.suppliers??"—"}</p><p className="mt-2 text-[10px] text-[#8a978c]">Connected supplier organisations</p></article>
             </div>
+
+            <section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#7e9181]">Live marketplace intelligence</p><h2 className="mt-1 text-lg font-semibold tracking-tight">Business performance & growth</h2><p className="mt-1 text-[10px] text-[#87948a]">Live Supabase records · GMV is gross sales value, not Lokli platform revenue.</p></div>
+                <select aria-label="Dashboard reporting period" value={dashboardPeriod} onChange={e=>setDashboardPeriod(e.target.value)} className="rounded-xl border border-[#dce5dc] bg-white px-3 py-2 text-xs font-semibold text-[#405d48]"><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option><option value="12m">Last 12 months</option></select>
+              </div>
+              {dashboardAnalytics ? <>
+                <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {[
+                    ["Customers",dashboardAnalytics.summary.customers.toLocaleString("en-IN"),"Registered customer accounts"],
+                    ["Retailers",dashboardAnalytics.summary.retailers.toLocaleString("en-IN"),"Retailer organisations"],
+                    ["Manufacturers",dashboardAnalytics.summary.manufacturers.toLocaleString("en-IN"),"Manufacturer organisations"],
+                    ["Orders",dashboardAnalytics.summary.orders.toLocaleString("en-IN"),"Selected reporting period"],
+                    ["GMV","₹"+dashboardAnalytics.summary.gmv_inr.toLocaleString("en-IN",{maximumFractionDigits:2}),"Gross merchandise value"],
+                    ["Paid order value","₹"+dashboardAnalytics.summary.paid_order_value_inr.toLocaleString("en-IN",{maximumFractionDigits:2}),"Orders marked paid / captured"],
+                    ["POS collections","₹"+dashboardAnalytics.summary.pos_collected_inr.toLocaleString("en-IN",{maximumFractionDigits:2}),"Recorded POS payments"],
+                    ["Active stores",dashboardAnalytics.summary.active_stores.toLocaleString("en-IN")+" / "+dashboardAnalytics.summary.stores.toLocaleString("en-IN"),"Active / total stores"]
+                  ].map(([label,value,hint])=><article key={label} className="rounded-xl border border-[#e8eee6] bg-[#fbfdfb] p-4"><p className="text-[10px] font-bold uppercase tracking-[.1em] text-[#839187]">{label}</p><p className="mt-2 text-2xl font-semibold tracking-tight text-[#1d4932]">{value}</p><p className="mt-1 text-[10px] text-[#94a095]">{hint}</p></article>)}
+                </div>
+                <div className="mt-5 grid gap-4 2xl:grid-cols-2">
+                  <section className="rounded-xl border border-[#e8eee6] p-4"><h3 className="text-sm font-semibold">Orders & GMV trend</h3><p className="mt-1 text-[10px] text-[#87948a]">Daily for 7/30/90 days; monthly for 12 months.</p>
+                    <div className="mt-4 space-y-3">{dashboardAnalytics.trends.map(point=>{const max=Math.max(1,...dashboardAnalytics.trends.map(x=>x.gmv_inr));return <div key={point.bucket} className="grid grid-cols-[64px_1fr_75px] items-center gap-2"><span className="text-[9px] text-[#87948a]">{new Date(point.bucket).toLocaleDateString("en-IN",{day:"2-digit",month:"short"})}</span><div className="h-3 overflow-hidden rounded-full bg-[#edf2ec]"><div className="h-full rounded-full bg-[#4d8b61]" style={{width:(point.gmv_inr/max*100)+"%"}}/></div><span className="text-right text-[9px] font-semibold tabular-nums text-[#526b58]">₹{Math.round(point.gmv_inr).toLocaleString("en-IN")}</span></div>})}</div>
+                  </section>
+                  <section className="rounded-xl border border-[#e8eee6] p-4"><h3 className="text-sm font-semibold">Customer growth</h3><p className="mt-1 text-[10px] text-[#87948a]">New customer accounts created in each period bucket.</p>
+                    <div className="mt-4 flex h-36 items-end gap-1 border-b border-[#edf1ec] pb-1">{dashboardAnalytics.trends.map(point=>{const max=Math.max(1,...dashboardAnalytics.trends.map(x=>x.new_customers));return <div key={point.bucket} title={new Date(point.bucket).toLocaleDateString("en-IN")+": "+point.new_customers+" new customers"} className="min-w-0 flex-1 rounded-t bg-[#83a96f]" style={{height:Math.max(2,point.new_customers/max*100)+"%"}}/>})}</div>
+                    <p className="mt-2 text-[10px] text-[#87948a]">New customers in selected period: <strong className="text-[#315e45]">{dashboardAnalytics.trends.reduce((n,p)=>n+p.new_customers,0).toLocaleString("en-IN")}</strong></p>
+                  </section>
+                </div>
+                <div className="mt-4 grid gap-4 2xl:grid-cols-2">
+                  <section className="rounded-xl border border-[#e8eee6] p-4"><h3 className="text-sm font-semibold">Order payment status</h3><div className="mt-3 space-y-3">{dashboardAnalytics.payment_status.map(item=><div key={item.status} className="flex items-center justify-between gap-3 border-b border-[#f0f3ef] pb-2"><span className="text-xs capitalize text-[#53665a]">{item.status.replaceAll("_"," ")}</span><span className="text-right text-xs font-semibold tabular-nums">{item.order_count.toLocaleString("en-IN")} · ₹{item.amount_inr.toLocaleString("en-IN",{maximumFractionDigits:2})}</span></div>)}{dashboardAnalytics.payment_status.length===0?<p className="text-xs text-[#87948a]">No order payment records in this period.</p>:null}</div></section>
+                  <section className="rounded-xl border border-[#e8eee6] p-4"><h3 className="text-sm font-semibold">Top retailer / store performance</h3><div className="mt-3 space-y-3">{dashboardAnalytics.store_performance.map(store=><div key={store.store_id} className="flex items-center justify-between gap-3 border-b border-[#f0f3ef] pb-2"><div className="min-w-0"><p className="truncate text-xs font-semibold">{store.store_name}</p><p className="truncate text-[10px] text-[#87948a]">{store.retailer_name??"Retailer"} · {store.order_count} orders</p></div><strong className="shrink-0 text-xs text-[#315e45]">₹{store.gmv_inr.toLocaleString("en-IN",{maximumFractionDigits:2})}</strong></div>)}{dashboardAnalytics.store_performance.length===0?<p className="text-xs text-[#87948a]">No store sales in this period.</p>:null}</div></section>
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3"><article className="rounded-xl bg-[#f6f8f5] p-4"><p className="text-[10px] uppercase tracking-wide text-[#87948a]">Open disputes</p><p className="mt-1 text-xl font-semibold">{dashboardAnalytics.operational.open_disputes}</p></article><article className="rounded-xl bg-[#f6f8f5] p-4"><p className="text-[10px] uppercase tracking-wide text-[#87948a]">Pending suppliers</p><p className="mt-1 text-xl font-semibold">{dashboardAnalytics.operational.pending_suppliers}</p></article><article className="rounded-xl bg-[#f6f8f5] p-4"><p className="text-[10px] uppercase tracking-wide text-[#87948a]">Open orders</p><p className="mt-1 text-xl font-semibold">{dashboardAnalytics.operational.open_orders}</p></article></div>
+              </> : <p className="mt-5 rounded-xl bg-[#f6f8f5] p-5 text-xs text-[#87948a]">Live dashboard analytics are loading or unavailable. Check the error message above and refresh.</p>}
+            </section>
             <div className="grid gap-4 2xl:grid-cols-[1.35fr_.85fr]">
               <section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#7e9181]">Performance overview</p><h2 className="mt-1 text-lg font-semibold tracking-tight">Platform KPI actuals</h2></div><button onClick={()=>setTab("KPI Management")} className="text-xs font-semibold text-[#356b45]">Manage targets <ArrowUpRight className="ml-1 inline h-3.5 w-3.5"/></button></div>
                 {actuals.length===0?<div className="mt-5 rounded-xl bg-[#f6f8f5] p-5 text-sm text-[#839087]">No KPI actuals are currently returned by the reporting service.</div>:<div className="mt-5 grid gap-3 sm:grid-cols-2">{actuals.slice(0,6).map(item=><div key={item.metric_key} className="rounded-xl border border-[#edf1ec] p-4"><div className="flex items-start justify-between gap-2"><p className="text-xs font-semibold text-[#516354]">{item.display_name}</p><span className={item.source_status==="available"?"rounded-full bg-[#edf6ee] px-2 py-1 text-[9px] font-semibold text-[#3b7a4c]":"rounded-full bg-[#f3f4f1] px-2 py-1 text-[9px] font-semibold text-[#879187]"}>{item.source_status.replaceAll("_"," ")}</span></div><p className="mt-3 text-2xl font-semibold tracking-tight text-[#1d3b29]">{item.actual_value===null?"—":Number(item.actual_value).toLocaleString("en-IN")}<span className="ml-1 text-xs font-normal text-[#879187]">{item.actual_unit??""}</span></p><p className="mt-1 text-[10px] text-[#8b978d]">Target {Number(item.target_value).toLocaleString("en-IN")} {item.target_unit} · {item.period}</p></div>)}</div>}
