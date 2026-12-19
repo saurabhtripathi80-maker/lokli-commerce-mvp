@@ -69,37 +69,37 @@ end;
 $schedule$;
 
 do $coupon_fix$
-declare v_definition text;
+declare v_definition text; nl text:=chr(10);
 begin
  v_definition:=pg_get_functiondef('public.manage_lokli_platform_coupon(uuid,text,text,text,text,numeric,bigint,bigint,integer,integer,text,jsonb,timestamp with time zone,timestamp with time zone,bigint,text)'::regprocedure);
  v_definition:=replace(v_definition,
-  "p_audience_level not in ('all_customers','new_customers','area','state','all_retailers','new_retailers','retailers','suppliers','manufacturers')",
-  "p_audience_level not in ('all_customers','new_customers','area','state')");
+  $$p_audience_level not in ('all_customers','new_customers','area','state','all_retailers','new_retailers','retailers','suppliers','manufacturers')$$,
+  $$p_audience_level not in ('all_customers','new_customers','area','state')$$);
  v_definition:=replace(v_definition,
-  "returning id into v_id;\n  else",
-  "returning id into v_id;\n   update private.lokli_platform_coupons set campaign_id=nullif(p_targeting->>'campaign_id','')::uuid where id=v_id;\n  else");
+  'returning id into v_id;'||nl||'  else',
+  'returning id into v_id;'||nl||'   update private.lokli_platform_coupons set campaign_id=nullif(p_targeting->>''campaign_id'','''')::uuid where id=v_id;'||nl||'  else');
  v_definition:=replace(v_definition,
-  "where id=p_coupon_id returning id into v_id;\n  end if;",
-  "where id=p_coupon_id returning id into v_id;\n   update private.lokli_platform_coupons set campaign_id=nullif(p_targeting->>'campaign_id','')::uuid where id=v_id;\n  end if;");
+  'where id=p_coupon_id returning id into v_id;'||nl||'  end if;',
+  'where id=p_coupon_id returning id into v_id;'||nl||'   update private.lokli_platform_coupons set campaign_id=nullif(p_targeting->>''campaign_id'','''')::uuid where id=v_id;'||nl||'  end if;');
  execute v_definition;
  v_definition:=pg_get_functiondef('public.preview_lokli_platform_coupon(text)'::regprocedure);
  v_definition:=replace(v_definition,
-  "if v_user is null then raise exception 'Authentication required' using errcode='28000'; end if;",
-  "if v_user is null then raise exception 'Authentication required' using errcode='28000'; end if;\n if not exists(select 1 from public.profiles p where p.id=v_user and p.role::text='customer' and p.account_status::text='active') then raise exception 'Active customer account required'; end if;");
+  'if v_user is null then raise exception ''Authentication required'' using errcode=''28000''; end if;',
+  'if v_user is null then raise exception ''Authentication required'' using errcode=''28000''; end if;'||nl||' if not exists(select 1 from public.profiles p where p.id=v_user and p.role::text=''customer'' and p.account_status::text=''active'') then raise exception ''Active customer account required''; end if;');
  v_definition:=replace(v_definition,
-  "if v_coupon.audience_level='new_customers' and exists(select 1 from public.checkout_groups where customer_id=v_user and status='placed') then raise exception 'This coupon is for new customers'; end if;",
-  "if v_coupon.budget_paise is not null and (select coalesce(sum(discount_paise),0) from private.lokli_coupon_redemptions where coupon_id=v_coupon.id)>=v_coupon.budget_paise then raise exception 'Coupon budget has been exhausted'; end if;\n if v_coupon.audience_level='new_customers' and exists(select 1 from public.checkout_groups where customer_id=v_user and status='placed') then raise exception 'This coupon is for new customers'; end if;");
+  'if v_coupon.audience_level=''new_customers'' and exists(select 1 from public.checkout_groups where customer_id=v_user and status=''placed'') then raise exception ''This coupon is for new customers''; end if;',
+  'if v_coupon.budget_paise is not null and (select coalesce(sum(discount_paise),0) from private.lokli_coupon_redemptions where coupon_id=v_coupon.id)>=v_coupon.budget_paise then raise exception ''Coupon budget has been exhausted''; end if;'||nl||' if v_coupon.audience_level=''new_customers'' and exists(select 1 from public.checkout_groups where customer_id=v_user and status=''placed'') then raise exception ''This coupon is for new customers''; end if;');
  v_definition:=replace(v_definition,
-  "'coupon_id',v_coupon.id,'code',v_coupon.code",
-  "'coupon_id',v_coupon.id,'campaign_id',v_coupon.campaign_id,'code',v_coupon.code");
+  '''coupon_id'',v_coupon.id,''code'',v_coupon.code',
+  '''coupon_id'',v_coupon.id,''campaign_id'',v_coupon.campaign_id,''code'',v_coupon.code');
  execute v_definition;
  v_definition:=pg_get_functiondef('public.place_lokli_checkout_with_coupon(uuid,text,text,uuid,text,uuid)'::regprocedure);
  v_definition:=replace(v_definition,
-  "v_discount:=least(v_discount,v_subtotal);",
-  "v_discount:=least(v_discount,v_subtotal);\n if p_campaign_id is not null and exists(select 1 from private.company_admin_platform_campaigns c where c.id=p_campaign_id and c.budget_paise is not null and (select coalesce(sum(e.discount_spend_paise),0) from private.company_admin_campaign_events e where e.campaign_id=c.id)+v_discount>c.budget_paise) then raise exception 'Platform campaign subsidy budget has been exhausted'; end if;");
+  'v_discount:=least(v_discount,v_subtotal);',
+  'v_discount:=least(v_discount,v_subtotal);'||nl||' if p_campaign_id is not null and exists(select 1 from private.company_admin_platform_campaigns c where c.id=p_campaign_id and c.budget_paise is not null and (select coalesce(sum(e.discount_spend_paise),0) from private.company_admin_campaign_events e where e.campaign_id=c.id)+v_discount>c.budget_paise) then raise exception ''Platform campaign subsidy budget has been exhausted''; end if;');
  v_definition:=replace(v_definition,
-  "set attributed_revenue_paise=greatest(0,v_subtotal-v_discount) where campaign_id=p_campaign_id",
-  "set attributed_revenue_paise=greatest(0,v_subtotal-v_discount),discount_spend_paise=v_discount where campaign_id=p_campaign_id");
+  'set attributed_revenue_paise=greatest(0,v_subtotal-v_discount) where campaign_id=p_campaign_id',
+  'set attributed_revenue_paise=greatest(0,v_subtotal-v_discount),discount_spend_paise=v_discount where campaign_id=p_campaign_id');
  execute v_definition;
 end;
 $coupon_fix$;
