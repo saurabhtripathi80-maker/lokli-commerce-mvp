@@ -12,7 +12,19 @@ export function SupplierProductSubmission({orgs}:{orgs:Org[]}){
  const {user}=useOptionalSupabaseAuth();const [orgId,setOrgId]=useState(orgs[0]?.id??"");
  const [rows,setRows]=useState<Submission[]>([]);const [title,setTitle]=useState("");const [brand,setBrand]=useState("");const [manufacturer,setManufacturer]=useState("");const [pack,setPack]=useState("");const [barcode,setBarcode]=useState("");const [mrp,setMrp]=useState("");const [gst,setGst]=useState("0");const [hsn,setHsn]=useState("");const [role,setRole]=useState("authorized_distributor");const [proof,setProof]=useState("");const [declaration,setDeclaration]=useState(false);const [front,setFront]=useState<Photo|null>(null);const [back,setBack]=useState<Photo|null>(null);const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(false);
  const db=getSupabaseClient();
- const load=useCallback(async()=>{if(!user||!orgId){setRows([]);return;}setLoading(true);const r=await db.from("product_catalog_submissions").select("id,product_title,brand_name,pack_size_label,status,review_note,created_at,submission_source").eq("supplier_organization_id",orgId).order("created_at",{ascending:false}).limit(50);if(r.error)toast.error(r.error.message);else setRows((r.data??[]) as Submission[]);setLoading(false);},[user,orgId]);
+ const load=useCallback(async()=>{
+  if(!user||!orgId){setRows([]);setLoading(false);return;}
+  setLoading(true);
+  try{
+   const r=await db.from("product_catalog_submissions").select("id,product_title,brand_name,pack_size_label,status,review_note,created_at,submission_source").eq("supplier_organization_id",orgId).order("created_at",{ascending:false}).limit(50);
+   if(r.error)throw r.error;
+   setRows((r.data??[]) as Submission[]);
+  }catch(error){
+   toast.error(error instanceof Error?error.message:"Unable to load supplier product submissions.");
+  }finally{
+   setLoading(false);
+  }
+ },[user,orgId]);
  useEffect(()=>{if(!orgId&&orgs[0])setOrgId(orgs[0].id);},[orgs,orgId]);useEffect(()=>{void load();},[load]);
  const setPhoto=async(side:"front"|"back",file?:File)=>{if(!file)return;if(!allowed.includes(file.type)||file.size>5*1024*1024){toast.error("JPG, PNG, WEBP or AVIF photo, maximum 5 MB.");return;}try{const bitmap=await createImageBitmap(file);const {width,height}=bitmap;bitmap.close();if(Math.min(width,height)<480||Math.max(width,height)<640){toast.error("Use a clear pack photo of at least 480 × 640 pixels.");return;}const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());const sha256=Array.from(new Uint8Array(digest)).map(v=>v.toString(16).padStart(2,"0")).join("");const photo={file,preview:URL.createObjectURL(file),sha256,width,height};if(side==="front"){if(front)URL.revokeObjectURL(front.preview);setFront(photo);}else{if(back)URL.revokeObjectURL(back.preview);setBack(photo);}}catch{toast.error("Could not read this image. Try an original pack photo.");}};
  const valid=!!user&&!!orgId&&title.trim().length>=2&&brand.trim().length>=2&&manufacturer.trim().length>=2&&pack.trim().length>0&&Number(mrp)>0&&Number(gst)>=0&&Number(gst)<=100&&!!front&&!!back&&front.sha256!==back.sha256&&declaration;
