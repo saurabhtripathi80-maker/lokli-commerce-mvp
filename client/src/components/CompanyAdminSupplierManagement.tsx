@@ -64,10 +64,10 @@ export default function CompanyAdminSupplierManagement(){
   finally{setBusy("");}
  }
  const stats=useMemo(()=>[
-  ["Total suppliers",summary?.total_suppliers??0],
-  ["Active",summary?.active_suppliers??0],
-  ["Pending onboarding",summary?.pending_suppliers??0],
-  ["Suspended",summary?.suspended_suppliers??0],
+  ["Matching suppliers",summary?.total_suppliers??0],
+  ["Active matches",summary?.active_suppliers??0],
+  ["Pending matches",summary?.pending_suppliers??0],
+  ["Suspended matches",summary?.suspended_suppliers??0],
   ["Purchase orders",summary?.purchase_orders??0],
   ["Outstanding invoices",money(summary?.outstanding_amount_paise??0)],
   ["Overdue invoices",summary?.overdue_invoices??0],
