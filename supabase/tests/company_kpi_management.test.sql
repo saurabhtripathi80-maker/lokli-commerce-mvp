@@ -26,6 +26,11 @@ select ok(
   'KPI target writes are authenticated-only'
 );
 
+select ok(
+  position('on conflict (metric_key, period)' in lower(pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)'::regprocedure))) > 0,
+  'target upsert uses the composite metric and period conflict key'
+);
+
 insert into auth.users(id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data)
 values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','authenticated','authenticated','kpi-manage@example.test','','{"lokli_identity_type":"company_staff"}','{}');
 
