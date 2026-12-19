@@ -32,7 +32,7 @@ begin
     raise exception 'Company Admin manufacturer management permission required' using errcode = '42501';
   end if;
 
-  if p_manufacturer_organization_id is null or p_status not in ('approved','suspended') then
+  if p_manufacturer_organization_id is null or p_status is null or p_status not in ('approved','suspended') then
     raise exception 'Invalid manufacturer or lifecycle status' using errcode = '22023';
   end if;
 
