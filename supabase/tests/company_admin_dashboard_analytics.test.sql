@@ -1,10 +1,12 @@
 begin;
-select plan(6);
+select plan(8);
 select ok(to_regprocedure('public.get_lokli_company_admin_dashboard_analytics(text)') is not null,'live dashboard analytics RPC exists');
 select ok(has_function_privilege('authenticated','public.get_lokli_company_admin_dashboard_analytics(text)','EXECUTE') and not has_function_privilege('anon','public.get_lokli_company_admin_dashboard_analytics(text)','EXECUTE'),'dashboard analytics is unavailable to anonymous sessions');
 select ok((select prosecdef from pg_proc where oid='public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure),'dashboard analytics uses controlled definer execution');
 select ok(position('auth.uid()' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0 and position('company_admin_grants' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0,'dashboard analytics checks the signed-in Company Admin grant');
 select ok(position('public.store_orders' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0 and position('public.pos_sales' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0 and position('public.pos_payments' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0,'sales and POS metrics reuse existing operational records');
 select ok(position('public.profiles' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0 and position('public.stores' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0 and position('public.organizations' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0,'customer, retailer and store metrics reuse existing records');
+select ok(position('12w' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0,'dashboard analytics supports weekly reporting');
+select ok(position('Unsupported reporting period' in pg_get_functiondef('public.get_lokli_company_admin_dashboard_analytics(text)'::regprocedure))>0,'dashboard analytics rejects unsupported period values');
 select * from finish();
 rollback;
