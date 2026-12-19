@@ -1,5 +1,5 @@
 begin;
-select plan(32);
+select plan(33);
 select has_table('private','company_admin_platform_campaigns','Lokli platform campaigns are stored privately');
 select has_table('private','company_admin_campaign_events','Campaign impressions, clicks and conversions are stored');
 select has_table('private','company_admin_campaign_audience_assignments','Campaign holdout assignments are stored privately');
@@ -24,6 +24,7 @@ select ok(position('high_value_customers' in pg_get_functiondef('public.manage_l
 select ok(position('incremental_revenue_lift_pct' in pg_get_functiondef('public.get_lokli_company_admin_platform_campaigns()'::regprocedure))>0,'Campaign analytics report incremental revenue lift against holdout groups');
 select ok(exists(select 1 from pg_trigger where tgname='lokli_market_group_buy_booking_velocity_risk' and not tgisinternal),'Retailer/customer group-buy booking velocity is monitored');
 select ok(exists(select 1 from pg_trigger where tgname='lokli_supplier_group_buy_booking_velocity_risk' and not tgisinternal),'Supplier group-buy booking velocity is monitored');
+select ok(position('company_admin_campaign_audience_assignments' in pg_get_functiondef('private.run_lokli_promotion_automation_internal()'::regprocedure))>0 and position('audience_group=''exposed''' in pg_get_functiondef('private.run_lokli_promotion_automation_internal()'::regprocedure))>0,'Automation assigns holdout groups before sending customer campaign notifications');
 select ok(not exists(select 1 from information_schema.triggers where trigger_schema='public' and event_object_table in ('market_group_buy_booking_items','supplier_group_buy_booking_items') and trigger_name like 'enforce_company_admin%group_buy_controls'),'Retailer and supplier group buys have no Admin booking-control trigger');
 select ok(not has_function_privilege('authenticated','public.manage_lokli_company_admin_group_buy_controls(text,uuid,bigint,integer,integer,text,uuid[],text)','EXECUTE'),'Admin cannot change retailer/supplier campaign budgets or eligibility');
 select ok(not has_function_privilege('authenticated','public.manage_lokli_company_admin_group_buy_lifecycle(text,uuid,text,text)','EXECUTE'),'Admin cannot approve, pause or cancel retailer/supplier campaigns');
