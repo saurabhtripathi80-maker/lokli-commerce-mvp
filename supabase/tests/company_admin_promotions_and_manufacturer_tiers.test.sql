@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(23);
 select has_function('public','create_lokli_company_admin_manufacturer_price_list_tiers',array['uuid','text','timestamp with time zone','timestamp with time zone','jsonb'],'Multi-tier manufacturer price-list RPC exists');
 select ok(not has_function_privilege('anon','public.create_lokli_company_admin_manufacturer_price_list_tiers(uuid,text,timestamp with time zone,timestamp with time zone,jsonb)','EXECUTE') and has_function_privilege('authenticated','public.create_lokli_company_admin_manufacturer_price_list_tiers(uuid,text,timestamp with time zone,timestamp with time zone,jsonb)','EXECUTE'),'Multi-tier price-list writes are authenticated-only');
 select ok((select prosecdef and proconfig @> array['search_path=""']::text[] from pg_proc where oid='public.create_lokli_company_admin_manufacturer_price_list_tiers(uuid,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure),'Multi-tier price-list RPC uses hardened definer execution');
@@ -19,5 +19,11 @@ select has_function('public','get_lokli_retailer_manufacturer_assortment_pricing
 select ok(position('price_tiers' in pg_get_functiondef('public.get_lokli_retailer_manufacturer_assortment_pricing_v2(uuid)'::regprocedure))>0 and position('retailer_organization_id=v_buyer' in pg_get_functiondef('public.get_lokli_retailer_manufacturer_assortment_pricing_v2(uuid)'::regprocedure))>0,'Retailer pricing lookup returns both applicable shared and retailer-specific tiers');
 select ok(position('private.manufacturer_price_list_items' in pg_get_functiondef('public.create_lokli_manual_purchase_order(uuid,uuid,date,jsonb,text,uuid)'::regprocedure))>0,'PO creation validates manufacturer price against active quantity tiers server-side');
 select ok(position('v_qty<v_manufacturer_listing.minimum_order_quantity' in pg_get_functiondef('public.create_lokli_manual_purchase_order(uuid,uuid,date,jsonb,text,uuid)'::regprocedure))>0 and position('v_rate<>v_expected_rate' in pg_get_functiondef('public.create_lokli_manual_purchase_order(uuid,uuid,date,jsonb,text,uuid)'::regprocedure))>0,'PO creation enforces manufacturer MOQ and the exact selected tier rate');
+
+select has_function('public','manage_lokli_company_admin_promotion_offer',array['text','uuid','text','text'],'Admin promotion offer lifecycle RPC exists');
+select ok(not has_function_privilege('anon','public.manage_lokli_company_admin_promotion_offer(text,uuid,text,text)','EXECUTE') and has_function_privilege('authenticated','public.manage_lokli_company_admin_promotion_offer(text,uuid,text,text)','EXECUTE'),'Admin promotion lifecycle writes are authenticated-only');
+select ok((select prosecdef and proconfig @> array['search_path=""']::text[] from pg_proc where oid='public.manage_lokli_company_admin_promotion_offer(text,uuid,text,text)'::regprocedure),'Promotion lifecycle RPC uses hardened definer execution');
+select ok(position('platform.manage' in pg_get_functiondef('public.manage_lokli_company_admin_promotion_offer(text,uuid,text,text)'::regprocedure))>0 and position('char_length(btrim(p_reason))<5' in regexp_replace(pg_get_functiondef('public.manage_lokli_company_admin_promotion_offer(text,uuid,text,text)'::regprocedure),'[[:space:]]+','','g'))>0,'Promotion lifecycle writes require management permission and a reason');
+select ok(position('company_admin_audit_events' in pg_get_functiondef('public.manage_lokli_company_admin_promotion_offer(text,uuid,text,text)'::regprocedure))>0,'Promotion lifecycle actions write before/after audit history');
 select * from finish();
 rollback;
