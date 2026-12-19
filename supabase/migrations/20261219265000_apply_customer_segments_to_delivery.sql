@@ -44,7 +44,7 @@ begin
  update private.lokli_platform_coupons set status='expired',updated_at=now() where status in ('active','scheduled') and ends_at<=now();
  get diagnostics v_coupon_expired=row_count;
  for c in select * from private.company_admin_platform_campaigns where status='active' and activation_notified_at is null for update loop
-  if c.audience_level='time_session' and not private.is_lokli_customer_in_campaign_segment((select id from public.profiles where role::text='customer' and account_status::text='active' order by created_at limit 1),c.audience_level,c.targeting) then
+  if c.audience_level='time_session' then
    if (now() at time zone 'Asia/Kolkata')::time < (c.targeting->>'session_start')::time or (now() at time zone 'Asia/Kolkata')::time >= (c.targeting->>'session_end')::time then continue; end if;
   end if;
   v_path:=case when c.audience_level in ('all_retailers','new_retailers','retailers') then '/retailer/promotions' when c.audience_level='suppliers' then '/supplier/promotions' when c.audience_level='manufacturers' then '/manufacturer/offers' else '/customer/offers' end;
