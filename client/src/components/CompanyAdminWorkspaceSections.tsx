@@ -64,12 +64,17 @@ function ManufacturerManagementView() {
   const nextStatus=current.onboarding_status==="suspended"?"approved":"suspended";
   if(manufacturerActionReason.trim().length<5){setError("Enter a reason of at least 5 characters.");return;}
   setBusy(true);setError("");setNotice("");
-  const result=await getSupabaseClient().rpc("admin_set_lokli_manufacturer_status",{
-   p_manufacturer_organization_id:current.id,p_status:nextStatus,p_reason:manufacturerActionReason.trim()
-  });
-  if(result.error)setError(result.error.message);
-  else {setNotice(nextStatus==="suspended"?"Manufacturer suspended. Retailer brand discovery is disabled; existing records are preserved.":"Manufacturer reactivated and restored to retailer brand discovery.");setManufacturerActionReason("");await refresh();}
-  setBusy(false);
+  try {
+   const {error:rpcError}=await getSupabaseClient().rpc("admin_set_lokli_manufacturer_status",{
+    p_manufacturer_organization_id:current.id,p_status:nextStatus,p_reason:manufacturerActionReason.trim()
+   });
+   if(rpcError)throw rpcError;
+   setNotice(nextStatus==="suspended"?"Manufacturer suspended. Retailer brand discovery is disabled; existing records are preserved.":"Manufacturer reactivated and restored to retailer brand discovery.");
+   setManufacturerActionReason("");
+   await refresh();
+  } catch(cause) {
+   setError(cause instanceof Error?cause.message:"Manufacturer status update failed. Please retry.");
+  } finally {setBusy(false);}
  }
  async function createManufacturer(event:React.FormEvent) {
   event.preventDefault();setError("");setNotice("");
@@ -92,16 +97,27 @@ function ManufacturerManagementView() {
   } finally {setBusy(false);}
  }
  async function createProduct(event:React.FormEvent) {
-  event.preventDefault();if(!selected)return;setBusy(true);setError("");setNotice("");
-  const result=await getSupabaseClient().rpc("admin_create_lokli_manufacturer_product",{
-   p_manufacturer_organization_id:selected,p_title:product.title,p_brand_name:product.brandName||current?.brand_name||"",p_category_id:product.categoryId||null,
-   p_description:product.description||null,p_sku_code:product.sku||null,p_barcode:product.barcode||null,p_pack_size_label:product.pack||null,
-   p_quantity_unit:product.unit,p_pack_quantity:Number(product.packQuantity),p_mrp_paise:money(product.mrp),p_wholesale_price_paise:money(product.wholesale),
-   p_gst_rate:Number(product.gst),p_hsn_code:product.hsn||null,p_minimum_order_quantity:Number(product.moq)
-  });
-  if(result.error)setError(result.error.message);
-  else {setNotice("Product published to retailer discovery.");setProduct({title:"",brandName:"",categoryId:"",description:"",sku:"",barcode:"",pack:"",unit:"piece",packQuantity:"1",mrp:"",wholesale:"",gst:"0",hsn:"",moq:"1"});await refresh();}
-  setBusy(false);
+  event.preventDefault();
+  if(!selected)return;
+  setError("");setNotice("");
+  if(!product.title.trim()){setError("Enter a product name.");return;}
+  const packQuantity=Number(product.packQuantity), mrp=Number(product.mrp||0), wholesale=Number(product.wholesale), gst=Number(product.gst), moq=Number(product.moq);
+  if(!Number.isFinite(packQuantity)||packQuantity<=0||!Number.isFinite(mrp)||mrp<0||!Number.isFinite(wholesale)||wholesale<0||!Number.isFinite(gst)||gst<0||gst>100||!Number.isFinite(moq)||moq<=0){setError("Check pack quantity, MRP, wholesale price, GST and minimum order quantity.");return;}
+  setBusy(true);
+  try {
+   const {error:rpcError}=await getSupabaseClient().rpc("admin_create_lokli_manufacturer_product",{
+    p_manufacturer_organization_id:selected,p_title:product.title.trim(),p_brand_name:product.brandName.trim()||current?.brand_name||"",p_category_id:product.categoryId||null,
+    p_description:product.description||null,p_sku_code:product.sku.trim()||null,p_barcode:product.barcode.trim()||null,p_pack_size_label:product.pack.trim()||null,
+    p_quantity_unit:product.unit,p_pack_quantity:packQuantity,p_mrp_paise:money(product.mrp),p_wholesale_price_paise:money(product.wholesale),
+    p_gst_rate:gst,p_hsn_code:product.hsn.trim()||null,p_minimum_order_quantity:moq
+   });
+   if(rpcError)throw rpcError;
+   setNotice("Product published to retailer discovery.");
+   setProduct({title:"",brandName:"",categoryId:"",description:"",sku:"",barcode:"",pack:"",unit:"piece",packQuantity:"1",mrp:"",wholesale:"",gst:"0",hsn:"",moq:"1"});
+   await refresh();
+  } catch(cause) {
+   setError(cause instanceof Error?cause.message:"Manufacturer product could not be created. Please retry.");
+  } finally {setBusy(false);}
  }
  async function createOffer(event:React.FormEvent) {
   event.preventDefault();if(!selected)return;setBusy(true);setError("");setNotice("");
