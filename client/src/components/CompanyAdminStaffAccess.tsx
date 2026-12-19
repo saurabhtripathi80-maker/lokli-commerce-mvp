@@ -168,7 +168,7 @@ export default function CompanyAdminStaffAccess({
               {roles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
             <input aria-label="Reason for granting staff access" value={reasonsByUser[member.user_id] ?? ""} onChange={event => setReasonsByUser(current => ({ ...current, [member.user_id]: event.target.value }))} placeholder="Reason (required)" maxLength={1000} className="rounded-lg border border-[#dfe7df] px-3 py-2 text-xs"/>
-            <button type="button" disabled={Boolean(busyUser) || (reasonsByUser[member.user_id] ?? "").trim().length < 5} onClick={() => void act(member.user_id, "grant")} className="rounded-lg bg-[#1d4932] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busyUser === member.user_id ? "Saving…" : "Grant access"}</button>
+            <button type="button" disabled={Boolean(busyUser) || !isSuperAdmin || (reasonsByUser[member.user_id] ?? "").trim().length < 5} onClick={() => void act(member.user_id, "grant")} className="rounded-lg bg-[#1d4932] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busyUser === member.user_id ? "Saving…" : "Grant access"}</button>
           </article>)}
         </div>
       )}
