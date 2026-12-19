@@ -40,17 +40,6 @@ Deno.serve(async (req: Request) => {
   const { data: callerData, error: callerError } = await caller.auth.getUser();
   if (callerError || !callerData.user) return json({ error: "invalid_or_expired_session" }, 401);
 
-  const { data: grant, error: grantError } = await caller.rpc("get_lokli_company_admin_grant");
-  if (grantError || !grant || grant.staff_role !== "super_admin") {
-    return json({ error: "company_admin_permission_required" }, 403);
-  }
-
-  const admin = createClient(url, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const { data: testMode, error: modeError } = await admin.rpc("lokli_supplier_test_mode_enabled");
-  if (modeError || testMode !== true) return json({ error: "supplier_test_mode_disabled" }, 403);
-
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -58,13 +47,62 @@ Deno.serve(async (req: Request) => {
     return json({ error: "invalid_json_body" }, 400);
   }
 
+  const admin = createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+
+  // Supplier self-service actions are bound to the authenticated supplier identity.
+  if (body.action === "status" || body.action === "change_password") {
+    const { data: account, error: accountError } = await admin
+      .from("supplier_login_accounts")
+      .select("username,status,must_change_password,organization_id")
+      .eq("auth_user_id", callerData.user.id)
+      .maybeSingle();
+    if (accountError) return json({ error: "supplier_account_lookup_failed" }, 500);
+    if (!account || account.status !== "active") return json({ error: "active_supplier_account_required" }, 403);
+
+    if (body.action === "status") {
+      return json({
+        username: account.username,
+        status: account.status,
+        mustChangePassword: account.must_change_password === true,
+        organizationId: account.organization_id,
+      });
+    }
+
+    const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      return json({ error: "password_must_be_8_to_72_characters" }, 400);
+    }
+    const { error: passwordError } = await admin.auth.admin.updateUserById(callerData.user.id, {
+      password: newPassword,
+    });
+    if (passwordError) return json({ error: "supplier_password_update_failed", detail: passwordError.message }, 400);
+
+    const { error: stateError } = await admin
+      .from("supplier_login_accounts")
+      .update({ must_change_password: false })
+      .eq("auth_user_id", callerData.user.id)
+      .eq("status", "active");
+    if (stateError) return json({ error: "supplier_password_state_update_failed", detail: stateError.message }, 500);
+    return json({ success: true, mustChangePassword: false });
+  }
+
+  const { data: grant, error: grantError } = await caller.rpc("get_lokli_company_admin_grant");
+  if (grantError || !grant || grant.staff_role !== "super_admin") {
+    return json({ error: "company_admin_permission_required" }, 403);
+  }
+
+  const { data: testMode, error: modeError } = await admin.rpc("lokli_supplier_test_mode_enabled");
+  if (modeError || testMode !== true) return json({ error: "supplier_test_mode_disabled" }, 403);
+
   const organizationId = typeof body.organizationId === "string" ? body.organizationId.trim() : "";
   if (organizationId && !/^[0-9a-f-]{36}$/i.test(organizationId)) return json({ error: "invalid_manufacturer_organization_id" }, 400);
 
   if (body.action === "list") {
     let accountsQuery = admin
       .from("supplier_login_accounts")
-      .select("username,status,created_at,organization_id,organization:organizations(name)")
+      .select("username,status,must_change_password,created_at,organization_id,organization:organizations(name)")
       .order("created_at", { ascending: false })
       .limit(100);
     if (organizationId) accountsQuery = accountsQuery.eq("organization_id", organizationId);
