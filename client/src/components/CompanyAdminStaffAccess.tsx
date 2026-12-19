@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type StaffRow = {
@@ -7,6 +7,15 @@ type StaffRow = {
   permissions: string[];
   grant_status: string;
   grant_reason: string;
+};
+
+type AuditRow = {
+  id: string;
+  actor_user_id: string | null;
+  target_user_id: string | null;
+  action: string;
+  reason: string;
+  created_at: string;
 };
 
 const roles = [
@@ -30,6 +39,28 @@ export default function CompanyAdminStaffAccess({
   const [busyUser, setBusyUser] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [audit, setAudit] = useState<AuditRow[]>([]);
+  const [auditLoading, setAuditLoading] = useState(true);
+  const [auditError, setAuditError] = useState("");
+
+  async function loadAudit() {
+    setAuditLoading(true);
+    setAuditError("");
+    try {
+      const { data, error: rpcError } = await getSupabaseClient()
+        .rpc("list_lokli_company_admin_audit_events", { p_limit: 100 });
+      if (rpcError) throw rpcError;
+      setAudit((data ?? []) as AuditRow[]);
+    } catch (cause) {
+      setAuditError(cause instanceof Error ? cause.message : "Audit history could not be loaded.");
+    } finally {
+      setAuditLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadAudit();
+  }, []);
 
   async function act(userId: string, action: "grant" | "revoke") {
     setError("");
@@ -53,6 +84,7 @@ export default function CompanyAdminStaffAccess({
       if (data?.error) throw new Error(data.detail ? `${data.error}: ${data.detail}` : data.error);
       setNotice(action === "grant" ? "Staff permissions updated and audit logged." : "Staff access revoked and audit logged.");
       await onChanged();
+      await loadAudit();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Staff access update failed.");
     } finally {
@@ -78,6 +110,26 @@ export default function CompanyAdminStaffAccess({
         <button type="button" disabled={Boolean(busyUser) || member.grant_status !== "active"} onClick={() => void act(member.user_id, "revoke")} className="rounded-lg border border-[#efd8d4] px-3 py-2 text-xs font-semibold text-[#a04b40] disabled:opacity-40">Revoke</button>
       </article>)}
       {staff.length === 0 ? <p className="rounded-xl bg-[#f6f8f5] p-4 text-xs text-[#89958b]">No staff grants are available to manage.</p> : null}
+    </div>
+
+    <div className="mt-7 border-t border-[#edf1ec] pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h3 className="text-sm font-semibold">Staff access audit history</h3><p className="mt-1 text-xs text-[#87948a]">Latest 100 privileged access events. Records are read-only and append-only.</p></div>
+        <button type="button" onClick={() => void loadAudit()} disabled={auditLoading} className="rounded-lg border border-[#dfe7df] px-3 py-2 text-xs font-semibold disabled:opacity-50">{auditLoading ? "Loading…" : "Refresh history"}</button>
+      </div>
+      {auditError ? <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Audit history unavailable: {auditError}</p> : null}
+      {auditLoading ? <p className="mt-3 text-xs text-[#87948a]">Loading audit history…</p> : audit.length === 0 ? <p className="mt-3 rounded-xl bg-[#f6f8f5] p-4 text-xs text-[#89958b]">No access events recorded yet.</p> : (
+        <div className="mt-3 max-h-96 space-y-2 overflow-y-auto">
+          {audit.map(event => <article key={event.id} className="rounded-xl border border-[#edf1ec] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#435648]">{event.action.replaceAll(".", " · ").replaceAll("_", " ")}</p>
+              <time className="text-[10px] text-[#87948a]" dateTime={event.created_at}>{new Date(event.created_at).toLocaleString()}</time>
+            </div>
+            <p className="mt-1 break-all text-[10px] text-[#68766c]">Actor: {event.actor_user_id ?? "System"} · Target: {event.target_user_id ?? "—"}</p>
+            <p className="mt-1 text-xs text-[#526156]">Reason: {event.reason}</p>
+          </article>)}
+        </div>
+      )}
     </div>
   </section>;
 }
