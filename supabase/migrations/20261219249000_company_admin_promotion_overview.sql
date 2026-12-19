@@ -24,15 +24,19 @@ begin
     (select count(*)::int from public.market_group_buy_bookings b where b.campaign_id=c.id) as booking_count,
     (select count(*)::int from public.market_group_buy_bookings b where b.campaign_id=c.id and (b.status in ('converted','completed') or b.converted_at is not null)) as converted_count,
     (select count(*)::int from public.market_group_buy_bookings b where b.campaign_id=c.id and b.status='cancelled') as cancelled_count,
-    (select count(*)::int from public.market_group_buy_items i where i.campaign_id=c.id) as item_count
+    (select count(*)::int from public.market_group_buy_items i where i.campaign_id=c.id) as item_count,
+    pc.budget_paise,pc.max_redemptions,pc.max_per_participant,pc.eligibility_mode,pc.allowed_participant_ids
    from public.market_group_buy_campaigns c join public.stores s on s.id=c.store_id left join public.organizations o on o.id=s.organization_id
+   left join private.company_admin_promotion_controls pc on pc.promotion_type='retailer_group_buy' and pc.promotion_id=c.id
    order by c.created_at desc limit 100
   ) x),'[]'::jsonb),
   'supplier_group_buys',coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from (
    select c.id,c.title,c.status,c.starts_at,c.ends_at,c.created_at,c.supplier_name,o.name as supplier_organization_name,
     (select count(*)::int from public.supplier_group_buy_bookings b where b.campaign_id=c.id) as booking_count,
-    (select count(*)::int from public.supplier_group_buy_items i where i.campaign_id=c.id) as item_count
+    (select count(*)::int from public.supplier_group_buy_items i where i.campaign_id=c.id) as item_count,
+    pc.budget_paise,pc.max_redemptions,pc.max_per_participant,pc.eligibility_mode,pc.allowed_participant_ids
    from public.supplier_group_buy_campaigns c left join public.organizations o on o.id=c.supplier_organization_id
+   left join private.company_admin_promotion_controls pc on pc.promotion_type='supplier_group_buy' and pc.promotion_id=c.id
    order by c.created_at desc limit 100
   ) x),'[]'::jsonb),
   'manufacturer_offers',coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from (
