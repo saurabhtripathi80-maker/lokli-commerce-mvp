@@ -211,10 +211,10 @@ export default function CompanyAdminStoreOnboarding() {
                   {store.review_status !== "approved" ? <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"start_review")} className={field + " disabled:opacity-50"}>{busy === store.store_id ? "Saving…" : "Start review (optional)"}</button> : null}
                   {store.review_status === "in_review" ? <>
                     <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"request_changes")} className={field + " disabled:opacity-50"}>Request changes</button>
-                    <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"approve")} className={field + " disabled:opacity-50"}>{busy === store.store_id ? "Saving…" : "Approve & activate (testing)"}</button>
+                    
                     <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"reject")} className={field + " disabled:opacity-50"}>Reject application</button>
                   </> : null}
-                  {store.review_status === "approved" ? <span className="self-center text-[10px] font-semibold text-[#356844]">Approved and activated</span> : null}
+                  {store.review_status !== "approved" ? <button type="button" disabled={busy === store.store_id} onClick={() => void act(store,"approve")} className={field + " disabled:opacity-50"}>{busy === store.store_id ? "Saving…" : "Approve & activate (testing)"}</button> : <span className="self-center text-[10px] font-semibold text-[#356844]">Approved and activated</span>}
                 </div>
               </div> : null}
             </article>;
