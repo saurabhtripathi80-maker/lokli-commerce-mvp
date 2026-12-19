@@ -23,10 +23,10 @@ begin
     'minimum_quantity',pli.minimum_quantity,
     'unit_price_paise',pli.unit_price_paise,
     'discount_percent',pli.discount_percent,
-    'retailer_specific',pli.retailer_organization_id=v_buyer,
+    'retailer_specific',coalesce(pli.retailer_organization_id=v_buyer,false),
     'valid_from',pl.valid_from,
     'created_at',pl.created_at
-   ) order by (pli.retailer_organization_id=v_buyer) desc,pl.valid_from desc,pl.created_at desc,pli.minimum_quantity desc)
+   ) order by coalesce(pli.retailer_organization_id=v_buyer,false) desc,pl.valid_from desc,pl.created_at desc,pli.minimum_quantity desc)
    from private.manufacturer_price_list_items pli
    join private.manufacturer_price_lists pl on pl.id=pli.price_list_id
    where pli.manufacturer_product_listing_id=mpl.id
@@ -127,7 +127,7 @@ begin
     and pli.minimum_quantity<=v_qty
     and pl.status='active' and pl.valid_from<=now()
     and (pl.valid_until is null or pl.valid_until>now())
-   order by (pli.retailer_organization_id=v_buyer.id) desc,pl.valid_from desc,pl.created_at desc,pli.minimum_quantity desc
+   order by coalesce(pli.retailer_organization_id=v_buyer.id,false) desc,pl.valid_from desc,pl.created_at desc,pli.minimum_quantity desc
    limit 1;
    if v_expected_rate is null then v_expected_rate:=v_manufacturer_listing.wholesale_price_paise; end if;
    if v_rate<>v_expected_rate then raise exception 'Manufacturer price for quantity % is ₹%. Refresh the PO before saving',v_qty,(v_expected_rate::numeric/100)::numeric(14,2) using errcode='22023'; end if;
