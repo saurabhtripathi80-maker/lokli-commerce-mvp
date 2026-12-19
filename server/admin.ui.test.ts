@@ -4,6 +4,7 @@ import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CompanyCentralAdmin from "@/pages/CompanyCentralAdmin";
 import CompanyAdminOperations from "@/components/CompanyAdminOperations";
+import CompanyAdminStoreManagement from "@/components/CompanyAdminStoreManagement";
 import { buildUnavailableItemsWhatsAppUrl } from "@/components/SupabaseOrderManagement";
 import { suggestLines } from "@/components/PurchaseInvoiceOCRIntake";
 
@@ -197,5 +198,37 @@ describe("Purchase invoice OCR line parser", () => {
     expect(rows[0].quantity).toBe("2");
     expect(rows[0].unit_rate_rupees).toBe("12.50");
     expect(rows[0].gst_rate).toBe("5");
+  });
+});
+
+
+describe("Company Admin store directory city filters", () => {
+  it("offers city filters from the full directory, not only the current page", async () => {
+    supabaseMocks.rpc.mockResolvedValue({
+      data: {
+        summary: {
+          total_stores: 80, active_stores: 80, draft_stores: 0,
+          suspended_stores: 0, retailer_organizations: 50, orders_30d: 0, gmv_30d_paise: 0,
+        },
+        total_filtered: 80,
+        limit: 50,
+        offset: 0,
+        cities: ["Delhi", "Gorakhpur", "Lucknow"],
+        stores: [],
+      },
+      error: null,
+    });
+
+    render(createElement(CompanyAdminStoreManagement));
+    const cityFilter = await screen.findByRole("combobox", { name: "Filter stores by city" });
+    expect((cityFilter as HTMLSelectElement).options.length).toBe(4);
+    expect(screen.getByRole("option", { name: "Gorakhpur" })).toBeTruthy();
+
+    fireEvent.change(cityFilter, { target: { value: "Gorakhpur" } });
+    await waitFor(() => {
+      expect(supabaseMocks.rpc).toHaveBeenLastCalledWith("get_lokli_company_admin_store_directory", {
+        p_query: null, p_status: null, p_city: "Gorakhpur", p_limit: 50, p_offset: 0,
+      });
+    });
   });
 });
