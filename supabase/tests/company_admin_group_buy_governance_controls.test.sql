@@ -1,0 +1,13 @@
+begin;
+select plan(9);
+select has_function('public','manage_lokli_company_admin_group_buy_controls',array['text','uuid','bigint','integer','integer','text','uuid[]','text'],'Admin group-buy governance RPC exists');
+select ok(not has_function_privilege('anon','public.manage_lokli_company_admin_group_buy_controls(text,uuid,bigint,integer,integer,text,uuid[],text)','EXECUTE') and has_function_privilege('authenticated','public.manage_lokli_company_admin_group_buy_controls(text,uuid,bigint,integer,integer,text,uuid[],text)','EXECUTE'),'Group-buy governance writes are authenticated-only');
+select ok((select prosecdef and proconfig @> array['search_path=""']::text[] from pg_proc where oid='public.manage_lokli_company_admin_group_buy_controls(text,uuid,bigint,integer,integer,text,uuid[],text)'::regprocedure),'Group-buy governance RPC uses hardened definer execution');
+select ok(position('platform.manage' in pg_get_functiondef('public.manage_lokli_company_admin_group_buy_controls(text,uuid,bigint,integer,integer,text,uuid[],text)'::regprocedure))>0,'Group-buy governance requires Admin management permission');
+select ok(position('company_admin_audit_events' in pg_get_functiondef('public.manage_lokli_company_admin_group_buy_controls(text,uuid,bigint,integer,integer,text,uuid[],text)'::regprocedure))>0,'Group-buy governance changes are audit logged');
+select ok(not has_table_privilege('anon','private.company_admin_promotion_controls','SELECT') and not has_table_privilege('authenticated','private.company_admin_promotion_controls','SELECT'),'Promotion governance controls remain private');
+select ok(exists(select 1 from pg_trigger where tgname='enforce_company_admin_retailer_group_buy_controls' and not tgisinternal),'Retailer booking items enforce governance controls');
+select ok(exists(select 1 from pg_trigger where tgname='enforce_company_admin_supplier_group_buy_controls' and not tgisinternal),'Supplier booking items enforce governance controls');
+select ok(position('Promotion budget has been exhausted' in pg_get_functiondef('private.enforce_company_admin_group_buy_controls()'::regprocedure))>0 and position('Participant redemption limit has been reached' in pg_get_functiondef('private.enforce_company_admin_group_buy_controls()'::regprocedure))>0,'Booking item trigger enforces budget and participant redemption caps');
+select * from finish();
+rollback;
