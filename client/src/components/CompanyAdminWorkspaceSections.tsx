@@ -225,10 +225,10 @@ function ManufacturerManagementView() {
 }
 
 
-type AdminNotification = { id:string; notification_key:string; reference:string; title:string; status:string; alert_type:"dispute"|"supplier_onboarding"|"manufacturer_onboarding"|"supplier_dispatch"; created_at:string; is_read:boolean; is_enabled:boolean };
+type AdminNotification = { id:string; notification_key:string; reference:string; title:string; status:string; alert_type:"dispute"|"supplier_onboarding"|"manufacturer_onboarding"|"supplier_dispatch"|"store_onboarding"|"store_onboarding"; created_at:string; is_read:boolean; is_enabled:boolean };
 function CompanyAdminNotifications() {
  const [items,setItems]=useState<AdminNotification[]>([]);
- const [preferences,setPreferences]=useState({dispute:true,supplier_onboarding:true,manufacturer_onboarding:true,supplier_dispatch:true});
+ const [preferences,setPreferences]=useState({dispute:true,supplier_onboarding:true,manufacturer_onboarding:true,supplier_dispatch:true,store_onboarding:true});
  const [loading,setLoading]=useState(true);
  const [busy,setBusy]=useState("");
  const [error,setError]=useState("");
@@ -237,7 +237,7 @@ function CompanyAdminNotifications() {
   setLoading(true);setError("");
   const {data,error:rpcError}=await getSupabaseClient().rpc("list_lokli_company_admin_notifications");
   if(rpcError)setError(rpcError.message);
-  else {setItems((data?.items??[]) as AdminNotification[]);setPreferences({dispute:data?.preferences?.dispute??true,supplier_onboarding:data?.preferences?.supplier_onboarding??true,manufacturer_onboarding:data?.preferences?.manufacturer_onboarding??true,supplier_dispatch:data?.preferences?.supplier_dispatch??true});}
+  else {setItems((data?.items??[]) as AdminNotification[]);setPreferences({dispute:data?.preferences?.dispute??true,supplier_onboarding:data?.preferences?.supplier_onboarding??true,manufacturer_onboarding:data?.preferences?.manufacturer_onboarding??true,supplier_dispatch:data?.preferences?.supplier_dispatch??true,store_onboarding:data?.preferences?.store_onboarding??true});}
   setLoading(false);
  };
  useEffect(()=>{void refresh();},[]);
@@ -267,19 +267,19 @@ function CompanyAdminNotifications() {
  const unread=visible.filter(item=>!item.is_read).length;
  return <section className="mt-7 space-y-5">
   <div className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
-   <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-base font-semibold">Notifications & alerts</h2><p className="mt-1 text-xs text-[#87948a]">Live alerts from disputes, supplier and manufacturer onboarding, and overdue supplier dispatches. Preferences and read state are saved per Admin account.</p></div><div className="flex items-center gap-2"><span className="rounded-full bg-[#fff5e7] px-3 py-1 text-[10px] font-semibold text-[#936a2e]">{unread} unread</span><button type="button" onClick={()=>void refresh()} className="rounded-full border border-[#dce3d8] px-3 py-2 text-xs font-semibold">Refresh</button></div></div>
+   <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-base font-semibold">Notifications & alerts</h2><p className="mt-1 text-xs text-[#87948a]">Live alerts from disputes, retailer store onboarding, supplier and manufacturer onboarding, and overdue supplier dispatches. Preferences and read state are saved per Admin account.</p></div><div className="flex items-center gap-2"><span className="rounded-full bg-[#fff5e7] px-3 py-1 text-[10px] font-semibold text-[#936a2e]">{unread} unread</span><button type="button" onClick={()=>void refresh()} className="rounded-full border border-[#dce3d8] px-3 py-2 text-xs font-semibold">Refresh</button></div></div>
    {error?<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-xs text-red-800">{error}</p>:null}
    {notice?<p role="status" className="mt-4 rounded-xl bg-[#f2f8f1] p-3 text-xs text-[#315e45]">{notice}</p>:null}
    {loading?<p className="py-6 text-xs text-[#89958b]">Loading notifications…</p>:<div className="mt-4 space-y-2">
     {visible.map(item=><article key={item.notification_key} className={"flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 "+(item.is_read?"border-[#edf1ec] bg-white":"border-[#d8e5d7] bg-[#f8fbf7]")}>
-     <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-semibold">{item.title}</p>{!item.is_read?<span className="rounded-full bg-[#eaf3e8] px-2 py-0.5 text-[9px] font-bold text-[#315e45]">NEW</span>:null}</div><p className="mt-1 text-[10px] text-[#87948a]">{item.alert_type==="dispute"?"Dispute":item.alert_type==="supplier_onboarding"?"Supplier onboarding":item.alert_type==="manufacturer_onboarding"?"Manufacturer onboarding":"Delayed supplier dispatch"} · {item.reference} · {new Date(item.created_at).toLocaleString("en-IN")}</p><p className="mt-1 text-[10px] capitalize text-[#9aa69c]">Status: {item.status.replaceAll("_"," ")}</p></div>
+     <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-semibold">{item.title}</p>{!item.is_read?<span className="rounded-full bg-[#eaf3e8] px-2 py-0.5 text-[9px] font-bold text-[#315e45]">NEW</span>:null}</div><p className="mt-1 text-[10px] text-[#87948a]">{item.alert_type==="dispute"?"Dispute":item.alert_type==="supplier_onboarding"?"Supplier onboarding":item.alert_type==="manufacturer_onboarding"?"Manufacturer onboarding":item.alert_type==="supplier_dispatch"?"Delayed supplier dispatch":"Store onboarding"} · {item.reference} · {new Date(item.created_at).toLocaleString("en-IN")}</p><p className="mt-1 text-[10px] capitalize text-[#9aa69c]">Status: {item.status.replaceAll("_"," ")}</p></div>
      <button type="button" disabled={busy===item.notification_key} onClick={()=>void markRead(item,!item.is_read)} className="rounded-lg border border-[#dce3d8] bg-white px-3 py-2 text-[10px] font-semibold disabled:opacity-50">{busy===item.notification_key?"Saving…":item.is_read?"Mark unread":"Mark read"}</button>
     </article>)}
     {visible.length===0?<p className="rounded-xl bg-[#f6f8f5] p-4 text-xs text-[#788579]">{items.length?"All notification categories are switched off. Enable a category below to see its alerts.":"No active platform alerts."}</p>:null}
    </div>}
   </div>
   <div className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6"><h2 className="text-sm font-semibold">Notification preferences</h2><p className="mt-1 text-xs text-[#87948a]">Preferences are saved per Admin account and never change the underlying operational records. Alerts are informational; resolve issues in their owning workspace.</p><div className="mt-4 grid gap-3 sm:grid-cols-2">
-   {([{key:"dispute",label:"Dispute alerts",description:"New and open dispute cases"},{key:"supplier_onboarding",label:"Supplier onboarding alerts",description:"Suppliers pending review"},{key:"manufacturer_onboarding",label:"Manufacturer onboarding alerts",description:"Manufacturers pending review"},{key:"supplier_dispatch",label:"Delayed supplier dispatch",description:"Purchase orders past expected delivery date without full dispatch"}] as const).map(option=><label key={option.key} className="flex items-start gap-3 rounded-xl border border-[#edf1ec] p-4"><input type="checkbox" checked={preferences[option.key]} disabled={busy==="pref:"+option.key} onChange={event=>void setPreference(option.key,event.target.checked)} className="mt-0.5"/><span><span className="block text-xs font-semibold">{option.label}</span><span className="mt-1 block text-[10px] text-[#87948a]">{option.description}</span></span></label>)}
+   {([{key:"dispute",label:"Dispute alerts",description:"New and open dispute cases"},{key:"supplier_onboarding",label:"Supplier onboarding alerts",description:"Suppliers pending review"},{key:"manufacturer_onboarding",label:"Manufacturer onboarding alerts",description:"Manufacturers pending review"},{key:"supplier_dispatch",label:"Delayed supplier dispatch",description:"Purchase orders past expected delivery date without full dispatch"},{key:"store_onboarding",label:"Store onboarding alerts",description:"Retailer stores awaiting onboarding review or with changes requested"}] as const).map(option=><label key={option.key} className="flex items-start gap-3 rounded-xl border border-[#edf1ec] p-4"><input type="checkbox" checked={preferences[option.key]} disabled={busy==="pref:"+option.key} onChange={event=>void setPreference(option.key,event.target.checked)} className="mt-0.5"/><span><span className="block text-xs font-semibold">{option.label}</span><span className="mt-1 block text-[10px] text-[#87948a]">{option.description}</span></span></label>)}
   </div></div>
  </section>;
 }
