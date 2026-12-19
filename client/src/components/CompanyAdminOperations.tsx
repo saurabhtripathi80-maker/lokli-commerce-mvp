@@ -50,7 +50,7 @@ export default function CompanyAdminOperations({tab}:{tab:"Product Management"|"
    setError(cause instanceof Error?cause.message:"Unable to load Admin catalogue and store records.");
   } finally { setLoading(false); }
  }
- useEffect(()=>{void refresh();},[tab,query,category,brand,page]);
+ useEffect(()=>{if(tab==="Product Management") void refresh();},[tab,query,category,brand,page]);
 
  if (tab === "Store Management") return <CompanyAdminStoreManagement/>;
 
