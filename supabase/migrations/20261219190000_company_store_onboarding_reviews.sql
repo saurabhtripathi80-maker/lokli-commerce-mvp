@@ -190,6 +190,12 @@ begin
     where om.organization_id=v_org.id and om.role='owner' and om.status='active'
     order by om.created_at asc limit 1;
 
+    if v_org.status = 'suspended' then
+      raise exception 'A suspended retailer organisation cannot be approved' using errcode='23514';
+    end if;
+    if v_store.status <> 'draft' then
+      raise exception 'Only draft stores can be approved through onboarding' using errcode='23514';
+    end if;
     if v_owner_user_id is null then
       raise exception 'An active verified owner membership is required before approval' using errcode='23514';
     end if;
