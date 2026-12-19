@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
 import CompanyAdminStoreOnboarding from "@/components/CompanyAdminStoreOnboarding";
 
@@ -48,6 +48,7 @@ type StoreDirectory = {
   limit: number;
   offset: number;
   stores: StoreRow[];
+  cities: string[];
 };
 
 const field = "rounded-xl border border-[#dce3d8] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#65866c]";
@@ -100,10 +101,7 @@ export default function CompanyAdminStoreManagement() {
   }, [query, status, city, page, view]);
 
   const stores = data?.stores ?? [];
-  const cityOptions = useMemo(
-    () => Array.from(new Set(stores.map(store => store.city).filter((value): value is string => Boolean(value)))).sort(),
-    [stores],
-  );
+  const cityOptions = data?.cities ?? [];
   const pageCount = Math.max(1, Math.ceil((data?.total_filtered ?? 0) / pageSize));
 
   async function changeStatus(store: StoreRow, nextStatus: "active" | "suspended" | "draft") {
