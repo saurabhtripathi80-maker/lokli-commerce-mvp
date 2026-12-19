@@ -77,9 +77,12 @@ begin
  for v_order in select id,item_subtotal_paise from public.store_orders where checkout_group_id=v_checkout_id order by id for update loop
   v_order_tax:=0;
   for v_line in select id,line_total_paise,gst_rate_snapshot from public.store_order_items where store_order_id=v_order.id order by id for update loop
-   v_alloc:=case when v_line.line_total_paise=(select max(li.line_total_paise) from public.store_order_items li where li.store_order_id=v_order.id) and v_order.id=(select max(so.id) from public.store_orders so where so.checkout_group_id=v_checkout_id)
-      then least(v_remaining,round(v_line.line_total_paise::numeric*v_discount/nullif(v_subtotal,0))::bigint)
-      else least(v_remaining,round(v_line.line_total_paise::numeric*v_discount/nullif(v_subtotal,0))::bigint) end;
+   if v_order.id=(select so.id from public.store_orders so where so.checkout_group_id=v_checkout_id order by so.id desc limit 1)
+      and v_line.id=(select li.id from public.store_order_items li join public.store_orders so on so.id=li.store_order_id where so.checkout_group_id=v_checkout_id order by so.id desc,li.id desc limit 1) then
+    v_alloc:=v_remaining;
+   else
+    v_alloc:=least(v_remaining,round(v_line.line_total_paise::numeric*v_discount/nullif(v_subtotal,0))::bigint);
+   end if;
    v_alloc:=least(v_alloc,v_line.line_total_paise); v_remaining:=v_remaining-v_alloc;
    v_line_net:=v_line.line_total_paise-v_alloc;
    v_line_tax:=case when coalesce(v_line.gst_rate_snapshot,0)>0 then round(v_line_net-(v_line_net/(1+v_line.gst_rate_snapshot/100)))::bigint else 0 end;
