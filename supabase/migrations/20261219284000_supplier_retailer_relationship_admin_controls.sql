@@ -22,7 +22,7 @@ begin
  if v_actor is null then raise exception 'Authentication required' using errcode='28000'; end if;
  if not private.has_platform_dispute_permission(v_actor,'platform.supplier.manage') then raise exception 'Supplier management permission required' using errcode='42501'; end if;
  if p_relationship_id is null or p_is_active is null or p_is_preferred is null or length(btrim(coalesce(p_reason,'')))<5 or length(btrim(p_reason))>1000 then raise exception 'Relationship, status and a reason of 5 to 1000 characters are required' using errcode='22023'; end if;
- select * into v_before from public.retailer_supplier_relationships r join public.organizations s on s.id=r.supplier_organization_id
+ select r.* into v_before from public.retailer_supplier_relationships r join public.organizations s on s.id=r.supplier_organization_id
  where r.id=p_relationship_id and s.organization_type='supplier' for update of r;
  if not found then raise exception 'Supplier-retailer relationship not found' using errcode='P0002'; end if;
  if p_is_preferred and not p_is_active then raise exception 'An inactive relationship cannot be preferred' using errcode='22023'; end if;
