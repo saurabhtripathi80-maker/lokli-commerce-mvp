@@ -47,7 +47,7 @@ export function SupplierNotifications(){
   try{
    const readAt=new Date().toISOString();
    const {error:e}=await getSupabaseClient().from("supplier_operational_notifications").update({read_at:readAt})
-    .eq("recipient_user_id",user.id).is("read_at",null);
+    .eq("recipient_user_id",user.id).eq("organization_type","supplier").is("read_at",null);
    if(e)throw e;setRows(current=>current.map(r=>r.read_at?r:{...r,read_at:readAt}));setNotice("All notifications marked as read.");
   }catch(e){setError(e instanceof Error?e.message:"Notifications could not be updated.");}
   finally{setBusy(false);}
