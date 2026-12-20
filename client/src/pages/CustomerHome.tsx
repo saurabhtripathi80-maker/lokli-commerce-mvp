@@ -21,11 +21,11 @@ export const getNearbyStoreOffers=(productId:string,price:number):StoreOffer[]=>
 export const storeRegions=["All local","Gorakhpur","Lucknow","Varanasi","UP","Bihar"] as const;
 export const rapidSearchTerms=["Milk","Bread","Eggs","Noodles","Tea","Biscuits"];
 const customerSearchAliases:Record<string,string[]>={atta:["aata","ashirwad","aashirvaad","flour"],aata:["atta","aashirvaad"],milk:["doodh","taaza"],doodh:["milk","taaza"],salt:["namak"],biscuits:["biscuit","biskit"],noodles:["noodle"],oil:["tel"],tea:["chai"],snacks:["namkeen"]};
-export const normalizeCustomerSearch=(query:string)=>query.toLowerCase().trim().replace(/\\s+/g," ").replace(/ashirwad/g,"aashirvaad").replace(/biskit/g,"biscuit");
+export const normalizeCustomerSearch=(query:string)=>query.toLowerCase().trim().replace(/\s+/g," ").replace(/ashirwad/g,"aashirvaad").replace(/biskit/g,"biscuit");
 export const customerSearchMatch=(product:DemoProduct,query:string)=>{
  const normalized=normalizeCustomerSearch(query);if(!normalized)return true;
  const searchText=normalizeCustomerSearch(`${product.name} ${product.brand} ${product.category} ${product.pack}`).replace(/[^a-z0-9]+/g," ");
- const compactText=searchText.replace(/\\s+/g,"");
+ const compactText=searchText.replace(/\s+/g,"");
  return normalized.split(" ").filter(Boolean).every(token=>{const aliases=customerSearchAliases[token]??[];return searchText.includes(token)||compactText.includes(token.replace(/[^a-z0-9]/g,""))||aliases.some(alias=>searchText.includes(alias)||compactText.includes(alias));});
 };
 export const customerSearchSuggestions=(query:string)=>query.trim().length<2?[]:demoProducts.filter(product=>customerSearchMatch(product,query)).slice(0,5);
