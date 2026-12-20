@@ -76,7 +76,7 @@ export function CustomerHomeHighlights({preferredLocation=null}:{preferredLocati
    if(!active)return;
    if(catalogResults.some(result=>Boolean(result.error)))setFailed(true);
    const liveOffers=catalogResults.flatMap(({store,data})=>data.filter(p=>Number(p.mrp_paise)>Number(p.selling_price_paise)).map(p=>({...p,storeName:store.store_name,storeId:store.store_id})));
-   liveOffers.sort((a,b)=>new Date(b.offer_created_at).getTime()-new Date(a.offer_created_at).getTime());
+   liveOffers.sort((a,b)=>{const da=Number(a.mrp_paise)>0?(Number(a.mrp_paise)-Number(a.selling_price_paise))/Number(a.mrp_paise):0;const db=Number(b.mrp_paise)>0?(Number(b.mrp_paise)-Number(b.selling_price_paise))/Number(b.mrp_paise):0;return db-da||new Date(b.offer_created_at).getTime()-new Date(a.offer_created_at).getTime();});
    setOffers(liveOffers.slice(0,8));
    setLoading(false);
   };
