@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(21);
 select has_table('public','supplier_grn_quality_checks','supplier GRN quality checks exist');
 select has_table('public','supplier_product_recalls','supplier product recalls exist');
 select has_table('public','supplier_product_recall_lots','supplier recall traceability lots exist');
@@ -20,5 +20,6 @@ select ok(has_function_privilege('authenticated','public.update_lokli_supplier_r
 select ok(not has_function_privilege('anon','public.update_lokli_supplier_recall_status(uuid,text)','EXECUTE'),'anonymous users cannot update recall status');
 select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='supplier_product_recalls_active_batch_unique_idx'),'only one open recall per supplier SKU batch is permitted');
 select ok(position('A pass result must account for the full checked quantity' in pg_get_functiondef('public.record_lokli_supplier_grn_quality_check(uuid,uuid,text,text,numeric,numeric,numeric,text,text)'::regprocedure))>0,'quality result quantities are validated and tied to the selected workspace');
+select ok(to_regprocedure('public.create_lokli_supplier_product_recall(uuid,text,text,text,text,text)') is null,'ambiguous supplier recall RPC without explicit organisation scope is removed');
 select * from finish();
 rollback;
