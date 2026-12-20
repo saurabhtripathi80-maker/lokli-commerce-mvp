@@ -68,7 +68,7 @@ export default function SupplierGroupBuying({mode="supplier"}:{mode?:"supplier"|
       if(orgResult.error)throw orgResult.error;
       const allMemberOrgs=(orgResult.data??[]).flatMap((m:any)=>Array.isArray(m.organizations)?m.organizations:m.organizations?[m.organizations]:[]).filter((o:Org)=>o.organization_type===(mode==="supplier"?"supplier":"retailer")) as Org[];
     setPendingOrgName(allMemberOrgs.find(o=>o.status==="pending")?.name??"");setPendingOrgId(allMemberOrgs.find(o=>o.status==="pending")?.id??"");
-    const membershipOrgs=allMemberOrgs.filter(o=>o.status==="active");
+    const membershipOrgs=allMemberOrgs.filter(o=>o.status==="active"||(mode==="supplier"&&o.status==="pending"));
     setOrgs(membershipOrgs);if(!selectedOrg&&membershipOrgs[0])setSelectedOrg(membershipOrgs[0].id);
     if(mode==="supplier"){
       const [skuResult,campaignResult]=await Promise.all([
