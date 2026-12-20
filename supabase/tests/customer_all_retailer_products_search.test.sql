@@ -37,9 +37,11 @@ select ok(
 );
 
 select ok(
-  position('p.owner_store_id = s.id' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) > 0
-  and position('then spo.selling_price_paise else null end' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) > 0,
-  'retailer-owned draft products can be listed without exposing draft prices'
+  position('p.owner_store_id = s.id' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) = 0
+  and position('spo.status = ''published''::text' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) > 0
+  and position('s.status = ''active''::text' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) > 0
+  and position('o.status = ''active''::text' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) > 0,
+  'customer feed excludes retailer-owned draft products until store and offer are published and active'
 );
 
 select * from finish();
