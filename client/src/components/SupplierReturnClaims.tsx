@@ -57,11 +57,11 @@ export function SupplierReturnClaims({mode,orgs}:{mode:"supplier"|"retailer";org
    if(li.error)throw li.error;if(ev.error)throw ev.error;if(gr.error)throw gr.error;
    const lineRows=(li.data??[]) as ClaimLine[];setClaimLines(lineRows);setEvents((ev.data??[]) as Event[]);
    const receiptRows=(gr.data??[]) as Receipt[];setReceipts(receiptRows);
-   const receiptIds=receiptRows.map(r=>r.id);const linePoIds=[...new Set(lineRows.map(l=>l.purchase_order_item_id))];
+   const receiptIds=receiptRows.map(r=>r.id);const linePoIds=Array.from(new Set(lineRows.map(l=>l.purchase_order_item_id)));
    const rl=receiptIds.length?await db.from("purchase_goods_receipt_items").select("id,goods_receipt_id,purchase_order_item_id,quantity_accepted,sku_id").in("goods_receipt_id",receiptIds):{data:[],error:null};
    if(rl.error)throw rl.error;
    const receiptLineRows=(rl.data??[]) as ReceiptLine[];
-   const allPoLineIds=[...new Set([...linePoIds,...receiptLineRows.map(l=>l.purchase_order_item_id)])];
+   const allPoLineIds=Array.from(new Set(linePoIds.concat(receiptLineRows.map(l=>l.purchase_order_item_id))));
    const pl=allPoLineIds.length?await db.from("purchase_order_items").select("id,product_name_snapshot,sku_code_snapshot").in("id",allPoLineIds):{data:[],error:null};
    if(pl.error)throw pl.error;
    setReceiptLines(receiptLineRows);setPoLines((pl.data??[]) as POLine[]);
