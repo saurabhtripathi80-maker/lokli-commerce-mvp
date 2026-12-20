@@ -110,6 +110,7 @@ export default function CustomerCheckout() {
       });
       if (updateError) throw updateError;
       setQuantityDrafts(current => { const next = { ...current }; delete next[lineId]; return next; });
+      setCouponPreview(null);
       await load();
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Your cart could not be updated. Please try again.");
@@ -127,7 +128,7 @@ export default function CustomerCheckout() {
     try {
       const { data, error: saveError } = await getSupabaseClient().from("customer_addresses").insert({ user_id: user.id, ...newAddress, label: newAddress.label.trim() || "Home", address_line2: newAddress.address_line2.trim() || null, landmark: newAddress.landmark.trim() || null, delivery_instructions: newAddress.delivery_instructions.trim() || null, is_default: addresses.length === 0 }).select("id,label,recipient_name,phone,address_line1,address_line2,landmark,locality,city,state,postal_code,delivery_instructions,is_default").single();
       if (saveError) throw saveError;
-      if (data) { setAddresses(current => [...current, data as Address]); setSelectedAddress(data.id); setShowAddressForm(false); setNewAddress({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" }); }
+      if (data) { setAddresses(current => [...current, data as Address]); setSelectedAddress(data.id); setCouponPreview(null); setCouponCode(""); setShowAddressForm(false); setNewAddress({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" }); }
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Delivery address could not be saved. Please try again.");
     } finally {
@@ -208,7 +209,7 @@ export default function CustomerCheckout() {
         <h2 className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4" /> Delivery address</h2>
         {!addresses.length ? <div className="mt-3 text-sm text-[#8792a8]">No saved delivery address. Add one below to continue.</div> :
           <div className="mt-3 grid gap-2">{addresses.map(address => <label key={address.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${selectedAddress === address.id ? "border-[#7fa384] bg-[#f1f7ee]" : "border-[#e5e9e1]"}`}>
-            <input type="radio" name="delivery-address" checked={selectedAddress === address.id} onChange={() => setSelectedAddress(address.id)} />
+            <input type="radio" name="delivery-address" checked={selectedAddress === address.id} onChange={() => { setSelectedAddress(address.id); setCouponPreview(null); }} />
             <span className="text-sm"><strong>{address.label} · {address.recipient_name}</strong><span className="mt-1 block text-xs text-[#8792a8]">{address.address_line1}{address.address_line2 ? ", " + address.address_line2 : ""}, {address.locality}, {address.city}, {address.state} – {address.postal_code}<br />{address.phone}</span></span>
           </label>)}</div>}
         <button type="button" onClick={() => setShowAddressForm(value => !value)} className="mt-3 rounded-lg border border-[#d5d0f1] px-3 py-2 text-xs font-semibold text-[#6253c1]">{showAddressForm ? "Close address form" : "+ Add delivery address"}</button>
