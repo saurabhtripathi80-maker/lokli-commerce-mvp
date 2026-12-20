@@ -3,7 +3,7 @@
 create or replace function public.get_lokli_customer_platform_campaigns()
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $function$
