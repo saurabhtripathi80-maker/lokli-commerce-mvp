@@ -137,6 +137,7 @@ export default function CustomerCheckout() {
 
   const applyCoupon = async () => {
     if (!couponCode.trim() || couponBusy) return;
+    if (!selectedAddress) { setError("Select a delivery address before applying a coupon."); return; }
     setCouponBusy(true); setError("");
     try {
       const { data, error: couponError } = await getSupabaseClient().rpc("preview_lokli_platform_coupon", { p_code: couponCode.trim(), p_address_id: selectedAddress });
@@ -217,7 +218,7 @@ export default function CustomerCheckout() {
         <h2 className="font-semibold">Coupon code</h2>
         <div className="mt-3 flex gap-2">
           <input value={couponCode} onChange={event => { setCouponCode(event.target.value.toUpperCase()); setCouponPreview(null); }} placeholder="Enter coupon code" className="min-w-0 flex-1 rounded-xl border border-[#d7e1d5] px-3 py-2.5 text-sm" />
-          <button type="button" onClick={() => void applyCoupon()} disabled={!couponCode.trim() || couponBusy} className="rounded-xl bg-[#202c46] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40">{couponBusy ? "Checking…" : "Apply"}</button>
+          <button type="button" onClick={() => void applyCoupon()} disabled={!couponCode.trim() || !selectedAddress || couponBusy} className="rounded-xl bg-[#202c46] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40">{couponBusy ? "Checking…" : "Apply"}</button>
         </div>
         {couponPreview ? <div className="mt-3 rounded-xl bg-[#f1f7ee] p-3 text-sm"><p className="font-semibold">{couponPreview.title} · {couponPreview.code}</p><p className="mt-1 text-xs text-[#637067]">Discount {money(couponPreview.discount_paise)} · Payable after coupon {money(couponPreview.payable_paise)}</p><button type="button" onClick={() => { setCouponPreview(null); setCouponCode(""); }} className="mt-2 text-xs font-semibold text-[#6253c1]">Remove coupon</button></div> : null}
       </section>
