@@ -39,8 +39,8 @@ select ok(
   'guest customer home can read safe public platform campaigns'
 );
 select ok(
-  position('v_user is null then' in pg_get_functiondef('public.get_lokli_customer_platform_campaigns()'::regprocedure))>0
-  and position('audience_level=''all_customers''' in pg_get_functiondef('public.get_lokli_customer_platform_campaigns()'::regprocedure))>0,
+  position('v_user is null then' in lower(pg_get_functiondef('public.get_lokli_customer_platform_campaigns()'::regprocedure)))>0
+  and position('c.audience_level = ''all_customers''' in lower(pg_get_functiondef('public.get_lokli_customer_platform_campaigns()'::regprocedure)))>0,
   'anonymous campaign response is limited to active all-customer campaigns'
 );
 select ok(
