@@ -8,6 +8,7 @@ import { CustomerInstallPrompt } from "@/components/CustomerInstallPrompt";
 import { CustomerHomeHighlights } from "@/components/CustomerHomeHighlights";
 import { CustomerNearestStore } from "@/components/CustomerNearestStore";
 import { CustomerCategoryNav } from "@/components/CustomerCategoryNav";
+import { CustomerEmergingBrands } from "@/components/CustomerEmergingBrands";
 
 export default function CustomerHome() {
  const [deliveryLocation,setDeliveryLocation]=useState<CustomerDeliveryLocationValue|null>(null);
@@ -21,6 +22,7 @@ export default function CustomerHome() {
    <CustomerCategoryNav/>
    <div id="lokli-deals" className="scroll-mt-4"><CustomerHomeHighlights preferredLocation={deliveryLocation}/></div>
    <NativeMarketplaceSection preferredLocation={deliveryLocation}/>
+   <CustomerEmergingBrands/>
    <div className="mt-4 flex justify-center"><CustomerInstallPrompt/></div>
   </main>
   <CustomerMobileNav active="home"/>
