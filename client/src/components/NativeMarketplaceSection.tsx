@@ -28,7 +28,7 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
   const [storeId, setStoreId] = useState(() => new URLSearchParams(window.location.search).get("mart") ?? "");
   const [products, setProducts] = useState<MarketplaceProduct[]>([]);
   const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("search") ?? "");
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedCategory, setSelectedCategory] = useState(() => new URLSearchParams(window.location.search).get("category") ?? "All");
   const [selectedStoreOnly, setSelectedStoreOnly] = useState(() => Boolean(new URLSearchParams(window.location.search).get("mart")));
   const [storesLoading, setStoresLoading] = useState(true);
   const [catalogLoading, setCatalogLoading] = useState(false);
