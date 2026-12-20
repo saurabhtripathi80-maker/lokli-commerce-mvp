@@ -30,6 +30,7 @@ export function SupplierNotifications(){
   finally{setLoading(false);}
  },[user]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{if(!user)return;const db=getSupabaseClient();const channel=db.channel("supplier-operational-notifications-"+user.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"supplier_operational_notifications",filter:"recipient_user_id=eq."+user.id},()=>{void load();}).subscribe();return()=>{void db.removeChannel(channel);};},[user,load]);
  const unread=useMemo(()=>rows.filter(r=>!r.read_at).length,[rows]);
  const markRead=async(id:string)=>{
   if(!user)return;setBusy(true);setError("");setNotice("");
