@@ -14,7 +14,7 @@ select ok(
       and p.polcmd = 'r'
       and pg_get_expr(p.polqual, p.polrelid) like '%( SELECT auth.uid() AS uid%'
   ),
-  'relationship RLS uses a statement initplan when the optional table is provisioned'
+  'relationship member-read RLS uses statement initplans for auth.uid()'
 );
 
 select ok(
@@ -27,12 +27,14 @@ select ok(
     where n.nspname = 'public'
       and c.relname = 'retailer_supplier_relationships'
       and p.polname = 'retailer_supplier_relationships_member_read'
-      and pg_get_expr(p.polqual, p.polrelid) like '%organization_memberships%'
       and pg_get_expr(p.polqual, p.polrelid) like '%buyer_organization_id%'
+      and pg_get_expr(p.polqual, p.polrelid) like '%supplier_organization_id%'
       and pg_get_expr(p.polqual, p.polrelid) like '%owner%'
+      and pg_get_expr(p.polqual, p.polrelid) like '%admin%'
       and pg_get_expr(p.polqual, p.polrelid) like '%manager%'
+      and pg_get_expr(p.polqual, p.polrelid) like '%platform.read%'
   ),
-  'relationship RLS preserves membership and role restrictions when provisioned'
+  'member-read policy preserves buyer, supplier and platform-reader membership restrictions'
 );
 
 select * from finish();
