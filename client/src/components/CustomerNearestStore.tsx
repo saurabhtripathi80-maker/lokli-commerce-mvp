@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Clock3, MapPin, Store } from "lucide-react";
+import { Clock3, Store } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type NearbyStore = { store_id:string; store_name:string; distance_km:number|null; average_delivery_minutes:number|null; area:string|null; city:string|null; can_order:boolean };
