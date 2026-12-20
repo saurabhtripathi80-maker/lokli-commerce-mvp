@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(15);
 select has_table('public','supplier_operational_notifications','supplier operational notification table exists');
 select ok((select relrowsecurity from pg_class where oid='public.supplier_operational_notifications'::regclass),'supplier operational notifications have RLS enabled');
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='supplier_operational_notifications' and policyname='supplier_operational_notifications_read_own' and cmd='SELECT'),'notifications are readable only by their recipient and linked organisation');
@@ -15,5 +15,6 @@ select ok((select count(*)>=11 from pg_trigger t join pg_class c on c.oid=t.tgre
 select ok(not has_function_privilege('authenticated','private.emit_lokli_supplier_operational_notification(uuid,text,text,text,uuid,text,text,text,jsonb,text)','EXECUTE'),'authenticated clients cannot call the internal notification emitter');
 select ok(exists(select 1 from pg_constraint where conrelid='public.supplier_operational_notifications'::regclass and conname='supplier_operational_notifications_event_type_check' and pg_get_constraintdef(oid) like '%supplier_payment_received%' and pg_get_constraintdef(oid) like '%supplier_adjustment_note_issued%'),'payment and adjustment note events are supported');
 select ok(exists(select 1 from pg_constraint where conrelid='public.supplier_operational_notifications'::regclass and conname='supplier_operational_notifications_event_type_check' and pg_get_constraintdef(oid) like '%supplier_payment_received%' and pg_get_constraintdef(oid) like '%supplier_adjustment_note_issued%'),'payment and adjustment note events are supported');
+select ok(not has_function_privilege('anon','private.notify_lokli_supplier_dispatch()','EXECUTE') and not has_function_privilege('authenticated','private.notify_lokli_supplier_dispatch()','EXECUTE'),'trigger functions cannot be invoked directly by client roles');
 select * from finish();
 rollback;
