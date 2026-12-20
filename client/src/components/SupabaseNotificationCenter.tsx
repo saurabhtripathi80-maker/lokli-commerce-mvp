@@ -81,11 +81,11 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
     setBusy(true);
     try {
       const readAt = new Date().toISOString();
-      const table = row.source === "supplier" ? "supplier_operational_notifications" : "user_notifications";
-      const { error: updateError } = await getSupabaseClient().from(table)
-        .update({ read_at: readAt }).eq("id", notificationId)
-        .eq("recipient_user_id", user.id).is("read_at", null);
-      if (updateError) throw updateError;
+      const db = getSupabaseClient();
+      const result = row.source === "supplier"
+        ? await db.from("supplier_operational_notifications").update({ read_at: readAt }).eq("id", notificationId).eq("recipient_user_id", user.id).is("read_at", null)
+        : await db.from("user_notifications").update({ read_at: readAt }).eq("id", notificationId).eq("recipient_user_id", user.id).is("read_at", null);
+      if (result.error) throw result.error;
       setRows(current => current.map(item => item.id === notificationId ? { ...item, read_at: readAt } : item));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not mark notification as read.");
@@ -98,16 +98,14 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
     try {
       const readAt = new Date().toISOString();
       const db = getSupabaseClient();
-      const updates = [
-        db.from("user_notifications").update({ read_at: readAt }).eq("recipient_user_id", user.id).is("read_at", null),
-      ];
-      if (role === "retailer") updates.push(
-        db.from("supplier_operational_notifications").update({ read_at: readAt })
-          .eq("recipient_user_id", user.id).eq("organization_type", "retailer").is("read_at", null)
-      );
-      const results = await Promise.all(updates);
-      const failed = results.find(result => result.error);
-      if (failed?.error) throw failed.error;
+      const orderResult = await db.from("user_notifications").update({ read_at: readAt })
+        .eq("recipient_user_id", user.id).is("read_at", null);
+      if (orderResult.error) throw orderResult.error;
+      if (role === "retailer") {
+        const operationalResult = await db.from("supplier_operational_notifications").update({ read_at: readAt })
+          .eq("recipient_user_id", user.id).eq("organization_type", "retailer").is("read_at", null);
+        if (operationalResult.error) throw operationalResult.error;
+      }
       setRows(current => current.map(row => row.read_at ? row : { ...row, read_at: readAt }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not mark notifications as read.");
