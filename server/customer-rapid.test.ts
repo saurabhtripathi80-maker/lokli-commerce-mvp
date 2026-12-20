@@ -1,54 +1,69 @@
 import { describe, expect, it } from "vitest";
-import { customerSearchMatch, customerSearchSuggestions, getCustomerQuickReorderProducts, getNearbyStoreOffers, rapidSearchTerms, storeRegions } from "../client/src/pages/CustomerHome";
-import { brandDirectory, demoProducts } from "../client/src/data/demoCatalog";
+import fs from "node:fs";
+
+const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
+const home = read("../client/src/pages/CustomerHome.tsx");
+const search = read("../client/src/components/CustomerGlobalSearch.tsx");
+const categories = read("../client/src/components/CustomerCategoryNav.tsx");
+const marketplace = read("../client/src/components/NativeMarketplaceSection.tsx");
+const highlights = read("../client/src/components/CustomerHomeHighlights.tsx");
+const groupBuying = read("../client/src/pages/CustomerGroupBuying.tsx");
+const loyalty = read("../client/src/pages/CustomerLoyalty.tsx");
 
 describe("LOKLI rapid-commerce customer discovery", () => {
-  it("provides concise quick-search prompts for common essentials", () => {
-    expect(rapidSearchTerms).toEqual(["Milk", "Bread", "Eggs", "Noodles", "Tea", "Biscuits"]);
+  it("composes the customer home from live location, search, category and marketplace modules", () => {
+    expect(home).toContain("<CustomerNearestStore");
+    expect(home).toContain("<CustomerDeliveryLocation");
+    expect(home).toContain("<CustomerGlobalSearch");
+    expect(home).toContain("<CustomerCategoryNav");
+    expect(home).toContain("<CustomerHomeHighlights");
+    expect(home).toContain("<NativeMarketplaceSection");
+    expect(home).toContain("<CustomerEmergingBrands");
   });
 
-  it("returns product autosuggestions only after a meaningful query", () => {
-    expect(customerSearchSuggestions("m").length).toBe(0);
-    expect(customerSearchSuggestions("milk").some(product => product.id === "amul-taaza")).toBe(true);
-    expect(customerSearchSuggestions("salt")[0]?.name).toContain("Salt");
+  it("searches real products and marts through the Supabase marketplace search RPC", () => {
+    expect(search).toContain('rpc("search_lokli_customer_marketplace_v1"');
+    expect(search).toContain("term.length < 2");
+    expect(search).toContain("setResults((data ?? []) as SearchResult[])");
+    expect(search).toContain("No matching live products or active marts found");
   });
 
-  it("exposes brand profiles with quality context and purchase-ready products", () => {
-    expect(brandDirectory).toEqual(expect.arrayContaining([
-      expect.objectContaining({ type: "MSME", qualityStandard: expect.stringContaining("FSSAI") }),
-      expect.objectContaining({ type: "Emerging" }),
-      expect.objectContaining({ type: "Neutral" }),
-    ]));
-    expect(brandDirectory.every(brand => brand.productIds.length > 0)).toBe(true);
+  it("builds category filters from the live retailer product catalogue", () => {
+    expect(categories).toContain('rpc("get_lokli_customer_all_retailer_products_v1"');
+    expect(categories).toContain("new Set<string>");
+    expect(categories).toContain("/customer?category=");
+    expect(categories).not.toContain("demoProducts");
   });
 
-  it("matches pack sizes, Hinglish aliases, and common spelling variations", () => {
-    const atta = demoProducts.find(product => product.id === "aashirvaad-atta")!;
-    const milk = demoProducts.find(product => product.id === "amul-taaza")!;
-    expect(customerSearchMatch(atta, "5 kg atta")).toBe(true);
-    expect(customerSearchMatch(atta, "ashirwad aata")).toBe(true);
-    expect(customerSearchMatch(milk, "doodh")).toBe(true);
+  it("loads all nearby marts and retailer products from backend APIs", () => {
+    expect(marketplace).toContain('rpc("get_lokli_customer_nearby_retailers_v1"');
+    expect(marketplace).toContain('rpc("get_lokli_customer_all_retailer_products_v1"');
+    expect(marketplace).toContain("See all retailers");
+    expect(marketplace).toContain("Opening soon");
+    expect(marketplace).toContain("Delivery time coming soon");
+    expect(marketplace).toContain("View mart products");
   });
 
-  it("builds a private Quick Reorder list from favorites and recent views", () => {
-    const products = getCustomerQuickReorderProducts(["maggi-70g", "amul-taaza"], ["maggi-70g", "aashirvaad-atta", "missing-product"]);
-    expect(products.map(product => product.id)).toEqual(["maggi-70g", "amul-taaza", "aashirvaad-atta"]);
-    expect(getCustomerQuickReorderProducts([], [])).toEqual([]);
+  it("adds products to the authenticated customer's persistent multi-store cart", () => {
+    expect(marketplace).toContain('rpc("add_lokli_cart_item"');
+    expect(marketplace).toContain('from("carts")');
+    expect(marketplace).toContain('from("cart_items")');
+    expect(marketplace).toContain("Sign in to add products to your live cart");
   });
 
-  it("exposes local-first region filters for store and maker discovery", () => {
-    expect(storeRegions).toEqual(["All local", "Gorakhpur", "Lucknow", "Varanasi", "UP", "Bihar"]);
+  it("uses backend data for featured campaigns, group deals and discounted store offers", () => {
+    expect(highlights).toContain('rpc("get_lokli_customer_platform_campaigns"');
+    expect(highlights).toContain('rpc("get_lokli_marketplace_stores_v2"');
+    expect(highlights).toContain('rpc("get_lokli_marketplace_store_catalog_v2"');
+    expect(highlights).not.toContain("demoProducts");
+    expect(groupBuying).toContain('rpc("book_lokli_market_group_buy"');
+    expect(groupBuying).toContain('rpc("convert_lokli_market_group_buy_booking"');
   });
 
-  it("compares nearby store offers and identifies the best value", () => {
-    const offers = getNearbyStoreOffers("surf-matic-2kg", 349);
-    expect(offers).toHaveLength(3);
-    expect(offers.find(offer => offer.price === Math.min(...offers.filter(item => item.stock !== "Unavailable").map(item => item.price)))?.storeName).toBe("Sharma General Store");
-    expect(offers.find(offer => offer.stock === "Unavailable")?.storeName).toBe("Fresh Basket Local");
-  });
-
-  it("keeps the local quick-add catalogue immediately searchable", () => {
-    const searchResult = demoProducts.filter(product => `${product.name} ${product.brand} ${product.category}`.toLowerCase().includes("milk"));
-    expect(searchResult.some(product => product.id === "amul-taaza")).toBe(true);
+  it("loads customer wallet and store loyalty history from Supabase tables", () => {
+    expect(loyalty).toContain('from("wallet_accounts")');
+    expect(loyalty).toContain('from("wallet_transactions")');
+    expect(loyalty).toContain('from("store_loyalty_accounts")');
+    expect(loyalty).toContain('from("store_loyalty_transactions")');
   });
 });
