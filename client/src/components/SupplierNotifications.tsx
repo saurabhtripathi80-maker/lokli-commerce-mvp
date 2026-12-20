@@ -24,7 +24,7 @@ export function SupplierNotifications(){
   try{
    const {data,error:e}=await getSupabaseClient().from("supplier_operational_notifications")
     .select("id,recipient_user_id,organization_id,organization_type,event_type,entity_type,entity_id,title,body,target_path,metadata,created_at,read_at")
-    .eq("recipient_user_id",user.id).order("created_at",{ascending:false}).limit(50);
+    .eq("recipient_user_id",user.id).eq("organization_type","supplier").order("created_at",{ascending:false}).limit(50);
    if(e)throw e;setRows((data??[]) as NotificationRow[]);
   }catch(e){setError(e instanceof Error?e.message:"Supplier notifications could not be loaded.");}
   finally{setLoading(false);}
