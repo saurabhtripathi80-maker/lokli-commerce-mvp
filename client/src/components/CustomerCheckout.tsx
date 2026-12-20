@@ -139,7 +139,7 @@ export default function CustomerCheckout() {
     if (!couponCode.trim() || couponBusy) return;
     setCouponBusy(true); setError("");
     try {
-      const { data, error: couponError } = await getSupabaseClient().rpc("preview_lokli_platform_coupon", { p_code: couponCode.trim() });
+      const { data, error: couponError } = await getSupabaseClient().rpc("preview_lokli_platform_coupon", { p_code: couponCode.trim(), p_address_id: selectedAddress });
       if (couponError) throw couponError;
       setCouponPreview(data as CouponPreview);
       setCouponCode((data as CouponPreview).code);
