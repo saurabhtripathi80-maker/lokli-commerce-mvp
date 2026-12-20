@@ -1,3 +1,36 @@
+-- Keep the supplier submission schema reproducible on a fresh migration replay.
+alter table public.product_catalog_submissions
+  add column if not exists supplier_organization_id uuid references public.organizations(id) on delete restrict,
+  add column if not exists manufacturer_name text,
+  add column if not exists submission_source text not null default 'retailer',
+  add column if not exists supplier_product_role text,
+  add column if not exists brand_authorization_reference text,
+  add column if not exists ownership_declaration_accepted boolean not null default false;
+
+alter table public.product_catalog_submissions
+  alter column retailer_organization_id drop not null,
+  alter column store_id drop not null,
+  alter column front_image_path drop not null,
+  alter column back_image_path drop not null,
+  alter column manufacturer_name drop not null;
+
+do $migration$
+begin
+ if not exists(select 1 from pg_constraint where conrelid='public.product_catalog_submissions'::regclass and conname='product_catalog_submissions_submission_source_check') then
+  alter table public.product_catalog_submissions add constraint product_catalog_submissions_submission_source_check check(submission_source in ('retailer','supplier'));
+ end if;
+ if not exists(select 1 from pg_constraint where conrelid='public.product_catalog_submissions'::regclass and conname='product_catalog_submissions_supplier_product_role_check') then
+  alter table public.product_catalog_submissions add constraint product_catalog_submissions_supplier_product_role_check check(supplier_product_role is null or supplier_product_role in ('brand_owner','authorized_distributor','local_manufacturer','wholesaler'));
+ end if;
+ if not exists(select 1 from pg_constraint where conrelid='public.product_catalog_submissions'::regclass and conname='product_catalog_submissions_submitter_scope_check') then
+  alter table public.product_catalog_submissions add constraint product_catalog_submissions_submitter_scope_check check(
+   (submission_source='supplier' and supplier_organization_id is not null and retailer_organization_id is null and store_id is null)
+   or (submission_source='retailer' and supplier_organization_id is null and retailer_organization_id is not null and store_id is not null)
+  );
+ end if;
+end;
+$migration$;
+
 alter table public.product_catalog_submissions
   alter column manufacturer_name drop not null;
 drop policy if exists product_catalog_submissions_insert_authorized_business on public.product_catalog_submissions;
