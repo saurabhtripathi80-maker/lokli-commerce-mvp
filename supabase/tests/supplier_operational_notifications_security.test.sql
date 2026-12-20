@@ -1,0 +1,17 @@
+begin;
+select plan(13);
+select has_table('public','supplier_operational_notifications','supplier operational notification table exists');
+select ok((select relrowsecurity from pg_class where oid='public.supplier_operational_notifications'::regclass),'supplier operational notifications have RLS enabled');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='supplier_operational_notifications' and policyname='supplier_operational_notifications_read_own' and cmd='SELECT'),'notifications are readable only by their recipient and linked organisation');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='supplier_operational_notifications' and policyname='supplier_operational_notifications_update_own' and cmd='UPDATE'),'only recipients can update read state');
+select ok(not has_table_privilege('anon','public.supplier_operational_notifications','SELECT'),'anonymous users cannot read operational notifications');
+select ok(not has_table_privilege('anon','public.supplier_operational_notifications','UPDATE'),'anonymous users cannot update operational notifications');
+select ok(has_table_privilege('authenticated','public.supplier_operational_notifications','SELECT'),'authenticated users can read their scoped notifications');
+select ok(has_column_privilege('authenticated','public.supplier_operational_notifications','read_at','UPDATE'),'authenticated users can mark their own notification read');
+select ok(not has_column_privilege('authenticated','public.supplier_operational_notifications','title','UPDATE'),'authenticated users cannot rewrite notification content');
+select ok(not has_table_privilege('authenticated','public.supplier_operational_notifications','INSERT'),'clients cannot forge operational notifications');
+select ok((select prosecdef and proconfig @> array['search_path=""'] and position('p_org_id::text' in pg_get_functiondef(oid))>0 from pg_proc where oid='private.emit_lokli_supplier_operational_notification(uuid,text,text,text,uuid,text,text,text,jsonb,text)'::regprocedure),'notification emitter is scoped, definer-protected and organisation-deduplicated');
+select ok((select count(*)>=8 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where not t.tgisinternal and n.nspname='public' and t.tgname like 'supplier_operational_%'),'supplier operational events are wired to database triggers');
+select ok(not has_function_privilege('authenticated','private.emit_lokli_supplier_operational_notification(uuid,text,text,text,uuid,text,text,text,jsonb,text)','EXECUTE'),'authenticated clients cannot call the internal notification emitter');
+select * from finish();
+rollback;
