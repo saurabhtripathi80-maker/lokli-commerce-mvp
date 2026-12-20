@@ -22,7 +22,7 @@ export function SupplierQualityRecall({mode,orgs}:{mode:"supplier"|"retailer";or
  const [pos,setPos]=useState<PO[]>([]);const [grns,setGrns]=useState<GRN[]>([]);const [grnLines,setGrnLines]=useState<GRNLine[]>([]);
  const [poLines,setPoLines]=useState<POLine[]>([]);const [skus,setSkus]=useState<SKU[]>([]);
  const [quality,setQuality]=useState<Quality[]>([]);const [recalls,setRecalls]=useState<Recall[]>([]);const [lots,setLots]=useState<RecallLot[]>([]);
- const [grnLineId,setGrnLineId]=useState("");const [checkType,setCheckType]=useState("visual");const [outcome,setOutcome]=useState("pass");
+ const [grnLineId,setGrnLineId]=useState("");const [qualityOrgId,setQualityOrgId]=useState(orgs[0]?.id??"");const [checkType,setCheckType]=useState("visual");const [outcome,setOutcome]=useState("pass");
  const [checkedQty,setCheckedQty]=useState("");const [passedQty,setPassedQty]=useState("");const [failedQty,setFailedQty]=useState("");
  const [findings,setFindings]=useState("");const [qualityEvidence,setQualityEvidence]=useState("");const [recallEvidence,setRecallEvidence]=useState("");
  const [recallOrg,setRecallOrg]=useState(orgs[0]?.id??"");const [skuId,setSkuId]=useState("");const [batch,setBatch]=useState("");
@@ -65,18 +65,18 @@ export function SupplierQualityRecall({mode,orgs}:{mode:"supplier"|"retailer";or
     if(lr.error)throw lr.error;setLots((lr.data??[]) as RecallLot[]);
    }else if(mode==="supplier")setLots([]);
    if(!grnLineId&&grLineRows[0])setGrnLineId(grLineRows[0].id);
-   if(!recallOrg&&orgs[0])setRecallOrg(orgs[0].id);
+   if(!recallOrg&&orgs[0])setRecallOrg(orgs[0].id);if(!qualityOrgId&&orgs[0])setQualityOrgId(orgs[0].id);
    if(!skuId&&((kr.data??[]) as SKU[])[0])setSkuId(((kr.data??[]) as SKU[])[0].id);
    setError("");
   }catch(e){setError(e instanceof Error?e.message:"Quality and recall records could not be loaded.");}
- },[user,orgs,mode]);
+ },[user,orgs,mode,qualityOrgId]);
  useEffect(()=>{void load();},[load]);
 
  const saveQuality=async(e:React.FormEvent)=>{
   e.preventDefault();setBusy("quality");setError("");setNotice("");
   try{
    const {error:e}=await getSupabaseClient().rpc("record_lokli_supplier_grn_quality_check",{
-    p_goods_receipt_item_id:grnLineId,p_check_type:checkType,p_outcome:outcome,p_checked_quantity:Number(checkedQty),
+    p_goods_receipt_item_id:grnLineId,p_actor_organization_id:qualityOrgId,p_check_type:checkType,p_outcome:outcome,p_checked_quantity:Number(checkedQty),
     p_passed_quantity:Number(passedQty||(outcome==="pass"?checkedQty:0)),p_failed_quantity:Number(failedQty||0),p_findings:findings.trim(),p_evidence_reference:qualityEvidence.trim()||null
    });
    if(e)throw e;setNotice("GRN quality check recorded.");setFindings("");setQualityEvidence("");setCheckedQty("");setPassedQty("");setFailedQty("");await load();
@@ -117,6 +117,7 @@ export function SupplierQualityRecall({mode,orgs}:{mode:"supplier"|"retailer";or
   <form onSubmit={saveQuality} className="mt-4 rounded-xl bg-[#f7f8f4] p-3 sm:p-4">
    <h3 className="text-sm font-semibold">Record GRN quality inspection</h3>
    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+    <label className="text-xs font-semibold">Workspace organisation<select required value={qualityOrgId} onChange={e=>setQualityOrgId(e.target.value)} className={field}>{orgs.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
     <label className="text-xs font-semibold sm:col-span-2">GRN item<select required value={grnLineId} onChange={e=>setGrnLineId(e.target.value)} className={field}><option value="">Select GRN item</option>{grnLines.map(l=><option key={l.id} value={l.id}>{lineLabel(l)}</option>)}</select></label>
     <label className="text-xs font-semibold">Inspection type<select value={checkType} onChange={e=>setCheckType(e.target.value)} className={field}><option value="visual">Visual</option><option value="quantity">Quantity</option><option value="temperature">Temperature</option><option value="expiry">Expiry / shelf life</option><option value="packaging">Packaging</option><option value="documents">Documents</option><option value="lab_test">Lab test</option><option value="other">Other</option></select></label>
     <label className="text-xs font-semibold">Outcome<select value={outcome} onChange={e=>setOutcome(e.target.value)} className={field}><option value="pass">Pass</option><option value="hold">Hold / review</option><option value="fail">Fail</option></select></label>
@@ -126,7 +127,7 @@ export function SupplierQualityRecall({mode,orgs}:{mode:"supplier"|"retailer";or
     <label className="text-xs font-semibold">Findings<textarea required minLength={3} maxLength={2000} rows={2} value={findings} onChange={e=>setFindings(e.target.value)} className={field} placeholder="Inspection findings and observations"/></label>
     <label className="text-xs font-semibold sm:col-span-2">Evidence reference (optional)<input value={qualityEvidence} onChange={e=>setQualityEvidence(e.target.value)} className={field} placeholder="Optional photo / document reference"/></label>
    </div>
-   <button disabled={busy==="quality"||!grnLines.length} className="mt-3 rounded-full px-4 py-2.5 text-xs font-bold ink-button disabled:opacity-50">{busy==="quality"?"Saving…":"Save quality check"}</button>
+   <button disabled={busy==="quality"||!grnLines.length||!qualityOrgId} className="mt-3 rounded-full px-4 py-2.5 text-xs font-bold ink-button disabled:opacity-50">{busy==="quality"?"Saving…":"Save quality check"}</button>
   </form>
   <div className="mt-4"><h3 className="text-sm font-semibold">Quality inspection history</h3>{!quality.length?<p className="mt-2 rounded-lg border border-dashed border-[#d9ddd3] p-4 text-center text-xs text-[#68756b]">No GRN quality checks recorded yet.</p>:<div className="mt-2 space-y-2">{quality.map(q=><article key={q.id} className="rounded-lg border border-[#e1e6de] p-3"><div className="flex flex-wrap justify-between gap-2"><p className="text-xs font-semibold">{label(q.check_type)} · {label(q.outcome)}</p><span className="text-[10px] text-[#68756b]">{dateText(q.created_at)}</span></div><p className="mt-1 text-xs">{q.findings}</p><p className="mt-1 text-[10px] text-[#68756b]">Checked {Number(q.checked_quantity)} · Passed {Number(q.passed_quantity)} · Failed {Number(q.failed_quantity)} · By {label(q.checked_by_organization_type)}</p></article>)}</div>}</div>
   {mode==="supplier"?<form onSubmit={createRecall} className="mt-5 rounded-xl bg-[#fff9ef] p-3 sm:p-4">
