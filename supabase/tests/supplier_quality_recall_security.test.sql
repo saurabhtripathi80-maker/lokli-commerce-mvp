@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(20);
 select has_table('public','supplier_grn_quality_checks','supplier GRN quality checks exist');
 select has_table('public','supplier_product_recalls','supplier product recalls exist');
 select has_table('public','supplier_product_recall_lots','supplier recall traceability lots exist');
@@ -10,8 +10,8 @@ select ok(exists(select 1 from pg_policies where schemaname='public' and tablena
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='supplier_product_recalls' and policyname='supplier_product_recalls_party_read'),'recall header reads include affected retailers');
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='supplier_product_recall_lots' and policyname='supplier_product_recall_lots_party_read'),'recall lot reads are organisation scoped');
 select ok(not has_table_privilege('anon','public.supplier_grn_quality_checks','SELECT') and not has_table_privilege('anon','public.supplier_product_recalls','SELECT') and not has_table_privilege('anon','public.supplier_product_recall_lots','SELECT'),'anonymous users cannot read quality or recall data');
-select ok(has_function_privilege('authenticated','public.record_lokli_supplier_grn_quality_check(uuid,text,text,numeric,numeric,numeric,text,text)','EXECUTE'),'authenticated parties can record GRN quality checks');
-select ok(not has_function_privilege('anon','public.record_lokli_supplier_grn_quality_check(uuid,text,text,numeric,numeric,numeric,text,text)','EXECUTE'),'anonymous users cannot record quality checks');
+select ok(has_function_privilege('authenticated','public.record_lokli_supplier_grn_quality_check(uuid,uuid,text,text,numeric,numeric,numeric,text,text)','EXECUTE'),'authenticated parties can record GRN quality checks');
+select ok(not has_function_privilege('anon','public.record_lokli_supplier_grn_quality_check(uuid,uuid,text,text,numeric,numeric,numeric,text,text)','EXECUTE'),'anonymous users cannot record quality checks');
 select ok(has_function_privilege('authenticated','public.create_lokli_supplier_product_recall(uuid,uuid,text,text,text,text,text)','EXECUTE'),'authenticated suppliers can create recalls');
 select ok(not has_function_privilege('anon','public.create_lokli_supplier_product_recall(uuid,uuid,text,text,text,text,text)','EXECUTE'),'anonymous users cannot create recalls');
 select ok(has_function_privilege('authenticated','public.respond_lokli_supplier_recall_lot(uuid,text,text)','EXECUTE'),'authenticated affected parties can respond to recalls');
@@ -19,5 +19,6 @@ select ok(not has_function_privilege('anon','public.respond_lokli_supplier_recal
 select ok(has_function_privilege('authenticated','public.update_lokli_supplier_recall_status(uuid,text)','EXECUTE'),'authenticated suppliers can update recall status');
 select ok(not has_function_privilege('anon','public.update_lokli_supplier_recall_status(uuid,text)','EXECUTE'),'anonymous users cannot update recall status');
 select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='supplier_product_recalls_active_batch_unique_idx'),'only one open recall per supplier SKU batch is permitted');
+select ok(position('A pass result must account for the full checked quantity' in pg_get_functiondef('public.record_lokli_supplier_grn_quality_check(uuid,uuid,text,text,numeric,numeric,numeric,text,text)'::regprocedure))>0,'quality result quantities are validated and tied to the selected workspace');
 select * from finish();
 rollback;
