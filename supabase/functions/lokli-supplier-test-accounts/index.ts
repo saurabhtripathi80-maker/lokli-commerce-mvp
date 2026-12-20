@@ -142,11 +142,22 @@ Deno.serve(async (req: Request) => {
 
       let linkedOrganizationId = organizationId;
       if (organizationId) {
-        const { error: linkError } = await caller.rpc("admin_attach_lokli_manufacturer_login", {
-          p_manufacturer_organization_id: organizationId,
-          p_supplier_auth_user_id: created.user.id,
-          p_username: username,
-        });
+        const organizationType = body.organizationType === "manufacturer" ? "manufacturer" : "supplier";
+        const rpcName = organizationType === "manufacturer"
+          ? "admin_attach_lokli_manufacturer_login"
+          : "admin_attach_lokli_supplier_login";
+        const rpcArgs = organizationType === "manufacturer"
+          ? {
+              p_manufacturer_organization_id: organizationId,
+              p_supplier_auth_user_id: created.user.id,
+              p_username: username,
+            }
+          : {
+              p_supplier_organization_id: organizationId,
+              p_supplier_auth_user_id: created.user.id,
+              p_username: username,
+            };
+        const { error: linkError } = await caller.rpc(rpcName, rpcArgs);
         if (linkError) throw linkError;
       } else {
         const { data: organization, error: organizationError } = await admin
