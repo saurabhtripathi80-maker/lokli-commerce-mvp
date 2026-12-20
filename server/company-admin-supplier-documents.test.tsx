@@ -78,7 +78,7 @@ describe("Company Admin supplier document review", () => {
     const invalidFile = new File(["not a document"], "script.exe", { type: "application/octet-stream" });
     fireEvent.change(input, { target: { files: [invalidFile] } });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Upload a PDF, JPG, PNG or WebP file.");
+    expect((await screen.findByRole("alert")).textContent).toContain("Upload a PDF, JPG, PNG or WebP file.");
     expect(mocks.upload).not.toHaveBeenCalled();
   });
 });
