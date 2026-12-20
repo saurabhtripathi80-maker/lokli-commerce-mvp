@@ -1,0 +1,17 @@
+begin;
+select plan(13);
+select has_table('public','supplier_return_claims','return claims table exists');
+select has_table('public','supplier_return_claim_items','return claim line table exists');
+select has_table('public','supplier_return_claim_events','return claim audit trail exists');
+select ok((select relrowsecurity from pg_class where oid='public.supplier_return_claims'::regclass),'return claims have RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='public.supplier_return_claim_items'::regclass),'return claim lines have RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='public.supplier_return_claim_events'::regclass),'return claim events have RLS enabled');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='supplier_return_claims' and policyname='supplier_return_claims_party_read' and cmd='SELECT'),'claim reads are limited to the buyer and supplier organisations');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='supplier_return_claim_items' and policyname='supplier_return_claim_items_party_read' and cmd='SELECT'),'claim line reads inherit party access');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='supplier_return_claim_events' and policyname='supplier_return_claim_events_party_read' and cmd='SELECT'),'audit reads inherit party access');
+select ok(not has_table_privilege('anon','public.supplier_return_claims','SELECT') and not has_table_privilege('anon','public.supplier_return_claim_items','SELECT') and not has_table_privilege('anon','public.supplier_return_claim_events','SELECT'),'anonymous users cannot read claims or events');
+select ok(has_function_privilege('authenticated','public.create_lokli_supplier_return_claim(uuid,text,text,text,jsonb)','EXECUTE'),'authenticated users can call the scoped claim creation RPC');
+select ok(not has_function_privilege('anon','public.create_lokli_supplier_return_claim(uuid,text,text,text,jsonb)','EXECUTE'),'anonymous users cannot create return claims');
+select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid='public.respond_lokli_supplier_return_claim(uuid,text,text,text,text)'::regprocedure),'supplier response RPC is security definer with an empty search path');
+select * from finish();
+rollback;
