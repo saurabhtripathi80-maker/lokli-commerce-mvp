@@ -24,7 +24,7 @@ export function SupplierQualityRecall({mode,orgs}:{mode:"supplier"|"retailer";or
  const [quality,setQuality]=useState<Quality[]>([]);const [recalls,setRecalls]=useState<Recall[]>([]);const [lots,setLots]=useState<RecallLot[]>([]);
  const [grnLineId,setGrnLineId]=useState("");const [checkType,setCheckType]=useState("visual");const [outcome,setOutcome]=useState("pass");
  const [checkedQty,setCheckedQty]=useState("");const [passedQty,setPassedQty]=useState("");const [failedQty,setFailedQty]=useState("");
- const [findings,setFindings]=useState("");const [evidence,setEvidence]=useState("");
+ const [findings,setFindings]=useState("");const [qualityEvidence,setQualityEvidence]=useState("");const [recallEvidence,setRecallEvidence]=useState("");
  const [recallOrg,setRecallOrg]=useState(orgs[0]?.id??"");const [skuId,setSkuId]=useState("");const [batch,setBatch]=useState("");
  const [severity,setSeverity]=useState("medium");const [recallReason,setRecallReason]=useState("quality_defect");const [recallDescription,setRecallDescription]=useState("");
  const [lotNotes,setLotNotes]=useState<Record<string,string>>({});const [busy,setBusy]=useState<string|null>(null);const [error,setError]=useState("");const [notice,setNotice]=useState("");
@@ -77,9 +77,9 @@ export function SupplierQualityRecall({mode,orgs}:{mode:"supplier"|"retailer";or
   try{
    const {error:e}=await getSupabaseClient().rpc("record_lokli_supplier_grn_quality_check",{
     p_goods_receipt_item_id:grnLineId,p_check_type:checkType,p_outcome:outcome,p_checked_quantity:Number(checkedQty),
-    p_passed_quantity:Number(passedQty||0),p_failed_quantity:Number(failedQty||0),p_findings:findings.trim(),p_evidence_reference:evidence.trim()||null
+    p_passed_quantity:Number(passedQty||(outcome==="pass"?checkedQty:0)),p_failed_quantity:Number(failedQty||0),p_findings:findings.trim(),p_evidence_reference:qualityEvidence.trim()||null
    });
-   if(e)throw e;setNotice("GRN quality check recorded.");setFindings("");setEvidence("");setCheckedQty("");setPassedQty("");setFailedQty("");await load();
+   if(e)throw e;setNotice("GRN quality check recorded.");setFindings("");setQualityEvidence("");setCheckedQty("");setPassedQty("");setFailedQty("");await load();
   }catch(e){setError(e instanceof Error?e.message:"Quality check could not be saved.");}
   finally{setBusy(null);}
  };
@@ -88,9 +88,9 @@ export function SupplierQualityRecall({mode,orgs}:{mode:"supplier"|"retailer";or
   try{
    const {data,error:e}=await getSupabaseClient().rpc("create_lokli_supplier_product_recall",{
     p_supplier_organization_id:recallOrg,p_sku_id:skuId,p_batch_number:batch.trim(),p_severity:severity,p_reason:recallReason,
-    p_description:recallDescription.trim(),p_evidence_reference:evidence.trim()||null
+    p_description:recallDescription.trim(),p_evidence_reference:recallEvidence.trim()||null
    });
-   if(e)throw e;setNotice("Recall created: "+String(data??""));setBatch("");setRecallDescription("");setEvidence("");await load();
+   if(e)throw e;setNotice("Recall created: "+String(data??""));setBatch("");setRecallDescription("");setRecallEvidence("");await load();
   }catch(e){setError(e instanceof Error?e.message:"Product recall could not be created.");}
   finally{setBusy(null);}
  };
@@ -124,7 +124,7 @@ export function SupplierQualityRecall({mode,orgs}:{mode:"supplier"|"retailer";or
     <label className="text-xs font-semibold">Passed quantity<input type="number" min="0" step="0.001" value={passedQty} onChange={e=>setPassedQty(e.target.value)} className={field}/></label>
     <label className="text-xs font-semibold">Failed quantity<input type="number" min="0" step="0.001" value={failedQty} onChange={e=>setFailedQty(e.target.value)} className={field}/></label>
     <label className="text-xs font-semibold">Findings<textarea required minLength={3} maxLength={2000} rows={2} value={findings} onChange={e=>setFindings(e.target.value)} className={field} placeholder="Inspection findings and observations"/></label>
-    <label className="text-xs font-semibold sm:col-span-2">Evidence reference (optional)<input value={evidence} onChange={e=>setEvidence(e.target.value)} className={field} placeholder="Optional photo / document reference"/></label>
+    <label className="text-xs font-semibold sm:col-span-2">Evidence reference (optional)<input value={qualityEvidence} onChange={e=>setQualityEvidence(e.target.value)} className={field} placeholder="Optional photo / document reference"/></label>
    </div>
    <button disabled={busy==="quality"||!grnLines.length} className="mt-3 rounded-full px-4 py-2.5 text-xs font-bold ink-button disabled:opacity-50">{busy==="quality"?"Saving…":"Save quality check"}</button>
   </form>
@@ -138,7 +138,7 @@ export function SupplierQualityRecall({mode,orgs}:{mode:"supplier"|"retailer";or
     <label className="text-xs font-semibold">Severity<select value={severity} onChange={e=>setSeverity(e.target.value)} className={field}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></label>
     <label className="text-xs font-semibold">Recall reason<select value={recallReason} onChange={e=>setRecallReason(e.target.value)} className={field}><option value="quality_defect">Quality defect</option><option value="contamination_risk">Contamination risk</option><option value="lab_failure">Lab failure</option><option value="label_error">Label error</option><option value="expiry_error">Expiry / date error</option><option value="regulatory_notice">Regulatory notice</option><option value="other">Other</option></select></label>
     <label className="text-xs font-semibold">Description<textarea required minLength={3} maxLength={2000} rows={2} value={recallDescription} onChange={e=>setRecallDescription(e.target.value)} className={field}/></label>
-    <label className="text-xs font-semibold sm:col-span-2">Evidence reference (optional)<input value={evidence} onChange={e=>setEvidence(e.target.value)} className={field}/></label>
+    <label className="text-xs font-semibold sm:col-span-2">Evidence reference (optional)<input value={recallEvidence} onChange={e=>setRecallEvidence(e.target.value)} className={field}/></label>
    </div>
    <p className="mt-2 text-[10px] text-[#79664b]">Recall identifies supplier warehouse lots and retailer inventory batches from matching PO / GRN provenance. It records traceability; it does not silently block inventory or sales during the testing phase.</p>
    <button disabled={busy==="recall"||!skuId||!recallOrg} className="mt-3 rounded-full px-4 py-2.5 text-xs font-bold ink-button disabled:opacity-50">{busy==="recall"?"Creating…":"Create batch recall"}</button>
