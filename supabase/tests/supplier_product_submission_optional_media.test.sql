@@ -28,8 +28,10 @@ select ok(
 );
 
 select ok(
-  position('front_image_path IS NULL' in pg_get_expr(polwithcheck,polrelid))>0
-  and position('back_image_path IS NULL' in pg_get_expr(polwithcheck,polrelid))>0,
+  (select position('front_image_path IS NULL' in pg_get_expr(polwithcheck,polrelid))>0
+    and position('back_image_path IS NULL' in pg_get_expr(polwithcheck,polrelid))>0
+   from pg_policy where polname='product_catalog_submissions_insert_authorized_business'
+     and polrelid='public.product_catalog_submissions'::regclass),
   'supplier insert policy accepts missing front and back photos'
 );
 
