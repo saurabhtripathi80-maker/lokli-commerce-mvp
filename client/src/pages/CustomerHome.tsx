@@ -17,7 +17,13 @@ const nearbyStoreOffers: Record<string, StoreOffer[]> = {
  "surf-matic-2kg": [{storeName:"Sharma General Store",price:345,eta:"25 min",stock:"In stock"},{storeName:"Kumar Daily Mart",price:349,eta:"15 min",stock:"In stock"},{storeName:"Fresh Basket Local",price:352,eta:"20 min",stock:"Unavailable"}],
  "maggi-70g": [{storeName:"Sharma General Store",price:12,eta:"15 min",stock:"In stock"},{storeName:"Anand Daily Needs",price:12,eta:"18 min",stock:"In stock"},{storeName:"Fresh Basket Local",price:13,eta:"20 min",stock:"In stock"}]
 };
-export const getNearbyStoreOffers=(productId:string,price:number):StoreOffer[]=>nearbyStoreOffers[productId]??[];
+type LocalStore = { name:string; eta:string };
+const localStores:LocalStore[]=[
+ {name:"Sharma General Store",eta:"15–25 min"},
+ {name:"Anand Daily Needs",eta:"18–28 min"},
+ {name:"Fresh Basket Local",eta:"20–30 min"}
+];
+export const getNearbyStoreOffers=(productId:string,price:number):StoreOffer[]=>nearbyStoreOffers[productId]??localStores.map((store,index)=>({storeName:store.name,price:price+(index===0?0:index),eta:store.eta.split("–")[0].trim()+" min",stock:index===2?"Low stock":"In stock"}));
 export const storeRegions=["All local","Gorakhpur","Lucknow","Varanasi","UP","Bihar"] as const;
 export const rapidSearchTerms=["Milk","Bread","Eggs","Noodles","Tea","Biscuits"];
 const customerSearchAliases:Record<string,string[]>={atta:["aata","ashirwad","aashirvaad","flour"],aata:["atta","aashirvaad"],milk:["doodh","taaza"],doodh:["milk","taaza"],salt:["namak"],biscuits:["biscuit","biskit"],noodles:["noodle"],oil:["tel"],tea:["chai"],snacks:["namkeen"]};
