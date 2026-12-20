@@ -8,10 +8,10 @@ declare
 begin
   select pg_catalog.pg_get_functiondef('public.place_lokli_checkout_with_coupon(uuid,text,text,uuid,text,uuid)'::regprocedure)
     into v_definition;
-  if pg_catalog.position(v_old in v_definition) = 0 then
+  if pg_catalog.strpos(v_definition, v_old) = 0 then
     raise exception 'Expected coupon address lookup was not found; refusing to alter checkout function';
   end if;
-  if pg_catalog.position(v_new in v_definition) > 0 then
+  if pg_catalog.strpos(v_definition, v_new) > 0 then
     raise exception 'Selected-address coupon validation is already installed';
   end if;
   v_definition := pg_catalog.replace(v_definition, v_old, v_new);
