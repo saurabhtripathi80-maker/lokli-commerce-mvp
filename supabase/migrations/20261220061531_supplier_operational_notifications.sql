@@ -139,3 +139,12 @@ drop trigger if exists supplier_operational_recall_lot_notification on public.su
 create trigger supplier_operational_recall_lot_notification after insert or update of status on public.supplier_product_recall_lots for each row execute function private.notify_lokli_supplier_recall_lot();
 drop trigger if exists supplier_operational_untracked_dispatch_notification on public.supplier_warehouse_stock_movements;
 create trigger supplier_operational_untracked_dispatch_notification after insert on public.supplier_warehouse_stock_movements for each row execute function private.notify_lokli_supplier_untracked_dispatch();
+
+revoke all on function private.notify_lokli_supplier_purchase_order() from public,anon,authenticated;
+revoke all on function private.notify_lokli_supplier_dispatch() from public,anon,authenticated;
+revoke all on function private.notify_lokli_supplier_grn() from public,anon,authenticated;
+revoke all on function private.notify_lokli_supplier_invoice() from public,anon,authenticated;
+revoke all on function private.notify_lokli_supplier_return_claim() from public,anon,authenticated;
+revoke all on function private.notify_lokli_supplier_quality_check() from public,anon,authenticated;
+revoke all on function private.notify_lokli_supplier_recall_lot() from public,anon,authenticated;
+revoke all on function private.notify_lokli_supplier_untracked_dispatch() from public,anon,authenticated;
