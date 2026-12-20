@@ -58,7 +58,7 @@ select ok(
 
 select ok(
   pg_catalog.strpos(
-    pg_catalog.regexp_replace(pg_catalog.lower(pg_get_functiondef('public.place_lokli_checkout_with_coupon(uuid,text,text,uuid,text,uuid)'::regprocedure)), '\\s+', '', 'g'),
+    pg_catalog.regexp_replace(pg_catalog.lower(pg_get_functiondef('public.place_lokli_checkout_with_coupon(uuid,text,text,uuid,text,uuid)'::regprocedure)), '\s+', '', 'g'),
     'frompublic.customer_addresseswhereid=p_address_idanduser_id=v_user;'
   ) > 0,
   'area and state coupon eligibility is checked against the selected checkout address'
