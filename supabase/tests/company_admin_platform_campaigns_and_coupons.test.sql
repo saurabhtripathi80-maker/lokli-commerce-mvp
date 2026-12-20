@@ -1,5 +1,5 @@
 begin;
-select plan(38);
+select plan(40);
 select has_table('private','company_admin_platform_campaigns','Lokli platform campaigns are stored privately');
 select has_table('private','company_admin_campaign_events','Campaign impressions, clicks and conversions are stored');
 select has_table('private','company_admin_campaign_audience_assignments','Campaign holdout assignments are stored privately');
@@ -62,6 +62,15 @@ select ok(
     'frompublic.customer_addresseswhereid=p_address_idanduser_id=v_user;'
   ) > 0,
   'area and state coupon eligibility is checked against the selected checkout address'
+);
+
+select has_function('public','preview_lokli_platform_coupon',array['text','uuid'],'Coupon preview accepts the selected delivery address');
+select ok(
+  pg_catalog.strpos(
+    pg_catalog.regexp_replace(pg_catalog.lower(pg_get_functiondef('public.preview_lokli_platform_coupon(text,uuid)'::regprocedure)), '\\s+', '', 'g'),
+    'frompublic.customer_addresseswhereid=p_address_idanduser_id=v_user;'
+  ) > 0,
+  'area and state coupon preview validates the selected customer-owned delivery address'
 );
 select * from finish();
 rollback;
