@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(14);
 select has_table('public','supplier_return_claims','return claims table exists');
 select has_table('public','supplier_return_claim_items','return claim line table exists');
 select has_table('public','supplier_return_claim_events','return claim audit trail exists');
@@ -13,5 +13,6 @@ select ok(not has_table_privilege('anon','public.supplier_return_claims','SELECT
 select ok(has_function_privilege('authenticated','public.create_lokli_supplier_return_claim(uuid,text,text,text,jsonb)','EXECUTE'),'authenticated users can call the scoped claim creation RPC');
 select ok(not has_function_privilege('anon','public.create_lokli_supplier_return_claim(uuid,text,text,text,jsonb)','EXECUTE'),'anonymous users cannot create return claims');
 select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid='public.respond_lokli_supplier_return_claim(uuid,text,text,text,text)'::regprocedure),'supplier response RPC is security definer with an empty search path');
+select ok(position('Mark the returned goods received before requesting a credit' in pg_get_functiondef('public.respond_lokli_supplier_return_claim(uuid,text,text,text,text)'::regprocedure))>0,'supplier cannot request credit before receipt of returned goods');
 select * from finish();
 rollback;
