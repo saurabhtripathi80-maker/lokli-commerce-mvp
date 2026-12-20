@@ -64,13 +64,12 @@ export function SupplierQualityRecall({mode,orgs}:{mode:"supplier"|"retailer";or
     const lr=await db.from("supplier_product_recall_lots").select("id,recall_id,source_type,organization_id,organization_type,location_label,quantity_at_issue,status,response_note").in("recall_id",recallRows.map(r=>r.id)).order("created_at",{ascending:false});
     if(lr.error)throw lr.error;setLots((lr.data??[]) as RecallLot[]);
    }else if(mode==="supplier")setLots([]);
-   if(!grnLineId&&grLineRows[0])setGrnLineId(grLineRows[0].id);
-   if(!recallOrg&&orgs[0])setRecallOrg(orgs[0].id);if(!qualityOrgId&&orgs[0])setQualityOrgId(orgs[0].id);
-   if(!skuId&&((kr.data??[]) as SKU[])[0])setSkuId(((kr.data??[]) as SKU[])[0].id);
    setError("");
   }catch(e){setError(e instanceof Error?e.message:"Quality and recall records could not be loaded.");}
- },[user,orgs,mode,qualityOrgId]);
+ },[user,orgs,mode]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{if(!grnLineId&&grnLines[0])setGrnLineId(grnLines[0].id);},[grnLineId,grnLines]);
+ useEffect(()=>{if(!qualityOrgId&&orgs[0])setQualityOrgId(orgs[0].id);if(!recallOrg&&orgs[0])setRecallOrg(orgs[0].id);if(!skuId&&skus[0])setSkuId(skus[0].id);},[qualityOrgId,recallOrg,skuId,orgs,skus]);
 
  const saveQuality=async(e:React.FormEvent)=>{
   e.preventDefault();setBusy("quality");setError("");setNotice("");
