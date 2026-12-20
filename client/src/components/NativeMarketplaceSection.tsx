@@ -182,11 +182,12 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
         {stores.length > 0 ? <>
           <section aria-label="Nearby retailers" className="mb-5">
             <div className="mb-3 flex items-end justify-between gap-3">
-              <div><p className="text-[9px] font-extrabold uppercase tracking-[.15em] text-[#8a95aa]">Local retailer network</p><h3 className="mt-1 text-lg font-black text-[#202c46]">Shop near you</h3><p className="mt-1 text-[10px] text-[#7b879d]">Nearby area first, then distance and recorded delivery times.</p></div>
-              {stores.length > 4 ? <button type="button" onClick={() => setShowAllStores(value => !value)} className="shrink-0 rounded-full border border-[#e0e5ef] px-3 py-2 text-[10px] font-extrabold text-[#5e58a4]">{showAllStores ? "Show nearby" : "See all retailers"}</button> : null}
+              <div><p className="text-[9px] font-extrabold uppercase tracking-[.15em] text-[#8a95aa]">Local retailer network</p><h3 className="mt-1 text-lg font-black text-[#202c46]">Stores nearby</h3><p className="mt-1 text-[10px] text-[#7b879d]">All onboarded marts, ordered nearest to farthest.</p></div>
+              {stores.length > 4 ? <button type="button" onClick={() => setShowAllStores(value => !value)} className="shrink-0 rounded-full border border-[#e0e5ef] px-3 py-2 text-[10px] font-extrabold text-[#5e58a4]">{showAllStores ? "Show nearby" : "See all stores"}</button> : null}
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {(showAllStores ? orderedStores : orderedStores.slice(0,4)).map(store => (
+            <div className="relative mb-3"><Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8994a9]"/><input value={storeSearch} onChange={event=>{setStoreSearch(event.target.value);setShowAllStores(true);}} placeholder="Search any store by name or area…" aria-label="Search all onboarded stores" className="w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] py-3 pl-11 pr-4 text-sm outline-none focus:border-[#8b7be0] focus:ring-4 focus:ring-[#8b7be0]/10"/></div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {(showAllStores || storeSearch.trim() ? visibleStores : visibleStores.slice(0,4)).map(store => (
                 <button key={store.store_id} type="button" onClick={() => { setStoreId(store.store_id); setSelectedStoreOnly(true); setAddedQuantities({}); }} className={`rounded-2xl border p-3 text-left transition hover:border-[#aaa0e8] hover:shadow-sm ${storeId===store.store_id ? "border-[#8475d7] bg-[#f7f5ff]" : "border-[#e6eaf1] bg-white"}`}>
                   <div className="flex items-start justify-between gap-2"><span className="min-w-0 text-sm font-extrabold text-[#202c46]">{store.store_name}</span><span className={`shrink-0 rounded-full px-2 py-1 text-[8px] font-extrabold ${store.can_order ? "bg-[#eaf6eb] text-[#39724c]" : "bg-[#fff4df] text-[#94651a]"}`}>{store.can_order ? "Open" : "Opening soon"}</span></div>
                   <p className="mt-1 truncate text-[10px] text-[#77839a]">{[store.area,store.city].filter(Boolean).join(", ") || "Location details being updated"}</p>
