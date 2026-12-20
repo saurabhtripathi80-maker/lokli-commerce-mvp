@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(38);
 select has_table('private','company_admin_platform_campaigns','Lokli platform campaigns are stored privately');
 select has_table('private','company_admin_campaign_events','Campaign impressions, clicks and conversions are stored');
 select has_table('private','company_admin_campaign_audience_assignments','Campaign holdout assignments are stored privately');
@@ -55,5 +55,13 @@ select ok(
   'customer campaign RPC is volatile because personalized impressions and holdout assignments are persisted'
 );
 
+
+select ok(
+  pg_catalog.strpos(
+    pg_catalog.regexp_replace(pg_catalog.lower(pg_get_functiondef('public.place_lokli_checkout_with_coupon(uuid,text,text,uuid,text,uuid)'::regprocedure)), '\\s+', '', 'g'),
+    'frompublic.customer_addresseswhereid=p_address_idanduser_id=v_user;'
+  ) > 0,
+  'area and state coupon eligibility is checked against the selected checkout address'
+);
 select * from finish();
 rollback;
