@@ -1,5 +1,5 @@
 begin;
-select plan(33);
+select plan(36);
 select has_table('private','company_admin_platform_campaigns','Lokli platform campaigns are stored privately');
 select has_table('private','company_admin_campaign_events','Campaign impressions, clicks and conversions are stored');
 select has_table('private','company_admin_campaign_audience_assignments','Campaign holdout assignments are stored privately');
@@ -33,5 +33,21 @@ select ok(not has_function_privilege('anon','public.place_lokli_checkout_with_co
 select ok(position('discount_total_paise' in pg_get_functiondef('public.place_lokli_checkout_with_coupon(uuid,text,text,uuid,text,uuid)'::regprocedure))>0 and position('lokli_coupon_redemptions' in pg_get_functiondef('public.place_lokli_checkout_with_coupon(uuid,text,text,uuid,text,uuid)'::regprocedure))>0,'Checkout writes actual coupon discounts and redemption records');
 select ok(position('pending' in pg_get_functiondef('private.create_lokli_market_group_buy_campaign(uuid,text,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))=0 and position('pending' in pg_get_functiondef('private.create_lokli_supplier_group_buy_campaign(uuid,text,text,timestamp with time zone,timestamp with time zone,jsonb)'::regprocedure))=0,'Retailer and supplier campaigns do not require Admin approval');
 select ok(exists(select 1 from cron.job where jobname='lokli-promotion-automation' and schedule='* * * * *'),'Promotion lifecycle automation is scheduled every minute');
+
+select ok(
+  has_function_privilege('anon','public.get_lokli_customer_platform_campaigns()','EXECUTE'),
+  'guest customer home can read safe public platform campaigns'
+);
+select ok(
+  position('v_user is null then' in pg_get_functiondef('public.get_lokli_customer_platform_campaigns()'::regprocedure))>0
+  and position('audience_level=''all_customers''' in pg_get_functiondef('public.get_lokli_customer_platform_campaigns()'::regprocedure))>0,
+  'anonymous campaign response is limited to active all-customer campaigns'
+);
+select ok(
+  has_function_privilege('authenticated','public.get_lokli_customer_platform_campaigns()','EXECUTE')
+  and position('is_lokli_customer_in_campaign_segment' in pg_get_functiondef('public.get_lokli_customer_platform_campaigns()'::regprocedure))>0,
+  'signed-in customers retain personalized campaign targeting'
+);
+
 select * from finish();
 rollback;
