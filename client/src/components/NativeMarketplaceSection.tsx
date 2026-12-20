@@ -183,7 +183,7 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
           <section aria-label="Nearby retailers" className="mb-5">
             <div className="mb-3 flex items-end justify-between gap-3">
               <div><p className="text-[9px] font-extrabold uppercase tracking-[.15em] text-[#8a95aa]">Local retailer network</p><h3 className="mt-1 text-lg font-black text-[#202c46]">Stores nearby</h3><p className="mt-1 text-[10px] text-[#7b879d]">All onboarded marts, ordered nearest to farthest.</p></div>
-              {stores.length > 4 ? <button type="button" onClick={() => setShowAllStores(value => !value)} className="shrink-0 rounded-full border border-[#e0e5ef] px-3 py-2 text-[10px] font-extrabold text-[#5e58a4]">{showAllStores ? "Show nearby" : "See all stores"}</button> : null}
+              {stores.length > 4 ? <button type="button" aria-label="See all retailers" onClick={() => setShowAllStores(value => !value)} className="shrink-0 rounded-full border border-[#e0e5ef] px-3 py-2 text-[10px] font-extrabold text-[#5e58a4]">{showAllStores ? "Show nearby" : "See all stores"}</button> : null}
             </div>
             <div className="relative mb-3"><Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8994a9]"/><input value={storeSearch} onChange={event=>{setStoreSearch(event.target.value);setShowAllStores(true);}} placeholder="Search any store by name or area…" aria-label="Search all onboarded stores" className="w-full rounded-2xl border border-[#e2e7f0] bg-[#f9faff] py-3 pl-11 pr-4 text-sm outline-none focus:border-[#8b7be0] focus:ring-4 focus:ring-[#8b7be0]/10"/></div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
