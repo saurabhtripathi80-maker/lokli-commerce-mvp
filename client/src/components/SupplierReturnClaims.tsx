@@ -58,12 +58,13 @@ export function SupplierReturnClaims({mode,orgs}:{mode:"supplier"|"retailer";org
    const lineRows=(li.data??[]) as ClaimLine[];setClaimLines(lineRows);setEvents((ev.data??[]) as Event[]);
    const receiptRows=(gr.data??[]) as Receipt[];setReceipts(receiptRows);
    const receiptIds=receiptRows.map(r=>r.id);const linePoIds=[...new Set(lineRows.map(l=>l.purchase_order_item_id))];
-   const [rl,pl]=await Promise.all([
-    receiptIds.length?db.from("purchase_goods_receipt_items").select("id,goods_receipt_id,purchase_order_item_id,quantity_accepted,sku_id").in("goods_receipt_id",receiptIds):Promise.resolve({data:[],error:null}),
-    linePoIds.length?db.from("purchase_order_items").select("id,product_name_snapshot,sku_code_snapshot").in("id",linePoIds):Promise.resolve({data:[],error:null})
-   ]);
-   if(rl.error)throw rl.error;if(pl.error)throw pl.error;
-   setReceiptLines((rl.data??[]) as ReceiptLine[]);setPoLines((pl.data??[]) as POLine[]);
+   const rl=receiptIds.length?await db.from("purchase_goods_receipt_items").select("id,goods_receipt_id,purchase_order_item_id,quantity_accepted,sku_id").in("goods_receipt_id",receiptIds):{data:[],error:null};
+   if(rl.error)throw rl.error;
+   const receiptLineRows=(rl.data??[]) as ReceiptLine[];
+   const allPoLineIds=[...new Set([...linePoIds,...receiptLineRows.map(l=>l.purchase_order_item_id)])];
+   const pl=allPoLineIds.length?await db.from("purchase_order_items").select("id,product_name_snapshot,sku_code_snapshot").in("id",allPoLineIds):{data:[],error:null};
+   if(pl.error)throw pl.error;
+   setReceiptLines(receiptLineRows);setPoLines((pl.data??[]) as POLine[]);
    if(!receiptId&&receiptRows[0])setReceiptId(receiptRows[0].id);
    setError("");
   }catch(e){setError(e instanceof Error?e.message:"Return claims could not be loaded.");}
