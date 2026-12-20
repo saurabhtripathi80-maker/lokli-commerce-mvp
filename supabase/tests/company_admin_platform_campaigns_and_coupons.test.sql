@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(37);
 select has_table('private','company_admin_platform_campaigns','Lokli platform campaigns are stored privately');
 select has_table('private','company_admin_campaign_events','Campaign impressions, clicks and conversions are stored');
 select has_table('private','company_admin_campaign_audience_assignments','Campaign holdout assignments are stored privately');
@@ -47,6 +47,12 @@ select ok(
   has_function_privilege('authenticated','public.get_lokli_customer_platform_campaigns()','EXECUTE')
   and position('is_lokli_customer_in_campaign_segment' in pg_get_functiondef('public.get_lokli_customer_platform_campaigns()'::regprocedure))>0,
   'signed-in customers retain personalized campaign targeting'
+);
+
+
+select ok(
+  (select provolatile = 'v' from pg_proc where oid='public.get_lokli_customer_platform_campaigns()'::regprocedure),
+  'customer campaign RPC is volatile because personalized impressions and holdout assignments are persisted'
 );
 
 select * from finish();
