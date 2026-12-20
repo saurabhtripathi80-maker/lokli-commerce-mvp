@@ -66,7 +66,7 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
     try {
       const { data, error: invokeError } = await getSupabaseClient().functions.invoke(
         "lokli-supplier-test-accounts",
-        { body: { action: "create", businessName: businessName.trim(), password, ...(organizationId ? { organizationId } : {}) } },
+        { body: { action: "create", businessName: businessName.trim(), password, organizationType, ...(organizationId ? { organizationId } : {}) } },
       );
       if (invokeError) throw invokeError;
       if (!data?.username) throw new Error(data?.error ?? "Supplier account was not created.");
