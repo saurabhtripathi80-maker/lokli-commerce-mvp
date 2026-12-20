@@ -37,6 +37,7 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
   const [cartCount, setCartCount] = useState(0);
   const [addedQuantities, setAddedQuantities] = useState<Record<string, number>>({});
   const [showAllStores, setShowAllStores] = useState(false);
+  const [storeSearch, setStoreSearch] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -136,7 +137,8 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
     });
   }, [products, search, selectedCategory, selectedStoreOnly, storeId]);
   const selectedStore = stores.find(store => store.store_id === storeId);
-  const orderedStores = stores;
+  const orderedStores = [...stores].sort((a,b) => (a.distance_km ?? Number.POSITIVE_INFINITY) - (b.distance_km ?? Number.POSITIVE_INFINITY));
+  const visibleStores = orderedStores.filter(store => !storeSearch.trim() || `${store.store_name} ${store.area ?? ""} ${store.city ?? ""}`.toLowerCase().includes(storeSearch.trim().toLowerCase()));
   const categories = useMemo(() => Array.from(new Set(products.map(product => product.category).filter((value): value is string => Boolean(value)))).sort((a,b)=>a.localeCompare(b)), [products]);
 
   const addToCart = async (product: MarketplaceProduct) => {
