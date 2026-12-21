@@ -466,8 +466,8 @@ select is(
   'invoice is fully settled after netting the reversal and subsequent payment'
 );
 select is(
-  (select coalesce((select sum(p.amount_paise) from public.purchase_supplier_invoice_payments p where p.invoice_id=current_setting('lokli.test.invoice_id')::uuid),0)
-          - coalesce((select sum(r.amount_paise) from public.purchase_supplier_invoice_payment_reversals r where r.invoice_id=current_setting('lokli.test.invoice_id')::uuid),0)),
+  ((select coalesce((select sum(p.amount_paise) from public.purchase_supplier_invoice_payments p where p.invoice_id=current_setting('lokli.test.invoice_id')::uuid),0)
+          - coalesce((select sum(r.amount_paise) from public.purchase_supplier_invoice_payment_reversals r where r.invoice_id=current_setting('lokli.test.invoice_id')::uuid),0)))::bigint,
   1187::bigint,
   'gross payments less reversals reconcile exactly to invoice paid amount'
 );
