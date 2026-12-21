@@ -60,6 +60,16 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(groupBuying).toContain('rpc("convert_lokli_market_group_buy_booking"');
   });
 
+  it("routes top discounted product cards through the same quantity-selected live cart and checkout flow", () => {
+    expect(highlights).toContain('rpc("add_lokli_cart_item"');
+    expect(highlights).toContain("p_quantity: quantity");
+    expect(highlights).toContain("Choose quantity");
+    expect(highlights).toContain("Add selected quantity to cart");
+    expect(highlights).toContain('href="#shop-local"');
+    expect(highlights).toContain('window.dispatchEvent(new Event("lokli:cart-updated"))');
+    expect(marketplace).toContain('window.addEventListener("lokli:cart-updated"');
+  });
+
   it("loads customer wallet and store loyalty history from Supabase tables", () => {
     expect(loyalty).toContain('from("wallet_accounts")');
     expect(loyalty).toContain('from("wallet_transactions")');
