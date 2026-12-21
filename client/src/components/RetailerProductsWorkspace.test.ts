@@ -44,3 +44,31 @@ describe("retailer-owned product entry", () => {
     expect(dialog).toMatch(/disabled=\{saving \|\| !title\.trim\(\) \|\| !selectedCategoryId\}/);
   });
 });
+
+describe("retailer product correction", () => {
+  const inventory = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+  const editor = readFileSync("client/src/components/EditRetailerStoreProductDialog.tsx", "utf8");
+  const migration = readFileSync("supabase/migrations/20261221170000_retailer_edit_store_product_sku.sql", "utf8");
+
+  it("shows an Edit action for every manageable store SKU", () => {
+    expect(inventory).toContain('setEditRow(r);setEditOpen(true)');
+    expect(inventory).toContain("<EditRetailerStoreProductDialog");
+    expect(inventory).toContain('aria-label={"Edit "+r.product.title}');
+  });
+
+  it("lets a retailer correct product, SKU tax/barcode and store selling price", () => {
+    for (const field of ["p_title", "p_brand_name", "p_pack_size_label", "p_barcode", "p_mrp_paise", "p_gst_rate", "p_hsn_code", "p_selling_price_paise"]) {
+      expect(editor).toContain(field);
+    }
+    expect(editor).toContain('rpc("update_retailer_store_product"');
+    expect(editor).toContain("It remains unavailable to customers until a selling price is set.");
+  });
+
+  it("scopes edits to an authorized store-owned SKU and blocks zero-price publication", () => {
+    expect(migration).toContain("private.has_store_permission(p_store_id, 'offers.manage')");
+    expect(migration).toContain("p.owner_store_id = p_store_id");
+    expect(migration).toContain("available_for_sale = case when p_selling_price_paise = 0 then false");
+    expect(migration).toContain("to authenticated");
+    expect(migration).toContain("from public, anon");
+  });
+});
