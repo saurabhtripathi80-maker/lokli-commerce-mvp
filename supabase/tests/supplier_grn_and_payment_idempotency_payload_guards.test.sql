@@ -1,11 +1,11 @@
 begin;
 select plan(12);
 
-select has_column('public','purchase_goods_receipts','request_fingerprint');
 select ok(
-  has_function('private','receive_lokli_purchase_order',array['uuid','uuid','uuid','jsonb','text']),
-  'private GRN workflow exists'
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='purchase_goods_receipts' and column_name='request_fingerprint'),
+  'GRN receipt stores the request fingerprint'
 );
+select has_function('private','receive_lokli_purchase_order',array['uuid','uuid','uuid','jsonb','text']);
 select ok(
   position('v_request_fingerprint := md5(' in pg_get_functiondef('private.receive_lokli_purchase_order(uuid,uuid,uuid,jsonb,text)'::regprocedure)) > 0,
   'GRN request fingerprint includes the submitted request payload'
