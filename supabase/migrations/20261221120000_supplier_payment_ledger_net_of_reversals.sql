@@ -7,7 +7,7 @@ declare
 begin
   select pg_get_functiondef(v_oid::oid) into v_definition;
 
-  if position(v_new in v_definition)>0 then
+  if position('purchase_supplier_invoice_payment_reversals' in v_definition)>0 then
     return;
   end if;
   if position(v_old in v_definition)=0 then
