@@ -1,6 +1,6 @@
 begin;
 
-select plan(29);
+select plan(36);
 
 -- Runtime contract for the public retailer GRN RPC. All fixtures are rolled back.
 insert into auth.users (
@@ -392,7 +392,7 @@ select set_config(
   'lokli.test.payment_id',
   (public.record_lokli_supplier_invoice_payment(
     current_setting('lokli.test.invoice_id')::uuid,
-    1187,'upi',current_date,'QA-UTR-123456','Runtime end-to-end payment test',
+    600,'upi',current_date,'QA-UTR-123456','Runtime end-to-end payment test',
     'b2200000-0000-4000-8000-000000000013'
   )->>'payment_id'),
   true
@@ -401,18 +401,72 @@ reset role;
 
 select is(
   (select payment_status from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
-  'paid',
-  'retailer payment settles the accepted supplier invoice'
+  'partially_paid',
+  'retailer partial payment updates the accepted supplier invoice'
 );
 select is(
-  (select count(*)::int from public.purchase_supplier_invoice_payments where invoice_id=current_setting('lokli.test.invoice_id')::uuid and amount_paise=1187),
+  (select count(*)::int from public.purchase_supplier_invoice_payments where invoice_id=current_setting('lokli.test.invoice_id')::uuid and amount_paise=600),
   1,
-  'settlement is recorded once in the supplier invoice payment ledger'
+  'partial payment is recorded once in the supplier invoice payment ledger'
+);
+select is(
+  (select paid_amount_paise from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  600::bigint,
+  'invoice paid amount equals the posted partial payment ledger total'
+);
+
+
+-- Reversal must reduce the net payment ledger. The original payment's exact
+-- retry must remain idempotent, and a new payment must still be accepted.
+select is(
+  (public.record_lokli_supplier_invoice_payment_reversal(
+    current_setting('lokli.test.payment_id')::uuid,
+    100,
+    'Runtime partial reversal',
+    'REV-QA-123456',
+    'b2200000-0000-4000-8000-000000000014'
+  )->>'reversed_amount_paise')::bigint,
+  100::bigint,
+  'retailer can reverse part of a recorded supplier payment'
+);
+select is(
+  (select paid_amount_paise from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  500::bigint,
+  'partial reversal reduces the invoice paid amount to the net ledger balance'
+);
+select is(
+  (public.record_lokli_supplier_invoice_payment(
+    current_setting('lokli.test.invoice_id')::uuid,
+    600,'upi',current_date,'QA-UTR-123456','Runtime end-to-end payment test',
+    'b2200000-0000-4000-8000-000000000013'
+  )->>'duplicate_request'),
+  'true',
+  'exact retry of the original payment still succeeds after a reversal'
+);
+select is(
+  (select count(*)::int from public.purchase_supplier_invoice_payments where invoice_id=current_setting('lokli.test.invoice_id')::uuid),
+  1,
+  'payment retry after reversal does not create a duplicate payment row'
+);
+select is(
+  (public.record_lokli_supplier_invoice_payment(
+    current_setting('lokli.test.invoice_id')::uuid,
+    687,'upi',current_date,'QA-UTR-654321','Runtime post-reversal settlement',
+    'b2200000-0000-4000-8000-000000000015'
+  )->>'payment_status'),
+  'paid',
+  'new supplier payment is accepted after the earlier payment was partially reversed'
 );
 select is(
   (select paid_amount_paise from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
   1187::bigint,
-  'invoice paid amount equals the posted payment ledger total'
+  'invoice is fully settled after netting the reversal and subsequent payment'
+);
+select is(
+  (select coalesce((select sum(p.amount_paise) from public.purchase_supplier_invoice_payments p where p.invoice_id=current_setting('lokli.test.invoice_id')::uuid),0)
+          - coalesce((select sum(r.amount_paise) from public.purchase_supplier_invoice_payment_reversals r where r.invoice_id=current_setting('lokli.test.invoice_id')::uuid),0)),
+  1187::bigint,
+  'gross payments less reversals reconcile exactly to invoice paid amount'
 );
 
 select * from finish();
