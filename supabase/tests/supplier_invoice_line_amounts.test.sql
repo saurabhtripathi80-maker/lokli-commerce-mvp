@@ -17,7 +17,7 @@ select ok(
 );
 
 select ok(
- position('if v_rate<>v_poi.unit_price_paise then' in regexp_replace(lower(pg_get_functiondef('private.submit_lokli_supplier_tax_invoice(uuid,text,text,text,bigint,jsonb)'::regprocedure)),'[[:space:]]+','','g'))>0,
+ position('ifv_rate<>v_poi.unit_price_paisethen' in regexp_replace(lower(pg_get_functiondef('private.submit_lokli_supplier_tax_invoice(uuid,text,text,text,bigint,jsonb)'::regprocedure)),'[[:space:]]+','','g'))>0,
  'Valid supplier price variance remains reviewable instead of being rejected'
 );
 
