@@ -70,6 +70,26 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(marketplace).toContain('window.addEventListener("lokli:cart-updated"');
   });
 
+  it("shows the configured SKU quantity unit beside pack size on every customer product banner", () => {
+    expect(highlights).toContain("quantity_unit:string");
+    expect(highlights).toContain("{offer.quantity_unit}");
+    expect(highlights).toContain("{quantityOffer.quantity_unit}");
+    expect(marketplace).toContain("quantity_unit:string");
+    expect(marketplace).toContain("{product.quantity_unit}");
+    expect(marketplace).toContain("{quantityProduct.quantity_unit}");
+  });
+
+  it("keeps the customer and retailer order lifecycle connected with realtime updates", () => {
+    const customerOrders = read("../client/src/components/SupabaseCustomerOrders.tsx");
+    const retailerOrders = read("../client/src/components/SupabaseOrderManagement.tsx");
+    expect(customerOrders).toContain('table: "store_orders"');
+    expect(customerOrders).toContain('filter: `customer_id=eq.${user.id}`');
+    expect(customerOrders).toContain('rpc("get_lokli_order_timeline"');
+    expect(retailerOrders).toContain('table: "store_orders"');
+    expect(retailerOrders).toContain('filter: `store_id=eq.${storeId}`');
+    expect(retailerOrders).toContain('rpc("manage_lokli_store_order"');
+  });
+
   it("loads customer wallet and store loyalty history from Supabase tables", () => {
     expect(loyalty).toContain('from("wallet_accounts")');
     expect(loyalty).toContain('from("wallet_transactions")');
