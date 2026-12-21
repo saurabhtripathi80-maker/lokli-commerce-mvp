@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useMemo,useState} from "react";
+import React,{useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {SupplierProcurementPanel} from "@/components/SupplierProcurementPanel";
@@ -21,7 +21,7 @@ export function SupabaseRetailerPurchasing({storeId,storeName,organizationId,org
  const {user}=useOptionalSupabaseAuth();const db=getSupabaseClient();const procurementOrgs=useMemo(()=>[{id:organizationId,name:organizationName}],[organizationId,organizationName]);
  const [suppliers,setSuppliers]=useState<Supplier[]>([]);const [catalogue,setCatalogue]=useState<SKU[]>([]);const [stock,setStock]=useState<StockRow[]>([]);const [manufacturerPrices,setManufacturerPrices]=useState<ManufacturerPrice[]>([]);
  const [selectedSupplier,setSelectedSupplier]=useState("");const [expectedDate,setExpectedDate]=useState(()=>new Date(Date.now()+3*86400000).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}));
- const [note,setNote]=useState("");const [lines,setLines]=useState<DraftLine[]>([]);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [poCount,setPoCount]=useState(0);
+ const [note,setNote]=useState("");const [lines,setLines]=useState<DraftLine[]>([]);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [poCount,setPoCount]=useState(0);const manualPoRequest=useRef<{fingerprint:string;key:string}|null>(null);
  const load=useCallback(async()=>{if(!user){setLoading(false);return;}setLoading(true);
   const [supplierResult,assortmentResult,inventoryResult,poResult,manufacturerPricingResult]=await Promise.all([
    db.rpc("list_lokli_supplier_directory",{p_store_id:storeId}),
@@ -57,8 +57,11 @@ export function SupabaseRetailerPurchasing({storeId,storeName,organizationId,org
  const createPO=async()=>{if(!canManage){toast.error("You do not have purchasing permission.");return;}if(!selectedSupplier){toast.error("Select a supplier.");return;}if(!expectedDate||expectedDate<todayIndia()){toast.error("Expected delivery date must be today or later.");return;}if(!lines.length){toast.error("Add at least one product.");return;}if(lines.some(x=>!x.sku_id||!Number.isFinite(Number(x.quantity))||Number(x.quantity)<=0||Number(Number(x.quantity).toFixed(3))!==Number(x.quantity)||x.unit_price_rupees===""||!Number.isFinite(Number(x.unit_price_rupees))||Number(x.unit_price_rupees)<0||Number(Number(x.unit_price_rupees).toFixed(2))!==Number(x.unit_price_rupees))){toast.error("Each PO line needs a product, valid quantity and unit price.");return;}
   const belowMoq=lines.find(line=>{const price=manufacturerPrices.find(p=>p.sku_id===line.sku_id&&p.manufacturer_organization_id===selectedSupplier);return price&&Number(line.quantity)<Number(price.minimum_order_quantity);});
   if(belowMoq){const price=manufacturerPrices.find(p=>p.sku_id===belowMoq.sku_id&&p.manufacturer_organization_id===selectedSupplier);toast.error("Manufacturer minimum order quantity is "+price?.minimum_order_quantity+".");return;}const skuIds=lines.map(x=>x.sku_id);if(new Set(skuIds).size!==skuIds.length){toast.error("A product can appear only once. Combine its quantity in one line.");return;}
-  setSaving(true);const {data,error}=await db.rpc("create_lokli_manual_purchase_order",{p_store_id:storeId,p_supplier_organization_id:selectedSupplier,p_expected_delivery_date:expectedDate,p_items:lines.map(x=>({sku_id:x.sku_id,quantity:Number(x.quantity),unit_price_paise:Math.round(Number(x.unit_price_rupees)*100)})),p_note:note.trim()||null,p_idempotency_key:crypto.randomUUID()});
-  if(error)toast.error(error.message);else{toast.success(`Purchase order ${data?.purchase_order_number||""} created and sent for supplier confirmation.`);setLines([]);setNote("");await load();}
+   const poPayload={p_store_id:storeId,p_supplier_organization_id:selectedSupplier,p_expected_delivery_date:expectedDate,p_items:lines.map(x=>({sku_id:x.sku_id,quantity:Number(x.quantity),unit_price_paise:Math.round(Number(x.unit_price_rupees)*100)})),p_note:note.trim()||null};
+   const fingerprint=JSON.stringify(poPayload);
+   if(!manualPoRequest.current||manualPoRequest.current.fingerprint!==fingerprint)manualPoRequest.current={fingerprint,key:crypto.randomUUID()};
+   setSaving(true);const {data,error}=await db.rpc("create_lokli_manual_purchase_order",{...poPayload,p_idempotency_key:manualPoRequest.current.key});
+   if(error)toast.error(error.message);else{manualPoRequest.current=null;toast.success(`Purchase order ${data?.purchase_order_number||""} created and sent for supplier confirmation.`);setLines([]);setNote("");await load();}
   setSaving(false);
  };
  const supplierName=(id:string)=>suppliers.find(x=>x.id===id)?.name??"Supplier";
