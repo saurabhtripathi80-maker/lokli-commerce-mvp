@@ -2,7 +2,8 @@ begin;
 select plan(5);
 select ok(
   position('v_recalled_batches' in pg_get_functiondef('private.guard_lokli_expired_batch_stock()'::regprocedure)) > 0
-  and position('v_expired_batches-v_recalled_batches' in pg_get_functiondef('private.guard_lokli_expired_batch_stock()'::regprocedure)) > 0,
+  and position('v_expired_batches-v_recalled_batches' in pg_get_functiondef('private.guard_lokli_expired_batch_stock()'::regprocedure)) > 0
+  and position('new.reserved_delta>v_valid_available' in pg_get_functiondef('private.guard_lokli_expired_batch_stock()'::regprocedure)) > 0,
   'inventory reservation and sale guard subtracts active recalled retailer batch quantity'
 );
 select ok(
