@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { CustomerMobileNav } from "@/components/CustomerMobileNav";
 import { CustomerDeliveryBatchPanel } from "@/components/CustomerDeliveryBatchPanel";
+import { CustomerOrderReturnPanel } from "@/components/CustomerOrderReturnPanel";
 import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { ArrowLeft, Clock3, RefreshCw, Store, Truck } from "lucide-react";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
@@ -9,7 +10,7 @@ import { getSupabaseClient } from "@/lib/supabase";
 
 type CheckoutGroup = { id: string; checkout_number: string; payment_status: string; grand_total_paise: number; created_at: string };
 type StoreOrder = { id: string; checkout_group_id: string; order_number: string; status: string; payment_status: string; billing_status: string; grand_total_paise: number; billed_total_paise: number | null; created_at: string };
-type OrderItem = { id: string; store_order_id: string; product_title_snapshot: string; quantity: number; accepted_quantity: number; unavailable_quantity: number; quantity_unit_snapshot: string };
+type OrderItem = { id: string; store_order_id: string; product_title_snapshot: string; quantity: number; accepted_quantity: number; unavailable_quantity: number; billed_quantity:number; quantity_unit_snapshot: string };
 type TimelineEvent = { id: string; store_order_id: string; event_type: string; new_status: string; created_at: string };
 type SubstitutionProposal = { id: string; store_order_id: string; source_order_item_id: string; product_title_snapshot: string; brand_name_snapshot: string | null; sku_code_snapshot: string; pack_size_snapshot: string | null; quantity_unit_snapshot: string; quantity: number; unit_price_paise: number; status: string; created_at: string };
 type CustomerNotification = { id:string; title:string; body:string; notification_type:string; target_path:string; created_at:string; read_at:string|null };
@@ -101,7 +102,7 @@ export default function CustomerOrders() {
       const orderIds = storeOrders.map(order => order.id);
       if (!orderIds.length) { setItems([]); setEvents([]); setProposals([]); return; }
       const [itemResult, eventResult, proposalResult] = await Promise.all([
-        supabase.from("store_order_items").select("id,store_order_id,product_title_snapshot,quantity,accepted_quantity,unavailable_quantity,quantity_unit_snapshot").in("store_order_id", orderIds).order("created_at"),
+        supabase.from("store_order_items").select("id,store_order_id,product_title_snapshot,quantity,accepted_quantity,unavailable_quantity,billed_quantity,quantity_unit_snapshot").in("store_order_id", orderIds).order("created_at"),
         supabase.rpc("get_lokli_order_timeline", { p_store_order_ids: orderIds }),
         supabase.from("store_order_substitution_proposals").select("id,store_order_id,source_order_item_id,product_title_snapshot,brand_name_snapshot,sku_code_snapshot,pack_size_snapshot,quantity_unit_snapshot,quantity,unit_price_paise,status,created_at").in("store_order_id", orderIds).order("created_at", { ascending: false }),
       ]);
@@ -216,6 +217,7 @@ export default function CustomerOrders() {
           {["out_for_delivery", "delivered"].includes(order.status) ? <CustomerDeliveryBatchPanel orderId={order.id} onBatchesChange={onBatchesChange} /> : null}
           {order.status === "out_for_delivery" && (batchCounts[order.id] ?? 0) === 0 ? <div className="mt-3 rounded-xl border border-[#cbdcc8] bg-white p-4"><p className="text-sm font-semibold">Delivery verification code</p><p className="mt-1 text-xs text-[#68736a]">Generate a one-time code and share it with the assigned delivery person only when your order reaches you. It expires in 30 minutes.</p>{deliveryCodes[order.id] ? <p className="mt-3 rounded-lg bg-[#eff6ec] px-4 py-3 text-center text-2xl font-bold tracking-[.35em] text-[#6253c1]">{deliveryCodes[order.id]}</p> : null}<button type="button" disabled={decisionBusy===order.id} onClick={()=>void generateDeliveryCode(order.id)} className="mt-3 rounded-full bg-[#202c46] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{deliveryCodes[order.id]?"Generate a new code":"Generate delivery code"}</button></div> : null}
           {order.status === "delivered" ? <div className="mt-4 flex items-start gap-3 rounded-xl border border-[#cbdcc8] bg-[#eff6ec] p-3"><Truck className="mt-0.5 h-5 w-5 shrink-0 text-[#6253c1]" /><div><p className="text-sm font-semibold text-[#6253c1]">Order delivered</p><p className="mt-1 text-xs text-[#55705b]">The store has confirmed delivery.</p></div></div> : null}
+          {order.status === "delivered" ? <CustomerOrderReturnPanel orderId={order.id} items={orderItems} /> : null}
           {timeline.length ? <div className="mt-4 border-t border-[#e7ece4] pt-3"><h4 className="text-xs font-semibold">Status & delivery history</h4><div className="mt-3 space-y-3">{timeline.map(event => <div key={event.id} className="flex items-start gap-2 text-xs"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8792a8]" /><div><p className="font-semibold capitalize">{eventTitle(event)}</p><p className="mt-0.5 text-[#8792a8]">{when(event.created_at)}</p></div></div>)}</div></div> : <p className="mt-3 text-[11px] text-[#8792a8]">Status history will appear after the store processes this order.</p>}
         </article>; })}</div>
       </section>; })}
