@@ -1,7 +1,10 @@
 begin;
 select plan(8);
 
-select has_column('public','purchase_invoice_grns','request_fingerprint');
+select ok(
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='purchase_invoice_grns' and column_name='request_fingerprint'),
+  'purchase invoice GRN stores the request fingerprint'
+);
 select has_function('public','convert_lokli_purchase_invoice_to_grn',array['uuid','uuid']);
 select ok(
  position('v_request_fingerprint := md5(' in pg_get_functiondef('public.convert_lokli_purchase_invoice_to_grn(uuid,uuid)'::regprocedure))>0,
