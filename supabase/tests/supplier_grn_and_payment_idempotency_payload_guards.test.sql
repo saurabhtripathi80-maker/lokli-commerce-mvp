@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(13);
 
 select ok(
   exists(select 1 from information_schema.columns where table_schema='public' and table_name='purchase_goods_receipts' and column_name='request_fingerprint'),
@@ -46,6 +46,12 @@ select ok(
   not has_function_privilege('anon','public.record_lokli_supplier_invoice_payment(uuid,bigint,text,date,text,text,uuid)','execute')
   and has_function_privilege('authenticated','public.record_lokli_supplier_invoice_payment(uuid,bigint,text,date,text,text,uuid)','execute'),
   'supplier payment RPC remains authenticated-only'
+);
+
+
+select ok(
+  position('sum(r.amount_paise)' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment(uuid,bigint,text,date,text,text,uuid)'::regprocedure))>0,
+  'payment ledger reconciliation subtracts reversed amounts before allowing retries or new payments'
 );
 
 select * from finish();
