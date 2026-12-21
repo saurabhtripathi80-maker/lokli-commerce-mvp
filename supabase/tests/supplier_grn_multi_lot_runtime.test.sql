@@ -290,7 +290,7 @@ select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001'
 -- Runtime rejection checks for supplier invoice arithmetic.
 do $invoice_roundoff_reject$ begin
   begin
-    perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,101,'[]'::jsonb);
+    perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,101,'[{}]'::jsonb);
     raise exception 'Expected round-off above one rupee to be rejected';
   exception when raise_exception then
     if position('Invoice round-off cannot exceed' in sqlerrm)=0 then raise; end if;
