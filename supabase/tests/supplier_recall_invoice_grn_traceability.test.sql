@@ -1,5 +1,5 @@
 begin;
-select plan(4);
+select plan(5);
 select ok(
   has_function_privilege('authenticated','public.create_lokli_supplier_product_recall(uuid,uuid,text,text,text,text,text)','EXECUTE'),
   'authenticated supplier users can create a recall through the guarded RPC'
@@ -15,6 +15,10 @@ select ok(
 select ok(
   position('regexp_replace(upper(ig.supplier_gstin)' in pg_get_functiondef('public.create_lokli_supplier_product_recall(uuid,uuid,text,text,text,text,text)'::regprocedure)) > 0,
   'OCR invoice GRN batches are attributed only by exact normalized supplier GSTIN'
+);
+select ok(
+  position('[[:space:]]' in pg_get_functiondef('public.create_lokli_supplier_product_recall(uuid,uuid,text,text,text,text,text)'::regprocedure)) > 0,
+  'OCR supplier GSTIN matching strips all whitespace before exact comparison'
 );
 select * from finish();
 rollback;
