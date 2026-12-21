@@ -16,15 +16,11 @@ begin
     if position('g.revoked_at is null' in lower(v_definition)) > 0 then
       continue;
     end if;
-    v_updated := replace(
+    v_updated := regexp_replace(
       v_definition,
-      'g.grant_status = ''active''',
-      'g.grant_status = ''active'' and g.revoked_at is null'
-    );
-    v_updated := replace(
-      v_updated,
-      'g.grant_status=''active''',
-      'g.grant_status=''active'' and g.revoked_at is null'
+      'g[.]grant_status[[:space:]]*=[[:space:]]*''active''',
+      'g.grant_status=''active'' and g.revoked_at is null',
+      'gi'
     );
     if v_updated = v_definition then
       raise exception 'Expected active Company Admin grant predicate missing in %; refusing unsafe rewrite', v_oid;
