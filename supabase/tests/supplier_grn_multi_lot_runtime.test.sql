@@ -308,7 +308,8 @@ select ok(true,'invoice round-off above ₹1.00 is rejected');
 do $invoice_igst_reject$ begin
   begin
     perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,0,
-      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',5,'cgst_paise',0,'sgst_paise',0,'igst_paise',24,'cess_paise',0,'line_total_paise',524)));
+      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',5,'cgst_paise',0,'sgst_paise',0,'igst_paise',24,'cess_paise',0,'line_total_paise',524),
+      jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'invoiced_quantity',3,'unit_rate_paise',210,'taxable_amount_paise',630,'gst_rate',5,'cgst_paise',16,'sgst_paise',16,'igst_paise',0,'cess_paise',0,'line_total_paise',662)));
     raise exception 'Expected incorrect IGST to be rejected';
   exception when raise_exception then
     if position('IGST amount does not match' in sqlerrm)=0 then raise; end if;
@@ -319,7 +320,8 @@ select ok(true,'incorrect IGST amount is rejected');
 do $invoice_split_reject$ begin
   begin
     perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,0,
-      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',5,'cgst_paise',11,'sgst_paise',14,'igst_paise',0,'cess_paise',0,'line_total_paise',525)));
+      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',5,'cgst_paise',11,'sgst_paise',14,'igst_paise',0,'cess_paise',0,'line_total_paise',525),
+      jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'invoiced_quantity',3,'unit_rate_paise',210,'taxable_amount_paise',630,'gst_rate',5,'cgst_paise',16,'sgst_paise',16,'igst_paise',0,'cess_paise',0,'line_total_paise',662)));
     raise exception 'Expected incorrect CGST/SGST split to be rejected';
   exception when raise_exception then
     if position('CGST and SGST must match' in sqlerrm)=0 then raise; end if;
@@ -330,7 +332,8 @@ select ok(true,'incorrect CGST/SGST split is rejected');
 do $invoice_taxable_reject$ begin
   begin
     perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,0,
-      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',498,'gst_rate',5,'cgst_paise',13,'sgst_paise',12,'igst_paise',0,'cess_paise',0,'line_total_paise',523)));
+      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',498,'gst_rate',5,'cgst_paise',13,'sgst_paise',12,'igst_paise',0,'cess_paise',0,'line_total_paise',523),
+      jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'invoiced_quantity',3,'unit_rate_paise',210,'taxable_amount_paise',630,'gst_rate',5,'cgst_paise',16,'sgst_paise',16,'igst_paise',0,'cess_paise',0,'line_total_paise',662)));
     raise exception 'Expected taxable amount mismatch to be rejected';
   exception when raise_exception then
     if position('Taxable amount must equal invoice quantity' in sqlerrm)=0 then raise; end if;
