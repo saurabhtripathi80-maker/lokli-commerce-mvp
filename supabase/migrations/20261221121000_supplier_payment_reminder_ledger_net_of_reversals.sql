@@ -6,7 +6,7 @@ declare
   v_new text := 'select coalesce((select sum(p.amount_paise) from public.purchase_supplier_invoice_payments p where p.invoice_id=v_invoice.id),0) - coalesce((select sum(r.amount_paise) from public.purchase_supplier_invoice_payment_reversals r where r.invoice_id=v_invoice.id),0) into v_ledger_paid;';
 begin
   select pg_get_functiondef(v_oid::oid) into v_definition;
-  if position('purchase_supplier_invoice_payment_reversals' in v_definition)>0 then return; end if;
+  if position('sum(r.amount_paise)' in v_definition)>0 then return; end if;
   if position(v_old in v_definition)=0 then
     raise exception 'Expected gross payment-ledger reconciliation in reminder RPC not found; refusing unsafe rewrite';
   end if;
