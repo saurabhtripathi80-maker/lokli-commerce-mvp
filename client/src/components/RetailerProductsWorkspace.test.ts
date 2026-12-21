@@ -38,6 +38,13 @@ describe("retailer-owned product entry", () => {
     expect(source).toMatch(/setLocation\("\/retailer\/inventory"\)/);
   });
 
+  it("supports an optional store discount while adding a product", () => {
+    expect(dialog).toContain("Store discount %");
+    expect(dialog).toContain("discountedPricePaise");
+    expect(dialog).toContain('rpc("update_retailer_store_product"');
+    expect(dialog).toContain("remains a draft until published");
+  });
+
   it("keeps product creation limited to authorized store managers", () => {
     expect(source).toMatch(/owner.*admin.*manager.*stock_manager/);
     expect(source).toMatch(/user && membership && canManage/);
@@ -62,6 +69,15 @@ describe("retailer product correction", () => {
     }
     expect(editor).toContain('rpc("update_retailer_store_product"');
     expect(editor).toContain("It remains unavailable to customers until a selling price is set.");
+  });
+
+  it("lets retailers adjust discount through Edit and shows the real discounted price to customers", () => {
+    const marketplace = readFileSync("client/src/components/NativeMarketplaceSection.tsx", "utf8");
+    expect(editor).toContain("Store discount %");
+    expect(editor).toContain("(Number(mrp)-Number(price))/Number(mrp)");
+    expect(marketplace).toContain("{discount}% OFF");
+    expect(marketplace).toContain("money(product.selling_price_paise)");
+    expect(marketplace).toContain("money(product.mrp_paise)");
   });
 
   it("scopes edits to an authorized store-owned SKU and blocks zero-price publication", () => {
