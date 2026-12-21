@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Clock3, MessageCircle, PackageCheck, RefreshCw, Search, Truck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { getSupabaseClient } from "@/lib/supabase";
+import { RetailerCustomerReturns } from "@/components/RetailerCustomerReturns";
 
 type StoreOrder = {
   id: string; order_number: string; status: string; payment_status: string; billing_status: string;
@@ -192,6 +193,7 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
   const tabs = ["all", "placed", "accepted", "preparing", "ready_for_dispatch", "out_for_delivery", "delivered", "rejected", "cancelled"];
 
   return <section className="mt-6 text-[#20382c]">
+    {canManage ? <RetailerCustomerReturns storeId={storeId} /> : null}
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Supabase · Store-scoped orders</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.05em]">Order management</h2><p className="mt-1 text-sm text-[#68736a]">{storeName} · Latest 100 customer orders</p></div>
       <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5" />Refresh</button>
