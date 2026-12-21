@@ -7,6 +7,7 @@ import {PurchaseInvoiceOCRIntake} from "@/components/PurchaseInvoiceOCRIntake";
 import {AddRetailerStoreProductDialog} from "@/components/AddRetailerStoreProductDialog";
 import {EditRetailerStoreProductDialog} from "@/components/EditRetailerStoreProductDialog";
 import {RetailerRecallQuarantinePanel} from "@/components/RetailerRecallQuarantinePanel";
+import {RetailerReturnQuarantinePanel} from "@/components/RetailerCustomerReturns";
 type SKU={id:string;sku_code:string;barcode:string|null;pack_size_label:string|null;quantity_unit:string;product_id:string;mrp_paise:number;gst_rate:number;hsn_code:string|null};
 type Product={id:string;title:string;brand_name:string|null};
 type Offer={sku_id:string;selling_price_paise:number;status:string;available_for_sale:boolean};
