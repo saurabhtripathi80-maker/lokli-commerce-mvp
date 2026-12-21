@@ -20,7 +20,7 @@ begin
     );
   end if;
 
-  v_old := '  select id into v_receipt_id from public.purchase_goods_receipts';
+  v_old := ' select id into v_receipt_id from public.purchase_goods_receipts';
   v_new := '  v_request_fingerprint := md5(jsonb_build_object(''store_id'',p_store_id,''dispatch_id'',v_receipt_dispatch_id,''note'',left(coalesce(p_note,''''),500),''items'',p_items)::text);' || chr(10) || v_old;
   if position(v_old in v_grn_definition) > 0 then
     v_grn_definition := replace(v_grn_definition, v_old, v_new);
