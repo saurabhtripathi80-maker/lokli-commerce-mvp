@@ -90,6 +90,23 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(retailerOrders).toContain('rpc("manage_lokli_store_order"');
   });
 
+  it("connects delivered customer orders to the return-request workflow", () => {
+    const customerOrders = read("../client/src/components/SupabaseCustomerOrders.tsx");
+    const customerReturns = read("../client/src/components/CustomerOrderReturnPanel.tsx");
+    const retailerReturns = read("../client/src/components/RetailerCustomerReturns.tsx");
+    const retailerOrders = read("../client/src/components/SupabaseOrderManagement.tsx");
+    const inventory = read("../client/src/components/SupabaseRetailerInventory.tsx");
+    expect(customerOrders).toContain("<CustomerOrderReturnPanel");
+    expect(customerReturns).toContain('rpc("create_lokli_customer_return_request"');
+    expect(customerReturns).toContain('table:"customer_order_returns"');
+    expect(retailerOrders).toContain("<RetailerCustomerReturns");
+    expect(retailerReturns).toContain('rpc("respond_lokli_customer_return"');
+    expect(retailerReturns).toContain('rpc("inspect_lokli_customer_return"');
+    expect(retailerReturns).toContain("sealed_good");
+    expect(retailerReturns).toContain("broken_seal");
+    expect(inventory).toContain("<RetailerReturnQuarantinePanel");
+  });
+
   it("loads customer wallet and store loyalty history from Supabase tables", () => {
     expect(loyalty).toContain('from("wallet_accounts")');
     expect(loyalty).toContain('from("wallet_transactions")');
