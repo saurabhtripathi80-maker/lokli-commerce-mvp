@@ -16,6 +16,7 @@ type CartLine = {
   id: string; quantity: number; store_id: string;
   store_product_offers: {
     selling_price_paise: number;
+    mrp_paise: number | null;
     stores: { name: string };
     product_skus: {
       sku_code: string; pack_size_label: string | null; quantity_unit: string;
@@ -82,7 +83,7 @@ export default function CustomerCheckout() {
       ? current : (savedAddresses.find(item => item.is_default)?.id ?? savedAddresses[0]?.id ?? ""));
     if (cartResult.data?.id) {
       const itemResult = await supabase.from("cart_items")
-        .select("id,quantity,store_id,store_product_offers!inner(selling_price_paise,stores!inner(name),product_skus!inner(sku_code,pack_size_label,quantity_unit,products!inner(title,brand_name)))")
+        .select("id,quantity,store_id,store_product_offers!inner(selling_price_paise,mrp_paise,stores!inner(name),product_skus!inner(sku_code,pack_size_label,quantity_unit,products!inner(title,brand_name)))")
         .eq("cart_id", cartResult.data.id).order("created_at", { ascending: true });
       if (sequence !== loadSequence.current) return;
       if (itemResult.error) setError(itemResult.error.message);
@@ -190,9 +191,12 @@ export default function CustomerCheckout() {
           <div className="mt-3 space-y-3">{lines.map(line => {
             const offer = line.store_product_offers; const sku = offer.product_skus; const product = sku.products;
             const amount = Math.round(Number(offer.selling_price_paise) * Number(line.quantity));
+            const mrp = Number(offer.mrp_paise ?? offer.selling_price_paise);
+            const savings = Math.max(0, Math.round((mrp - Number(offer.selling_price_paise)) * Number(line.quantity)));
             const draftQuantity = quantityDrafts[line.id] ?? String(line.quantity);
             return <div key={line.id} className="flex items-center justify-between gap-3 border-b border-[#edf0e9] pb-3 text-sm">
-              <div className="min-w-0 flex-1"><p className="font-semibold">{product.title}</p><p className="mt-0.5 text-xs text-[#8792a8]">{offer.stores.name} · {sku.pack_size_label || sku.sku_code} · {sku.quantity_unit}</p>
+              <div className="min-w-0 flex-1"><p className="font-semibold">{product.title}</p><p className="mt-0.5 text-xs text-[#8792a8]">{product.brand_name ? product.brand_name + " · " : ""}{offer.stores.name} · {sku.pack_size_label || sku.sku_code} · {sku.quantity_unit}</p>
+                <p className="mt-1 text-[11px] text-[#68758e]">{money(Number(offer.selling_price_paise))} × {line.quantity}{mrp > Number(offer.selling_price_paise) ? <><span className="ml-2 text-[#9ba3b1] line-through">{money(mrp)}</span><span className="ml-2 font-semibold text-[#2f7043]">You save {money(savings)}</span></> : null}</p>
                 <div className="mt-2 flex items-center gap-2">
                   <button type="button" aria-label="Decrease quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, Math.max(0, Number(line.quantity) - 1))} className="grid h-7 w-7 place-items-center rounded-lg border border-[#d7e1d5] disabled:opacity-40"><Minus className="h-3 w-3" /></button>
                   <input aria-label={product.title + " quantity"} type="number" min="0.001" max="9999" step="0.001" value={draftQuantity} disabled={updatingLine === line.id} onChange={event => setQuantityDrafts(current => ({ ...current, [line.id]: event.target.value }))} onBlur={() => { const next = Number(draftQuantity); if (Number.isFinite(next) && next > 0 && next <= 9999 && Math.round(next * 1000) === next * 1000 && next !== Number(line.quantity)) void updateCartLine(line.id, next); else if (draftQuantity !== String(line.quantity)) setQuantityDrafts(current => { const copy = { ...current }; delete copy[line.id]; return copy; }); }} className="w-16 rounded-md border border-[#d7e1d5] px-1.5 py-1 text-center text-xs" />
@@ -233,7 +237,8 @@ export default function CustomerCheckout() {
           <input type="radio" checked readOnly />
           <span className="text-sm"><strong>Cash on Delivery (COD)</strong><span className="mt-1 block text-xs text-[#8792a8]">Pay the mart when your order is delivered. Final payable amount is confirmed by the mart after availability and billing review.</span></span>
         </label>
-        <p className="mt-3 text-xs text-[#77839a]">Online payment is not enabled yet. Delivery fee is not added at checkout until each mart's delivery pricing is configured.</p>
+        <label className="mt-2 flex items-start gap-3 rounded-xl border border-[#e5e8f0] bg-[#fafbfe] p-3 opacity-70"><input type="radio" disabled /><span className="text-sm"><strong>UPI / Online payment</strong><span className="mt-1 block text-xs text-[#8792a8]">Not available yet. Secure gateway order creation and payment confirmation must be configured before this can be enabled.</span></span></label>
+        <p className="mt-3 text-xs text-[#77839a]">COD is currently active. UPI, cards and netbanking will appear after secure payment gateway setup. Delivery fee is not added at checkout until each mart's delivery pricing is configured.</p>
         <div className="mt-4 flex justify-between border-t border-[#d8e5d3] pt-3 text-sm"><span>Items subtotal</span><strong>{money(subtotal)}</strong></div>{couponPreview ? <div className="mt-2 flex justify-between text-sm text-[#2f7043]"><span>Coupon discount</span><strong>−{money(couponPreview.discount_paise)}</strong></div> : null}<div className="mt-2 flex justify-between text-base"><span>Payable before delivery</span><strong>{money(couponPreview?.payable_paise ?? subtotal)}</strong></div>
       </section>
       <button onClick={() => void placeOrder()} disabled={!lines.length || !selectedAddress || submitting} className="rounded-xl bg-[#202c46] px-5 py-3.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
