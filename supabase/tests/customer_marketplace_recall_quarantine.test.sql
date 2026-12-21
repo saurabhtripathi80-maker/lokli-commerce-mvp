@@ -9,8 +9,10 @@ select ok(
 );
 
 select ok(
-  position('public.supplier_product_recall_lots' in pg_get_functiondef('public.get_lokli_marketplace_store_catalog(uuid)'::regprocedure)) > 0,
-  'legacy store catalogue excludes active recalled retailer batch quantity'
+  position('public.supplier_product_recall_lots' in pg_get_functiondef('public.get_lokli_marketplace_store_catalog(uuid)'::regprocedure)) > 0
+  and not has_function_privilege('anon','public.get_lokli_marketplace_store_catalog(uuid)','EXECUTE')
+  and not has_function_privilege('authenticated','public.get_lokli_marketplace_store_catalog(uuid)','EXECUTE'),
+  'legacy exact-stock store catalogue remains private and excludes recalled stock'
 );
 
 select ok(
@@ -25,10 +27,12 @@ select ok(
 
 select ok(
   has_function_privilege('anon','public.get_lokli_customer_all_retailer_products_v1()','EXECUTE')
-  and has_function_privilege('anon','public.get_lokli_marketplace_store_catalog(uuid)','EXECUTE')
+  and has_function_privilege('authenticated','public.get_lokli_customer_all_retailer_products_v1()','EXECUTE')
   and has_function_privilege('anon','public.get_lokli_marketplace_store_catalog_v2(uuid)','EXECUTE')
-  and has_function_privilege('anon','public.search_lokli_customer_marketplace_v1(text)','EXECUTE'),
-  'existing public marketplace read access remains available'
+  and has_function_privilege('authenticated','public.get_lokli_marketplace_store_catalog_v2(uuid)','EXECUTE')
+  and has_function_privilege('anon','public.search_lokli_customer_marketplace_v1(text)','EXECUTE')
+  and has_function_privilege('authenticated','public.search_lokli_customer_marketplace_v1(text)','EXECUTE'),
+  'approved customer feed, v2 catalogue and search retain anonymous/authenticated access'
 );
 
 select * from finish();
