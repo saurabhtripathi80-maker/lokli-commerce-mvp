@@ -37,10 +37,10 @@ select ok(
 );
 
 select ok(
-  position('p.owner_store_id = s.id' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) = 0
-  and position('spo.status = ''published''' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) > 0
-  and position('s.status = ''active''' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) > 0
-  and position('o.status = ''active''' in pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)) > 0,
+  position('p.owner_store_id' in lower(pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure))) = 0
+  and position('spo.status=''published''' in regexp_replace(lower(pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)), '\s+', '', 'g')) > 0
+  and position('s.status=''active''' in regexp_replace(lower(pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)), '\s+', '', 'g')) > 0
+  and position('o.status=''active''' in regexp_replace(lower(pg_get_functiondef('public.get_lokli_customer_all_retailer_products_v1()'::regprocedure)), '\s+', '', 'g')) > 0,
   'customer feed excludes retailer-owned draft products until store and offer are published and active'
 );
 
