@@ -24,8 +24,7 @@ begin
   end if;
   return new;
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION private.has_store_permission(p_store_id uuid, p_permission text)
  RETURNS boolean
