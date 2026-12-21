@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(10);
 
 select ok(
   exists(select 1 from information_schema.columns where table_schema='public' and table_name='purchase_invoice_grns' and column_name='request_fingerprint'),
@@ -30,6 +30,16 @@ select ok(
  not has_function_privilege('anon','public.convert_lokli_purchase_invoice_to_grn(uuid,uuid)','execute')
  and has_function_privilege('authenticated','public.convert_lokli_purchase_invoice_to_grn(uuid,uuid)','execute'),
  'invoice conversion remains authenticated-only'
+);
+select ok(
+ position('if v_intake.status=''converted_to_grn'' then' in pg_get_functiondef('public.convert_lokli_purchase_invoice_to_grn(uuid,uuid)'::regprocedure))
+ >
+ position('select * into v_existing from public.purchase_invoice_grns where idempotency_key=p_idempotency_key' in pg_get_functiondef('public.convert_lokli_purchase_invoice_to_grn(uuid,uuid)'::regprocedure)),
+ 'completed intake guard runs only after exact idempotency replay validation'
+);
+select ok(
+ position('already been converted with a different idempotency request' in pg_get_functiondef('public.convert_lokli_purchase_invoice_to_grn(uuid,uuid)'::regprocedure))>0,
+ 'a completed intake cannot be replayed with a different request key'
 );
 
 select * from finish();
