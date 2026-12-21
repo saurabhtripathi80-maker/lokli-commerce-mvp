@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useState} from "react";
-import {RefreshCw,ShieldAlert,ShieldCheck} from "lucide-react";
+import {RefreshCw,ShieldAlert} from "lucide-react";
 import {toast} from "sonner";
 import {getSupabaseClient} from "@/lib/supabase";
 
