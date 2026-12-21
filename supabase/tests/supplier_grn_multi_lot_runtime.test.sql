@@ -1,6 +1,6 @@
 begin;
 
-select plan(28);
+select plan(29);
 
 -- Runtime contract for the public retailer GRN RPC. All fixtures are rolled back.
 insert into auth.users (
@@ -282,6 +282,13 @@ select is(
   'idempotent retry does not duplicate second-SKU inventory lots'
 );
 
+
+select is(
+  (select count(*)::int from public.purchase_supplier_invoices
+   where dispatch_id=current_setting('lokli.test.grn_runtime_dispatch_id')::uuid),
+  0,
+  'all rejected invoice submissions roll back without leaving a partial invoice header'
+);
 
 -- Continue the same real PO -> dispatch -> GRN transaction through invoice
 -- submission, retailer review, and supplier payment. Fixtures are rolled back.
