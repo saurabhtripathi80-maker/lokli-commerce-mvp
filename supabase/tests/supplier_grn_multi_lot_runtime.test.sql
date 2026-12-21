@@ -416,6 +416,9 @@ select is(
 );
 
 
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+
 -- Reversal must reduce the net payment ledger. The original payment's exact
 -- retry must remain idempotent, and a new payment must still be accepted.
 select is(
@@ -468,6 +471,8 @@ select is(
   1187::bigint,
   'gross payments less reversals reconcile exactly to invoice paid amount'
 );
+
+reset role;
 
 select * from finish();
 rollback;
