@@ -53,7 +53,8 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('authenticated', 'public.save_lokli_retailer_supplier_relationship(uuid,uuid,text,text,text,text,integer,text,boolean,boolean)', 'EXECUTE')
+  to_regprocedure('public.save_lokli_retailer_supplier_relationship(uuid,uuid,text,text,text,text,integer,text,boolean,boolean)') is not null
+  and has_function_privilege('authenticated', 'public.save_lokli_retailer_supplier_relationship(uuid,uuid,text,text,text,text,integer,text,boolean,boolean)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.save_lokli_retailer_supplier_relationship(uuid,uuid,text,text,text,text,integer,text,boolean,boolean)', 'EXECUTE')
   and position('private.has_store_permission' in pg_get_functiondef('public.save_lokli_retailer_supplier_relationship(uuid,uuid,text,text,text,text,integer,text,boolean,boolean)'::regprocedure)) > 0,
   'retailer relationship writes remain available through the authenticated store-permission-checked RPC'
