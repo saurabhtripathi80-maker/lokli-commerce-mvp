@@ -62,7 +62,7 @@ describe("LOKLI rapid-commerce customer discovery", () => {
 
   it("routes top discounted product cards through the same quantity-selected live cart and checkout flow", () => {
     expect(highlights).toContain('rpc("add_lokli_cart_item"');
-    expect(highlights).toContain("p_quantity: quantity");
+    expect(highlights).toContain("p_quantity:quantity");
     expect(highlights).toContain("Choose quantity");
     expect(highlights).toContain("Add selected quantity to cart");
     expect(highlights).toContain('href="#shop-local"');
