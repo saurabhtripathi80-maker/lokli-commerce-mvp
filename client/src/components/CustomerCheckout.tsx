@@ -187,7 +187,7 @@ export default function CustomerCheckout() {
       {error ? <div role="alert" className="rounded-xl border border-[#e8c7b8] bg-[#fff2eb] p-3 text-sm text-[#934b35]">{error}</div> : null}
       <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
         <h2 className="flex items-center gap-2 font-semibold"><ShoppingBag className="h-4 w-4" /> Items from your local marts</h2>
-        {!lines.length ? <p className="mt-3 text-sm text-[#8792a8]">Your live Lokli cart is empty. Demo catalogue items are not treated as live orders.</p> :
+        {!lines.length ? <div className="mt-3 rounded-xl bg-[#f7f8fc] p-4"><p className="text-sm text-[#68758e]">Your live Lokli cart is empty. Demo catalogue items are not treated as live orders.</p><p className="mt-1 text-xs text-[#8792a8]">To test a real order, browse a published, in-stock product from a live local mart and tap Add to cart.</p><Link href="/customer#shop-local" className="mt-3 inline-flex rounded-full bg-[#202c46] px-4 py-2.5 text-xs font-semibold text-white">Browse live mart products</Link></div> :
           <div className="mt-3 space-y-3">{lines.map(line => {
             const offer = line.store_product_offers; const sku = offer.product_skus; const product = sku.products;
             const amount = Math.round(Number(offer.selling_price_paise) * Number(line.quantity));
