@@ -1,6 +1,6 @@
 begin;
 
-select plan(23);
+select plan(28);
 
 -- Runtime contract for the public retailer GRN RPC. All fixtures are rolled back.
 insert into auth.users (
@@ -287,6 +287,50 @@ select is(
 -- submission, retailer review, and supplier payment. Fixtures are rolled back.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+-- Runtime rejection checks for supplier invoice arithmetic.
+do $invoice_roundoff_reject$ begin
+  begin
+    perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,101,'[]'::jsonb);
+    raise exception 'Expected round-off above one rupee to be rejected';
+  exception when raise_exception then
+    if position('Invoice round-off cannot exceed' in sqlerrm)=0 then raise; end if;
+  end;
+end; $invoice_roundoff_reject$;
+select ok(true,'invoice round-off above ₹1.00 is rejected');
+
+do $invoice_igst_reject$ begin
+  begin
+    perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,0,
+      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',5,'cgst_paise',0,'sgst_paise',0,'igst_paise',24,'cess_paise',0,'line_total_paise',524)));
+    raise exception 'Expected incorrect IGST to be rejected';
+  exception when raise_exception then
+    if position('IGST amount does not match' in sqlerrm)=0 then raise; end if;
+  end;
+end; $invoice_igst_reject$;
+select ok(true,'incorrect IGST amount is rejected');
+
+do $invoice_split_reject$ begin
+  begin
+    perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,0,
+      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',5,'cgst_paise',11,'sgst_paise',14,'igst_paise',0,'cess_paise',0,'line_total_paise',525)));
+    raise exception 'Expected incorrect CGST/SGST split to be rejected';
+  exception when raise_exception then
+    if position('CGST and SGST must match' in sqlerrm)=0 then raise; end if;
+  end;
+end; $invoice_split_reject$;
+select ok(true,'incorrect CGST/SGST split is rejected');
+
+do $invoice_taxable_reject$ begin
+  begin
+    perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,0,
+      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',498,'gst_rate',5,'cgst_paise',13,'sgst_paise',12,'igst_paise',0,'cess_paise',0,'line_total_paise',523)));
+    raise exception 'Expected taxable amount mismatch to be rejected';
+  exception when raise_exception then
+    if position('Taxable amount must equal invoice quantity' in sqlerrm)=0 then raise; end if;
+  end;
+end; $invoice_taxable_reject$;
+select ok(true,'invoice taxable amount mismatch is rejected');
+
 select set_config(
   'lokli.test.invoice_id',
   (public.submit_lokli_supplier_tax_invoice(
@@ -295,13 +339,13 @@ select set_config(
     jsonb_build_array(
       jsonb_build_object(
         'dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),
-        'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',0,
-        'cgst_paise',0,'sgst_paise',0,'igst_paise',0,'cess_paise',0,'line_total_paise',500
+        'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',5,
+        'cgst_paise',13,'sgst_paise',12,'igst_paise',0,'cess_paise',0,'line_total_paise',525
       ),
       jsonb_build_object(
         'dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),
-        'invoiced_quantity',3,'unit_rate_paise',200,'taxable_amount_paise',600,'gst_rate',0,
-        'cgst_paise',0,'sgst_paise',0,'igst_paise',0,'cess_paise',0,'line_total_paise',600
+        'invoiced_quantity',3,'unit_rate_paise',210,'taxable_amount_paise',630,'gst_rate',5,
+        'cgst_paise',16,'sgst_paise',16,'igst_paise',0,'cess_paise',0,'line_total_paise',662
       )
     )
   )->>'invoice_id'),
@@ -311,7 +355,7 @@ reset role;
 
 select is(
   (select invoice_total_paise from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
-  1100::bigint,
+  1187::bigint,
   'supplier invoice is submitted against the exact dispatch and totals the invoiced quantities'
 );
 
@@ -320,6 +364,12 @@ select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001'
 select public.review_lokli_supplier_tax_invoice(current_setting('lokli.test.invoice_id')::uuid,'accept','Runtime acceptance test');
 reset role;
 
+select ok(
+  exists (select 1 from public.purchase_supplier_invoices
+    where id=current_setting('lokli.test.invoice_id')::uuid
+      and reconciliation_flags @> array['price_or_taxable_value_differs_from_po:b2200000-0000-4000-8000-000000000009']),
+  'valid invoice price variance is retained as a reconciliation flag for retailer review'
+);
 select is(
   (select reconciliation_status from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
   'matched',
