@@ -7,6 +7,7 @@ const search = read("../client/src/components/CustomerGlobalSearch.tsx");
 const categories = read("../client/src/components/CustomerCategoryNav.tsx");
 const marketplace = read("../client/src/components/NativeMarketplaceSection.tsx");
 const highlights = read("../client/src/components/CustomerHomeHighlights.tsx");
+const checkout = read("../client/src/components/CustomerCheckout.tsx");
 const groupBuying = read("../client/src/pages/CustomerGroupBuying.tsx");
 const loyalty = read("../client/src/pages/CustomerLoyalty.tsx");
 
@@ -88,6 +89,12 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(retailerOrders).toContain('table: "store_orders"');
     expect(retailerOrders).toContain('filter: `store_id=eq.${storeId}`');
     expect(retailerOrders).toContain('rpc("manage_lokli_store_order"');
+  });
+
+  it("explains how to populate an empty live cart for a real test order", () => {
+    expect(checkout).toContain("Your live Lokli cart is empty");
+    expect(checkout).toContain("browse a published, in-stock product from a live local mart");
+    expect(checkout).toContain('href="/customer#shop-local"');
   });
 
   it("connects delivered customer orders to the return-request workflow", () => {
