@@ -116,7 +116,9 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
       }
     }
     void loadCartCount();
-    return () => { active = false; };
+    const onCartUpdated = () => { void loadCartCount(); };
+    window.addEventListener("lokli:cart-updated", onCartUpdated);
+    return () => { active = false; window.removeEventListener("lokli:cart-updated", onCartUpdated); };
   }, [user, storeId]);
 
   const visibleProducts = useMemo(() => {
