@@ -39,6 +39,14 @@ describe("customer marketplace stock privacy", () => {
     expect(marketplace).toContain('rpc("add_lokli_cart_item"');
   });
 
+  it("lets customers choose a quantity before adding and keeps a persistent cart shortcut", () => {
+    expect(marketplace).toContain("Choose quantity");
+    expect(marketplace).toContain("Add selected quantity to cart");
+    expect(marketplace).toContain("p_quantity: quantity");
+    expect(marketplace).toContain("fixed bottom-5 right-5");
+    expect(marketplace).toContain("Open cart with");
+  });
+
   it("has no direct customer-client callers of the legacy exact-stock catalogue RPC", () => {
     const legacyCallerPattern = /\.rpc\(\s*["']get_lokli_marketplace_store_catalog["']/;
     expect(clientSourceFiles.some(source => legacyCallerPattern.test(source))).toBe(false);
