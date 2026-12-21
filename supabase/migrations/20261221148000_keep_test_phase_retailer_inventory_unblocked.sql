@@ -2,6 +2,12 @@
 -- while onboarding is pending/draft. Only suspended org/store and cross-store
 -- SKU access are blocked; there is no activation gate on inventory operations.
 
+CREATE OR REPLACE FUNCTION private.has_store_permission(p_store_id uuid, p_permission text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$;
 revoke all on function private.has_store_permission(uuid,text) from public, anon;
 grant execute on function private.has_store_permission(uuid,text) to authenticated;
 
