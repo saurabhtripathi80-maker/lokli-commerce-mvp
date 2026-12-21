@@ -12,7 +12,6 @@ const label=(value:string)=>value.replaceAll("_"," ");
 export function RetailerCustomerReturns({storeId}:{storeId:string}){
  const [rows,setRows]=useState<ReturnRow[]>([]);
  const [items,setItems]=useState<ReturnItem[]>([]);
- const [quarantine,setQuarantine]=useState<Quarantine[]>([]);
  const [conditionsById,setConditionsById]=useState<Record<string,string>>({});
  const [qtyById,setQtyById]=useState<Record<string,string>>({});
  const [expiryById,setExpiryById]=useState<Record<string,string>>({});
@@ -24,12 +23,9 @@ export function RetailerCustomerReturns({storeId}:{storeId:string}){
   setLoading(true);setError("");
   try{
    const db=getSupabaseClient();
-   const [r,i,q]=await Promise.all([
-    db.from("customer_order_returns").select("id,return_number,store_order_id,status,reason,customer_note,retailer_note,created_at").eq("store_id",storeId).order("created_at",{ascending:false}).limit(100),
-    db.from("store_return_quarantine").select("id,return_item_id,sku_id,quantity,condition,reason,status,created_at").eq("store_id",storeId).order("created_at",{ascending:false}).limit(100)
-   ]);
-   if(r.error)throw r.error;if(q.error)throw q.error;
-   const rr=(r.data??[]) as ReturnRow[];setRows(rr);setQuarantine((q.data??[]) as Quarantine[]);
+   const r=await db.from("customer_order_returns").select("id,return_number,store_order_id,status,reason,customer_note,retailer_note,created_at").eq("store_id",storeId).order("created_at",{ascending:false}).limit(100);
+   if(r.error)throw r.error;
+   const rr=(r.data??[]) as ReturnRow[];setRows(rr);
    if(rr.length){const ir=await db.from("customer_order_return_items").select("id,return_id,requested_quantity,received_quantity,inspection_condition,disposition,store_order_items(product_title_snapshot,quantity_unit_snapshot)").in("return_id",rr.map(x=>x.id));if(ir.error)throw ir.error;setItems((ir.data??[]) as unknown as ReturnItem[]);}else setItems([]);
   }catch(e){const m=e instanceof Error?e.message:"Customer returns could not be loaded.";setError(m);toast.error(m);}
   finally{setLoading(false);}
@@ -53,7 +49,6 @@ export function RetailerCustomerReturns({storeId}:{storeId:string}){
    <textarea value={notesById[row.id]??""} onChange={e=>setNotesById(v=>({...v,[row.id]:e.target.value}))} rows={2} maxLength={1000} placeholder="Retailer note / inspection remarks" className="mt-3 w-full rounded-lg border p-2 text-xs"/>
    {row.status==="requested"?<div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy===row.id} onClick={()=>void respond(row.id,"approve")} className="rounded-full bg-[#1d4837] px-4 py-2 text-xs font-semibold text-white">Approve return</button><button type="button" disabled={busy===row.id} onClick={()=>void respond(row.id,"reject")} className="rounded-full border border-[#e8c7b8] bg-[#fff2eb] px-4 py-2 text-xs font-semibold text-[#934b35]">Reject</button></div>:<button type="button" disabled={busy===row.id} onClick={()=>void inspect(row)} className="mt-3 rounded-full bg-[#1d4837] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy===row.id?"Saving inspection…":"Mark received & complete inspection"}</button>}
   </article>)}</div>:<p className="py-6 text-center text-xs text-[#718176]">No pending customer return requests.</p>}
-  <div className="mt-5 border-t border-[#edf0ea] pt-4"><div className="flex items-center gap-2"><ShieldAlert className="h-4 w-4 text-[#a44b35]"/><div><h4 className="text-sm font-semibold">Damage, expiry & broken-seal quarantine</h4><p className="text-[10px] text-[#718176]">These returned items are not added to saleable store inventory.</p></div></div>{quarantine.length?<div className="mt-3 space-y-2">{quarantine.map(q=><div key={q.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-[#fff8f2] p-3 text-xs"><span><strong>{Number(q.quantity)}</strong> units · {label(q.condition)}<span className="block text-[10px] text-[#718176]">{q.reason||"No inspection note"}</span></span><span className="rounded-full bg-white px-2 py-1 text-[10px] capitalize">{label(q.status)}</span></div>)}</div>:<p className="mt-3 text-xs text-[#718176]">No returned goods in quarantine.</p>}</div>
  </section>;
 }
 
