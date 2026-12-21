@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(14);
 
 select ok(
   exists(select 1 from information_schema.columns where table_schema='public' and table_name='purchase_goods_receipts' and column_name='request_fingerprint'),
@@ -52,6 +52,12 @@ select ok(
 select ok(
   position('sum(r.amount_paise)' in pg_get_functiondef('private.record_lokli_supplier_invoice_payment(uuid,bigint,text,date,text,text,uuid)'::regprocedure))>0,
   'payment ledger reconciliation subtracts reversed amounts before allowing retries or new payments'
+);
+
+
+select ok(
+  position('sum(r.amount_paise)' in pg_get_functiondef('public.send_lokli_supplier_invoice_reminder(uuid,text)'::regprocedure))>0,
+  'supplier payment reminder reconciles the net ledger after payment reversals'
 );
 
 select * from finish();
