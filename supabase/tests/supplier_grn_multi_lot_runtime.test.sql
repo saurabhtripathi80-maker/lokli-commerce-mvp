@@ -372,8 +372,8 @@ select ok(
 );
 select is(
   (select reconciliation_status from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
-  'matched',
-  'retailer review matches invoice quantities to accepted GRN quantities'
+  'accepted_with_variance',
+  'retailer review preserves the valid PO price variance for explicit review'
 );
 
 set local role authenticated;
@@ -382,7 +382,7 @@ select set_config(
   'lokli.test.payment_id',
   (public.record_lokli_supplier_invoice_payment(
     current_setting('lokli.test.invoice_id')::uuid,
-    1100,'upi',current_date,'QA-UTR-123456','Runtime end-to-end payment test',
+    1187,'upi',current_date,'QA-UTR-123456','Runtime end-to-end payment test',
     'b2200000-0000-4000-8000-000000000013'
   )->>'payment_id'),
   true
@@ -395,13 +395,13 @@ select is(
   'retailer payment settles the accepted supplier invoice'
 );
 select is(
-  (select count(*)::int from public.purchase_supplier_invoice_payments where invoice_id=current_setting('lokli.test.invoice_id')::uuid and amount_paise=1100),
+  (select count(*)::int from public.purchase_supplier_invoice_payments where invoice_id=current_setting('lokli.test.invoice_id')::uuid and amount_paise=1187),
   1,
   'settlement is recorded once in the supplier invoice payment ledger'
 );
 select is(
   (select paid_amount_paise from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
-  1100::bigint,
+  1187::bigint,
   'invoice paid amount equals the posted payment ledger total'
 );
 
