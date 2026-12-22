@@ -99,7 +99,7 @@ begin
     and sku.status = 'active'
     and p.status = 'active'
     
-  for share of o, s, org, sku, p, ra;
+  for share of o, s, org, sku, p;
 
   select count(*)::integer into v_valid_count
   from public.cart_items ci
