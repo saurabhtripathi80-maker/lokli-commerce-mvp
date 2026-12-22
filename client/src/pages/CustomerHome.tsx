@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { ArrowRight, Clock3, ShoppingBasket, Sparkles, Truck } from "lucide-react";
 import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { CustomerDeliveryLocation, type CustomerDeliveryLocationValue } from "@/components/CustomerDeliveryLocation";
 import { CustomerGlobalSearch } from "@/components/CustomerGlobalSearch";
@@ -41,10 +42,27 @@ export const getCustomerQuickReorderProducts=(favorites:string[],recentlyViewed:
 export default function CustomerHome() {
  const [deliveryLocation,setDeliveryLocation]=useState<CustomerDeliveryLocationValue|null>(null);
  const handleDeliveryLocationChange=useCallback((value:CustomerDeliveryLocationValue|null)=>setDeliveryLocation(value),[]);
- return <div className="min-h-screen overflow-x-hidden bg-[#faf8ff] pb-24 text-[#201a2e] sm:pb-10">
+ return <div className="min-h-screen overflow-x-hidden bg-[#fffaf6] pb-24 text-[#241b2f] sm:pb-10">
   <PlatformTopbar role="customer" mode="dark"/>
   <main className="mx-auto max-w-[1240px] px-4 pt-3 sm:px-7 sm:pt-5">
    <CustomerNearestStore preferredLocation={deliveryLocation}/>
+   <section aria-label="Lokli local shopping" className="relative mb-4 mt-3 overflow-hidden rounded-[28px] bg-gradient-to-r from-[#5b21b6] via-[#7c2bd2] to-[#f05b9b] px-5 py-5 text-white shadow-[0_16px_38px_rgba(99,38,170,.20)] sm:px-7 sm:py-6">
+    <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-14 h-44 w-44 rounded-full bg-[#ffe36e]/30 blur-2xl"/>
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-[-70px] right-[30%] h-36 w-36 rounded-full bg-[#7de7dc]/25 blur-2xl"/>
+    <div className="relative flex flex-wrap items-center justify-between gap-4">
+     <div className="max-w-xl">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[.16em] text-[#fff0a6]"><Sparkles className="h-3.5 w-3.5"/> Your neighbourhood, on your phone</span>
+      <h1 className="mt-3 text-[26px] font-black leading-[1.08] tracking-[-.045em] sm:text-3xl">Daily essentials.<br/><span className="text-[#ffe58b]">Happier local shopping.</span></h1>
+      <p className="mt-2 max-w-md text-xs leading-5 text-white/85">Discover nearby marts, compare live prices and get your everyday picks delivered.</p>
+      <a href="#shop-local" className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-[11px] font-extrabold text-[#6120ad] shadow-lg transition hover:-translate-y-0.5">Explore products <ArrowRight className="h-3.5 w-3.5"/></a>
+     </div>
+     <div className="relative grid grid-cols-2 gap-2 sm:w-[230px]">
+      <div className="rounded-2xl border border-white/20 bg-white/15 p-3 backdrop-blur"><ShoppingBasket className="h-5 w-5 text-[#ffe58b]"/><p className="mt-2 text-[10px] font-extrabold">Local favourites</p><p className="mt-0.5 text-[9px] text-white/75">From nearby stores</p></div>
+      <div className="mt-5 rounded-2xl border border-white/20 bg-white/15 p-3 backdrop-blur"><Truck className="h-5 w-5 text-[#a9fff0]"/><p className="mt-2 text-[10px] font-extrabold">Local delivery</p><p className="mt-0.5 text-[9px] text-white/75">Store-led fulfilment</p></div>
+      <div className="col-span-2 flex items-center gap-2 rounded-2xl border border-white/20 bg-white/15 px-3 py-2 backdrop-blur"><Clock3 className="h-4 w-4 text-[#ffe58b]"/><p className="text-[9px] font-semibold text-white/90">Live availability and delivery estimates where provided by the mart</p></div>
+     </div>
+    </div>
+   </section>
    <div className="mb-3"><CustomerDeliveryLocation onLocationChange={handleDeliveryLocationChange}/></div>
    <div className="mb-4 rounded-[22px] border border-[#ece5f8] bg-white p-2 shadow-[0_8px_26px_rgba(54,29,92,.05)]"><CustomerGlobalSearch/></div>
    <CustomerCategoryNav/>
