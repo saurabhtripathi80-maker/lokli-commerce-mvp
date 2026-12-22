@@ -121,4 +121,15 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(loyalty).toContain('from("store_loyalty_accounts")');
     expect(loyalty).toContain('from("store_loyalty_transactions")');
   });
+  it("keeps the cart review route separate from the direct checkout route and verifies the created order response", () => {
+    expect(checkout).toContain('useState(() => location === "/customer/checkout")');
+    expect(checkout).toContain('setCheckoutStarted(location === "/customer/checkout")');
+    expect(checkout).toContain('navigate("/customer/checkout")');
+    expect(checkout).toContain('navigate("/customer/cart")');
+    expect(checkout).toContain("confirmedCheckout?.checkout_group_id");
+    expect(checkout).toContain("confirmedOrderCount < 1");
+    expect(highlights).toContain('href="/customer/cart"');
+    expect(highlights).not.toContain('href="/customer/checkout"');
+  });
+
 });
