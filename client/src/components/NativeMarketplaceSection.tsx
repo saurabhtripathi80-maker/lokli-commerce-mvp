@@ -286,7 +286,7 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
               </div>
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-[#f0e8f3] pt-3"><span className="text-xs font-semibold text-[#776a80]">Estimated total</span><strong className="text-lg font-black text-[#3d2149]">{money(Math.round(Number(quantityProduct.selling_price_paise||0)*Number(selectedQuantity||0)))}</strong></div>
-            <button type="button" disabled={addingSku===quantityProduct.sku_id||!Number.isFinite(Number(selectedQuantity))||Number(selectedQuantity)<=0||Number(selectedQuantity)>9999||Math.round(Number(selectedQuantity)*1000)!==Number(selectedQuantity)*1000} onClick={()=>void addToCart(quantityProduct,Number(selectedQuantity))} className="mt-4 w-full rounded-xl bg-gradient-to-r from-[#6726ba] via-[#8d35bd] to-[#df4e91] px-4 py-3.5 text-sm font-extrabold text-white shadow-lg disabled:opacity-45">{addingSku===quantityProduct.sku_id?"Adding to cart…":"Add to cart"}</button>
+            <button type="button" disabled={addingSku===quantityProduct.sku_id||!Number.isFinite(Number(selectedQuantity))||Number(selectedQuantity)<=0||Number(selectedQuantity)>9999||Math.round(Number(selectedQuantity)*1000)!==Number(selectedQuantity)*1000} onClick={()=>void addToCart(quantityProduct,Number(selectedQuantity))} className="mt-4 w-full rounded-xl bg-gradient-to-r from-[#6726ba] via-[#8d35bd] to-[#df4e91] px-4 py-3.5 text-sm font-extrabold text-white shadow-lg disabled:opacity-45">{addingSku===quantityProduct.sku_id?"Adding selected quantity…":"Add selected quantity to cart"}</button>
           </div>
         </section></div>: null}
     </section>
