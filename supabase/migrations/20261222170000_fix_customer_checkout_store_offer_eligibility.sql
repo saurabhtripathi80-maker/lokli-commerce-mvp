@@ -4,7 +4,7 @@
 DO $migration$
 DECLARE
   v_definition text;
-  v_join_token text := 'join public.retailer_assortments ra';
+  v_join_token text := E'join public.retailer_assortments ra\n    on ra.retailer_organization_id = s.organization_id and ra.sku_id = sku.id';
   v_status_token text := 'and ra.status in (''selected'', ''active'')';
   v_join_count integer;
   v_status_count integer;
