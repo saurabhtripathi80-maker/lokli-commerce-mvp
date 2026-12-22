@@ -43,6 +43,7 @@ export default function CustomerCheckout() {
   const [newAddress, setNewAddress] = useState({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [checkoutStarted, setCheckoutStarted] = useState(false);
   const [updatingLine, setUpdatingLine] = useState<string | null>(null);
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -53,7 +54,7 @@ export default function CustomerCheckout() {
     catch { return newRequestId(); }
   });
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (showSpinner = true) => {
     const sequence = ++loadSequence.current;
     if (!user) {
       loadedUserId.current = null;
@@ -65,7 +66,8 @@ export default function CustomerCheckout() {
       loadedUserId.current = user.id;
       setAddresses([]); setLines([]); setSelectedAddress("");
     }
-    setLoading(true); setError("");
+    if (showSpinner) setLoading(true);
+    setError("");
     try {
     const supabase = getSupabaseClient();
     const [addressResult, cartResult] = await Promise.all([
@@ -92,7 +94,7 @@ export default function CustomerCheckout() {
     } catch (loadError) {
       if (sequence === loadSequence.current) setError(loadError instanceof Error ? loadError.message : "Checkout details could not be loaded. Please try again.");
     } finally {
-      if (sequence === loadSequence.current) setLoading(false);
+      if (showSpinner && sequence === loadSequence.current) setLoading(false);
     }
   }, [user]);
 
@@ -112,7 +114,7 @@ export default function CustomerCheckout() {
       if (updateError) throw updateError;
       setQuantityDrafts(current => { const next = { ...current }; delete next[lineId]; return next; });
       setCouponPreview(null);
-      await load();
+      await load(false);
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Your cart could not be updated. Please try again.");
     } finally {
@@ -181,7 +183,7 @@ export default function CustomerCheckout() {
   return <div className="min-h-screen bg-[#f5f7fb] text-[#18233d]"><PlatformTopbar role="customer" />
     <header className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5">
       <Link href="/customer" className="rounded-full border border-[#d7e1d5] bg-white p-2"><ArrowLeft className="h-4 w-4" /></Link>
-      <div><p className="text-[10px] uppercase tracking-[.15em] text-[#8792a8]">Lokli checkout</p><h1 className="text-xl font-semibold">Review your order</h1></div>
+      <div><p className="text-[10px] uppercase tracking-[.15em] text-[#8792a8]">{checkoutStarted ? "Lokli checkout" : "Your shopping cart"}</p><h1 className="text-xl font-semibold">{checkoutStarted ? "Review your order" : "Your cart"}</h1></div>
     </header>
     <main className="mx-auto grid max-w-3xl gap-4 px-4 pb-12">
       {error ? <div role="alert" className="rounded-xl border border-[#e8c7b8] bg-[#fff2eb] p-3 text-sm text-[#934b35]">{error}</div> : null}
@@ -209,8 +211,14 @@ export default function CustomerCheckout() {
           })}</div>}
         {lines.length ? <div className="mt-3 flex justify-between text-sm"><span>Items subtotal · {lines.length} lines / {storeCount} marts</span><strong>{money(subtotal)}</strong></div> : null}
       </section>
+      {!checkoutStarted && lines.length ? <section className="rounded-2xl border border-[#d6e4d3] bg-[#f1f7ee] p-4">
+        <div className="flex items-center justify-between text-sm"><span>Cart subtotal</span><strong>{money(subtotal)}</strong></div>
+        <p className="mt-1 text-xs text-[#77839a]">Quantities and item removals are saved to your live cart.</p>
+        <button type="button" onClick={() => setCheckoutStarted(true)} className="mt-4 w-full rounded-xl bg-[#202c46] px-5 py-3.5 text-sm font-semibold text-white">Continue to checkout · {money(subtotal)}</button>
+      </section> : null}
+      {checkoutStarted ? <>
       <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
-        <h2 className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4" /> Delivery address</h2>
+        <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4" /> Delivery address</h2><button type="button" onClick={() => setCheckoutStarted(false)} className="text-xs font-semibold text-[#6253c1]">Back to cart</button></div>
         {!addresses.length ? <div className="mt-3 text-sm text-[#8792a8]">No saved delivery address. Add one below to continue.</div> :
           <div className="mt-3 grid gap-2">{addresses.map(address => <label key={address.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${selectedAddress === address.id ? "border-[#7fa384] bg-[#f1f7ee]" : "border-[#e5e9e1]"}`}>
             <input type="radio" name="delivery-address" checked={selectedAddress === address.id} onChange={() => { setSelectedAddress(address.id); setCouponPreview(null); }} />
@@ -245,6 +253,7 @@ export default function CustomerCheckout() {
         {submitting ? "Placing order…" : `Place COD order · ${money(couponPreview?.payable_paise ?? subtotal)}`}
       </button>
       <p className="text-center text-[11px] text-[#8792a8]">Secure account-scoped checkout · duplicate retries are protected · each mart receives only its own order</p>
+      </> : null}
     </main>
   </div>;
 }
