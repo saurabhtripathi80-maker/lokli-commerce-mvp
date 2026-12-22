@@ -43,6 +43,7 @@ begin
     when 'inventory.read' then array['owner','admin','manager','cashier','stock_manager','viewer']::text[]
     when 'inventory.history.read' then array['owner','admin','manager','stock_manager']::text[]
     when 'inventory.adjust' then array['owner','admin','manager','stock_manager']::text[]
+    when 'inventory.manage' then array['owner','admin','manager','stock_manager']::text[]
     when 'pos.sell' then array['owner','admin','manager','cashier']::text[]
     when 'offers.manage' then array['owner','admin','manager','stock_manager']::text[]
     when 'customers.read' then array['owner','admin','manager','cashier']::text[]
