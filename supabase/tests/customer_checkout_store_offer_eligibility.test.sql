@@ -2,28 +2,29 @@ BEGIN;
 SELECT plan(4);
 
 SELECT ok(
-  pg_catalog.position(
-    'retailer_assortments' IN pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure)
+  pg_catalog.strpos(
+    pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure),
+    'retailer_assortments'
   ) = 0,
   'checkout does not require a separate retailer assortment row for a store-owned offer'
 );
 
 SELECT ok(
-  pg_catalog.position('o.status = ''published''' IN pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure)) > 0
-  AND pg_catalog.position('o.available_for_sale = true' IN pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure)) > 0,
+  pg_catalog.strpos(pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure), 'o.status = ''published''') > 0
+  AND pg_catalog.strpos(pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure), 'o.available_for_sale = true') > 0,
   'checkout still requires a published offer that is available for sale'
 );
 
 SELECT ok(
-  pg_catalog.position('s.status = ''active''' IN pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure)) > 0
-  AND pg_catalog.position('org.status = ''active''' IN pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure)) > 0
-  AND pg_catalog.position('org.organization_type = ''retailer''' IN pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure)) > 0,
+  pg_catalog.strpos(pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure), 's.status = ''active''') > 0
+  AND pg_catalog.strpos(pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure), 'org.status = ''active''') > 0
+  AND pg_catalog.strpos(pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure), 'org.organization_type = ''retailer''') > 0,
   'checkout still requires an active retailer store and organization'
 );
 
 SELECT ok(
-  pg_catalog.position('sku.status = ''active''' IN pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure)) > 0
-  AND pg_catalog.position('p.status = ''active''' IN pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure)) > 0,
+  pg_catalog.strpos(pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure), 'sku.status = ''active''') > 0
+  AND pg_catalog.strpos(pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure), 'p.status = ''active''') > 0,
   'checkout still requires active SKU and product records'
 );
 
