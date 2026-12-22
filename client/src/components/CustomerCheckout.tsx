@@ -191,18 +191,18 @@ export default function CustomerCheckout() {
   };
 
   if (authLoading || loading) return <main className="mx-auto max-w-3xl p-6 text-sm text-[#637067]">Loading secure checkout…</main>;
-  if (!configured || !user) return <main className="mx-auto max-w-3xl p-6"><Link href="/auth" className="text-sm font-semibold text-[#6253c1]">Sign in to continue checkout</Link></main>;
+  if (!configured || !user) return <main className="mx-auto max-w-3xl p-6"><Link href="/auth" className="text-sm font-semibold text-[#8b3cbd]">Sign in to continue checkout</Link></main>;
 
-  return <div className="min-h-screen bg-[#f5f7fb] text-[#18233d]"><PlatformTopbar role="customer" />
+  return <div className="min-h-screen bg-[#fff8fc] text-[#32203f]"><PlatformTopbar role="customer" />
     <header className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5">
-      <Link href="/customer" className="rounded-full border border-[#d7e1d5] bg-white p-2"><ArrowLeft className="h-4 w-4" /></Link>
+      <Link href="/customer" className="rounded-full border border-[#eadcf1] bg-white p-2 shadow-sm"><ArrowLeft className="h-4 w-4" /></Link>
       <div><p className="text-[10px] uppercase tracking-[.15em] text-[#8792a8]">{checkoutStarted ? "Lokli checkout" : "Your shopping cart"}</p><h1 className="text-xl font-semibold">{checkoutStarted ? "Review your order" : "Your cart"}</h1></div>
     </header>
     <main className="mx-auto grid max-w-3xl gap-4 px-4 pb-12">
       {error ? <div role="alert" className="rounded-xl border border-[#e8c7b8] bg-[#fff2eb] p-3 text-sm text-[#934b35]">{error}</div> : null}
-      <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
+      <section className="rounded-2xl border border-[#f0e2f2] bg-white p-4 shadow-[0_8px_26px_rgba(75,35,94,.045)]">
         <h2 className="flex items-center gap-2 font-semibold"><ShoppingBag className="h-4 w-4" /> Items from your local marts</h2>
-        {!lines.length ? <div className="mt-3 rounded-xl bg-[#f7f8fc] p-4"><p className="text-sm text-[#68758e]">Your live Lokli cart is empty. Demo catalogue items are not treated as live orders.</p><p className="mt-1 text-xs text-[#8792a8]">To test a real order, browse a published, in-stock product from a live local mart and tap Add to cart.</p><Link href="/customer#shop-local" className="mt-3 inline-flex rounded-full bg-[#202c46] px-4 py-2.5 text-xs font-semibold text-white">Browse live mart products</Link></div> :
+        {!lines.length ? <div className="mt-3 rounded-xl bg-[#fff6fb] p-4"><p className="text-sm text-[#68758e]">Your live Lokli cart is empty. Demo catalogue items are not treated as live orders.</p><p className="mt-1 text-xs text-[#8792a8]">To test a real order, browse a published, in-stock product from a live local mart and tap Add to cart.</p><Link href="/customer#shop-local" className="mt-3 inline-flex rounded-full bg-gradient-to-r from-[#6726ba] to-[#d34f9b] px-4 py-2.5 text-xs font-semibold text-white">Browse live mart products</Link></div> :
           <div className="mt-3 space-y-3">{lines.map(line => {
             const offer = line.store_product_offers; const sku = offer.product_skus; const product = sku.products;
             const amount = Math.round(Number(offer.selling_price_paise) * Number(line.quantity));
@@ -217,9 +217,9 @@ export default function CustomerCheckout() {
               <div className="min-w-0 flex-1"><p className="font-semibold">{product.title}</p><p className="mt-0.5 text-xs text-[#8792a8]">{product.brand_name ? product.brand_name + " · " : ""}{offer.stores.name} · {sku.pack_size_label || sku.sku_code} · {sku.quantity_unit}</p>
                 <p className="mt-1 text-[11px] text-[#68758e]">{money(Number(offer.selling_price_paise))} × {line.quantity}{mrp > Number(offer.selling_price_paise) ? <><span className="ml-2 text-[#9ba3b1] line-through">{money(mrp)}</span><span className="ml-2 font-semibold text-[#2f7043]">You save {money(savings)}</span></> : null}</p>
                 <div className="mt-2 flex items-center gap-2">
-                  <button type="button" aria-label="Decrease quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, decreaseQuantity)} className="grid h-7 w-7 place-items-center rounded-lg border border-[#d7e1d5] disabled:opacity-40"><Minus className="h-3 w-3" /></button>
-                  <span className="text-[10px] text-[#8792a8]">{sku.quantity_unit}</span><input aria-label={product.title + " quantity"} type="number" min="0.001" max="9999" step="0.001" value={draftQuantity} disabled={updatingLine === line.id} onChange={event => setQuantityDrafts(current => ({ ...current, [line.id]: event.target.value }))} onBlur={() => { const next = Number(draftQuantity); if (Number.isFinite(next) && next > 0 && next <= 9999 && Math.round(next * 1000) === next * 1000 && next !== Number(line.quantity)) void updateCartLine(line.id, next); else if (draftQuantity !== String(line.quantity)) setQuantityDrafts(current => { const copy = { ...current }; delete copy[line.id]; return copy; }); }} className="w-16 rounded-md border border-[#d7e1d5] px-1.5 py-1 text-center text-xs" />
-                  <button type="button" aria-label="Increase quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, increaseQuantity)} className="grid h-7 w-7 place-items-center rounded-lg border border-[#d7e1d5] disabled:opacity-40"><Plus className="h-3 w-3" /></button>
+                  <button type="button" aria-label="Decrease quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, decreaseQuantity)} className="grid h-7 w-7 place-items-center rounded-lg border border-[#eadcf1] text-[#6e2eaa] disabled:opacity-40"><Minus className="h-3 w-3" /></button>
+                  <span className="text-[10px] text-[#8792a8]">{sku.quantity_unit}</span><input aria-label={product.title + " quantity"} type="number" min="0.001" max="9999" step="0.001" value={draftQuantity} disabled={updatingLine === line.id} onChange={event => setQuantityDrafts(current => ({ ...current, [line.id]: event.target.value }))} onBlur={() => { const next = Number(draftQuantity); if (Number.isFinite(next) && next > 0 && next <= 9999 && Math.round(next * 1000) === next * 1000 && next !== Number(line.quantity)) void updateCartLine(line.id, next); else if (draftQuantity !== String(line.quantity)) setQuantityDrafts(current => { const copy = { ...current }; delete copy[line.id]; return copy; }); }} className="w-16 rounded-md border border-[#eadcf1] px-1.5 py-1 text-center text-xs" />
+                  <button type="button" aria-label="Increase quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, increaseQuantity)} className="grid h-7 w-7 place-items-center rounded-lg border border-[#eadcf1] text-[#6e2eaa] disabled:opacity-40"><Plus className="h-3 w-3" /></button>
                   <button type="button" aria-label="Remove item" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, 0)} className="ml-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#9b5142] disabled:opacity-40"><Trash2 className="h-3 w-3" /> Remove</button>
                 </div>
               </div>
@@ -228,37 +228,37 @@ export default function CustomerCheckout() {
           })}</div>}
         {lines.length ? <div className="mt-3 flex justify-between text-sm"><span>Items subtotal · {lines.length} lines / {storeCount} marts</span><strong>{money(subtotal)}</strong></div> : null}
       </section>
-      {!checkoutStarted && lines.length ? <section className="rounded-2xl border border-[#d6e4d3] bg-[#f1f7ee] p-4">
+      {!checkoutStarted && lines.length ? <section className="rounded-2xl border border-[#d6e4d3] bg-gradient-to-br from-[#f3edff] to-[#fff0f6] p-4">
         <div className="flex items-center justify-between text-sm"><span>Cart subtotal</span><strong>{money(subtotal)}</strong></div>
         <p className="mt-1 text-xs text-[#77839a]">Quantities and item removals are saved to your live cart.</p>
-        <button type="button" onClick={() => navigate("/customer/checkout")} className="mt-4 w-full rounded-xl bg-[#202c46] px-5 py-3.5 text-sm font-semibold text-white">Continue to checkout · {money(subtotal)}</button>
+        <button type="button" onClick={() => navigate("/customer/checkout")} className="mt-4 w-full rounded-xl bg-gradient-to-r from-[#6726ba] via-[#8d35bd] to-[#df4e91] px-5 py-3.5 text-sm font-extrabold text-white shadow-lg">Continue to checkout · {money(subtotal)}</button>
       </section> : null}
       {checkoutStarted ? <>
-      <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
-        <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4" /> Delivery address</h2><button type="button" onClick={() => navigate("/customer/cart")} className="text-xs font-semibold text-[#6253c1]">Back to cart</button></div>
+      <section className="rounded-2xl border border-[#f0e2f2] bg-white p-4 shadow-[0_8px_26px_rgba(75,35,94,.045)]">
+        <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4" /> Delivery address</h2><button type="button" onClick={() => navigate("/customer/cart")} className="text-xs font-semibold text-[#8b3cbd]">Back to cart</button></div>
         {!addresses.length ? <div className="mt-3 text-sm text-[#8792a8]">No saved delivery address. Add one below to continue.</div> :
           <div className="mt-3 grid gap-2">{addresses.map(address => <label key={address.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${selectedAddress === address.id ? "border-[#7fa384] bg-[#f1f7ee]" : "border-[#e5e9e1]"}`}>
             <input type="radio" name="delivery-address" checked={selectedAddress === address.id} onChange={() => { setSelectedAddress(address.id); setCouponPreview(null); }} />
             <span className="text-sm"><strong>{address.label} · {address.recipient_name}</strong><span className="mt-1 block text-xs text-[#8792a8]">{address.address_line1}{address.address_line2 ? ", " + address.address_line2 : ""}, {address.locality}, {address.city}, {address.state} – {address.postal_code}<br />{address.phone}</span></span>
           </label>)}</div>}
-        <button type="button" onClick={() => setShowAddressForm(value => !value)} className="mt-3 rounded-lg border border-[#d5d0f1] px-3 py-2 text-xs font-semibold text-[#6253c1]">{showAddressForm ? "Close address form" : "+ Add delivery address"}</button>
-        {showAddressForm ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{(["label","recipient_name","phone","address_line1","address_line2","landmark","locality","city","state","postal_code","delivery_instructions"] as const).map(field => <input key={field} aria-label={field.replaceAll("_"," ")} value={newAddress[field]} onChange={event => setNewAddress(current => ({ ...current, [field]: event.target.value }))} placeholder={({label:"Label (Home/Work)",recipient_name:"Recipient name",phone:"10-digit mobile number",address_line1:"House / street / building",address_line2:"Area details (optional)",landmark:"Landmark (optional)",locality:"Locality / area",city:"City",state:"State",postal_code:"6-digit PIN code",delivery_instructions:"Delivery instructions (optional)"} as Record<string,string>)[field]} className="rounded-xl border border-[#d7e1d5] px-3 py-2.5 text-sm" />)}<button type="button" onClick={() => void saveAddress()} disabled={addressSaving} className="rounded-xl bg-[#202c46] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{addressSaving ? "Saving…" : "Save address"}</button></div> : null}
+        <button type="button" onClick={() => setShowAddressForm(value => !value)} className="mt-3 rounded-lg border border-[#e5d5f0] px-3 py-2 text-xs font-semibold text-[#8b3cbd]">{showAddressForm ? "Close address form" : "+ Add delivery address"}</button>
+        {showAddressForm ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{(["label","recipient_name","phone","address_line1","address_line2","landmark","locality","city","state","postal_code","delivery_instructions"] as const).map(field => <input key={field} aria-label={field.replaceAll("_"," ")} value={newAddress[field]} onChange={event => setNewAddress(current => ({ ...current, [field]: event.target.value }))} placeholder={({label:"Label (Home/Work)",recipient_name:"Recipient name",phone:"10-digit mobile number",address_line1:"House / street / building",address_line2:"Area details (optional)",landmark:"Landmark (optional)",locality:"Locality / area",city:"City",state:"State",postal_code:"6-digit PIN code",delivery_instructions:"Delivery instructions (optional)"} as Record<string,string>)[field]} className="rounded-xl border border-[#d7e1d5] px-3 py-2.5 text-sm" />)}<button type="button" onClick={() => void saveAddress()} disabled={addressSaving} className="rounded-xl bg-gradient-to-r from-[#6726ba] to-[#d34f9b] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{addressSaving ? "Saving…" : "Save address"}</button></div> : null}
       </section>
-      <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
+      <section className="rounded-2xl border border-[#f0e2f2] bg-white p-4 shadow-[0_8px_26px_rgba(75,35,94,.045)]">
         <h2 className="font-semibold">Coupon code</h2>
         <div className="mt-3 flex gap-2">
           <input value={couponCode} onChange={event => { setCouponCode(event.target.value.toUpperCase()); setCouponPreview(null); }} placeholder="Enter coupon code" className="min-w-0 flex-1 rounded-xl border border-[#d7e1d5] px-3 py-2.5 text-sm" />
-          <button type="button" onClick={() => void applyCoupon()} disabled={!couponCode.trim() || !selectedAddress || couponBusy} className="rounded-xl bg-[#202c46] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40">{couponBusy ? "Checking…" : "Apply"}</button>
+          <button type="button" onClick={() => void applyCoupon()} disabled={!couponCode.trim() || !selectedAddress || couponBusy} className="rounded-xl bg-gradient-to-r from-[#6726ba] to-[#d34f9b] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40">{couponBusy ? "Checking…" : "Apply"}</button>
         </div>
-        {couponPreview ? <div className="mt-3 rounded-xl bg-[#f1f7ee] p-3 text-sm"><p className="font-semibold">{couponPreview.title} · {couponPreview.code}</p><p className="mt-1 text-xs text-[#637067]">Discount {money(couponPreview.discount_paise)} · Payable after coupon {money(couponPreview.payable_paise)}</p><button type="button" onClick={() => { setCouponPreview(null); setCouponCode(""); }} className="mt-2 text-xs font-semibold text-[#6253c1]">Remove coupon</button></div> : null}
+        {couponPreview ? <div className="mt-3 rounded-xl bg-[#f1f7ee] p-3 text-sm"><p className="font-semibold">{couponPreview.title} · {couponPreview.code}</p><p className="mt-1 text-xs text-[#637067]">Discount {money(couponPreview.discount_paise)} · Payable after coupon {money(couponPreview.payable_paise)}</p><button type="button" onClick={() => { setCouponPreview(null); setCouponCode(""); }} className="mt-2 text-xs font-semibold text-[#8b3cbd]">Remove coupon</button></div> : null}
       </section>
-      <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
+      <section className="rounded-2xl border border-[#f0e2f2] bg-white p-4 shadow-[0_8px_26px_rgba(75,35,94,.045)]">
         <h2 className="flex items-center gap-2 font-semibold"><Truck className="h-4 w-4" /> Delivery instructions (optional)</h2>
-        <textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={2} placeholder="Landmark, gate, or delivery instructions" className="mt-3 w-full rounded-xl border border-[#d7e1d5] p-3 text-sm outline-none focus:border-[#8b7be0]" />
+        <textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={2} placeholder="Landmark, gate, or delivery instructions" className="mt-3 w-full rounded-xl border border-[#eadcf1] p-3 text-sm outline-none focus:border-[#8b7be0]" />
       </section>
-      <section className="rounded-2xl border border-[#d6e4d3] bg-[#f1f7ee] p-4">
+      <section className="rounded-2xl border border-[#d6e4d3] bg-gradient-to-br from-[#f3edff] to-[#fff0f6] p-4">
         <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4" /> Payment method</h2>
-        <label className="mt-3 flex items-start gap-3 rounded-xl border border-[#d5d0f1] bg-white p-3">
+        <label className="mt-3 flex items-start gap-3 rounded-xl border border-[#e5d5f0] bg-white p-3">
           <input type="radio" checked readOnly />
           <span className="text-sm"><strong>Cash on Delivery (COD)</strong><span className="mt-1 block text-xs text-[#8792a8]">Pay the mart when your order is delivered. Final payable amount is confirmed by the mart after availability and billing review.</span></span>
         </label>
@@ -266,7 +266,7 @@ export default function CustomerCheckout() {
         <p className="mt-3 text-xs text-[#77839a]">COD is currently active. UPI, cards and netbanking will appear after secure payment gateway setup. Delivery fee is not added at checkout until each mart's delivery pricing is configured.</p>
         <div className="mt-4 flex justify-between border-t border-[#d8e5d3] pt-3 text-sm"><span>Items subtotal</span><strong>{money(subtotal)}</strong></div>{couponPreview ? <div className="mt-2 flex justify-between text-sm text-[#2f7043]"><span>Coupon discount</span><strong>−{money(couponPreview.discount_paise)}</strong></div> : null}<div className="mt-2 flex justify-between text-base"><span>Payable before delivery</span><strong>{money(couponPreview?.payable_paise ?? subtotal)}</strong></div>
       </section>
-      <button onClick={() => void placeOrder()} disabled={!lines.length || !selectedAddress || submitting} className="rounded-xl bg-[#202c46] px-5 py-3.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+      <button onClick={() => void placeOrder()} disabled={!lines.length || !selectedAddress || submitting} className="rounded-xl bg-gradient-to-r from-[#6726ba] via-[#8d35bd] to-[#df4e91] px-5 py-3.5 text-sm font-extrabold text-white shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
         {submitting ? "Placing order…" : `Place COD order · ${money(couponPreview?.payable_paise ?? subtotal)}`}
       </button>
       <p className="text-center text-[11px] text-[#8792a8]">Secure account-scoped checkout · duplicate retries are protected · each mart receives only its own order</p>
