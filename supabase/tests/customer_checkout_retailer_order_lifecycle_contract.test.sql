@@ -19,7 +19,11 @@ select ok(
 select ok(
   has_function_privilege('authenticated','public.update_lokli_cart_item(uuid,numeric)','EXECUTE')
   and not has_function_privilege('anon','public.update_lokli_cart_item(uuid,numeric)','EXECUTE')
-  and not has_function_privilege('public','public.update_lokli_cart_item(uuid,numeric)','EXECUTE'),
+  and not exists (
+    select 1 from pg_proc p, lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+    where p.oid='public.update_lokli_cart_item(uuid,numeric)'::regprocedure
+      and a.grantee=0 and a.privilege_type='EXECUTE'
+  ),
   'cart update RPC is restricted to authenticated users'
 );
 
