@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(13);
 
 -- Customer cart: reducing/removing a line must remain possible after stock changes.
 select ok(
@@ -67,6 +67,22 @@ select ok(
   position('billing_status <> ''billed''' in pg_get_functiondef('public.manage_lokli_store_order(uuid,text,text)'::regprocedure)) > 0
   and position('Create the POS bill before dispatching this order' in pg_get_functiondef('public.manage_lokli_store_order(uuid,text,text)'::regprocedure)) > 0,
   'dispatch requires POS billing'
+);
+
+select ok(
+  has_table_privilege('authenticated','public.checkout_groups','SELECT')
+  and has_table_privilege('authenticated','public.store_orders','SELECT')
+  and has_table_privilege('authenticated','public.store_order_items','SELECT')
+  and not has_table_privilege('authenticated','public.checkout_groups','INSERT')
+  and not has_table_privilege('authenticated','public.checkout_groups','UPDATE')
+  and not has_table_privilege('authenticated','public.checkout_groups','DELETE')
+  and not has_table_privilege('authenticated','public.store_orders','INSERT')
+  and not has_table_privilege('authenticated','public.store_orders','UPDATE')
+  and not has_table_privilege('authenticated','public.store_orders','DELETE')
+  and not has_table_privilege('authenticated','public.store_order_items','INSERT')
+  and not has_table_privilege('authenticated','public.store_order_items','UPDATE')
+  and not has_table_privilege('authenticated','public.store_order_items','DELETE'),
+  'order tables are read-only to authenticated clients; writes use permission-checked RPCs'
 );
 
 select * from finish();
