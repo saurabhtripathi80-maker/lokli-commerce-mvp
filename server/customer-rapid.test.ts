@@ -89,6 +89,7 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(retailerOrders).toContain('table: "store_orders"');
     expect(retailerOrders).toContain('filter: `store_id=eq.${storeId}`');
     expect(retailerOrders).toContain('rpc("manage_lokli_store_order"');
+    expect(retailerOrders).toContain("const selected = filtered.find(order => order.id === selectedId) ?? filtered[0] ?? null;");
   });
 
   it("explains how to populate an empty live cart for a real test order", () => {
