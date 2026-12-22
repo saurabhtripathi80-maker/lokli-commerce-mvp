@@ -197,7 +197,8 @@ export default function CustomerCheckout() {
             const mrp = Number(offer.mrp_paise ?? offer.selling_price_paise);
             const savings = Math.max(0, Math.round((mrp - Number(offer.selling_price_paise)) * Number(line.quantity)));
             const draftQuantity = quantityDrafts[line.id] ?? String(line.quantity);
-            const quantityStep = /^(kg|g|gm|gram|grams|l|lt|litre|liter|ml)$/i.test(sku.quantity_unit || "") ? 0.1 : 1;
+            const normalizedUnit = (sku.quantity_unit || "").trim().toLowerCase();
+            const quantityStep = /^(kg|l|lt|litre|liter|liters|litres)$/.test(normalizedUnit) ? 0.1 : /^(g|gm|gram|grams|ml|milliliter|millilitre)$/.test(normalizedUnit) ? 100 : 1;
             const decreaseQuantity = Math.max(0, Math.round((Number(line.quantity) - quantityStep) * 1000) / 1000);
             const increaseQuantity = Math.round((Number(line.quantity) + quantityStep) * 1000) / 1000;
             return <div key={line.id} className="flex items-center justify-between gap-3 border-b border-[#edf0e9] pb-3 text-sm">
