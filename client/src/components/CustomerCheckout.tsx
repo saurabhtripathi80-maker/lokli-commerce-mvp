@@ -29,7 +29,7 @@ const newRequestId = () => globalThis.crypto?.randomUUID?.() ?? "xxxxxxxx-xxxx-4
 
 export default function CustomerCheckout() {
   const { user, loading: authLoading, configured } = useSupabaseAuth();
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [selectedAddress, setSelectedAddress] = useState("");
@@ -43,7 +43,7 @@ export default function CustomerCheckout() {
   const [newAddress, setNewAddress] = useState({ label: "Home", recipient_name: "", phone: "", address_line1: "", address_line2: "", landmark: "", locality: "", city: "Gorakhpur", state: "Uttar Pradesh", postal_code: "", delivery_instructions: "" });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [checkoutStarted, setCheckoutStarted] = useState(false);
+  const [checkoutStarted, setCheckoutStarted] = useState(() => location === "/customer/checkout");
   const [updatingLine, setUpdatingLine] = useState<string | null>(null);
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -98,6 +98,8 @@ export default function CustomerCheckout() {
     }
   }, [user]);
 
+  useEffect(() => { setCheckoutStarted(location === "/customer/checkout"); }, [location]);
+
   useEffect(() => { void load(); }, [load]);
 
   const subtotal = useMemo(() => lines.reduce((sum, line) =>
@@ -118,6 +120,7 @@ export default function CustomerCheckout() {
       if (quantity === 0 && lines.length === 1) {
         setCheckoutStarted(false);
         setCouponCode("");
+        navigate("/customer/cart");
       }
       await load(false);
     } catch (updateError) {
@@ -164,7 +167,7 @@ export default function CustomerCheckout() {
     setSubmitting(true); setError("");
     try {
       try { sessionStorage.setItem("lokli.checkout.request", requestId); } catch { /* session storage is optional */ }
-      const { error: rpcError } = await getSupabaseClient().rpc("place_lokli_checkout_with_coupon", {
+      const { data: checkoutData, error: rpcError } = await getSupabaseClient().rpc("place_lokli_checkout_with_coupon", {
         p_address_id: selectedAddress,
         p_customer_note: note.trim() || null,
         p_payment_method: "cod",
@@ -173,6 +176,11 @@ export default function CustomerCheckout() {
         p_campaign_id: couponPreview?.campaign_id ?? campaignAttributionId,
       });
       if (rpcError) throw rpcError;
+      const confirmedCheckout = checkoutData as { checkout_group_id?: string; store_order_count?: number; store_orders?: unknown[] } | null;
+      const confirmedOrderCount = Number(confirmedCheckout?.store_order_count ?? confirmedCheckout?.store_orders?.length ?? 0);
+      if (!confirmedCheckout?.checkout_group_id || confirmedOrderCount < 1) {
+        throw new Error("Checkout did not return a confirmed order. Refresh your cart and try again.");
+      }
       try { sessionStorage.removeItem("lokli.checkout.request"); sessionStorage.removeItem("lokli.campaign.attribution"); } catch { /* optional */ }
       setCampaignAttributionId(null);
       setRequestId(newRequestId());
@@ -223,11 +231,11 @@ export default function CustomerCheckout() {
       {!checkoutStarted && lines.length ? <section className="rounded-2xl border border-[#d6e4d3] bg-[#f1f7ee] p-4">
         <div className="flex items-center justify-between text-sm"><span>Cart subtotal</span><strong>{money(subtotal)}</strong></div>
         <p className="mt-1 text-xs text-[#77839a]">Quantities and item removals are saved to your live cart.</p>
-        <button type="button" onClick={() => setCheckoutStarted(true)} className="mt-4 w-full rounded-xl bg-[#202c46] px-5 py-3.5 text-sm font-semibold text-white">Continue to checkout · {money(subtotal)}</button>
+        <button type="button" onClick={() => navigate("/customer/checkout")} className="mt-4 w-full rounded-xl bg-[#202c46] px-5 py-3.5 text-sm font-semibold text-white">Continue to checkout · {money(subtotal)}</button>
       </section> : null}
       {checkoutStarted ? <>
       <section className="rounded-2xl border border-[#e3e8f1] bg-white p-4">
-        <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4" /> Delivery address</h2><button type="button" onClick={() => setCheckoutStarted(false)} className="text-xs font-semibold text-[#6253c1]">Back to cart</button></div>
+        <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4" /> Delivery address</h2><button type="button" onClick={() => navigate("/customer/cart")} className="text-xs font-semibold text-[#6253c1]">Back to cart</button></div>
         {!addresses.length ? <div className="mt-3 text-sm text-[#8792a8]">No saved delivery address. Add one below to continue.</div> :
           <div className="mt-3 grid gap-2">{addresses.map(address => <label key={address.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${selectedAddress === address.id ? "border-[#7fa384] bg-[#f1f7ee]" : "border-[#e5e9e1]"}`}>
             <input type="radio" name="delivery-address" checked={selectedAddress === address.id} onChange={() => { setSelectedAddress(address.id); setCouponPreview(null); }} />
