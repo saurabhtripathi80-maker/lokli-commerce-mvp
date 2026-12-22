@@ -276,9 +276,9 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
             </div>
             <div className="mt-4 flex items-center justify-between gap-3"><div><p className="text-xs font-extrabold text-[#3d2a4a]">Choose quantity</p><p className="text-[10px] text-[#8b7d92]">Adjust before adding to cart</p></div>
               <div className="flex items-center gap-2 rounded-xl border border-[#e7d9f1] bg-white p-1">
-                <button type="button" aria-label="Decrease quantity" onClick={()=>setSelectedQuantity(value=>String(Math.max(0,Math.round((Number(value||0)-quantityStepFor(quantityProduct.quantity_unit))*1000)/1000)))} className="grid h-9 w-9 place-items-center rounded-lg bg-[#f3eaff] text-lg font-black text-[#6428a8]">−</button>
+                <button type="button" aria-label="Decrease quantity" onClick={()=>setSelectedQuantity(value=>String(Math.max(0,Math.round((Number(value||0)-quantityStepFor())*1000)/1000)))} className="grid h-9 w-9 place-items-center rounded-lg bg-[#f3eaff] text-lg font-black text-[#6428a8]">−</button>
                 <input id="lokli-selected-quantity" type="number" min="0" max="9999" step="0.001" value={selectedQuantity} onChange={event=>setSelectedQuantity(event.target.value)} className="h-9 w-16 text-center text-sm font-black text-[#3d2a4a] outline-none"/>
-                <button type="button" aria-label="Increase quantity" onClick={()=>setSelectedQuantity(value=>String(Math.min(9999,Math.round((Number(value||0)+quantityStepFor(quantityProduct.quantity_unit))*1000)/1000)))} className="grid h-9 w-9 place-items-center rounded-lg bg-[#742bc0] text-lg font-black text-white">+</button>
+                <button type="button" aria-label="Increase quantity" onClick={()=>setSelectedQuantity(value=>String(Math.min(9999,Math.round((Number(value||0)+quantityStepFor())*1000)/1000)))} className="grid h-9 w-9 place-items-center rounded-lg bg-[#742bc0] text-lg font-black text-white">+</button>
               </div>
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-[#f0e8f3] pt-3"><span className="text-xs font-semibold text-[#776a80]">Estimated total</span><strong className="text-lg font-black text-[#3d2149]">{money(Math.round(Number(quantityProduct.selling_price_paise||0)*Number(selectedQuantity||0)))}</strong></div>
