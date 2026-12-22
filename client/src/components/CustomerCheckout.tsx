@@ -112,6 +112,7 @@ export default function CustomerCheckout() {
         p_cart_item_id: lineId, p_quantity: quantity,
       });
       if (updateError) throw updateError;
+      window.dispatchEvent(new Event("lokli:cart-updated"));
       setQuantityDrafts(current => { const next = { ...current }; delete next[lineId]; return next; });
       setCouponPreview(null);
       await load(false);
