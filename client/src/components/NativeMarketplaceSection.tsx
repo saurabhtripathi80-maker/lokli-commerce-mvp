@@ -191,6 +191,7 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
       const result = data as { item_quantity_total?: number } | null;
       setCartCount(Number(result?.item_quantity_total ?? cartCount + quantity));
       setAddedQuantities(current => ({ ...current, [`${product.store_id}:${product.sku_id}`]: (current[`${product.store_id}:${product.sku_id}`] ?? 0) + quantity }));
+      window.dispatchEvent(new Event("lokli:cart-updated"));
       setQuantityProduct(null);
       toast.success(`${quantity} × ${product.title} added to your live cart.`);
     } catch (addError) {
