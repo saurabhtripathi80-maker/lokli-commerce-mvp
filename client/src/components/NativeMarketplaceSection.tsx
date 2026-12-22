@@ -38,6 +38,8 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
   const [selectedQuantity, setSelectedQuantity] = useState("1");
   const [cartCount, setCartCount] = useState(0);
   const [addedQuantities, setAddedQuantities] = useState<Record<string, number>>({});
+  const [cartLineIds, setCartLineIds] = useState<Record<string, string>>({});
+  const [updatingCartKey, setUpdatingCartKey] = useState<string | null>(null);
   const [showAllStores, setShowAllStores] = useState(false);
   const [storeSearch, setStoreSearch] = useState("");
 
@@ -96,21 +98,22 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
   useEffect(() => {
     let active = true;
     async function loadCartCount() {
-      if (!user) { setCartCount(0); setAddedQuantities({}); return; }
+      if (!user) { setCartCount(0); setAddedQuantities({}); setCartLineIds({}); return; }
       try {
         const supabase = getSupabaseClient();
         const { data: cart, error: cartError } = await supabase.from("carts")
           .select("id").eq("customer_id", user.id).eq("status", "active").maybeSingle();
         if (!active) return;
         if (cartError) throw cartError;
-        if (!cart) { setCartCount(0); setAddedQuantities({}); return; }
+        if (!cart) { setCartCount(0); setAddedQuantities({}); setCartLineIds({}); return; }
         const { data, error: itemsError } = await supabase.from("cart_items")
-          .select("sku_id, store_id, quantity").eq("cart_id", cart.id);
+          .select("id, sku_id, store_id, quantity").eq("cart_id", cart.id);
         if (!active) return;
         if (itemsError) throw itemsError;
         const items = data ?? [];
         setCartCount(items.reduce((sum, item) => sum + Number(item.quantity), 0));
         setAddedQuantities(Object.fromEntries(items.map(item => [`${item.store_id}:${item.sku_id}`, Number(item.quantity)])));
+        setCartLineIds(Object.fromEntries(items.map(item => [`${item.store_id}:${item.sku_id}`, item.id])));
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Your cart could not be loaded.");
       }
@@ -144,6 +147,36 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
   const orderedStores = [...stores].sort((a,b) => (a.distance_km ?? Number.POSITIVE_INFINITY) - (b.distance_km ?? Number.POSITIVE_INFINITY));
   const visibleStores = orderedStores.filter(store => !storeSearch.trim() || `${store.store_name} ${store.area ?? ""} ${store.city ?? ""}`.toLowerCase().includes(storeSearch.trim().toLowerCase()));
   const categories = useMemo(() => Array.from(new Set(products.map(product => product.category).filter((value): value is string => Boolean(value)))).sort((a,b)=>a.localeCompare(b)), [products]);
+
+  const quantityStepFor = (unit: string) => {
+    const normalized = unit.trim().toLowerCase();
+    if (/^(kg|l|lt|litre|liter|liters|litres)$/.test(normalized)) return 0.1;
+    if (/^(g|gm|gram|grams|ml|milliliter|millilitre)$/.test(normalized)) return 100;
+    return 1;
+  };
+
+  const updateProductCartQuantity = async (product: MarketplaceProduct, nextQuantity: number) => {
+    if (!user || updatingCartKey) return;
+    const key = `${product.store_id}:${product.sku_id}`;
+    const lineId = cartLineIds[key];
+    if (!lineId) { if (nextQuantity > 0) await addToCart(product, nextQuantity); return; }
+    setUpdatingCartKey(key);
+    try {
+      const { error: updateError } = await getSupabaseClient().rpc("update_lokli_cart_item", {
+        p_cart_item_id: lineId, p_quantity: Math.max(0, Math.round(nextQuantity * 1000) / 1000),
+      });
+      if (updateError) throw updateError;
+      window.dispatchEvent(new Event("lokli:cart-updated"));
+      const safeNext = Math.max(0, Math.round(nextQuantity * 1000) / 1000);
+      setAddedQuantities(current => { const next = { ...current }; if (safeNext <= 0) delete next[key]; else next[key] = safeNext; return next; });
+      if (safeNext <= 0) setCartLineIds(current => { const next = { ...current }; delete next[key]; return next; });
+      setCartCount(current => Math.max(0, current - (addedQuantities[key] ?? 0) + safeNext));
+      toast.success(safeNext > 0 ? "Cart quantity updated." : "Product removed from cart.");
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Cart quantity could not be updated.";
+      setError(message); toast.error(message);
+    } finally { setUpdatingCartKey(null); }
+  };
 
   const addToCart = async (product: MarketplaceProduct, quantity: number) => {
     if (!user) { toast.error("Sign in to add products to your live cart."); return; }
@@ -220,11 +253,40 @@ export function NativeMarketplaceSection({ preferredLocation = null }: { preferr
             <div className={`relative grid h-28 place-items-center overflow-hidden sm:h-32 ${["bg-[#edf5e8]","bg-[#f1edff]","bg-[#eaf4fb]","bg-[#fff1e8]"][index%4]}`}><div aria-hidden="true" className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-white/55 blur-xl" /><Package className="relative h-10 w-10 text-[#647c83] transition duration-300 group-hover:scale-110" strokeWidth={1.25} />{imageUrl?<img src={imageUrl} alt={product.title} loading="lazy" className="absolute inset-0 h-full w-full object-contain p-3 mix-blend-multiply transition duration-300 group-hover:scale-105" onError={event=>{event.currentTarget.style.display="none";}} />:null}{product.can_order&&discount>0?<span className="absolute left-2.5 top-2.5 rounded-full bg-[#17223a] px-2 py-1 text-[8px] font-extrabold text-[#d7ff9c]">{discount}% OFF</span>:null}<span className="absolute bottom-2 right-2 rounded-full bg-white/75 px-2 py-1 text-[8px] font-bold text-[#69758c] backdrop-blur">{product.can_order?"In stock":"Coming soon"}</span></div>
             <div className="flex flex-1 flex-col p-3"><p className="truncate text-[9px] font-bold uppercase tracking-[.12em] text-[#8b95a9]">{product.brand||product.category||"Local pick"}</p><h4 className="mt-1 line-clamp-2 min-h-10 text-[12px] font-extrabold leading-5 text-[#202c46] sm:text-[13px]">{product.title}</h4><p className="mt-0.5 truncate text-[9px] text-[#929bb0]">{product.pack_size||product.sku_code||"Standard pack"} · {product.quantity_unit}</p><p className="mt-1 truncate text-[9px] font-semibold text-[#7160d7]">{product.store_name} · {[product.area,product.city].filter(Boolean).join(", ")}</p>
               <div className="mt-auto flex items-end justify-between gap-1 pt-3"><div className="min-w-0">{product.can_order&&product.selling_price_paise!=null?<><p className="text-sm font-black tracking-tight text-[#26324c]">{money(product.selling_price_paise)}</p>{product.mrp_paise!=null&&product.mrp_paise>product.selling_price_paise?<p className="text-[9px] text-[#9ba3b1] line-through">{money(product.mrp_paise)}</p>:null}</>:<p className="text-[10px] font-bold text-[#9a7a36]">Price coming soon</p>}</div><span className="text-[8px] font-bold text-[#6d8e55]">{product.can_order?"In store":"Opening soon"}</span></div>
-              <button type="button" onClick={()=>{if(!user){toast.error("Sign in to add products to your live cart.");return;}setQuantityProduct(product);setSelectedQuantity("1");}} disabled={!user||!product.can_order||addingSku===product.sku_id} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6324b7] to-[#9d3ec0] px-2 py-2.5 text-[10px] font-extrabold text-white shadow-sm transition hover:from-[#4d1697] hover:to-[#7e2ea8] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45">{!user?"Sign in to add":!product.can_order?"Coming soon":addedQuantities[`${product.store_id}:${product.sku_id}`]?"Add more · "+addedQuantities[`${product.store_id}:${product.sku_id}`]+" in cart":"Add to cart"} <ArrowUpRight className="h-3 w-3" /></button></div>
+              {addedQuantities[`${product.store_id}:${product.sku_id}`] ? <div className="mt-3 flex items-center justify-between rounded-xl bg-[#f0e8ff] p-1.5">
+                <button type="button" aria-label={`Decrease ${product.title} quantity`} disabled={updatingCartKey===`${product.store_id}:${product.sku_id}`} onClick={()=>void updateProductCartQuantity(product,Math.max(0,Math.round((addedQuantities[`${product.store_id}:${product.sku_id}`]-quantityStepFor(product.quantity_unit))*1000)/1000))} className="grid h-8 w-9 place-items-center rounded-lg bg-white text-lg font-black text-[#6428a8] shadow-sm disabled:opacity-40">−</button>
+                <span className="text-center text-[10px] font-black text-[#572294]">{addedQuantities[`${product.store_id}:${product.sku_id}`]} <span className="font-semibold">{product.quantity_unit}</span></span>
+                <button type="button" aria-label={`Increase ${product.title} quantity`} disabled={updatingCartKey===`${product.store_id}:${product.sku_id}`} onClick={()=>void updateProductCartQuantity(product,Math.round((addedQuantities[`${product.store_id}:${product.sku_id}`]+quantityStepFor(product.quantity_unit))*1000)/1000)} className="grid h-8 w-9 place-items-center rounded-lg bg-[#742bc0] text-lg font-black text-white shadow-sm disabled:opacity-40">+</button>
+              </div> : <button type="button" onClick={()=>{if(!user){toast.error("Sign in to add products to your live cart.");return;}setQuantityProduct(product);setSelectedQuantity(String(quantityStepFor(product.quantity_unit)));}} disabled={!user||!product.can_order||addingSku===product.sku_id} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6324b7] to-[#d34f9b] px-2 py-2.5 text-[10px] font-extrabold text-white shadow-sm transition hover:from-[#4d1697] hover:to-[#9d3ec0] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45">{!user?"Sign in to add":!product.can_order?"Coming soon":"ADD"} <ArrowUpRight className="h-3 w-3" /></button>}</div>
           </article>;})}</div>
         </> : null}
       </div>
       {user ? <Link href="/customer/cart" aria-label={`Open cart with ${cartCount} items`} className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#17223a] px-4 py-3 text-sm font-extrabold text-white shadow-[0_12px_35px_rgba(23,34,58,.28)] transition hover:-translate-y-0.5"><ShoppingBag className="h-5 w-5" /><span>Cart</span><span className="grid min-w-6 h-6 place-items-center rounded-full bg-white px-1 text-[11px] text-[#17223a]">{cartCount}</span></Link> : null}
-      {quantityProduct ? <div className="fixed inset-0 z-[60] flex items-end justify-center bg-[#10182b]/55 p-3 sm:items-center" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setQuantityProduct(null);}}><section role="dialog" aria-modal="true" aria-labelledby="lokli-quantity-title" className="w-full max-w-sm rounded-[24px] bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-extrabold uppercase tracking-[.14em] text-[#7160d7]">{quantityProduct.store_name}</p><h3 id="lokli-quantity-title" className="mt-1 text-lg font-black text-[#202c46]">Choose quantity</h3><p className="mt-1 text-xs text-[#7b879d]">{quantityProduct.title} · {quantityProduct.pack_size || quantityProduct.sku_code} · {quantityProduct.quantity_unit}</p></div><button type="button" onClick={()=>setQuantityProduct(null)} aria-label="Close quantity selector" className="rounded-full border border-[#e5e8f0] px-3 py-1.5 text-xs font-bold text-[#68758e]">Close</button></div><label className="mt-5 block text-xs font-bold text-[#596780]" htmlFor="lokli-selected-quantity">Quantity</label><div className="mt-2 flex items-center gap-2"><button type="button" aria-label="Decrease quantity" onClick={()=>setSelectedQuantity(value=>String(Math.max(.001,Number(value||1)-1)))} className="grid h-11 w-11 place-items-center rounded-xl border border-[#dce2ed] text-lg font-bold">−</button><input id="lokli-selected-quantity" type="number" min="0.001" max="9999" step="0.001" value={selectedQuantity} onChange={event=>setSelectedQuantity(event.target.value)} className="h-11 min-w-0 flex-1 rounded-xl border border-[#dce2ed] px-3 text-center text-lg font-extrabold text-[#202c46]" /><button type="button" aria-label="Increase quantity" onClick={()=>setSelectedQuantity(value=>String(Math.min(9999,Number(value||0)+1)))} className="grid h-11 w-11 place-items-center rounded-xl border border-[#dce2ed] text-lg font-bold">+</button></div><p className="mt-3 text-xs text-[#7b879d]">Price: {money(Number(quantityProduct.selling_price_paise||0))} per {quantityProduct.quantity_unit} · Estimated total: {money(Math.round(Number(quantityProduct.selling_price_paise||0)*Number(selectedQuantity||0)))}</p><button type="button" disabled={addingSku===quantityProduct.sku_id||!Number.isFinite(Number(selectedQuantity))||Number(selectedQuantity)<=0||Number(selectedQuantity)>9999||Math.round(Number(selectedQuantity)*1000)!==Number(selectedQuantity)*1000} onClick={()=>void addToCart(quantityProduct,Number(selectedQuantity))} className="mt-5 w-full rounded-xl bg-[#202c46] px-4 py-3 text-sm font-extrabold text-white disabled:opacity-45">{addingSku===quantityProduct.sku_id?"Adding to cart…":"Add selected quantity to cart"}</button></section></div> : null}
+      {quantityProduct ? <div className="fixed inset-0 z-[60] flex items-end justify-center bg-[#10182b]/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setQuantityProduct(null);}}>
+        <section role="dialog" aria-modal="true" aria-labelledby="lokli-quantity-title" className="w-full max-w-md overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]">
+          <div className="relative grid h-48 place-items-center bg-gradient-to-br from-[#fff0d9] via-[#f7eaff] to-[#ffe8ef] sm:h-56">
+            {productImageUrl(quantityProduct.image_path) ? <img src={productImageUrl(quantityProduct.image_path)!} alt={quantityProduct.title} className="h-full w-full object-contain p-5" /> : <Package className="h-20 w-20 text-[#9a72c8]" strokeWidth={1.1}/>}
+            {Number(quantityProduct.mrp_paise)>Number(quantityProduct.selling_price_paise) ? <span className="absolute left-4 top-4 rounded-full bg-[#df4d83] px-3 py-1.5 text-[10px] font-black text-white">{Math.round((Number(quantityProduct.mrp_paise)-Number(quantityProduct.selling_price_paise))/Number(quantityProduct.mrp_paise)*100)}% OFF</span> : null}
+            <button type="button" onClick={()=>setQuantityProduct(null)} aria-label="Close product preview" className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-lg font-bold text-[#4b315d] shadow">×</button>
+          </div>
+          <div className="p-5">
+            <p className="text-[10px] font-extrabold uppercase tracking-[.14em] text-[#9b5594]">{quantityProduct.brand || quantityProduct.category || "Local mart pick"}</p>
+            <h3 id="lokli-quantity-title" className="mt-1 text-xl font-black leading-tight text-[#2d1d3c]">{quantityProduct.title}</h3>
+            <p className="mt-1 text-xs text-[#7b6b83]">{quantityProduct.pack_size || quantityProduct.sku_code} · {quantityProduct.quantity_unit}</p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#fbf7ff] p-3">
+              <div><p className="text-xl font-black text-[#5c239c]">{money(Number(quantityProduct.selling_price_paise||0))}</p>{quantityProduct.mrp_paise!=null&&quantityProduct.mrp_paise>Number(quantityProduct.selling_price_paise)?<p className="text-[10px] text-[#9a8c9e] line-through">{money(Number(quantityProduct.mrp_paise))}</p>:null}</div>
+              <div className="text-right"><p className="text-[10px] font-extrabold text-[#4b8b5c]">Available at</p><p className="text-xs font-bold text-[#3d2a4a]">{quantityProduct.store_name}</p><p className="text-[10px] text-[#8a7d91]">{[quantityProduct.area,quantityProduct.city].filter(Boolean).join(", ")}</p></div>
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3"><div><p className="text-xs font-extrabold text-[#3d2a4a]">Choose quantity</p><p className="text-[10px] text-[#8b7d92]">Adjust before adding to cart</p></div>
+              <div className="flex items-center gap-2 rounded-xl border border-[#e7d9f1] bg-white p-1">
+                <button type="button" aria-label="Decrease quantity" onClick={()=>setSelectedQuantity(value=>String(Math.max(quantityStepFor(quantityProduct.quantity_unit),Math.round((Number(value||0)-quantityStepFor(quantityProduct.quantity_unit))*1000)/1000)))} className="grid h-9 w-9 place-items-center rounded-lg bg-[#f3eaff] text-lg font-black text-[#6428a8]">−</button>
+                <input id="lokli-selected-quantity" type="number" min="0.001" max="9999" step="0.001" value={selectedQuantity} onChange={event=>setSelectedQuantity(event.target.value)} className="h-9 w-16 text-center text-sm font-black text-[#3d2a4a] outline-none"/>
+                <button type="button" aria-label="Increase quantity" onClick={()=>setSelectedQuantity(value=>String(Math.min(9999,Math.round((Number(value||0)+quantityStepFor(quantityProduct.quantity_unit))*1000)/1000)))} className="grid h-9 w-9 place-items-center rounded-lg bg-[#742bc0] text-lg font-black text-white">+</button>
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-[#f0e8f3] pt-3"><span className="text-xs font-semibold text-[#776a80]">Estimated total</span><strong className="text-lg font-black text-[#3d2149]">{money(Math.round(Number(quantityProduct.selling_price_paise||0)*Number(selectedQuantity||0)))}</strong></div>
+            <button type="button" disabled={addingSku===quantityProduct.sku_id||!Number.isFinite(Number(selectedQuantity))||Number(selectedQuantity)<=0||Number(selectedQuantity)>9999||Math.round(Number(selectedQuantity)*1000)!==Number(selectedQuantity)*1000} onClick={()=>void addToCart(quantityProduct,Number(selectedQuantity))} className="mt-4 w-full rounded-xl bg-gradient-to-r from-[#6726ba] via-[#8d35bd] to-[#df4e91] px-4 py-3.5 text-sm font-extrabold text-white shadow-lg disabled:opacity-45">{addingSku===quantityProduct.sku_id?"Adding to cart…":"Add to cart"}</button>
+          </div>
+        </section></div>: null}
     </section>
   );}
