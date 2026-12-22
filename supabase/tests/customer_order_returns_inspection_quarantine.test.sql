@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(17);
 select has_table('public','customer_order_returns','customer order return requests exist');
 select has_table('public','customer_order_return_items','customer return lines exist');
 select has_table('public','customer_order_return_events','customer return audit events exist');
@@ -13,6 +13,7 @@ select ok(not has_function_privilege('anon','public.respond_lokli_customer_retur
 select ok(not has_function_privilege('anon','public.inspect_lokli_customer_return(uuid,jsonb,text)','EXECUTE'),'anonymous users cannot inspect returns');
 select ok(pg_get_functiondef('public.create_lokli_customer_return_request(uuid,text,text,jsonb)'::regprocedure) ilike '%status%delivered%' and pg_get_functiondef('public.create_lokli_customer_return_request(uuid,text,text,jsonb)'::regprocedure) ilike '%7 days%','returns require a verified delivered order within the seven-day window');
 select ok(pg_get_functiondef('public.create_lokli_customer_return_request(uuid,text,text,jsonb)'::regprocedure) ilike '%billed_quantity%' and pg_get_functiondef('public.create_lokli_customer_return_request(uuid,text,text,jsonb)'::regprocedure) ilike '%remaining%','return quantity is capped by billed quantity less previous requests');
+select ok(pg_get_functiondef('public.create_lokli_customer_return_request(uuid,text,text,jsonb)'::regprocedure) ilike '%missing_item%','missing-item return reason is accepted by the customer return RPC');
 select ok(pg_get_functiondef('public.inspect_lokli_customer_return(uuid,jsonb,text)'::regprocedure) ilike '%sealed_good%' and pg_get_functiondef('public.inspect_lokli_customer_return(uuid,jsonb,text)'::regprocedure) ilike '%store_return_quarantine%','inspection separates saleable goods from damage, expiry and broken-seal quarantine');
 select ok(pg_get_functiondef('private.guard_lokli_uninspected_inventory_return()'::regprocedure) ilike '%customer_order_return%' and pg_get_functiondef('private.guard_lokli_uninspected_inventory_return()'::regprocedure) ilike '%sealed_good%','generic return stock movements remain blocked unless the exact return line passed sealed-good inspection');
 select ok(pg_get_functiondef('public.inspect_lokli_customer_return(uuid,jsonb,text)'::regprocedure) ilike '%record_lokli_inventory_movement%' and pg_get_functiondef('public.inspect_lokli_customer_return(uuid,jsonb,text)'::regprocedure) ilike '%inventory_batches%','approved sealed-good returns create stock ledger and batch records together');
