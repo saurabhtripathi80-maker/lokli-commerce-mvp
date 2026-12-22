@@ -72,6 +72,7 @@ function Router() {
       <Route path="/customer/loyalty" component={CustomerLoyalty} />
       <Route path="/customer/group-buying" component={CustomerGroupBuying} />
       <Route path="/customer/orders" component={CustomerOrders} />
+      <Route path="/customer/cart" component={CustomerCheckout} />
       <Route path="/customer/checkout" component={CustomerCheckout} />
       <Route path="/customer" component={CustomerHome} />
       <Route path="/company-admin/secure" component={CompanyCentralAdmin} />
