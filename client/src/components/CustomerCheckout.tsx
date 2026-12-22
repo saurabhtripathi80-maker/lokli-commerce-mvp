@@ -115,6 +115,10 @@ export default function CustomerCheckout() {
       window.dispatchEvent(new Event("lokli:cart-updated"));
       setQuantityDrafts(current => { const next = { ...current }; delete next[lineId]; return next; });
       setCouponPreview(null);
+      if (quantity === 0 && lines.length === 1) {
+        setCheckoutStarted(false);
+        setCouponCode("");
+      }
       await load(false);
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Your cart could not be updated. Please try again.");
