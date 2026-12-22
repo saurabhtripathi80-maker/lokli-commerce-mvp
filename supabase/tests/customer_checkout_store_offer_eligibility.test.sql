@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(4);
+SELECT plan(5);
 
 SELECT ok(
   pg_catalog.strpos(
@@ -26,6 +26,18 @@ SELECT ok(
   pg_catalog.strpos(pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure), 'sku.status = ''active''') > 0
   AND pg_catalog.strpos(pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure), 'p.status = ''active''') > 0,
   'checkout still requires active SKU and product records'
+);
+
+SELECT ok(
+  pg_catalog.strpos(
+    pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure),
+    'for share of o, s, org, sku, p, ra'
+  ) = 0
+  AND pg_catalog.strpos(
+    pg_catalog.pg_get_functiondef('public.place_lokli_checkout(uuid,text)'::regprocedure),
+    'for share of o, s, org, sku, p'
+  ) > 0,
+  'checkout lock list references only joined commercial records'
 );
 
 SELECT * FROM finish();
