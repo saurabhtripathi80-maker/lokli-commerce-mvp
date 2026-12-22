@@ -208,8 +208,8 @@ export default function CustomerCheckout() {
             const mrp = Number(sku.mrp_paise ?? offer.selling_price_paise);
             const savings = Math.max(0, Math.round((mrp - Number(offer.selling_price_paise)) * Number(line.quantity)));
             const draftQuantity = quantityDrafts[line.id] ?? String(line.quantity);
-            const normalizedUnit = (sku.quantity_unit || "").trim().toLowerCase();
-            const quantityStep = /^(kg|l|lt|litre|liter|liters|litres)$/.test(normalizedUnit) ? 0.1 : /^(g|gm|gram|grams|ml|milliliter|millilitre)$/.test(normalizedUnit) ? 100 : 1;
+            // Cart quantity counts sellable SKU packs, not the grams/ml inside each pack.
+            const quantityStep = 1;
             const decreaseQuantity = Math.max(0, Math.round((Number(line.quantity) - quantityStep) * 1000) / 1000);
             const increaseQuantity = Math.round((Number(line.quantity) + quantityStep) * 1000) / 1000;
             return <div key={line.id} className="flex items-center justify-between gap-3 border-b border-[#edf0e9] pb-3 text-sm">
