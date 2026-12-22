@@ -16,10 +16,9 @@ type CartLine = {
   id: string; quantity: number; store_id: string;
   store_product_offers: {
     selling_price_paise: number;
-    mrp_paise: number | null;
     stores: { name: string };
     product_skus: {
-      sku_code: string; pack_size_label: string | null; quantity_unit: string;
+      sku_code: string; pack_size_label: string | null; quantity_unit: string; mrp_paise: number | null;
       products: { title: string; brand_name: string | null };
     };
   };
@@ -85,7 +84,7 @@ export default function CustomerCheckout() {
       ? current : (savedAddresses.find(item => item.is_default)?.id ?? savedAddresses[0]?.id ?? ""));
     if (cartResult.data?.id) {
       const itemResult = await supabase.from("cart_items")
-        .select("id,quantity,store_id,store_product_offers!inner(selling_price_paise,mrp_paise,stores!inner(name),product_skus!inner(sku_code,pack_size_label,quantity_unit,products!inner(title,brand_name)))")
+        .select("id,quantity,store_id,store_product_offers!inner(selling_price_paise,stores!inner(name),product_skus!inner(sku_code,pack_size_label,quantity_unit,mrp_paise,products!inner(title,brand_name)))")
         .eq("cart_id", cartResult.data.id).order("created_at", { ascending: true });
       if (sequence !== loadSequence.current) return;
       if (itemResult.error) setError(itemResult.error.message);
@@ -206,7 +205,7 @@ export default function CustomerCheckout() {
           <div className="mt-3 space-y-3">{lines.map(line => {
             const offer = line.store_product_offers; const sku = offer.product_skus; const product = sku.products;
             const amount = Math.round(Number(offer.selling_price_paise) * Number(line.quantity));
-            const mrp = Number(offer.mrp_paise ?? offer.selling_price_paise);
+            const mrp = Number(sku.mrp_paise ?? offer.selling_price_paise);
             const savings = Math.max(0, Math.round((mrp - Number(offer.selling_price_paise)) * Number(line.quantity)));
             const draftQuantity = quantityDrafts[line.id] ?? String(line.quantity);
             const normalizedUnit = (sku.quantity_unit || "").trim().toLowerCase();
@@ -218,7 +217,7 @@ export default function CustomerCheckout() {
                 <p className="mt-1 text-[11px] text-[#68758e]">{money(Number(offer.selling_price_paise))} × {line.quantity}{mrp > Number(offer.selling_price_paise) ? <><span className="ml-2 text-[#9ba3b1] line-through">{money(mrp)}</span><span className="ml-2 font-semibold text-[#2f7043]">You save {money(savings)}</span></> : null}</p>
                 <div className="mt-2 flex items-center gap-2">
                   <button type="button" aria-label="Decrease quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, decreaseQuantity)} className="grid h-7 w-7 place-items-center rounded-lg border border-[#eadcf1] text-[#6e2eaa] disabled:opacity-40"><Minus className="h-3 w-3" /></button>
-                  <span className="text-[10px] text-[#8792a8]">{sku.quantity_unit}</span><input aria-label={product.title + " quantity"} type="number" min="0.001" max="9999" step="0.001" value={draftQuantity} disabled={updatingLine === line.id} onChange={event => setQuantityDrafts(current => ({ ...current, [line.id]: event.target.value }))} onBlur={() => { const next = Number(draftQuantity); if (Number.isFinite(next) && next > 0 && next <= 9999 && Math.round(next * 1000) === next * 1000 && next !== Number(line.quantity)) void updateCartLine(line.id, next); else if (draftQuantity !== String(line.quantity)) setQuantityDrafts(current => { const copy = { ...current }; delete copy[line.id]; return copy; }); }} className="w-16 rounded-md border border-[#eadcf1] px-1.5 py-1 text-center text-xs" />
+                  <input aria-label={product.title + " quantity"} type="number" min="0.001" max="9999" step="0.001" value={draftQuantity} disabled={updatingLine === line.id} onChange={event => setQuantityDrafts(current => ({ ...current, [line.id]: event.target.value }))} onBlur={() => { const next = Number(draftQuantity); if (Number.isFinite(next) && next >= 0 && next <= 9999 && Math.round(next * 1000) === next * 1000 && next !== Number(line.quantity)) void updateCartLine(line.id, next); else if (draftQuantity !== String(line.quantity)) setQuantityDrafts(current => { const copy = { ...current }; delete copy[line.id]; return copy; }); }} className="w-16 rounded-md border border-[#eadcf1] px-1.5 py-1 text-center text-xs" />
                   <button type="button" aria-label="Increase quantity" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, increaseQuantity)} className="grid h-7 w-7 place-items-center rounded-lg border border-[#eadcf1] text-[#6e2eaa] disabled:opacity-40"><Plus className="h-3 w-3" /></button>
                   <button type="button" aria-label="Remove item" disabled={updatingLine === line.id} onClick={() => void updateCartLine(line.id, 0)} className="ml-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#9b5142] disabled:opacity-40"><Trash2 className="h-3 w-3" /> Remove</button>
                 </div>
