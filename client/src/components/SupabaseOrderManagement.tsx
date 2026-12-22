@@ -120,7 +120,7 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
     return orders.filter(order => (statusFilter === "all" || order.status === statusFilter)
       && (!q || order.order_number.toLowerCase().includes(q) || (order.delivery_address_snapshot?.recipient_name ?? "").toLowerCase().includes(q)));
   }, [orders, query, statusFilter]);
-  const selected = orders.find(order => order.id === selectedId) ?? filtered[0] ?? null;
+  const selected = filtered.find(order => order.id === selectedId) ?? filtered[0] ?? null;
   const selectedItems = selected ? items.filter(item => item.store_order_id === selected.id) : [];
   const selectedEvents = selected ? events.filter(event => (event as OrderEvent & { store_order_id?: string }).store_order_id === selected.id) : [];
   const address = selected?.delivery_address_snapshot ?? {};
