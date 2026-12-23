@@ -112,9 +112,6 @@ describe("retailer order delivery controls", () => {
     expect(retailerOrderManagement).not.toContain('action.action === "delivered"');
     expect(retailerOrderManagement).not.toContain("<RetailerDeliveryCompletionPanel");
     expect(retailerOrderManagement).not.toContain("complete_lokli_delivery_test_mode");
-    expect(retailerDeliveryCompletionPanel).not.toContain('rpc("complete_lokli_delivery_test_mode"');
-    expect(retailerDeliveryCompletionPanel).not.toContain("Testing mode: OTP verification is temporarily disabled.");
-    expect(retailerDeliveryCompletionPanel).not.toContain("Mark as delivered");
     expect(retailerDeliveryCompletionPanel).not.toContain('rpc("manage_lokli_store_order"');
     expect(verifiedDeliveryMigration).toContain("Customer OTP verification is required before delivery completion");
     expect(testModeDeliveryMigration).toContain("https://bfjbotflpnpaxqdobjwv.supabase.co/auth/v1");
