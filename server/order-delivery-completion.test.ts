@@ -23,6 +23,10 @@ const legacyDeliveryCompletionMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261211080200_fix_legacy_delivery_completion_ordering.sql", import.meta.url),
   "utf8",
 );
+const verifiedDeliveryCompletionFix = fs.readFileSync(
+  new URL("../supabase/migrations/20261223161000_fix_verified_delivery_completion_fulfilment_status.sql", import.meta.url),
+  "utf8",
+);
 const notificationMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261211080000_expand_customer_order_notification_types.sql", import.meta.url),
   "utf8",
@@ -82,6 +86,12 @@ describe("OTP-verified delivery database guard", () => {
     ]) {
       expect(notificationMigration).toContain(`'${type}'`);
     }
+  });
+
+  it("rejects null OTP values and fulfils billed items before closing a verified order", () => {
+    expect(verifiedDeliveryCompletionFix).toContain("p_otp is null or p_otp !~");
+    expect(verifiedDeliveryCompletionFix).toContain("set fulfilment_status='fulfilled'");
+    expect(verifiedDeliveryCompletionFix).toContain("complete_lokli_delivery_verified");
   });
 
   it("marks legacy fulfilment complete before updating the order status", () => {
