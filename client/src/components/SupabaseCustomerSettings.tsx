@@ -115,18 +115,18 @@ export default function SupabaseCustomerSettings() {
           </div>
         </div>
         <div className="grid grid-cols-3 divide-x divide-[#eee8f8] bg-[#fcfaff]">
-          <Link href="/customer/orders" className="px-2 py-4 text-center transition hover:bg-[#f3edff]"><span className="block text-xs font-bold text-[#54249b]">My orders</span><span className="mt-1 block text-[10px] text-[#7d718e]">Track & reorder</span></Link>
+          <Link href="/customer/orders?view=all" className="px-2 py-4 text-center transition hover:bg-[#f3edff]"><span className="block text-xs font-bold text-[#54249b]">My orders</span><span className="mt-1 block text-[10px] text-[#7d718e]">Track & reorder</span></Link>
           <Link href="/customer/loyalty" className="px-2 py-4 text-center transition hover:bg-[#f3edff]"><span className="block text-xs font-bold text-[#54249b]">Rewards</span><span className="mt-1 block text-[10px] text-[#7d718e]">Loyalty benefits</span></Link>
           <Link href="/support" className="px-2 py-4 text-center transition hover:bg-[#f3edff]"><span className="block text-xs font-bold text-[#54249b]">Help</span><span className="mt-1 block text-[10px] text-[#7d718e]">Get support</span></Link>
         </div>
       </section>
       <section className="overflow-hidden rounded-2xl border border-[#e7defb] bg-white shadow-[0_8px_26px_rgba(49,30,100,.05)]">
         <div className="divide-y divide-[#eee8f8]">
-          <Link href="/customer/orders" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><PackageCheck className="h-5 w-5 text-[#54249b]"/> My Orders & Reorder <span className="ml-auto text-[#8a7a9d]">›</span></Link>
+          <Link href="/customer/orders?view=all" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><PackageCheck className="h-5 w-5 text-[#54249b]"/> My Orders & Reorder <span className="ml-auto text-[#8a7a9d]">›</span></Link>
           <a href="#delivery-addresses" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><MapPin className="h-5 w-5 text-[#e34a72]"/> My Addresses <span className="ml-auto text-[#8a7a9d]">›</span></a>
           <Link href="/customer/loyalty" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><WalletCards className="h-5 w-5 text-[#e8a32a]"/> Loyalty & Rewards <span className="ml-auto text-[#8a7a9d]">›</span></Link>
           <a href="#personal-details" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><Settings className="h-5 w-5 text-[#7b35ce]"/> Account Settings <span className="ml-auto text-[#8a7a9d]">›</span></a>
-          <Link href="/customer/orders" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><Bell className="h-5 w-5 text-[#26964a]"/> Order Notifications <span className="ml-auto text-[#8a7a9d]">›</span></Link>
+          <Link href="/customer/orders?view=all" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><Bell className="h-5 w-5 text-[#26964a]"/> Order Notifications <span className="ml-auto text-[#8a7a9d]">›</span></Link>
           <Link href="/support" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><HelpCircle className="h-5 w-5 text-[#256bd7]"/> Help & Support <span className="ml-auto text-[#8a7a9d]">›</span></Link>
         </div>
         <button type="button" onClick={()=>void logout()} className="m-3 flex w-[calc(100%-1.5rem)] items-center justify-center gap-2 rounded-xl border border-[#ffccd5] py-3 text-sm font-bold text-[#e11d48] hover:bg-[#fff5f6]"><LogOut className="h-4 w-4"/> Log Out</button>
