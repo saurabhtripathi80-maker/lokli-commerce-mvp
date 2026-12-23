@@ -13,7 +13,8 @@ const loyalty = read("../client/src/pages/CustomerLoyalty.tsx");
 
 describe("LOKLI rapid-commerce customer discovery", () => {
   it("composes the customer home from live location, search, category and marketplace modules", () => {
-    expect(home).toContain("<CustomerNearestStore");
+    expect(home).toContain("Shop together.");
+    expect(home).toContain("Explore group deals");
     expect(home).toContain("<CustomerDeliveryLocation");
     expect(home).toContain("<CustomerGlobalSearch");
     expect(home).toContain("<CustomerCategoryNav");
@@ -93,6 +94,8 @@ describe("LOKLI rapid-commerce customer discovery", () => {
   });
 
   it("explains how to populate an empty live cart for a real test order", () => {
+    expect(checkout).toContain('rpc("get_lokli_customer_cart_v1")');
+    expect(checkout).not.toContain('from("cart_items")');
     expect(checkout).toContain("Your live Lokli cart is empty");
     expect(checkout).toContain("browse a published, in-stock product from a live local mart");
     expect(checkout).toContain('href="/customer#shop-local"');
