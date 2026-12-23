@@ -57,8 +57,13 @@ export function CustomerDeliveryTrackingMap({ orderId }: { orderId: string }) {
       ? `${tracking!.store_latitude},${tracking!.store_longitude}`
       : destination;
   const mapUrl = mapQuery ? `https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed` : "";
+  const routeOrigin = hasPartnerLocation
+    ? `${tracking!.latitude},${tracking!.longitude}`
+    : hasStoreLocation
+      ? `${tracking!.store_latitude},${tracking!.store_longitude}`
+      : "";
   const directionsUrl = destination
-    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`
+    ? `https://www.google.com/maps/dir/?api=1&${routeOrigin ? `origin=${encodeURIComponent(routeOrigin)}&` : ""}destination=${encodeURIComponent(destination)}&travelmode=driving`
     : "";
 
   return <section className="mt-4 overflow-hidden rounded-xl border border-[#cbdcc8] bg-white">
