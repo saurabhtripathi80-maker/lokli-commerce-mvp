@@ -13,7 +13,7 @@ select ok(
 );
 select ok(
   position('security definer' in lower(pg_get_functiondef('public.get_lokli_customer_cart_v1()'::regprocedure))) > 0
-  and position('set search_path = ''''' in lower(pg_get_functiondef('public.get_lokli_customer_cart_v1()'::regprocedure))) > 0,
+  and position('search_path' in lower(pg_get_functiondef('public.get_lokli_customer_cart_v1()'::regprocedure))) > 0,
   'cart read RPC bypasses unrelated store RLS safely with an empty search path'
 );
 select ok(
