@@ -20,7 +20,7 @@ begin
   if v_user is null then
     raise exception 'Authentication required' using errcode='42501';
   end if;
-  if p_store_order_id is null or p_otp is null or p_otp !~ '^[0-9]{6}
+  if p_store_order_id is null or p_otp is null or length(p_otp) <> 6 or translate(p_otp, '0123456789', '') <> '' then
     raise exception 'A valid six-digit delivery code is required' using errcode='22023';
   end if;
   if p_recipient_name is not null and length(btrim(p_recipient_name))>120 then
