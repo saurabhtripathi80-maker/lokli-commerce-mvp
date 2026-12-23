@@ -18,6 +18,17 @@ type Notification = {
   store_order_id?: string | null;
 };
 
+export function resolveNotificationTargetPath(row: Pick<Notification, "source" | "target_path" | "store_order_id">, role: "retailer" | "customer" | "admin") {
+  if (row.source === "supplier") return row.target_path;
+  if (role === "customer") {
+    return row.store_order_id
+      ? `/customer/orders?orderId=${encodeURIComponent(row.store_order_id)}`
+      : "/customer/orders";
+  }
+  if (role === "retailer") return "/retailer/orders";
+  return row.target_path;
+}
+
 export function SupabaseNotificationCenter({ role, dark = false }: { role: "retailer" | "customer" | "admin"; dark?: boolean }) {
   const { user } = useOptionalSupabaseAuth();
   const [open, setOpen] = useState(false);
@@ -140,7 +151,7 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
               <p className={"mt-1 text-[11px] leading-4 " + muted}>{row.body}</p>
               <div className={"mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] " + muted}>
                 <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(row.created_at))}</span>
-                <Link href={row.target_path} onClick={() => { if (!row.read_at) void markRead(row.id); setOpen(false); }} className="font-semibold underline underline-offset-2">{row.source === "supplier" ? "Open supplier workflow" : role === "retailer" ? "Open orders" : "Track order"}</Link>
+                <Link href={resolveNotificationTargetPath(row, role)} onClick={() => { if (!row.read_at) void markRead(row.id); setOpen(false); }} className="font-semibold underline underline-offset-2">{row.source === "supplier" ? "Open supplier workflow" : role === "retailer" ? "Open orders" : "Track order"}</Link>
               </div>
             </div>
           </div>
