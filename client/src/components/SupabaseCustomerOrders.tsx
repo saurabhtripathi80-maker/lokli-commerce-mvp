@@ -144,9 +144,11 @@ export default function CustomerOrders() {
       }
       if (added > 0) {
         window.dispatchEvent(new Event("lokli:cart-updated"));
-        if (unavailable.length) setError(`Added ${added} item(s). These could not be reordered because they may be unavailable or unpublished: ${unavailable.join(", ")}.`);
-        else setError("");
-        window.location.assign("/customer/cart");
+        if (unavailable.length) {
+          setError(`Added ${added} item(s). These could not be reordered because they may be unavailable or unpublished: ${unavailable.join(", ")}. Open your cart to review the available items.`);
+        } else {
+          window.location.assign("/customer/cart");
+        }
       } else {
         setError(`No items could be reordered. They may be out of stock or no longer published: ${unavailable.join(", ")}.`);
       }
