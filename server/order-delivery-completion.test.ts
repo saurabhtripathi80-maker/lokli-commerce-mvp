@@ -93,7 +93,7 @@ describe("OTP-verified delivery database guard", () => {
   });
 
   it("rejects null OTP values and fulfils billed items before closing a verified order", () => {
-    expect(verifiedDeliveryCompletionFix).toContain("p_otp is null or p_otp !~");
+    expect(verifiedDeliveryCompletionFix).toContain("p_otp is null or length(p_otp) <> 6");
     expect(verifiedDeliveryCompletionFix).toContain("set fulfilment_status='fulfilled'");
     expect(verifiedDeliveryCompletionFix).toContain("complete_lokli_delivery_verified");
   });
