@@ -103,14 +103,14 @@ describe("OTP-verified delivery database guard", () => {
 });
 
 describe("retailer order delivery controls", () => {
-  it("offers OTP-verified delivery completion from the retailer order workspace", () => {
+  it("offers one-click test-phase delivery completion from the retailer order workspace", () => {
     expect(retailerOrderManagement).not.toContain('out_for_delivery: [{ action: "delivered"');
     expect(retailerOrderManagement).not.toContain('action.action === "delivered"');
     expect(retailerOrderManagement).toContain("<RetailerDeliveryCompletionPanel");
-    expect(retailerDeliveryCompletionPanel).toContain('rpc("complete_lokli_delivery_verified"');
-    expect(retailerDeliveryCompletionPanel).toContain('rpc("complete_lokli_delivery_batch_verified"');
-    expect(retailerDeliveryCompletionPanel).toContain("Verify code & mark delivered");
-    expect(retailerDeliveryCompletionPanel).toContain("/^\\d{6}$/");
+    expect(retailerDeliveryCompletionPanel).toContain('rpc("complete_lokli_delivery_test_mode"');
+    expect(retailerDeliveryCompletionPanel).toContain("Testing mode: OTP verification is temporarily disabled.");
+    expect(retailerDeliveryCompletionPanel).toContain("Mark as delivered");
+    expect(retailerDeliveryCompletionPanel).not.toContain("one-time-code");
     expect(retailerDeliveryCompletionPanel).not.toContain('rpc("manage_lokli_store_order"');
   });
 });
