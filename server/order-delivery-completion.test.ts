@@ -6,6 +6,11 @@ const retailerOrderManagement = fs.readFileSync(
   "utf8",
 );
 
+const retailerDeliveryCompletionPanel = fs.readFileSync(
+  new URL("../client/src/components/RetailerDeliveryCompletionPanel.tsx", import.meta.url),
+  "utf8",
+);
+
 const migration = fs.readFileSync(
   new URL("../supabase/migrations/20261209185425_prevent_incomplete_order_delivery.sql", import.meta.url),
   "utf8",
@@ -88,9 +93,14 @@ describe("OTP-verified delivery database guard", () => {
 });
 
 describe("retailer order delivery controls", () => {
-  it("does not expose a direct Mark delivered action in order management", () => {
+  it("offers OTP-verified delivery completion from the retailer order workspace", () => {
     expect(retailerOrderManagement).not.toContain('out_for_delivery: [{ action: "delivered"');
     expect(retailerOrderManagement).not.toContain('action.action === "delivered"');
-    expect(retailerOrderManagement).toContain("Delivery completion must be confirmed in Delivery & dispatch using the customer OTP and delivery proof.");
+    expect(retailerOrderManagement).toContain("<RetailerDeliveryCompletionPanel");
+    expect(retailerDeliveryCompletionPanel).toContain('rpc("complete_lokli_delivery_verified"');
+    expect(retailerDeliveryCompletionPanel).toContain('rpc("complete_lokli_delivery_batch_verified"');
+    expect(retailerDeliveryCompletionPanel).toContain("Verify code & mark delivered");
+    expect(retailerDeliveryCompletionPanel).toContain("/^\\d{6}$/");
+    expect(retailerDeliveryCompletionPanel).not.toContain('rpc("manage_lokli_store_order"');
   });
 });
