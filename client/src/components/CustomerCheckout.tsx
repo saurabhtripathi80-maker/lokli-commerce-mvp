@@ -73,7 +73,7 @@ export default function CustomerCheckout() {
       supabase.from("customer_addresses")
         .select("id,label,recipient_name,phone,address_line1,address_line2,landmark,locality,city,state,postal_code,delivery_instructions,is_default")
         .eq("user_id", user.id).order("is_default", { ascending: false }).order("created_at", { ascending: false }),
-      supabase.from("carts").select("id").eq("customer_id", user.id).eq("status", "active").maybeSingle(),
+      supabase.rpc("get_lokli_customer_cart_v1"),
     ]);
     if (sequence !== loadSequence.current) return;
     if (addressResult.error) { setError(addressResult.error.message); return; }
@@ -82,14 +82,27 @@ export default function CustomerCheckout() {
     setAddresses(savedAddresses);
     setSelectedAddress(current => current && savedAddresses.some(item => item.id === current)
       ? current : (savedAddresses.find(item => item.is_default)?.id ?? savedAddresses[0]?.id ?? ""));
-    if (cartResult.data?.id) {
-      const itemResult = await supabase.from("cart_items")
-        .select("id,quantity,store_id,store_product_offers!inner(selling_price_paise,stores!inner(name),product_skus!inner(sku_code,pack_size_label,quantity_unit,mrp_paise,products!inner(title,brand_name)))")
-        .eq("cart_id", cartResult.data.id).order("created_at", { ascending: true });
-      if (sequence !== loadSequence.current) return;
-      if (itemResult.error) setError(itemResult.error.message);
-      setLines((itemResult.data ?? []) as unknown as CartLine[]);
-    } else setLines([]);
+    const cartLines = (cartResult.data ?? []) as Array<{
+      line_id: string; quantity: number; store_id: string; store_name: string;
+      selling_price_paise: number; sku_code: string; pack_size_label: string | null;
+      quantity_unit: string; mrp_paise: number | null; product_title: string; brand_name: string | null;
+    }>;
+    setLines(cartLines.map(line => ({
+      id: line.line_id,
+      quantity: Number(line.quantity),
+      store_id: line.store_id,
+      store_product_offers: {
+        selling_price_paise: Number(line.selling_price_paise),
+        stores: { name: line.store_name },
+        product_skus: {
+          sku_code: line.sku_code,
+          pack_size_label: line.pack_size_label,
+          quantity_unit: line.quantity_unit,
+          mrp_paise: line.mrp_paise == null ? null : Number(line.mrp_paise),
+          products: { title: line.product_title, brand_name: line.brand_name },
+        },
+      },
+    })));
     } catch (loadError) {
       if (sequence === loadSequence.current) setError(loadError instanceof Error ? loadError.message : "Checkout details could not be loaded. Please try again.");
     } finally {
