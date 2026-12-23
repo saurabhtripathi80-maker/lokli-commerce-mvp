@@ -103,6 +103,21 @@ export default function SupabaseCustomerSettings() {
     <header className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5"><Link href="/customer" className="rounded-full border border-[#d7e1d5] bg-white p-2"><ArrowLeft className="h-4 w-4"/></Link><div><p className="text-[10px] uppercase tracking-[.15em] text-[#718176]">Customer account</p><h1 className="text-xl font-semibold">Profile & addresses</h1></div></header>
     <main className="mx-auto grid max-w-3xl gap-4 px-4 pb-12">
       {error?<div role="alert" className="rounded-xl border border-[#e8c7b8] bg-[#fff2eb] p-3 text-sm text-[#934b35]">{error}</div>:null}
+      <section className="overflow-hidden rounded-3xl border border-[#e7defb] bg-white shadow-[0_12px_32px_rgba(49,30,100,.07)]">
+        <div className="bg-gradient-to-r from-[#281078] via-[#6425bd] to-[#a52fc0] px-5 py-6 text-white sm:px-7">
+          <div className="flex items-center gap-4">
+            <div aria-label="Default customer avatar" role="img" className="grid h-20 w-20 shrink-0 place-items-center rounded-full border-4 border-white/70 bg-gradient-to-br from-[#e7ddff] to-[#ffd9ef] text-[#5926a0] shadow-lg">
+              <UserRound className="h-10 w-10" strokeWidth={1.7}/>
+            </div>
+            <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#e6d8ff]">Lokli customer</p><h2 className="mt-1 truncate text-xl font-extrabold">{profileName.trim() || user.email?.split("@")[0] || "Welcome"}</h2><p className="mt-1 truncate text-xs text-white/80">{user.email || "Your Lokli account"}</p><span className="mt-2 inline-flex rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-[9px] font-semibold">Default avatar · You can add a photo later</span></div>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 divide-x divide-[#eee8f8] bg-[#fcfaff]">
+          <Link href="/customer/orders" className="px-2 py-4 text-center transition hover:bg-[#f3edff]"><span className="block text-xs font-bold text-[#54249b]">My orders</span><span className="mt-1 block text-[10px] text-[#7d718e]">Track & reorder</span></Link>
+          <Link href="/customer/loyalty" className="px-2 py-4 text-center transition hover:bg-[#f3edff]"><span className="block text-xs font-bold text-[#54249b]">Rewards</span><span className="mt-1 block text-[10px] text-[#7d718e]">Loyalty benefits</span></Link>
+          <Link href="/support" className="px-2 py-4 text-center transition hover:bg-[#f3edff]"><span className="block text-xs font-bold text-[#54249b]">Help</span><span className="mt-1 block text-[10px] text-[#7d718e]">Get support</span></Link>
+        </div>
+      </section>
       <section className="rounded-2xl border border-[#e2dccd] bg-white p-4">
         <h2 className="flex items-center gap-2 font-semibold"><UserRound className="h-4 w-4"/> Personal details</h2>
         <p className="mt-1 text-xs text-[#718176]">Signed in as {user.email||"your Lokli account"}</p>
