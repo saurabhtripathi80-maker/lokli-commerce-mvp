@@ -27,6 +27,10 @@ const verifiedDeliveryCompletionFix = fs.readFileSync(
   new URL("../supabase/migrations/20261223161000_fix_verified_delivery_completion_fulfilment_status.sql", import.meta.url),
   "utf8",
 );
+const testModeDeliveryMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261223162000_enable_dev_test_delivery_status_completion.sql", import.meta.url),
+  "utf8",
+);
 const notificationMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261211080000_expand_customer_order_notification_types.sql", import.meta.url),
   "utf8",
@@ -110,7 +114,11 @@ describe("retailer order delivery controls", () => {
     expect(retailerDeliveryCompletionPanel).toContain('rpc("complete_lokli_delivery_test_mode"');
     expect(retailerDeliveryCompletionPanel).toContain("Testing mode: OTP verification is temporarily disabled.");
     expect(retailerDeliveryCompletionPanel).toContain("Mark as delivered");
+    expect(retailerDeliveryCompletionPanel).not.toContain("Customer delivery code");
+    expect(retailerDeliveryCompletionPanel).not.toContain("Verify code");
     expect(retailerDeliveryCompletionPanel).not.toContain("one-time-code");
     expect(retailerDeliveryCompletionPanel).not.toContain('rpc("manage_lokli_store_order"');
+    expect(testModeDeliveryMigration).toContain("https://bfjbotflpnpaxqdobjwv.supabase.co/auth/v1");
+    expect(testModeDeliveryMigration).toContain("complete_lokli_delivery_test_mode");
   });
 });
