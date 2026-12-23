@@ -1,19 +1,15 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Clock3, MessageCircle, PackageCheck, RefreshCw, Search, Truck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { getSupabaseClient } from "@/lib/supabase";
-import { Link } from "wouter";
 import { RetailerCustomerReturns } from "@/components/RetailerCustomerReturns";
-import { DeliveryPartnerLocationPublisher } from "@/components/DeliveryPartnerLocationPublisher";
-import { RetailerDeliveryCompletionPanel } from "@/components/RetailerDeliveryCompletionPanel";
 
 type StoreOrder = {
   id: string; order_number: string; status: string; payment_status: string; billing_status: string;
   item_subtotal_paise: number; grand_total_paise: number; tax_total_paise: number;
   delivery_address_snapshot: Record<string, string> | null; customer_note: string | null;
-  created_at: string; accepted_at: string | null; delivered_at: string | null; delivery_assignee_user_id: string | null;
+  created_at: string; accepted_at: string | null; delivered_at: string | null;
 };
-type DeliveryMember = { user_id: string; full_name: string; phone: string | null; role: string };
 type OrderItem = {
   id: string; store_order_id: string; product_title_snapshot: string; sku_code_snapshot: string;
   quantity_unit_snapshot: string; quantity: number; unit_price_paise: number;
@@ -57,8 +53,6 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
   const [orders, setOrders] = useState<StoreOrder[]>([]);
   const [items, setItems] = useState<OrderItem[]>([]);
   const [events, setEvents] = useState<OrderEvent[]>([]);
-  const [deliveryTeam, setDeliveryTeam] = useState<DeliveryMember[]>([]);
-  const [deliveryAssignee, setDeliveryAssignee] = useState("");
   const [groupBuyingOrderIds, setGroupBuyingOrderIds] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -79,13 +73,13 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
     const sequence = ++loadSequence.current;
     if (loadedStoreId.current !== storeId) {
       loadedStoreId.current = storeId;
-      setOrders([]); setItems([]); setEvents([]); setDeliveryTeam([]); setDeliveryAssignee(""); setGroupBuyingOrderIds(new Set()); setSelectedId(null);
+      setOrders([]); setItems([]); setEvents([]); setGroupBuyingOrderIds(new Set()); setSelectedId(null);
     }
     setLoading(true); setErrorMessage("");
     try {
       const supabase = getSupabaseClient();
       const { data, error } = await supabase.from("store_orders")
-        .select("id,order_number,status,payment_status,billing_status,item_subtotal_paise,grand_total_paise,tax_total_paise,delivery_address_snapshot,customer_note,created_at,accepted_at,delivered_at,delivery_assignee_user_id")
+        .select("id,order_number,status,payment_status,billing_status,item_subtotal_paise,grand_total_paise,tax_total_paise,delivery_address_snapshot,customer_note,created_at,accepted_at,delivered_at")
         .eq("store_id", storeId).order("created_at", { ascending: false }).limit(100);
       if (sequence !== loadSequence.current) return;
       if (error) throw error;
@@ -93,18 +87,15 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
       setOrders(rows);
       const ids = rows.map(row => row.id);
       if (!ids.length) { setItems([]); setEvents([]); setGroupBuyingOrderIds(new Set()); setSelectedId(null); return; }
-      const [itemResult, eventResult, groupBookingResult, deliveryTeamResult] = await Promise.all([
+      const [itemResult, eventResult, groupBookingResult] = await Promise.all([
         supabase.from("store_order_items").select("id,store_order_id,product_title_snapshot,sku_code_snapshot,quantity_unit_snapshot,quantity,unit_price_paise,discount_paise,line_total_paise,accepted_quantity,unavailable_quantity,reserved_quantity,fulfilment_status")
           .eq("store_id", storeId).in("store_order_id", ids).order("created_at"),
         supabase.rpc("get_lokli_order_timeline", { p_store_order_ids: ids }),
         supabase.from("market_group_buy_bookings").select("store_order_id").in("store_order_id", ids),
-        canManage ? supabase.rpc("get_lokli_delivery_team", { p_store_id: storeId }) : Promise.resolve({ data: [], error: null }),
       ]);
       if (sequence !== loadSequence.current) return;
       if (itemResult.error) throw itemResult.error;
       if (eventResult.error) throw eventResult.error;
-      if (deliveryTeamResult.error) throw deliveryTeamResult.error;
-      setDeliveryTeam((deliveryTeamResult.data ?? []) as DeliveryMember[]);
       setItems((itemResult.data ?? []) as OrderItem[]);
       setEvents((eventResult.data ?? []) as OrderEvent[]);
       // Best-effort source marker: a retailer must still be able to load orders if
@@ -139,7 +130,6 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
   const selected = filtered.find(order => order.id === selectedId) ?? filtered[0] ?? null;
   const selectedItems = selected ? items.filter(item => item.store_order_id === selected.id) : [];
   const selectedEvents = selected ? events.filter(event => (event as OrderEvent & { store_order_id?: string }).store_order_id === selected.id) : [];
-  useEffect(() => { setDeliveryAssignee(selected?.delivery_assignee_user_id ?? ""); }, [selected?.id, selected?.delivery_assignee_user_id]);
   const address = selected?.delivery_address_snapshot ?? {};
   const actions: Record<string, { action: string; label: string; icon: typeof CheckCircle2; style: string }[]> = {
     placed: [{ action: "accept", label: "Accept & check stock", icon: CheckCircle2, style: "bg-[#1d4837] text-white" }, { action: "reject", label: "Reject order", icon: XCircle, style: "border border-[#e5c6bd] bg-[#fff5f1] text-[#a14a33]" }],
@@ -148,33 +138,8 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
     ready_for_dispatch: [{ action: "out_for_delivery", label: "Dispatch order", icon: Truck, style: "bg-[#1d4837] text-white" }, { action: "cancel", label: "Cancel order", icon: XCircle, style: "border border-[#e5c6bd] bg-[#fff5f1] text-[#a14a33]" }],
   };
 
-  const assignDeliveryMember = async () => {
-    if (!selected || !canManage || !deliveryAssignee) return;
-    if (selected.status !== "ready_for_dispatch" || selected.billing_status !== "billed") {
-      toast.error("Only billed orders marked ready for dispatch can be assigned.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const { error } = await getSupabaseClient().rpc("assign_lokli_order_delivery", {
-        p_store_order_id: selected.id,
-        p_assignee_user_id: deliveryAssignee,
-        p_note: note.trim() || null,
-      });
-      if (error) throw error;
-      toast.success("Delivery team member assigned.");
-      await load();
-    } catch (error) {
-      toast.error("Delivery assignment failed: " + getOrderActionErrorMessage(error));
-    } finally { setBusy(false); }
-  };
-
   const runAction = async (action: string) => {
     if (!selected || !canManage) return;
-    if (action === "out_for_delivery" && !selected.delivery_assignee_user_id) {
-      toast.error("Assign an active store delivery team member before dispatching this order.");
-      return;
-    }
     setBusy(true);
     try {
       const { data, error } = await getSupabaseClient().rpc("manage_lokli_store_order", {
@@ -254,8 +219,8 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
           {selected.customer_note ? <p className="mt-3 rounded-xl border border-[#e8ece5] p-3 text-sm"><strong>Customer note:</strong> {selected.customer_note}</p> : null}
           <div className="mt-5"><h4 className="text-sm font-semibold">Items & stock availability</h4>{groupBuyingOrderIds.has(selected.id) ? <p className="mt-1 text-xs text-[#6243a6]">Deal prices are locked from the customer’s group booking. Line discounts show the saving against the regular price.</p> : null}<div className="mt-2 divide-y divide-[#edf0ea]">{selectedItems.map(item => <div key={item.id} className="py-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="text-sm font-semibold">{item.product_title_snapshot}</p><p className="mt-1 text-[10px] text-[#718176]">{item.sku_code_snapshot} · {Number(item.quantity)} {item.quantity_unit_snapshot}</p></div><div className="text-right"><strong className="text-sm">{money(item.line_total_paise)}</strong>{Number(item.discount_paise)>0 ? <p className="mt-1 text-[10px] font-semibold text-[#6243a6]">Saved {money(Number(item.discount_paise))}</p> : null}</div></div><div className="mt-2 flex flex-wrap gap-2 text-[11px]"><span className="rounded-full bg-[#eef6ec] px-2 py-1 text-[#315e45]">Available: {Number(item.accepted_quantity)}</span><span className="rounded-full bg-[#fff5e7] px-2 py-1 text-[#8b652b]">Unavailable: {Number(item.unavailable_quantity)}</span><span className="rounded-full bg-[#f1f3ef] px-2 py-1 text-[#68736a]">Reserved: {Number(item.reserved_quantity)}</span></div>{canManage && Number(item.unavailable_quantity)>0 && ["accepted","preparing"].includes(selected.status) ? <div className="mt-2"><button type="button" disabled={substitutionBusy || selected.billing_status==="billed"} onClick={() => void openSubstitution(item)} className="rounded-full border border-[#cbdcc8] px-3 py-1.5 text-[11px] font-semibold text-[#315e45] disabled:opacity-50">Suggest replacement</button>{substitutionSourceId===item.id ? <div className="mt-3 grid gap-2 rounded-xl bg-[#f7f9f5] p-3"><label className="text-xs font-semibold">Replacement product<select value={replacementSkuId} onChange={event=>setReplacementSkuId(event.target.value)} className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white p-2 text-xs">{substitutionOptions.map(option=><option key={option.sku_id} value={option.sku_id}>{option.product_title} · {option.pack_size ?? option.sku_code} · {money(option.selling_price_paise)} · Stock {Number(option.available_quantity)}</option>)}</select></label><label className="text-xs font-semibold">Quantity<input type="number" min="0.001" max={Number(item.unavailable_quantity)} step="0.001" value={replacementQuantity} onChange={event=>setReplacementQuantity(event.target.value)} className="mt-1 w-full rounded-lg border border-[#dbe0d7] bg-white p-2 text-xs" /></label><p className="text-[10px] text-[#718176]">Customer approval is mandatory. The replacement stock is reserved only after approval.</p><div className="flex gap-2"><button type="button" disabled={substitutionBusy || !replacementSkuId || Number(replacementQuantity)<=0 || Number(replacementQuantity)>Number(item.unavailable_quantity)} onClick={()=>void sendSubstitution()} className="rounded-full bg-[#1d4837] px-3 py-2 text-[11px] font-semibold text-white disabled:opacity-50">{substitutionBusy?"Sending…":"Send for approval"}</button><button type="button" onClick={()=>setSubstitutionSourceId(null)} className="rounded-full border px-3 py-2 text-[11px]">Close</button></div></div>:null}</div>:null}</div>)}</div></div>
           <div className="mt-4 flex justify-end border-t border-dashed border-[#dbe0d7] pt-4"><div className="w-full max-w-xs space-y-2 text-sm"><div className="flex justify-between"><span className="text-[#718176]">Subtotal</span><span>{money(selected.item_subtotal_paise)}</span></div><div className="flex justify-between"><span className="text-[#718176]">Tax</span><span>{money(selected.tax_total_paise)}</span></div><div className="flex justify-between text-base font-bold"><span>Total</span><span>{money(selected.grand_total_paise)}</span></div></div></div>
-          {selected.status === "out_for_delivery" ? <><DeliveryPartnerLocationPublisher orderId={selected.id} status={selected.status} assigneeUserId={selected.delivery_assignee_user_id} />{canManage ? <RetailerDeliveryCompletionPanel orderId={selected.id} onCompleted={() => load()} /> : null}</> : null}
-          {canManage && actions[selected.status]?.length ? <div className="mt-5 border-t border-[#edf0ea] pt-4">{selected.status === "ready_for_dispatch" && canManage ? <div className="mt-3 rounded-xl border border-[#dbe0d7] bg-[#f7f9f5] p-3"><label className="block text-xs font-semibold text-[#68736a]">Delivery team member<select value={deliveryAssignee} onChange={event => setDeliveryAssignee(event.target.value)} disabled={selected.billing_status !== "billed" || busy} className="mt-2 w-full rounded-lg border border-[#dbe0d7] bg-white p-3 text-sm"><option value="">Select active team member</option>{deliveryTeam.map(member => <option key={member.user_id} value={member.user_id}>{member.full_name} · {member.role}{member.phone ? " · " + member.phone : ""}</option>)}</select></label><div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" onClick={() => void assignDeliveryMember()} disabled={busy || !deliveryAssignee || selected.billing_status !== "billed" || deliveryAssignee === selected.delivery_assignee_user_id} className="rounded-full border border-[#b7cbb9] bg-white px-3 py-2 text-xs font-semibold text-[#315e45] disabled:opacity-50">{selected.delivery_assignee_user_id ? "Update assignment" : "Assign delivery member"}</button><span className="text-[11px] text-[#718176]">{selected.delivery_assignee_user_id ? "A delivery member is assigned." : "Assignment is required before dispatch."}</span></div>{deliveryTeam.length === 0 ? <p className="mt-2 text-xs text-[#9a4934]">No active delivery team member found. Add an active store team member first.</p> : null}</div> : null}<label className="block text-xs font-semibold text-[#68736a]">Internal order note (optional)<textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={2} placeholder="Add a note for the order history…" className="mt-2 w-full rounded-xl border border-[#dbe0d7] p-3 text-sm outline-none focus:border-[#9fbea0]" /></label><div className="mt-3 flex flex-wrap gap-2">{actions[selected.status].map(action => { const Icon = action.icon; return <Fragment key={action.action}><button type="button" disabled={busy || (action.action === "out_for_delivery" && (selected.billing_status !== "billed" || !selected.delivery_assignee_user_id))} onClick={() => void runAction(action.action)} className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold disabled:opacity-50 ${action.style}`}><Icon className="h-3.5 w-3.5" />{busy ? "Updating…" : action.label}</button>{action.action === "out_for_delivery" && selected.billing_status !== "billed" ? <Link href="/retailer/pos" className="inline-flex items-center rounded-full border border-[#b7cbb9] bg-white px-4 py-2.5 text-xs font-semibold text-[#315e45]">Create POS bill</Link> : null}</Fragment>; })}</div><p className="mt-3 text-[11px] leading-5 text-[#718176]">Accepting an order checks live store stock and reserves only available quantities. Unavailable quantities are recorded separately; WhatsApp is always sent manually after retailer review.</p>{selected.status === "ready_for_dispatch" && !selected.delivery_assignee_user_id && selected.billing_status === "billed" ? <p role="status" className="mt-3 rounded-xl bg-[#fff5e7] p-3 text-xs text-[#8b652b]">Assign an active store delivery team member above before dispatching. This is required to track the delivery.</p> : null}{selected.status === "ready_for_dispatch" && selected.billing_status !== "billed" ? <p role="status" className="mt-3 rounded-xl bg-[#fff5e7] p-3 text-xs text-[#8b652b]">Dispatch is locked until this order is billed. Open POS / Billing, create the customer bill, then return here to dispatch.</p> : null}
+          {selected.status === "out_for_delivery" ? <p role="status" className="mt-5 rounded-xl bg-[#edf8ef] p-3 text-xs text-[#315e45]">Delivery completion must be confirmed in Delivery & dispatch using the customer OTP and delivery proof. This screen cannot mark an order delivered.</p> : null}
+          {canManage && actions[selected.status]?.length ? <div className="mt-5 border-t border-[#edf0ea] pt-4"><label className="block text-xs font-semibold text-[#68736a]">Internal order note (optional)<textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={2} placeholder="Add a note for the order history…" className="mt-2 w-full rounded-xl border border-[#dbe0d7] p-3 text-sm outline-none focus:border-[#9fbea0]" /></label><div className="mt-3 flex flex-wrap gap-2">{actions[selected.status].map(action => { const Icon = action.icon; return <button key={action.action} type="button" disabled={busy || (action.action === "out_for_delivery" && selected.billing_status !== "billed")} onClick={() => void runAction(action.action)} className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold disabled:opacity-50 ${action.style}`}><Icon className="h-3.5 w-3.5" />{busy ? "Updating…" : action.label}</button>; })}</div><p className="mt-3 text-[11px] leading-5 text-[#718176]">Accepting an order checks live store stock and reserves only available quantities. Unavailable quantities are recorded separately; WhatsApp is always sent manually after retailer review.</p>{selected.status === "ready_for_dispatch" && selected.billing_status !== "billed" ? <p role="status" className="mt-3 rounded-xl bg-[#fff5e7] p-3 text-xs text-[#8b652b]">Dispatch is locked until this order is billed. Open POS / Billing, create the customer bill, then return here to dispatch.</p> : null}
             {selectedItems.some(item => Number(item.unavailable_quantity) > 0) ? (() => {
               const whatsappUrl = buildUnavailableItemsWhatsAppUrl(address.phone, selected.order_number, selectedItems);
               return whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#b7d7c0] bg-[#edf8ef] px-4 py-2.5 text-xs font-semibold text-[#23633a]"><MessageCircle className="h-4 w-4" />Review unavailable items on WhatsApp</a> : <p className="mt-3 text-xs text-[#9a4934]">Customer mobile number is missing or invalid. Contact details must be corrected before sending an availability update.</p>;
