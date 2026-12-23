@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Search, Store, Package, X, ArrowUpRight } from "lucide-react";
+import { Search, Store, Package, X, ArrowUpRight, ScanLine } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type SearchResult = {
@@ -67,10 +67,12 @@ export function CustomerGlobalSearch() {
 
   return (
     <>
-      <div className="mx-auto mt-3 flex max-w-[1240px] justify-end px-4 sm:px-7">
+      <div className="w-full">
         <button type="button" onClick={() => setOpen(true)} aria-label="Search products and marts"
-          className="inline-flex items-center gap-2 rounded-full border border-[#ead8f2] bg-gradient-to-r from-white to-[#fff5fb] px-4 py-2.5 text-xs font-extrabold text-[#7733a7] shadow-sm transition hover:border-[#d49bdc] hover:bg-[#fff0f7]">
-          <Search className="h-4 w-4" /> Search products or marts
+          className="flex w-full items-center gap-3 rounded-full border border-[#e6e1fb] bg-[#f5f2ff] px-4 py-3.5 text-left text-sm text-[#77748f] shadow-inner transition hover:border-[#b8a8f0] hover:bg-white">
+          <Search className="h-5 w-5 shrink-0 text-[#4e1bb8]" />
+          <span className="min-w-0 flex-1 truncate">Search atta, milk, snacks…</span>
+          <ScanLine className="h-5 w-5 shrink-0 text-[#4e1bb8]" />
         </button>
       </div>
       {open ? (
