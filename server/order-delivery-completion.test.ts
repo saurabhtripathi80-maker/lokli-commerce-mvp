@@ -107,17 +107,16 @@ describe("OTP-verified delivery database guard", () => {
 });
 
 describe("retailer order delivery controls", () => {
-  it("offers one-click test-phase delivery completion from the retailer order workspace", () => {
+  it("keeps delivery assignment and verified completion inside Delivery & dispatch", () => {
     expect(retailerOrderManagement).not.toContain('out_for_delivery: [{ action: "delivered"');
     expect(retailerOrderManagement).not.toContain('action.action === "delivered"');
-    expect(retailerOrderManagement).toContain("<RetailerDeliveryCompletionPanel");
-    expect(retailerDeliveryCompletionPanel).toContain('rpc("complete_lokli_delivery_test_mode"');
-    expect(retailerDeliveryCompletionPanel).toContain("Testing mode: OTP verification is temporarily disabled.");
-    expect(retailerDeliveryCompletionPanel).toContain("Mark as delivered");
-    expect(retailerDeliveryCompletionPanel).not.toContain("Customer delivery code");
-    expect(retailerDeliveryCompletionPanel).not.toContain("Verify code");
-    expect(retailerDeliveryCompletionPanel).not.toContain("one-time-code");
+    expect(retailerOrderManagement).not.toContain("<RetailerDeliveryCompletionPanel");
+    expect(retailerOrderManagement).not.toContain("complete_lokli_delivery_test_mode");
+    expect(retailerDeliveryCompletionPanel).not.toContain('rpc("complete_lokli_delivery_test_mode"');
+    expect(retailerDeliveryCompletionPanel).not.toContain("Testing mode: OTP verification is temporarily disabled.");
+    expect(retailerDeliveryCompletionPanel).not.toContain("Mark as delivered");
     expect(retailerDeliveryCompletionPanel).not.toContain('rpc("manage_lokli_store_order"');
+    expect(verifiedDeliveryMigration).toContain("Customer OTP verification is required before delivery completion");
     expect(testModeDeliveryMigration).toContain("https://bfjbotflpnpaxqdobjwv.supabase.co/auth/v1");
     expect(testModeDeliveryMigration).toContain("complete_lokli_delivery_test_mode");
   });
