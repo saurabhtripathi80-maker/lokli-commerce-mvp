@@ -52,6 +52,27 @@ export function CustomerDeliveryTrackingMap({ orderId }: { orderId: string }) {
   const hasStoreLocation = Number.isFinite(Number(tracking?.store_latitude)) && tracking?.store_latitude !== null
     && Number.isFinite(Number(tracking?.store_longitude)) && tracking?.store_longitude !== null;
 
+  // This is a schematic locator, not a geographically accurate street map.
+  // When both GPS points exist, place their markers relative to one another.
+  const mapPoints = [
+    ...(hasStoreLocation ? [{ lat: Number(tracking!.store_latitude), lon: Number(tracking!.store_longitude) }] : []),
+    ...(hasPartnerLocation ? [{ lat: Number(tracking!.latitude), lon: Number(tracking!.longitude) }] : []),
+  ];
+  const minLon = Math.min(...mapPoints.map(point => point.lon));
+  const maxLon = Math.max(...mapPoints.map(point => point.lon));
+  const minLat = Math.min(...mapPoints.map(point => point.lat));
+  const maxLat = Math.max(...mapPoints.map(point => point.lat));
+  const markerPosition = (lat: number, lon: number) => ({
+    left: `${maxLon === minLon ? 50 : 18 + ((lon - minLon) / (maxLon - minLon)) * 64}%`,
+    top: `${maxLat === minLat ? 50 : 20 + ((maxLat - lat) / (maxLat - minLat)) * 60}%`,
+  });
+  const storePosition = hasStoreLocation
+    ? markerPosition(Number(tracking!.store_latitude), Number(tracking!.store_longitude))
+    : undefined;
+  const partnerPosition = hasPartnerLocation
+    ? markerPosition(Number(tracking!.latitude), Number(tracking!.longitude))
+    : undefined;
+
   return <section className="mt-4 overflow-hidden rounded-xl border border-[#cbdcc8] bg-white">
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e7ece4] p-3">
       <div>
@@ -72,12 +93,12 @@ export function CustomerDeliveryTrackingMap({ orderId }: { orderId: string }) {
         <g fill="#e3e9db"><rect x="305" y="185" width="82" height="38" rx="7"/><rect x="35" y="260" width="55" height="28" rx="7"/><rect x="560" y="20" width="72" height="35" rx="7"/></g>
       </svg>
 
-      {hasStoreLocation ? <div className="absolute left-[23%] top-[34%] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1">
+      {hasStoreLocation ? <div style={storePosition} className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1">
         <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-white bg-white text-[#58744e] shadow-md"><Store className="h-4 w-4" /></span>
         <span className="rounded-md bg-white/95 px-2 py-1 text-[10px] font-semibold text-[#53634e] shadow-sm">Store</span>
       </div> : null}
 
-      {hasPartnerLocation ? <div className="absolute left-[62%] top-[52%] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1">
+      {hasPartnerLocation ? <div style={partnerPosition} className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1">
         <span className="relative grid h-11 w-11 place-items-center rounded-full border-[3px] border-white bg-[#2f8152] text-white shadow-lg">
           <span className="absolute inset-0 animate-ping rounded-full bg-[#2f8152]/25" />
           <MapPin className="relative h-5 w-5" />
