@@ -37,7 +37,10 @@ create index if not exists manufacturer_territories_district_coverage_idx
   on private.manufacturer_territories(manufacturer_organization_id,state,district,city)
   where is_active;
 
-create unique index if not exists manufacturer_territories_id_manufacturer_uidx\n  on private.manufacturer_territories(id,manufacturer_organization_id);\n\ncreate table if not exists private.manufacturer_territory_distributor_assignments (
+create unique index if not exists manufacturer_territories_id_manufacturer_uidx
+  on private.manufacturer_territories(id,manufacturer_organization_id);
+
+create table if not exists private.manufacturer_territory_distributor_assignments (
   id uuid primary key default gen_random_uuid(),
   manufacturer_organization_id uuid not null references public.organizations(id) on delete cascade,
   territory_id uuid not null references private.manufacturer_territories(id) on delete cascade,
