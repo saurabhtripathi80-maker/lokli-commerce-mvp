@@ -4,6 +4,11 @@ alter table public.supplier_onboarding_details
   add column if not exists dispatch_responsibility text not null default 'self_dispatch';
 
 alter table public.supplier_onboarding_details
+  drop constraint if exists supplier_onboarding_details_business_type_check,
+  add constraint supplier_onboarding_details_business_type_check
+    check (business_type is null or business_type in ('manufacturer','distributor_supplier','manufacturer_distributor'));
+
+alter table public.supplier_onboarding_details
   drop constraint if exists supplier_onboarding_details_connection_model_check,
   add constraint supplier_onboarding_details_connection_model_check
     check (connection_model in ('direct_retailers','through_distributors','both','admin_assigned'));
