@@ -98,7 +98,7 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
         { body: {
           action: "create", businessName: businessName.trim(), password, organizationType: linkedOrganizationId && !organizationId ? "manufacturer" : organizationType,
           ...(linkedOrganizationId ? { organizationId: linkedOrganizationId } : {}),
-          businessType: organizationId ? undefined : businessType, connectionModel, dispatchResponsibility, legalName, gstin,
+          businessType: organizationId ? (organizationType === "manufacturer" ? "manufacturer" : "distributor_supplier") : businessType, connectionModel, dispatchResponsibility, legalName, gstin,
           onboardingDetails: { contactName, contactEmail, contactPhone, address, city, state: stateName, postalCode, notes }
         } },
       );
@@ -131,7 +131,7 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
 
   return <section className="mt-5 grid gap-4 lg:grid-cols-[.85fr_1.15fr]">
     <form onSubmit={createAccount} className="rounded-2xl border border-[#dce3d8] bg-white p-4 sm:p-5">
-      <div className="flex items-center gap-2"><UserPlus className="h-5 w-5 text-[#42664b]"/><h2 className="font-semibold">{organizationId ? (organizationType === "manufacturer" ? "Create Manufacturer login" : "Create Supplier login") : "Create Supplier login"}</h2></div>
+      <div className="flex items-center gap-2"><UserPlus className="h-5 w-5 text-[#42664b]"/><h2 className="font-semibold">{organizationId ? (organizationType === "manufacturer" ? "Create Manufacturer login" : "Create Supplier login") : "Add New Business & Login"}</h2></div>
       <p className="mt-2 text-xs text-[#718176]">{organizationId ? (organizationType === "manufacturer" ? "Links a login to this existing manufacturer brand. It will not create a duplicate supplier organisation." : "Links a login to this existing supplier organisation.") : "Creates a live Supplier workspace account in the current dev test environment."} The system generates a unique 9-character Supplier Login ID.</p>
       <label className="mt-4 block text-xs font-semibold">{organizationId && organizationType === "manufacturer" ? "Manufacturer / brand name" : "Supplier / business name"}<input required minLength={2} maxLength={160} disabled={Boolean(organizationId)} value={businessName} onChange={event=>setBusinessName(event.target.value)} className="mt-1 w-full rounded-xl border border-[#dce3d8] px-3 py-2.5 text-sm font-normal"/></label>
       {!organizationId ? <>
