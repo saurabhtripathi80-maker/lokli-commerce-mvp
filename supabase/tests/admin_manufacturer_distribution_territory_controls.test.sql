@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(12);
 
 select has_column('private','manufacturer_territories','district','Manufacturer territories support district-level configuration');
 select has_column('private','manufacturer_territories','locality','Manufacturer territories support locality-level configuration');
