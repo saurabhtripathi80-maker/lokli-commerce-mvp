@@ -29,6 +29,7 @@ export default function CompanyAdminSupplierManagement(){
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [showAccounts,setShowAccounts]=useState(false);
+ const [showNewBusiness,setShowNewBusiness]=useState(false);
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");
   try{
