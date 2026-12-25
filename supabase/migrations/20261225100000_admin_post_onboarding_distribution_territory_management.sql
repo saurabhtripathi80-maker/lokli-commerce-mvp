@@ -57,16 +57,12 @@ create table if not exists private.manufacturer_territory_distributor_assignment
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (valid_until is null or valid_until >= valid_from),
-  unique (territory_id, distributor_organization_id),
-  constraint manufacturer_territory_assignment_manufacturer_fk
-    foreign key (territory_id, manufacturer_organization_id)
-    references private.manufacturer_territories(id, manufacturer_organization_id)
-    deferrable initially immediate
+  
 );
 
--- The composite ownership FK above requires a matching unique key on the existing territory table.
-create unique index if not exists manufacturer_territories_id_manufacturer_uidx
-  on private.manufacturer_territories(id,manufacturer_organization_id);
+create unique index if not exists manufacturer_territory_distributor_pair_active_uidx
+  on private.manufacturer_territory_distributor_assignments(territory_id,distributor_organization_id)
+  where assignment_status='active';
 create index if not exists manufacturer_territory_distributor_active_idx
   on private.manufacturer_territory_distributor_assignments(distributor_organization_id,assignment_status,territory_id);
 create unique index if not exists manufacturer_territory_one_primary_distributor_uidx
