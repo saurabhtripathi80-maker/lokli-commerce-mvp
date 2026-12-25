@@ -37,7 +37,7 @@ create index if not exists manufacturer_territories_district_coverage_idx
   on private.manufacturer_territories(manufacturer_organization_id,state,district,city)
   where is_active;
 
-create table if not exists private.manufacturer_territory_distributor_assignments (
+create unique index if not exists manufacturer_territories_id_manufacturer_uidx\n  on private.manufacturer_territories(id,manufacturer_organization_id);\n\ncreate table if not exists private.manufacturer_territory_distributor_assignments (
   id uuid primary key default gen_random_uuid(),
   manufacturer_organization_id uuid not null references public.organizations(id) on delete cascade,
   territory_id uuid not null references private.manufacturer_territories(id) on delete cascade,
@@ -274,6 +274,14 @@ begin
     if v_before is null then raise exception 'Distributor assignment not found' using errcode='P0002'; end if;
     v_status:=coalesce(p_payload->>'assignment_status','active');
     if v_status not in ('active','suspended','terminated') then raise exception 'Invalid distributor assignment status' using errcode='22023'; end if;
+    if v_status='active' and coalesce((p_payload->>'is_exclusive')::boolean,false) and exists(
+      select 1 from private.manufacturer_territory_distributor_assignments a
+      where a.territory_id=(v_before->>'territory_id')::uuid and a.assignment_status='active' and a.id<>v_assignment_id
+    ) then raise exception 'An exclusive distributor assignment cannot coexist with another active distributor' using errcode='23505'; end if;
+    if v_status='active' and exists(
+      select 1 from private.manufacturer_territory_distributor_assignments a
+      where a.territory_id=(v_before->>'territory_id')::uuid and a.assignment_status='active' and a.is_exclusive and a.id<>v_assignment_id
+    ) then raise exception 'An existing exclusive distributor assignment prevents reactivation' using errcode='23505'; end if;
     if v_status='active' and coalesce((p_payload->>'is_primary')::boolean,false) then
       update private.manufacturer_territory_distributor_assignments set is_primary=false,updated_by=v_actor,updated_at=now()
       where territory_id=(v_before->>'territory_id')::uuid and assignment_status='active' and id<>v_assignment_id;
