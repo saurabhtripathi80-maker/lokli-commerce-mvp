@@ -165,6 +165,8 @@ Deno.serve(async (req: Request) => {
           .insert({
             name: businessName,
             organization_type: "supplier",
+            legal_name: legalName || null,
+            gstin: gstin || null,
             status: "active",
             created_by: callerData.user.id,
           })
@@ -193,7 +195,25 @@ Deno.serve(async (req: Request) => {
         if (accountError) throw accountError;
       }
 
-      return json({ username, businessName, organizationId: linkedOrganizationId, status: "active" }, 201);
+      if (!linkedOrganizationId) throw new Error("supplier_organization_not_linked");
+      const { error: detailsError } = await admin.from("supplier_onboarding_details").upsert({
+        organization_id: linkedOrganizationId,
+        contact_name: detail("contactName", 160) || null,
+        contact_email: detail("contactEmail", 240).toLowerCase() || null,
+        contact_phone: detail("contactPhone", 40) || null,
+        address: detail("address", 500) || null,
+        city: detail("city", 120) || null,
+        state: detail("state", 120) || null,
+        postal_code: detail("postalCode", 12) || null,
+        business_type: businessType,
+        connection_model: connectionModel,
+        dispatch_responsibility: dispatchResponsibility,
+        notes: detail("notes", 2000) || null,
+        updated_by: callerData.user.id,
+      }, { onConflict: "organization_id" });
+      if (detailsError) throw detailsError;
+
+      return json({ username, businessName, organizationId: linkedOrganizationId, businessType, connectionModel, dispatchResponsibility, status: "active" }, 201);
     }
     throw new Error(lastError);
   } catch (error) {
