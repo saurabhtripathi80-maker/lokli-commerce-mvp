@@ -27,7 +27,12 @@ function parseCsv(text:string):string[][] {
  row.push(cell.trim());if(row.some(x=>x.length))rows.push(row);return rows;
 }
 export default function CompanyAdminManufacturerWorkspace({organizationId,manufacturerName,products,onChanged}:{organizationId:string;manufacturerName:string;products:Product[];onChanged:()=>void}) {
- const [data,setData]=useState<WorkspaceData|null>(null);\n const [distribution,setDistribution]=useState<DistributionConfig>({territories:[],eligible_distributors:[]});\n const [distributorDrafts,setDistributorDrafts]=useState<Record<string,string>>({});\n const [modelDrafts,setModelDrafts]=useState<Record<string,string>>({});\n const [assignmentSettings,setAssignmentSettings]=useState<Record<string,{margin:string;payment:string;exclusive:boolean}>>({});\n const [distributionReason,setDistributionReason]=useState("");
+ const [data,setData]=useState<WorkspaceData|null>(null);
+ const [distribution,setDistribution]=useState<DistributionConfig>({territories:[],eligible_distributors:[]});
+ const [distributorDrafts,setDistributorDrafts]=useState<Record<string,string>>({});
+ const [modelDrafts,setModelDrafts]=useState<Record<string,string>>({});
+ const [assignmentSettings,setAssignmentSettings]=useState<Record<string,{margin:string;payment:string;exclusive:boolean}>>({});
+ const [distributionReason,setDistributionReason]=useState("");
  const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const [document,setDocument]=useState({type:"gst",name:"",reference:"",issued:"",expires:""});
  const [csvFile,setCsvFile]=useState<File|null>(null);
