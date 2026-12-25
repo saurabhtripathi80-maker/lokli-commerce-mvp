@@ -117,6 +117,30 @@ Deno.serve(async (req: Request) => {
   if (businessName.length < 2 || businessName.length > 160) return json({ error: "business_name_must_be_2_to_160_characters" }, 400);
   if (password.length < 8 || password.length > 72) return json({ error: "password_must_be_8_to_72_characters" }, 400);
 
+  const legalName = typeof body.legalName === "string" ? body.legalName.trim().slice(0, 200) : "";
+  const gstin = typeof body.gstin === "string" ? body.gstin.trim().toUpperCase() : "";
+  if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) {
+    return json({ error: "invalid_gstin_format" }, 400);
+  }
+  const onboardingDetails = body.onboardingDetails && typeof body.onboardingDetails === "object" && !Array.isArray(body.onboardingDetails)
+    ? body.onboardingDetails as Record<string, unknown>
+    : {};
+  const detail = (key: string, maxLength: number) =>
+    typeof onboardingDetails[key] === "string" ? (onboardingDetails[key] as string).trim().slice(0, maxLength) : "";
+  const businessType = body.businessType === "manufacturer" || body.businessType === "manufacturer_distributor"
+    ? body.businessType
+    : "distributor_supplier";
+  const connectionModel = ["direct_retailers", "through_distributors", "both", "admin_assigned"].includes(String(body.connectionModel))
+    ? String(body.connectionModel)
+    : "admin_assigned";
+  const dispatchResponsibility = body.dispatchResponsibility === "assigned_distributor"
+    ? "assigned_distributor"
+    : "self_dispatch";
+  const contactEmail = detail("contactEmail", 240).toLowerCase();
+  if (contactEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(contactEmail)) {
+    return json({ error: "invalid_contact_email" }, 400);
+  }
+
   let createdUserId: string | null = null;
   let createdOrganizationId: string | null = null;
   let lastError = "username_generation_failed";
