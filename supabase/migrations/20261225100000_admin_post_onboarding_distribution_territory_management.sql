@@ -205,9 +205,6 @@ begin
       if v_model='direct' and exists(select 1 from private.manufacturer_territory_distributor_assignments a where a.territory_id=v_territory_id and a.assignment_status='active') then
         raise exception 'Suspend or terminate active distributor assignments before converting this territory to direct distribution' using errcode='22023';
       end if;
-      if v_model='distributor' and not exists(select 1 from private.manufacturer_territory_distributor_assignments a where a.territory_id=v_territory_id and a.assignment_status='active') then
-        raise exception 'Assign at least one active distributor before selecting distributor-only distribution' using errcode='22023';
-      end if;
     end if;
     if p_payload ? 'postal_codes' and (
       jsonb_typeof(p_payload->'postal_codes')<>'array'
