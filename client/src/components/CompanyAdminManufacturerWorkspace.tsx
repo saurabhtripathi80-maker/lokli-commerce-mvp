@@ -51,8 +51,12 @@ export default function CompanyAdminManufacturerWorkspace({organizationId,manufa
    if(!result)throw new Error("Manufacturer workspace returned no data.");
    setData(result as WorkspaceData);
    const {data:distributionResult,error:distributionError}=await getSupabaseClient().rpc("get_lokli_admin_manufacturer_distribution_config",{p_manufacturer_organization_id:organizationId});
-   if(distributionError)throw distributionError;
-   setDistribution((distributionResult??{territories:[],eligible_distributors:[]}) as DistributionConfig);
+   if(distributionError){
+    setDistribution({territories:[],eligible_distributors:[]});
+    setError("Territory configuration is not available yet: "+distributionError.message);
+   }else{
+    setDistribution((distributionResult??{territories:[],eligible_distributors:[]}) as DistributionConfig);
+   }
    setTerms({mode:result.credit.payment_mode,days:String(result.credit.credit_days),limit:String(result.credit.credit_limit_paise/100)});
   } catch(cause) {
    setData(null);
