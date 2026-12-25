@@ -10,6 +10,7 @@ as $function$
 declare
   v_actor uuid:=auth.uid();
   v_result jsonb;
+  v_brand_name text;
 begin
   if v_actor is null then raise exception 'Authentication required' using errcode='28000'; end if;
   if not exists (
@@ -30,6 +31,10 @@ begin
     where mpl.manufacturer_organization_id=p_manufacturer_organization_id
       and mpl.sku_id=p_sku_id and mpl.availability_status='active'
   ) then raise exception 'Selected SKU is not an active listing for this manufacturer' using errcode='22023'; end if;
+  if p_sku_id is not null then
+    select p.brand_name into v_brand_name from public.product_skus ps
+    join public.products p on p.id=ps.product_id where ps.id=p_sku_id;
+  end if;
 
   select jsonb_build_object(
     'postal_code',p_postal_code,
@@ -61,6 +66,7 @@ begin
       and a.assignment_status='active' and a.valid_from<=current_date
       and (a.valid_until is null or a.valid_until>=current_date)
       and (p_sku_id is null or cardinality(a.authorised_sku_ids)=0 or p_sku_id=any(a.authorised_sku_ids))
+      and (p_sku_id is null or cardinality(a.authorised_brand_names)=0 or v_brand_name=any(a.authorised_brand_names))
   ) a on true
   where t.manufacturer_organization_id=p_manufacturer_organization_id
     and t.is_active and t.coverage_status='active'
