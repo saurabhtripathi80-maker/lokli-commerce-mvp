@@ -137,7 +137,7 @@ Deno.serve(async (req: Request) => {
     ? "assigned_distributor"
     : "self_dispatch";
   const contactEmail = detail("contactEmail", 240).toLowerCase();
-  if (contactEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(contactEmail)) {
+  if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
     return json({ error: "invalid_contact_email" }, 400);
   }
 
