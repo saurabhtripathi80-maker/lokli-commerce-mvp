@@ -37,7 +37,7 @@ select ok(
 );
 
 select ok(
-  (select proconfig @> array['search_path='] from pg_proc where oid='public.get_lokli_company_admin_supplier_directory(text,text,integer,integer)'::regprocedure),
+  (select proconfig @> array['search_path=""'] from pg_proc where oid='public.get_lokli_company_admin_supplier_directory(text,text,integer,integer)'::regprocedure),
   'supplier directory retains an empty search_path'
 );
 
