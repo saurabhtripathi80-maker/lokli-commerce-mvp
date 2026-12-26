@@ -50,7 +50,7 @@ const SupabaseRetailerOffers = lazy(() => import("@/components/SupabaseRetailerO
 const SupabaseRetailerDashboard = lazy(() => import("@/components/SupabaseRetailerDashboard").then(module => ({ default: module.SupabaseRetailerDashboard })));
 
 const navigation = [
-  ["Dashboard", LayoutDashboard], ["POS / Billing", ReceiptText], ["Cash Register", WalletCards], ["Orders", ClipboardList], ["Inventory", PackagePlus], ["Purchasing", ShoppingCart], ["Suppliers", Store], ["Customers", UsersRound], ["Khata / Credit", WalletCards], ["Payments", CreditCard], ["Delivery", Truck], ["Offers", Percent], ["Reports", FileText], ["Business insights", LineChart], ["Group Buying", UsersRound], ["Supplier Bulk Deals", Store], ["Transactions", ReceiptText], ["Products", Boxes], ["Brand Discovery", Store], ["Team & access", UsersRound], ["Settings", Bell],
+  ["Dashboard", LayoutDashboard], ["POS / Billing", ReceiptText], ["Cash Register", WalletCards], ["Orders", ClipboardList], ["Product / Inventory", PackagePlus], ["Purchasing", ShoppingCart], ["Suppliers", Store], ["Customers", UsersRound], ["Khata / Credit", WalletCards], ["Payments", CreditCard], ["Delivery", Truck], ["Offers", Percent], ["Reports", FileText], ["Business insights", LineChart], ["Group Buying", UsersRound], ["Supplier Offers", Store], ["Manufacturer Bulk Offers", Boxes], ["Transactions", ReceiptText], ["Brand Discovery", Store], ["Team & access", UsersRound], ["Settings", Bell],
 ] as const;
 
 type InventoryRow = typeof demoProducts[number] & { current: number; reorder: number; purchase: number; supplier: string; sku: string; expiry?: string };
@@ -114,7 +114,7 @@ function SecureRetailerWorkspaceContent({ membership, organizationAdmin, canPubl
   const permissions: Record<string, string[]> = {
     owner: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Product / Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Group Buying", "Supplier Offers", "Manufacturer Bulk Offers", "Team & access", "Settings"],
     admin: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Product / Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Group Buying", "Supplier Offers", "Manufacturer Bulk Offers", "Team & access", "Settings"],
-    manager: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Products", "Group Buying", "Supplier Bulk Deals", "Team & access", "Settings"],
+    manager: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Product / Inventory", "Purchasing", "Suppliers", "Customers", "Khata / Credit", "Payments", "Delivery", "Offers", "Reports", "Business insights", "Group Buying", "Supplier Offers", "Manufacturer Bulk Offers", "Team & access", "Settings"],
     cashier: ["Dashboard", "POS / Billing", "Cash Register", "Transactions", "Orders", "Delivery", "Customers"],
     stock_manager: ["Dashboard", "Product / Inventory", "Purchasing", "Suppliers", "Offers", "Group Buying", "Supplier Offers", "Manufacturer Bulk Offers"],
     viewer: ["Dashboard", "Product / Inventory"],
