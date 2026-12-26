@@ -26,13 +26,13 @@ select ok(
   'supplier summary remains authenticated-only'
 );
 
-select like(
+select alike(
   pg_get_functiondef('public.get_lokli_store_customers(uuid)'::regprocedure),
   '%from public.store_orders so%',
   'store customer directory reads canonical store orders'
 );
 
-select like(
+select alike(
   pg_get_functiondef('public.get_lokli_store_customers(uuid)'::regprocedure),
   '%and ps.source_store_order_id is null%',
   'standalone POS sales remain included without duplicating online order billing'
