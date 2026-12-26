@@ -25,7 +25,7 @@ const items = [
   { label: "Offers & Selling Price", href: "/retailer/promotions", icon: Percent, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Reports", href: "/retailer/reports", icon: FileText, roles: ["owner","admin","manager"] },
   { label: "Business insights", href: "/retailer/analytics", icon: BarChart3, roles: ["owner","admin","manager"] },
-  { label: "Group Buying", href: "/retailer/group-buying", icon: Users, roles: ["owner","admin","manager","stock_manager"] },
+  { label: "Loyalty & Group Buying", href: "/retailer/group-buying", icon: Users, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Transactions", href: "/retailer/transactions", icon: Activity, roles: ["owner","admin","manager","cashier"] },
 
   { label: "Help & disputes", href: "/support", icon: LifeBuoy, roles: ["owner","admin","manager","cashier","stock_manager","viewer","setup"] },
