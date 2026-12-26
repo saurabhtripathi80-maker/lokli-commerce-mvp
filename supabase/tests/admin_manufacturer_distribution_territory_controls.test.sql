@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(15);
 
 select has_column('private','manufacturer_territories','district','Manufacturer territories support district-level configuration');
 select has_column('private','manufacturer_territories','locality','Manufacturer territories support locality-level configuration');
@@ -17,5 +17,7 @@ select ok(not has_function_privilege('anon','public.manage_lokli_admin_manufactu
 select ok((select prosecdef and proconfig @> array['search_path=""']::text[] from pg_proc where oid='public.manage_lokli_admin_manufacturer_distribution(uuid,text,jsonb)'::regprocedure),'Distribution mutation RPC has hardened definer settings');
 select ok(not has_table_privilege('authenticated','private.manufacturer_territory_distributor_assignments','SELECT'),'Distributor assignments have no direct authenticated table access');
 
+select ok(position('manufacturer_distributor' in pg_get_functiondef('public.get_lokli_admin_manufacturer_distribution_config(uuid)'::regprocedure))>0,'Combined manufacturer-distributors can be selected as eligible distribution partners');
+select ok(position('manufacturer_distributor' in pg_get_functiondef('public.manage_lokli_admin_manufacturer_distribution(uuid,text,jsonb)'::regprocedure))>0,'Combined manufacturer-distributors can be assigned to another manufacturers territory');
 select * from finish();
 rollback;
