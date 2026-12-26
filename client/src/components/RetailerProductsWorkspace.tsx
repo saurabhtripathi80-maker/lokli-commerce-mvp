@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useLocation } from "wouter";
 import { PackagePlus } from "lucide-react";
 import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
