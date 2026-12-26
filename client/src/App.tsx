@@ -45,7 +45,7 @@ function Router() {
       {/* Legacy manufacturer URLs now route into the retailer-owned Supplier Network and insights. */}
       <Route path="/manufacturer/ai-forecasts" component={() => <Redirect to="/retailer/analytics" />} />
       <Route path="/manufacturer" component={() => <Redirect to="/retailer/suppliers" />} />
-      <Route path="/retailer/inventory" component={() => <RetailerHub params={{}} initialView="Inventory" />} />
+      <Route path="/retailer/inventory" component={() => <RetailerWorkspaceRouteFrame><RetailerProductsWorkspace /></RetailerWorkspaceRouteFrame>} />
       <Route path="/retailer/transactions" component={() => <RetailerHub params={{}} initialView="Transactions" />} />
       <Route path="/retailer/cash-register" component={() => <RetailerHub params={{}} initialView="Cash Register" />} />
       <Route path="/retailer/pos" component={() => <RetailerHub params={{}} initialView="POS / Billing" />} />
@@ -56,6 +56,8 @@ function Router() {
       <Route path="/retailer/purchasing" component={() => <RetailerHub params={{}} initialView="Purchasing" />} />
       <Route path="/retailer/group-buying" component={() => <RetailerHub params={{}} initialView="Group Buying" />} />
       <Route path="/retailer/supplier-group-buying" component={() => <RetailerWorkspaceRouteFrame><SupplierGroupBuying mode="retailer" /></RetailerWorkspaceRouteFrame>} />
+      <Route path="/retailer/supplier-offers" component={() => <RetailerWorkspaceRouteFrame><SupplierGroupBuying mode="retailer" /></RetailerWorkspaceRouteFrame>} />
+      <Route path="/retailer/manufacturer-bulk-offers" component={() => <RetailerWorkspaceRouteFrame><RetailerManufacturerBulkOffers /></RetailerWorkspaceRouteFrame>} />
       <Route path="/supplier" component={() => <SupplierGroupBuying mode="supplier" />} />
       <Route path="/supplier/group-buying" component={() => <SupplierGroupBuying mode="supplier" />} />
       <Route path="/supplier/purchase-orders" component={() => <SupplierGroupBuying mode="supplier" />} />
