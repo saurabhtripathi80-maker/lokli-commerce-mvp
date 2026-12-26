@@ -26,11 +26,16 @@ describe("retailer inventory batch trace visibility", () => {
 describe("retailer inventory product entry and movement SKU search", () => {
   const source = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
 
-  it("provides an Add product / SKU shortcut beside inventory refresh", () => {
-    expect(source).toMatch(/onClick=\{\(\)=>setAddProductOpen\(true\)\}/);
-    expect(source).toMatch(/<AddRetailerStoreProductDialog/);
-    expect(source).not.toMatch(/href="\/retailer\/products"/);
-    expect(source).toMatch(/Add product/);
+  it("keeps product creation in the Product / Inventory workspace and stock entry independent", () => {
+    const workspace = readFileSync("client/src/components/RetailerProductsWorkspace.tsx", "utf8");
+    expect(workspace).toMatch(/onClick=\{\(\) => setAddProductOpen\(true\)\}/);
+    expect(workspace).toMatch(/<AddRetailerStoreProductDialog/);
+    expect(workspace).toMatch(/Add product \/ SKU/);
+    expect(workspace).toMatch(/Add stock/);
+    expect(workspace).toMatch(/getElementById\("record-stock-movement"\)/);
+    expect(source).not.toMatch(/<AddRetailerStoreProductDialog/);
+    expect(source).not.toMatch(/setAddProductOpen/);
+    expect(source).toMatch(/Record stock movement/);
     expect(source).toMatch(/<RefreshCw/);
   });
 
