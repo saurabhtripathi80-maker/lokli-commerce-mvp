@@ -34,6 +34,7 @@ export default function RetailerManufacturerBulkOffers() {
   const { user, authorization, authorizationLoading } = useOptionalSupabaseAuth();
   const { operationalStore: membership } = resolveRetailerWorkspaceAccess(authorization);
   const [prices, setPrices] = useState<Price[]>([]);
+  const [assortmentSkuIds, setAssortmentSkuIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -44,9 +45,14 @@ export default function RetailerManufacturerBulkOffers() {
     setLoading(true); setError("");
     try {
       const db = getSupabaseClient();
-      const { data, error: priceError } = await db.rpc("get_lokli_retailer_manufacturer_bulk_offers_v1", { p_store_id: membership.store_id });
-      if (priceError) throw priceError;
-      setPrices((data ?? []) as Price[]);
+      const [priceResult, assortmentResult] = await Promise.all([
+        db.rpc("get_lokli_retailer_manufacturer_bulk_offers_v1", { p_store_id: membership.store_id }),
+        db.from("retailer_assortments").select("sku_id").eq("retailer_organization_id", membership.organization_id).eq("status", "active"),
+      ]);
+      if (priceResult.error) throw priceResult.error;
+      if (assortmentResult.error) throw assortmentResult.error;
+      setPrices((priceResult.data ?? []) as Price[]);
+      setAssortmentSkuIds((assortmentResult.data ?? []).map(row => row.sku_id));
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Manufacturer bulk offers could not be loaded.";
       setError(message); toast.error(message);
@@ -73,6 +79,7 @@ export default function RetailerManufacturerBulkOffers() {
         p_sku_id: row.sku_id,
       });
       if (rpcError) throw rpcError;
+      setAssortmentSkuIds(current => current.includes(row.sku_id) ? current : [...current, row.sku_id]);
       toast.success("Manufacturer SKU added to your buying list. Create its purchase order from Purchasing.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Could not add this manufacturer SKU.");
@@ -105,7 +112,7 @@ export default function RetailerManufacturerBulkOffers() {
           <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wide text-[#6d836f]">{row.manufacturer_name}</p><h2 className="mt-1 text-lg font-semibold">{row.product_name}</h2><p className="mt-1 text-xs text-[#68756b]">{row.brand_name ?? "Unbranded"} · {row.pack_size_label ?? row.sku_code} · MRP {money(Number(row.mrp_paise ?? 0))}</p></div><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8eef8] text-[#3c5e8a]"><Boxes className="h-5 w-5"/></span></div>
           <div className="mt-4 rounded-xl bg-[#f5f8f2] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#718176]">Base wholesale price · MOQ {row.minimum_order_quantity}</p><p className="mt-1 text-2xl font-semibold">{money(Number(row.wholesale_price_paise))}<span className="ml-1 text-xs font-normal text-[#718176]">/ unit</span></p></div>
           {tiers.length ? <div className="mt-3"><p className="mb-2 flex items-center gap-1 text-xs font-semibold"><Tag className="h-3.5 w-3.5"/>Bulk price tiers</p><div className="space-y-2">{tiers.map((tier,index)=><div key={index} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e8ece5] px-3 py-2 text-xs"><span>Buy {tier.minimum_quantity}+ units {tier.retailer_specific ? "· Store-specific" : ""}</span><strong>{money(Number(tier.unit_price_paise))} / unit {Number(tier.discount_percent)>0 ? "· "+Number(tier.discount_percent)+"% off" : ""}</strong></div>)}</div></div> : <p className="mt-3 text-xs text-[#718176]">No additional volume tier. Base wholesale price applies at the stated MOQ.</p>}
-          <button type="button" disabled={!membership || busy === row.sku_id} onClick={() => void addToBuyingList(row)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"><ShoppingCart className="h-3.5 w-3.5"/>{busy === row.sku_id ? "Adding…" : "Add to buying list"}</button>
+          <button type="button" disabled={!membership || busy === row.sku_id || assortmentSkuIds.includes(row.sku_id)} onClick={() => void addToBuyingList(row)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"><ShoppingCart className="h-3.5 w-3.5"/>{assortmentSkuIds.includes(row.sku_id) ? "In buying list" : busy === row.sku_id ? "Adding…" : "Add to buying list"}</button>
         </article>;
       })}</div> : <div className="mt-5 rounded-2xl border border-dashed border-[#dbe0d7] bg-white p-8 text-center"><Boxes className="mx-auto h-8 w-8 text-[#9aaa9b]"/><p className="mt-3 text-sm font-semibold">No manufacturer bulk offers available</p><p className="mt-1 text-xs text-[#718176]">Manufacturer wholesale pricing and quantity tiers will appear here when available for your store.</p></div>}
       <p className="mt-6 rounded-xl border border-[#dbe0d7] bg-white p-4 text-xs leading-5 text-[#68756b]">Manufacturer bulk offers are manufacturer-owned wholesale prices. Add a SKU to your buying list, then create a purchase order in Purchasing. Supplier group offers remain separate under Supplier Offers. Customer-facing retail selling prices are managed in Offers.</p>
