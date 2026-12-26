@@ -124,7 +124,7 @@ begin
   ) into v_result;
   return v_result;
 end;
-$function$
+$function$;
 
 revoke all on function public.get_lokli_admin_manufacturer_distribution_config(uuid) from public,anon;
 grant execute on function public.get_lokli_admin_manufacturer_distribution_config(uuid) to authenticated;
@@ -315,7 +315,7 @@ begin
     coalesce(v_after,'{}'::jsonb)||jsonb_build_object('manufacturer_organization_id',p_manufacturer_organization_id,'result',v_result));
   return v_result;
 end;
-$function$
+$function$;
 
 revoke all on function public.manage_lokli_admin_manufacturer_distribution(uuid,text,jsonb) from public,anon;
 grant execute on function public.manage_lokli_admin_manufacturer_distribution(uuid,text,jsonb) to authenticated;
