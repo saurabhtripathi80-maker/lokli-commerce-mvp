@@ -39,6 +39,7 @@ export function SupabaseRetailerGrowth({storeId,storeName,canManage}:{storeId:st
   const load=useCallback(async()=>{
     setLoading(true);setError("");
     const db=getSupabaseClient();
+    try {
     const [pr,or,cr,catr]=await Promise.all([
       db.from("store_loyalty_programs").select("id,name,points_per_100_rupees,minimum_order_paise,is_active").eq("store_id",storeId).maybeSingle(),
       db.from("store_product_offers").select("sku_id,selling_price_paise,product_skus(sku_code,pack_size_label,products(id,title,category_id))").eq("store_id",storeId).eq("available_for_sale",true).eq("status","published").limit(500),
@@ -61,7 +62,11 @@ export function SupabaseRetailerGrowth({storeId,storeName,canManage}:{storeId:st
       for(const entry of summariesResult){if(entry.result.error)setError(entry.result.error.message);summaries[entry.campaignId]=(entry.result.data??[]) as BookingSummary[];counts[entry.campaignId]=summaries[entry.campaignId].length;}
       setBookingCounts(counts);setBookingSummaries(summaries);
     }else{setBookingCounts({});setBookingSummaries({});setCampaignItems([]);}
-    setLoading(false);
+    } catch(error) {
+      setError(error instanceof Error?error.message:"Loyalty and group-buy data could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
   },[storeId,productChoice]);
   useEffect(()=>{void load();},[load]);
   const getSku=(o:Offer)=>Array.isArray(o.product_skus)?o.product_skus[0]:o.product_skus;
