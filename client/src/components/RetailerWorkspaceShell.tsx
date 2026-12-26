@@ -20,11 +20,11 @@ const items = [
   { label: "Khata / Credit", href: "/retailer/ledger", icon: WalletCards, roles: ["owner","admin","manager"] },
   { label: "Payments", href: "/retailer/payments", icon: CreditCard, roles: ["owner","admin","manager"] },
   { label: "Delivery", href: "/retailer/delivery", icon: Truck, roles: ["owner","admin","manager","cashier"] },
-  { label: "Offers", href: "/retailer/promotions", icon: Percent, roles: ["owner","admin","manager","stock_manager"] },
+  { label: "Offers & Selling Price", href: "/retailer/promotions", icon: Percent, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Reports", href: "/retailer/reports", icon: FileText, roles: ["owner","admin","manager"] },
   { label: "Business insights", href: "/retailer/analytics", icon: BarChart3, roles: ["owner","admin","manager"] },
   { label: "Group Buying", href: "/retailer/group-buying", icon: Users, roles: ["owner","admin","manager","stock_manager"] },
-  { label: "Supplier Offers", href: "/retailer/supplier-group-buying", icon: Store, roles: ["owner","admin","manager","stock_manager"] },
+  { label: "Supplier Offers", href: "/retailer/supplier-offers", icon: Store, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Manufacturer Bulk Offers", href: "/retailer/manufacturer-bulk-offers", icon: Boxes, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Transactions", href: "/retailer/transactions", icon: Activity, roles: ["owner","admin","manager","cashier"] },
 
