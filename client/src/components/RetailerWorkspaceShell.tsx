@@ -16,6 +16,8 @@ const items = [
   { label: "Product / Inventory", href: "/retailer/products", icon: PackagePlus, roles: ["owner","admin","manager","stock_manager","viewer"] },
   { label: "Purchasing", href: "/retailer/purchasing", icon: ShoppingCart, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Suppliers", href: "/retailer/suppliers", icon: Store, roles: ["owner","admin","manager","stock_manager"] },
+  { label: "Supplier Offers", href: "/retailer/supplier-offers", icon: Store, roles: ["owner","admin","manager","stock_manager"] },
+  { label: "Manufacturer Bulk Offers", href: "/retailer/manufacturer-bulk-offers", icon: Boxes, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Customers", href: "/retailer/customers", icon: UsersRound, roles: ["owner","admin","manager","cashier"] },
   { label: "Khata / Credit", href: "/retailer/ledger", icon: WalletCards, roles: ["owner","admin","manager"] },
   { label: "Payments", href: "/retailer/payments", icon: CreditCard, roles: ["owner","admin","manager"] },
@@ -24,8 +26,6 @@ const items = [
   { label: "Reports", href: "/retailer/reports", icon: FileText, roles: ["owner","admin","manager"] },
   { label: "Business insights", href: "/retailer/analytics", icon: BarChart3, roles: ["owner","admin","manager"] },
   { label: "Group Buying", href: "/retailer/group-buying", icon: Users, roles: ["owner","admin","manager","stock_manager"] },
-  { label: "Supplier Offers", href: "/retailer/supplier-offers", icon: Store, roles: ["owner","admin","manager","stock_manager"] },
-  { label: "Manufacturer Bulk Offers", href: "/retailer/manufacturer-bulk-offers", icon: Boxes, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Transactions", href: "/retailer/transactions", icon: Activity, roles: ["owner","admin","manager","cashier"] },
 
   { label: "Help & disputes", href: "/support", icon: LifeBuoy, roles: ["owner","admin","manager","cashier","stock_manager","viewer","setup"] },
