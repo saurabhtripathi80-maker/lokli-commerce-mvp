@@ -26,7 +26,8 @@ describe("Lokli Day 8 cross-workspace integration contracts", () => {
   });
 
   it("connects retailer replenishment to the supplier directory and purchase-order workflow", () => {
-    expect(retailerPurchasing).toContain('rpc("list_lokli_supplier_directory"');
+    expect(retailerPurchasing).toContain('rpc("list_lokli_retailer_procurement_partners_v1"');
+    expect(retailerPurchasing).toContain('partner_type==="manufacturer"');
     expect(retailerPurchasing).toContain('rpc("create_lokli_manual_purchase_order"');
     expect(retailerPurchasing).toContain("<SupplierProcurementPanel mode=\"retailer\"");
     expect(supplierProcurement).toContain('rpc("set_lokli_purchase_order_delivery_store"');
