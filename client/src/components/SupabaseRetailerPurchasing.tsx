@@ -23,6 +23,7 @@ export function SupabaseRetailerPurchasing({storeId,storeName,organizationId,org
  const [selectedSupplier,setSelectedSupplier]=useState("");const [expectedDate,setExpectedDate]=useState(()=>new Date(Date.now()+3*86400000).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}));
  const [note,setNote]=useState("");const [lines,setLines]=useState<DraftLine[]>([]);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [poCount,setPoCount]=useState(0);const manualPoRequest=useRef<{fingerprint:string;key:string}|null>(null);
  const load=useCallback(async()=>{if(!user){setLoading(false);return;}setLoading(true);
+  try {
   const [supplierResult,assortmentResult,inventoryResult,poResult,manufacturerPricingResult]=await Promise.all([
    db.rpc("list_lokli_supplier_directory",{p_store_id:storeId}),
    db.from("retailer_assortments").select("sku_id").eq("retailer_organization_id",organizationId).eq("status","active"),
@@ -47,6 +48,11 @@ export function SupabaseRetailerPurchasing({storeId,storeName,organizationId,org
   const invMap=new Map(((inventoryResult.data??[]) as Inventory[]).map(x=>[x.sku_id,x]));
   setCatalogue(full);setStock(full.map(s=>({sku:s,inventory:invMap.get(s.id)??{sku_id:s.id,on_hand_quantity:0,reserved_quantity:0,reorder_level:0}})));
   setLoading(false);
+  } catch(error) {
+   toast.error(error instanceof Error?error.message:"Purchasing data could not be loaded.");
+  } finally {
+   setLoading(false);
+  }
  },[user,storeId,organizationId]);
  useEffect(()=>{void load();},[load]);
  const lowStock=useMemo(()=>stock.map(row=>{const on=Number(row.inventory.on_hand_quantity),reserved=Number(row.inventory.reserved_quantity),available=on-reserved,reorder=Number(row.inventory.reorder_level);const needs=reorder>0?available<=reorder:available<=0;const suggested=Math.max(1,Math.ceil(Math.max(reorder*2,available+reorder)-available));return {...row,available,reorder,needs,suggested};}).filter(x=>x.needs).sort((a,b)=>a.available-b.available),[stock]);
