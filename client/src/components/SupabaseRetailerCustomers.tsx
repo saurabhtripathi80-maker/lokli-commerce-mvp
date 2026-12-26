@@ -46,6 +46,21 @@ export function SupabaseRetailerCustomers({ storeId, storeName, canManage }: { s
 
   const selected = customers.find(row => row.customer_id === selectedId) ?? null;
   useEffect(() => { void load(); }, [load]);
+
+  // Keep the store directory current when a customer places an online order.
+  // store_orders is part of the Supabase realtime publication in both environments.
+  useEffect(() => {
+    const db = getSupabaseClient();
+    const channel = db.channel("retailer-customers-" + storeId)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "store_orders",
+        filter: "store_id=eq." + storeId,
+      }, () => { void load(); })
+      .subscribe();
+    return () => { void db.removeChannel(channel); };
+  }, [storeId, load]);
   useEffect(() => { setTags(selected?.tags.join(", ") ?? ""); setNotes(selected?.internal_notes ?? ""); }, [selectedId, selected?.internal_notes, selected?.tags]);
 
   const loadHistory = useCallback(async () => {
