@@ -12,6 +12,10 @@ describe("manual purchase-order retry intent", () => {
   });
 
   it("does not discard the key on a failed request, but clears it after success", () => {
-    expect(source).toContain('if(error)toast.error(error.message);else{manualPoRequest.current=null;');
+    expect(source).toContain("if(error)throw error;");
+    expect(source).toContain("manualPoRequest.current=null;");
+    expect(source).toContain("catch(error)");
+    expect(source).toContain("finally");
+    expect(source.indexOf("manualPoRequest.current=null;")).toBeLessThan(source.indexOf("catch(error)"));
   });
 });
