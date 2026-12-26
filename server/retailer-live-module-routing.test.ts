@@ -48,14 +48,14 @@ describe("Retailer live module routing", () => {
   it("connects every retailer workspace module shortcut that has a live destination", () => {
     for (const route of [
       'item === "Dashboard" ? "/retailer"',
-      'item === "Inventory" ? "/retailer/inventory"',
+      'item === "Product / Inventory" ? "/retailer/products"',
       'item === "Delivery" ? "/retailer/delivery"',
       'item === "Transactions" ? "/retailer/transactions"',
       'item === "Offers" ? "/retailer/promotions"',
       'item === "Business insights" ? "/retailer/analytics"',
-      'item === "Products" ? "/retailer/products"',
+      'item === "Supplier Offers" ? "/retailer/supplier-offers"',
       'item === "Brand Discovery" ? "/retailer/brands"',
-      'item === "Supplier Bulk Deals" ? "/retailer/supplier-group-buying"',
+      'item === "Manufacturer Bulk Offers" ? "/retailer/manufacturer-bulk-offers"',
     ]) expect(hub).toContain(route);
   });
 });
