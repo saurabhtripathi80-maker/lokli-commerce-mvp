@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Boxes, RefreshCw, ShoppingCart, Tag } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
