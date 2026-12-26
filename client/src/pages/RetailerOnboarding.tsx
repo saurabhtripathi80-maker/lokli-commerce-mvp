@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Store } from "lucide-react";
 import { LokliMark } from "@/components/LokliMark";
@@ -50,6 +50,7 @@ export default function RetailerOnboarding() {
   const [storeTeamBusy, setStoreTeamBusy] = useState(false);
   const [storeTeamLoading, setStoreTeamLoading] = useState(false);
   const [storeTeamMessage, setStoreTeamMessage] = useState("");
+  const storeTeamRequestRef = useRef(0);
   const [branchName, setBranchName] = useState("");
   const [branchAddress, setBranchAddress] = useState("");
   const [branchLocality, setBranchLocality] = useState("");
@@ -260,6 +261,7 @@ export default function RetailerOnboarding() {
   }
 
   async function refreshStoreTeam(storeId: string) {
+    const requestId = ++storeTeamRequestRef.current;
     setStoreTeamLoading(true);
     try {
       const [membersResult, invitationsResult] = await Promise.all([
@@ -268,15 +270,18 @@ export default function RetailerOnboarding() {
       ]);
       if (membersResult.error) throw membersResult.error;
       if (invitationsResult.error) throw invitationsResult.error;
+      if (requestId !== storeTeamRequestRef.current) return;
       const members = (membersResult.data ?? []) as typeof storeTeamMembers;
       setStoreTeamMembers(members);
       setStoreTeamRoleDrafts(Object.fromEntries(members.map(member => [member.membership_id, member.role])));
       setStoreTeamInvitations((invitationsResult.data ?? []) as typeof storeTeamInvitations);
       setStoreTeamMessage("");
     } catch (error) {
-      setStoreTeamMessage(error instanceof Error ? error.message : "Store team could not be loaded.");
+      if (requestId === storeTeamRequestRef.current) {
+        setStoreTeamMessage(error instanceof Error ? error.message : "Store team could not be loaded.");
+      }
     } finally {
-      setStoreTeamLoading(false);
+      if (requestId === storeTeamRequestRef.current) setStoreTeamLoading(false);
     }
   }
 
@@ -291,6 +296,19 @@ export default function RetailerOnboarding() {
       setManageableStoreId(manageableStores[0].store_id);
     }
   }, [manageableStores, manageableStoreId]);
+
+  useEffect(() => {
+    if (!selectedStoreMembership) {
+      storeTeamRequestRef.current += 1;
+      setStoreTeamMembers([]);
+      setStoreTeamInvitations([]);
+      setStoreTeamRoleDrafts({});
+      setStoreTeamLoading(false);
+      setStoreTeamMessage("");
+      return;
+    }
+    void refreshStoreTeam(selectedStoreMembership.store_id);
+  }, [selectedStoreMembership?.store_id]);
 
   useEffect(() => {
     let current = true;
