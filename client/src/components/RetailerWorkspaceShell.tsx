@@ -57,7 +57,6 @@ export function RetailerWorkspaceShell({ children, membership, organizationAdmin
   const [path] = useLocation();
   const role = organizationAdmin ? "owner" : membership?.role ?? "setup";
   const current = items.find(item => item.href === path)?.label ?? (path === "/retailer" ? "Dashboard" : "Retailer workspace");
-  const addInventory = path === "/retailer/inventory";
   const sidebar = <div className="flex h-full flex-col bg-white">
     <div className="border-b border-[#e4e9e1] px-5 py-5">
       <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#6d836f]">LOKLI · Retailer</p>
@@ -80,7 +79,6 @@ export function RetailerWorkspaceShell({ children, membership, organizationAdmin
           <div><p className="text-sm font-semibold">{current}</p><p className="hidden text-[10px] text-[#778077] sm:block">Secure retailer workspace</p></div>
         </div>
         <div className="flex items-center gap-2">
-          {addInventory ? <button type="button" onClick={() => document.getElementById("record-stock-movement")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="inline-flex items-center gap-1.5 rounded-full bg-[#1d4837] px-3 py-2 text-xs font-semibold text-white"><PackagePlus className="h-3.5 w-3.5"/>+ Add stock</button> : null}
           <Link href="/" className="rounded-full border border-[#dbe2d8] px-3 py-2 text-xs font-semibold text-[#526258]">Home</Link>
         </div>
       </header>
