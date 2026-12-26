@@ -30,8 +30,8 @@ export function SupabaseRetailerGrowth({storeId,storeName,canManage}:{storeId:st
   const [categoryChoice,setCategoryChoice]=useState("");
   const [title,setTitle]=useState("");
   const [description,setDescription]=useState("");
-  const [startsAt,setStartsAt]=useState(()=>new Date().toISOString().slice(0,16));
-  const [endsAt,setEndsAt]=useState(()=>new Date(Date.now()+3*86400000).toISOString().slice(0,16));
+  const [startsAt,setStartsAt]=useState(()=>toLocalDateTimeInput(new Date()));
+  const [endsAt,setEndsAt]=useState(()=>toLocalDateTimeInput(new Date(Date.now()+3*86400000)));
   const [draftItems,setDraftItems]=useState<DraftItem[]>([]);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
@@ -72,6 +72,7 @@ export function SupabaseRetailerGrowth({storeId,storeName,canManage}:{storeId:st
   const getSku=(o:Offer)=>Array.isArray(o.product_skus)?o.product_skus[0]:o.product_skus;
   const getProduct=(o:Offer)=>{const s=getSku(o);return Array.isArray(s?.products)?s?.products[0]:s?.products;};
   const rupees=(p:number)=>"₹"+(Number(p)/100).toLocaleString("en-IN",{maximumFractionDigits:2});
+const toLocalDateTimeInput=(value:Date)=>new Date(value.getTime()-value.getTimezoneOffset()*60000).toISOString().slice(0,16);
   const addItem=(type:"product"|"category")=>{
     if(type==="product"){
       const o=offers.find(x=>x.sku_id===productChoice);if(!o)return;
@@ -114,7 +115,7 @@ export function SupabaseRetailerGrowth({storeId,storeName,canManage}:{storeId:st
   };
   const editCampaign=(campaign:Campaign)=>{
     setEditingCampaignId(campaign.id);setTitle(campaign.title);setDescription(campaign.description??"");
-    const local=(value:string)=>{const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
+    const local=(value:string)=>toLocalDateTimeInput(new Date(value));
     setStartsAt(local(campaign.starts_at));setEndsAt(local(campaign.ends_at));
     setDraftItems(campaignItems.filter(item=>item.campaign_id===campaign.id).map(item=>{
       const sku=Array.isArray(item.product_skus)?item.product_skus[0]:item.product_skus;
