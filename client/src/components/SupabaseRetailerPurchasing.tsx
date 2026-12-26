@@ -60,9 +60,18 @@ export function SupabaseRetailerPurchasing({storeId,storeName,organizationId,org
    const poPayload={p_store_id:storeId,p_supplier_organization_id:selectedSupplier,p_expected_delivery_date:expectedDate,p_items:lines.map(x=>({sku_id:x.sku_id,quantity:Number(x.quantity),unit_price_paise:Math.round(Number(x.unit_price_rupees)*100)})),p_note:note.trim()||null};
    const fingerprint=JSON.stringify(poPayload);
    if(!manualPoRequest.current||manualPoRequest.current.fingerprint!==fingerprint)manualPoRequest.current={fingerprint,key:crypto.randomUUID()};
-   setSaving(true);const {data,error}=await db.rpc("create_lokli_manual_purchase_order",{...poPayload,p_idempotency_key:manualPoRequest.current.key});
-   if(error)toast.error(error.message);else{manualPoRequest.current=null;toast.success(`Purchase order ${data?.purchase_order_number||""} created and sent for supplier confirmation.`);setLines([]);setNote("");await load();}
-  setSaving(false);
+   setSaving(true);
+   try {
+    const {data,error}=await db.rpc("create_lokli_manual_purchase_order",{...poPayload,p_idempotency_key:manualPoRequest.current.key});
+    if(error)throw error;
+    manualPoRequest.current=null;
+    toast.success(`Purchase order ${data?.purchase_order_number||""} created and sent for supplier confirmation.`);
+    setLines([]);setNote("");await load();
+   } catch(error) {
+    toast.error(error instanceof Error?error.message:"Purchase order could not be created.");
+   } finally {
+    setSaving(false);
+   }
  };
  const supplierName=(id:string)=>suppliers.find(x=>x.id===id)?.name??"Supplier";
  return <section className="mt-6">
@@ -81,7 +90,10 @@ export function SupabaseRetailerPurchasing({storeId,storeName,organizationId,org
     <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3"><div><p className="text-[10px] text-[#718176]">PO subtotal before GST</p><p className="text-lg font-semibold">{inr(total)}</p></div><button type="button" disabled={!canManage||saving||!lines.length||!suppliers.length} onClick={()=>void createPO()} className="rounded-full bg-[#315e45] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-40">{saving?"Creating…":"Create & send PO"}</button></div>
    </section>
   </div>
-  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dbe0d7] bg-[#f7f9f5] p-4"><div><p className="text-sm font-semibold">Supplier bulk deals</p><p className="mt-1 text-xs text-[#718176]">Use multi-mart wholesale campaigns when a supplier offers a group-buy price.</p></div><a href="/retailer/supplier-group-buying" className="inline-flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-xs font-semibold">Browse bulk deals <ArrowRight className="h-3.5 w-3.5"/></a></div>
+  <div className="mt-5 grid gap-3 md:grid-cols-2">
+   <a href="/retailer/supplier-offers" className="flex items-center justify-between gap-3 rounded-2xl border border-[#d8e2f0] bg-[#f0f5fc] p-4"><div><p className="text-sm font-semibold text-[#294c73]">Supplier offers</p><p className="mt-1 text-xs text-[#526987]">Multi-mart wholesale campaigns from linked suppliers.</p></div><ArrowRight className="h-4 w-4 shrink-0 text-[#3c5e8a]"/></a>
+   <a href="/retailer/manufacturer-bulk-offers" className="flex items-center justify-between gap-3 rounded-2xl border border-[#cce0c9] bg-[#eef6ec] p-4"><div><p className="text-sm font-semibold text-[#315e45]">Manufacturer bulk offers</p><p className="mt-1 text-xs text-[#55725b]">Manufacturer MOQ, store-specific pricing and volume tiers.</p></div><ArrowRight className="h-4 w-4 shrink-0 text-[#315e45]"/></a>
+  </div>
   <SupplierProcurementPanel mode="retailer" orgs={procurementOrgs}/>
  </section>;
 }
