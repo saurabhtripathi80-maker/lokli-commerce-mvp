@@ -18,7 +18,9 @@ describe("retailer-owned product entry", () => {
     expect(catalogue).not.toMatch(/if \(!membership\) return/);
     expect(catalogue).toMatch(/storeId: string \| null/);
     expect(catalogue).toMatch(/search_lokli_master_catalogue/);
-    expect(source).toMatch(/Browse products without onboarding/);
+    expect(source).toContain("Product / Inventory");
+    expect(source).toContain("<SupabaseRetailerCataloguePage");
+    expect(source).toContain("<SupabaseRetailerInventory");
     expect(catalogue).toMatch(/hasActiveMembership/);
     expect(catalogue).toMatch(/Your account does not have the required owner, admin, manager or stock-manager permission/);
   });
@@ -35,7 +37,8 @@ describe("retailer-owned product entry", () => {
     expect(dialog).toMatch(/p_title: cleanTitle/);
     expect(dialog).toMatch(/p_barcode: barcode\.trim\(\) \|\| null/);
     expect(dialog).toMatch(/p_mrp_paise: Math\.round\(mrpValue \* 100\)/);
-    expect(source).toMatch(/setLocation\("\/retailer\/inventory"\)/);
+    expect(source).toContain("setRefreshKey(value => value + 1)");
+    expect(source).toContain("SupabaseRetailerInventory");
   });
 
   it("supports an optional store discount while adding a product", () => {
