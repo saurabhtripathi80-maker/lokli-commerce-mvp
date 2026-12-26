@@ -24,7 +24,7 @@ select ok(
   'procurement partner RPC is authenticated-only'
 );
 
-select like(
+select alike(
   pg_get_functiondef('public.list_lokli_retailer_procurement_partners_v1(uuid)'::regprocedure),
   '%mp.onboarding_status=''approved''%',
   'manufacturer partners are included only after Admin approval'
