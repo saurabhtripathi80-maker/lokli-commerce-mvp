@@ -16,6 +16,11 @@ describe("manual purchase-order retry intent", () => {
     expect(source).toContain("manualPoRequest.current=null;");
     expect(source).toContain("catch(error)");
     expect(source).toContain("finally");
-    expect(source.indexOf("manualPoRequest.current=null;")).toBeLessThan(source.indexOf("catch(error)"));
+    const createPoIndex = source.indexOf("const createPO");
+    const successResetIndex = source.indexOf("manualPoRequest.current=null;", createPoIndex);
+    const createPoCatchIndex = source.indexOf("} catch(error)", createPoIndex);
+    expect(createPoIndex).toBeGreaterThan(-1);
+    expect(successResetIndex).toBeGreaterThan(createPoIndex);
+    expect(createPoCatchIndex).toBeGreaterThan(successResetIndex);
   });
 });
