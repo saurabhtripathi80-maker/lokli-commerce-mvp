@@ -18,6 +18,7 @@ const CustomerOrders = lazy(() => import("./components/SupabaseCustomerOrders"))
 const CustomerCheckout = lazy(() => import("./components/CustomerCheckout"));
 const CustomerGroupBuying = lazy(() => import("./pages/CustomerGroupBuying"));
 const SupplierGroupBuying = lazy(() => import("./pages/SupplierGroupBuying"));
+const RetailerManufacturerBulkOffers = lazy(() => import("./components/RetailerManufacturerBulkOffers"));
 const RetailerHub = lazy(() => import("./pages/RetailerHub"));
 const RetailerWorkspaceRouteFrame = lazy(() =>
   import("@/components/RetailerWorkspaceShell").then(module => ({
