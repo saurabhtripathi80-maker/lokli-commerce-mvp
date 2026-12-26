@@ -1,0 +1,10 @@
+begin;
+select plan(6);
+select has_function('public','create_lokli_manual_purchase_order',array['uuid','uuid','date','jsonb','text','uuid']);
+select ok(not has_function_privilege('anon','public.create_lokli_manual_purchase_order(uuid,uuid,date,jsonb,text,uuid)','execute'),'anonymous cannot create purchase orders');
+select ok(has_function_privilege('authenticated','public.create_lokli_manual_purchase_order(uuid,uuid,date,jsonb,text,uuid)','execute'),'authenticated role can call guarded purchase-order RPC');
+select ok(position('if not private.has_store_permission' in pg_get_functiondef('public.create_lokli_manual_purchase_order(uuid,uuid,date,jsonb,text,uuid)'::regprocedure)) < position('perform pg_advisory_xact_lock' in pg_get_functiondef('public.create_lokli_manual_purchase_order(uuid,uuid,date,jsonb,text,uuid)'::regprocedure)),'store permission is checked before idempotent replay');
+select ok(position('po.created_by=v_user' in pg_get_functiondef('public.create_lokli_manual_purchase_order(uuid,uuid,date,jsonb,text,uuid)'::regprocedure)) > 0,'replay is restricted to original creator');
+select ok(position('po.delivery_store_id=p_store_id' in pg_get_functiondef('public.create_lokli_manual_purchase_order(uuid,uuid,date,jsonb,text,uuid)'::regprocedure)) > 0 and position('poi.ordered_quantity=(item.value->>''quantity'')::numeric' in pg_get_functiondef('public.create_lokli_manual_purchase_order(uuid,uuid,date,jsonb,text,uuid)'::regprocedure)) > 0,'replay validates store and exact line quantities');
+select * from finish();
+rollback;

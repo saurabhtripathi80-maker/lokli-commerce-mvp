@@ -1,0 +1,117 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { getSupabaseClient } from "@/lib/supabase";
+import CompanyAdminSupplierAccounts from "@/components/CompanyAdminSupplierAccounts";
+import CompanyAdminSupplierOperationalDetail from "@/components/CompanyAdminSupplierOperationalDetail";
+
+type RetailerLink = { organization_id:string; name:string; status:string; is_active:boolean; is_preferred:boolean };
+type Supplier = {
+ id:string; name:string; legal_name:string|null; gstin:string|null; status:string; created_at:string; updated_at:string;
+ business_type:string; connection_model:string; dispatch_responsibility:string;
+ retailer_relationship_count:number; active_retailer_relationship_count:number; active_login_count:number; suspended_login_count:number;
+ purchase_order_count:number; purchase_order_value_paise:number; open_purchase_order_count:number; dispatch_count:number; grn_count:number;
+ invoice_count:number; invoiced_amount_paise:number; paid_amount_paise:number; overdue_invoice_count:number; open_invoice_dispute_count:number;
+ pending_trade_terms_count:number; last_purchase_order_at:string|null; outstanding_amount_paise:number; retailers:RetailerLink[];
+};
+type Summary = {total_suppliers:number;active_suppliers:number;pending_suppliers:number;suspended_suppliers:number;retailer_relationships:number;purchase_orders:number;purchase_order_value_paise:number;invoices:number;outstanding_amount_paise:number;overdue_invoices:number;open_invoice_disputes:number};
+type Directory = {summary:Summary;total_filtered:number;suppliers:Supplier[];alerts:Array<{supplier_id:string;supplier_name:string;alert_type:string;priority:string;detail:string}>};
+const field="w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#65866c]";
+const card="rounded-2xl border border-[#e5ece4] bg-white p-4 sm:p-5";
+const money=(value:number)=>"₹"+(Number(value||0)/100).toLocaleString("en-IN",{maximumFractionDigits:0});
+function gstinState(value:string|null){if(!value)return "Missing";return /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(value.toUpperCase())?"Format valid":"Check format";}
+export default function CompanyAdminSupplierManagement(){
+ const [data,setData]=useState<Directory|null>(null);
+ const [query,setQuery]=useState("");
+ const [status,setStatus]=useState("");
+ const [selected,setSelected]=useState("");
+ const [reasons,setReasons]=useState<Record<string,string>>({});
+ const [nextStatus,setNextStatus]=useState<Record<string,string>>({});
+ const [loading,setLoading]=useState(true);
+ const [busy,setBusy]=useState("");
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ const [showAccounts,setShowAccounts]=useState(false);
+ const [showNewBusiness,setShowNewBusiness]=useState(false);
+ const refresh=useCallback(async()=>{
+  setLoading(true);setError("");
+  try{
+   const {data:result,error:rpcError}=await getSupabaseClient().rpc("get_lokli_company_admin_supplier_directory",{
+    p_query:query.trim()||null,p_status:status||null,p_limit:100,p_offset:0
+   });
+   if(rpcError)throw rpcError;
+   setData(result as Directory);
+   const rows=(result?.suppliers??[]) as Supplier[];
+   if(!selected&&rows[0])setSelected(rows[0].id);
+   if(selected&&!rows.some(row=>row.id===selected))setSelected(rows[0]?.id??"");
+  }catch(cause){setError(cause instanceof Error?cause.message:"Unable to load supplier management records.");}
+  finally{setLoading(false);}
+ },[query,status,selected]);
+ useEffect(()=>{void refresh();},[refresh]);
+ const suppliers=data?.suppliers??[];
+ const current=suppliers.find(row=>row.id===selected)??null;
+ const filteredAlerts=data?.alerts??[];
+ const summary=data?.summary;
+ async function saveStatus(row:Supplier){
+  const reason=(reasons[row.id]??"").trim();
+  const target=nextStatus[row.id]??(row.status==="active"?"suspended":"active");
+  if(reason.length<5){setError("Enter a reason of at least 5 characters before changing supplier status.");return;}
+  setBusy(row.id);setError("");setNotice("");
+  try{
+   const {error:rpcError}=await getSupabaseClient().rpc("admin_set_lokli_supplier_status",{
+    p_supplier_organization_id:row.id,p_status:target,p_reason:reason
+   });
+   if(rpcError)throw rpcError;
+   setNotice(row.name+" status changed to "+target+". Supplier logins were synchronised and the action was audit logged.");
+   setReasons(v=>({...v,[row.id]:""}));setNextStatus(v=>({...v,[row.id]:target}));
+   await refresh();
+  }catch(cause){setError(cause instanceof Error?cause.message:"Unable to update supplier status.");}
+  finally{setBusy("");}
+ }
+ const stats=useMemo(()=>[
+  ["Matching suppliers",summary?.total_suppliers??0],
+  ["Active matches",summary?.active_suppliers??0],
+  ["Pending matches",summary?.pending_suppliers??0],
+  ["Suspended matches",summary?.suspended_suppliers??0],
+  ["Purchase orders",summary?.purchase_orders??0],
+  ["Outstanding invoices",money(summary?.outstanding_amount_paise??0)],
+  ["Overdue invoices",summary?.overdue_invoices??0],
+  ["Open invoice disputes",summary?.open_invoice_disputes??0],
+ ] as Array<[string,string|number]>,[summary]);
+ return <section className="mt-7 space-y-5">
+  <div className={card}>
+   <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#718777]">Marketplace operations</p><h2 className="mt-1 text-lg font-semibold">Supplier directory & procurement oversight</h2><p className="mt-1 max-w-3xl text-xs leading-5 text-[#87948a]">Live supplier organisations, retailer connections, procurement and invoice exposure. Manufacturer-only businesses remain in Manufacturer Management; businesses onboarded as both manufacturer and distributor also appear here.</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setShowNewBusiness(v=>!v)} className="rounded-xl bg-[#1d4932] px-4 py-2 text-xs font-semibold text-white">{showNewBusiness?"Close Add Business":"+ Add Business"}</button><button type="button" onClick={()=>void refresh()} disabled={loading} className="rounded-xl border border-[#dce3d8] px-4 py-2 text-xs font-semibold">{loading?"Refreshing…":"Refresh data"}</button></div></div>
+   <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{stats.map(([label,value])=><article key={label} className="rounded-xl border border-[#e7ede6] bg-[#fbfdfb] p-3"><p className="text-[9px] font-bold uppercase tracking-wide text-[#87948a]">{label}</p><p className="mt-2 text-xl font-semibold text-[#244b36]">{value}</p></article>)}</div>
+  </div>
+  {showNewBusiness?<CompanyAdminSupplierAccounts/>:null}
+  <div className={card}>
+   <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_auto]">
+    <input aria-label="Search suppliers" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search supplier, legal name, GSTIN or connected retailer…" className={field}/>
+    <select aria-label="Filter supplier status" value={status} onChange={e=>setStatus(e.target.value)} className={field}><option value="">All supplier statuses</option><option value="pending">Pending</option><option value="active">Active</option><option value="suspended">Suspended</option></select>
+    <button type="button" onClick={()=>{setQuery("");setStatus("");}} className="rounded-xl border border-[#dce3d8] px-4 py-2 text-xs font-semibold">Clear filters</button>
+   </div>
+   {error?<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-xs text-red-800">{error}</p>:null}
+   {notice?<p role="status" className="mt-4 rounded-xl bg-[#f1f7ef] p-3 text-xs text-[#315e45]">{notice}</p>:null}
+   <div className="mt-4 flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Supplier records</h3><span className="text-[10px] text-[#87948a]">{data?.total_filtered??0} matching organisations</span></div>
+   {loading?<p className="py-8 text-center text-xs text-[#87948a]">Loading supplier records…</p>:suppliers.length===0?<p className="mt-4 rounded-xl bg-[#f7faf6] p-5 text-xs text-[#87948a]">No suppliers match these filters.</p>:<div className="mt-3 space-y-2">{suppliers.map(row=><button key={row.id} type="button" onClick={()=>setSelected(row.id)} className={selected===row.id?"w-full rounded-xl border border-[#9bb69c] bg-[#f4f8f2] p-4 text-left":"w-full rounded-xl border border-[#edf1ec] p-4 text-left hover:bg-[#fafcf9]"}><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="text-sm font-semibold">{row.name}</p><p className="mt-1 text-[10px] text-[#87948a]">{row.legal_name??"Legal name not provided"} · GSTIN {row.gstin??"not provided"}</p><p className="mt-1 text-[9px] font-semibold capitalize text-[#58735d]">{row.business_type?.replaceAll("_"," + ")??"Supplier"} · {row.connection_model?.replaceAll("_"," ")??"admin assigned"}</p></div><span className="rounded-full bg-white px-3 py-1 text-[10px] font-semibold capitalize text-[#526b58]">{row.status}</span></div><div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[10px] text-[#637366]"><span>{row.retailer_relationship_count} retailer links</span><span>{row.active_login_count} active logins</span><span>{row.purchase_order_count} POs</span><span>{row.invoice_count} invoices</span><span>{money(row.outstanding_amount_paise)} outstanding</span></div></button>)}</div>}
+  </div>
+  {current?<div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
+   <div className={card}>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-semibold">{current.name}</h3><p className="mt-1 text-xs text-[#87948a]">{current.legal_name??"Legal name not provided"} · Created {new Date(current.created_at).toLocaleDateString("en-IN")}</p></div><span className="rounded-full bg-[#eef4ed] px-3 py-1 text-[10px] font-semibold capitalize text-[#47704e]">{current.status}</span></div>
+    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[
+     ["Business type",current.business_type?.replaceAll("_"," + ")??"Supplier"],["Connection model",current.connection_model?.replaceAll("_"," ")??"Admin assigned"],["Dispatch responsibility",current.dispatch_responsibility?.replaceAll("_"," ")??"Self dispatch"],["GSTIN",current.gstin??"Not provided"],["GSTIN format",gstinState(current.gstin)],["Active retailer links",current.active_retailer_relationship_count],
+     ["Active supplier logins",current.active_login_count],["Suspended logins",current.suspended_login_count],["Pending trade terms",current.pending_trade_terms_count],
+     ["Purchase orders",current.purchase_order_count],["Open purchase orders",current.open_purchase_order_count],["PO value",money(current.purchase_order_value_paise)],
+     ["Dispatches",current.dispatch_count],["Goods receipts (GRN)",current.grn_count],["Supplier invoices",current.invoice_count],
+     ["Invoiced",money(current.invoiced_amount_paise)],["Paid",money(current.paid_amount_paise)],["Outstanding",money(current.outstanding_amount_paise)],
+     ["Overdue invoices",current.overdue_invoice_count],["Open invoice disputes",current.open_invoice_dispute_count],["Last PO",current.last_purchase_order_at?new Date(current.last_purchase_order_at).toLocaleDateString("en-IN"):"No PO yet"],
+    ].map(([label,value])=><div key={String(label)} className="rounded-xl border border-[#edf1ec] p-3"><p className="text-[9px] uppercase tracking-wide text-[#87948a]">{label}</p><p className="mt-1 break-words text-xs font-semibold text-[#334c3a]">{value}</p></div>)}</div>
+    <div className="mt-5"><h4 className="text-xs font-semibold">Connected retailer organisations</h4>{current.retailers.length?<div className="mt-2 space-y-2">{current.retailers.map(link=><div key={link.organization_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#edf1ec] px-3 py-2"><div><p className="text-xs font-semibold">{link.name}</p><p className="text-[10px] text-[#87948a]">{link.is_preferred?"Preferred retailer link":"Standard relationship"}</p></div><span className="text-[10px] capitalize text-[#617267]">{link.is_active?"Active":"Inactive"} · {link.status}</span></div>)}</div>:<p className="mt-2 text-xs text-[#87948a]">No retailer relationships recorded.</p>}</div>
+   </div>
+   <div className="space-y-5">
+    <div className={card}><h3 className="text-sm font-semibold">Supplier onboarding & account governance</h3><p className="mt-1 text-[10px] leading-5 text-[#87948a]">Supplier organisation status and linked supplier logins are controlled together. Status changes require a reason and are audit logged.</p><label className="mt-4 block text-[10px] font-semibold">New supplier status<select aria-label="New supplier status" value={nextStatus[current.id]??current.status} onChange={e=>setNextStatus(v=>({...v,[current.id]:e.target.value}))} className={field+" mt-1"}><option value="pending">Pending review</option><option value="active">Active</option><option value="suspended">Suspended</option></select></label><label className="mt-3 block text-[10px] font-semibold">Reason for status change<textarea value={reasons[current.id]??""} onChange={e=>setReasons(v=>({...v,[current.id]:e.target.value}))} minLength={5} maxLength={1000} rows={3} className={field+" mt-1"} placeholder="Enter the review or operational reason…"/></label><button type="button" disabled={Boolean(busy)||!reasons[current.id]?.trim()||reasons[current.id].trim().length<5||(nextStatus[current.id]??current.status)===current.status} onClick={()=>void saveStatus(current)} className="mt-3 rounded-xl bg-[#1d4932] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy===current.id?"Saving…":"Save supplier status"}</button><div className="mt-4 rounded-xl bg-[#f7faf6] p-3"><p className="text-[10px] font-semibold">Document readiness</p><p className="mt-1 text-[10px] leading-5 text-[#87948a]">{current.gstin?"GSTIN is present. Supporting documents can be uploaded and reviewed optionally; verification does not block supplier activity.":"GSTIN is not provided yet. Admin may request details later; this does not block supplier activation or activity."} Supporting documents can be uploaded optionally by the supplier or Admin. Admin can securely open each document and record a verification decision with an optional review note. Document review never blocks supplier activity.</p></div><button type="button" onClick={()=>setShowAccounts(v=>!v)} className="mt-3 text-xs font-semibold text-[#356b45]">{showAccounts?"Hide supplier login management":"Manage supplier login accounts"}</button></div>
+    {showAccounts?<CompanyAdminSupplierAccounts organizationId={current.id} organizationType="supplier" initialBusinessName={current.name}/>:null}
+    <div className={card}><h3 className="text-sm font-semibold">Operational alerts</h3>{filteredAlerts.filter(a=>a.supplier_id===current.id).length?<div className="mt-3 space-y-2">{filteredAlerts.filter(a=>a.supplier_id===current.id).map((a,i)=><div key={a.alert_type+i} className="rounded-xl border border-[#edf1ec] p-3"><p className="text-[10px] font-semibold capitalize">{a.alert_type.replaceAll("_"," ")}</p><p className="mt-1 text-[10px] text-[#87948a]">{a.detail}</p></div>)}</div>:<p className="mt-2 text-xs text-[#87948a]">No open supplier alerts.</p>}</div>
+   </div>
+  </div>:null}
+  {current?<CompanyAdminSupplierOperationalDetail organizationId={current.id}/>:null}
+ </section>;
+}

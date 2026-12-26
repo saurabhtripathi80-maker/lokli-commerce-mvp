@@ -32,21 +32,25 @@ export function SupplierTradeTermsPanel({mode,orgs}:{mode:"supplier"|"retailer";
  const load=useCallback(async()=>{
   if(!user||!orgId){setRows([]);setCounterparties([]);return;}
   setLoading(true);
-  const [cp,tr,membership]=await Promise.all([
-   db.rpc("get_lokli_trade_term_counterparties",{p_organization_id:orgId}),
-   db.rpc("list_lokli_supplier_trade_terms",{p_organization_id:orgId}),
-   db.from("organization_memberships").select("role").eq("organization_id",orgId).eq("user_id",user.id).eq("status","active").maybeSingle()
-  ]);
-  setCanManageFinancials(!membership.error&&["owner","admin"].includes(String(membership.data?.role??"")));
-  if(cp.error)toast.error(cp.error.message);
-  else{
+  try{
+   const [cp,tr,membership]=await Promise.all([
+    db.rpc("get_lokli_trade_term_counterparties",{p_organization_id:orgId}),
+    db.rpc("list_lokli_supplier_trade_terms",{p_organization_id:orgId}),
+    db.from("organization_memberships").select("role").eq("organization_id",orgId).eq("user_id",user.id).eq("status","active").maybeSingle()
+   ]);
+   if(membership.error)throw membership.error;
+   setCanManageFinancials(["owner","admin"].includes(String(membership.data?.role??"")));
+   if(cp.error)throw cp.error;
    const list=(cp.data??[]) as Counterparty[];
    setCounterparties(list);
    if(!list.some(x=>x.id===counterpartyId))setCounterpartyId(list[0]?.id??"");
+   if(tr.error)throw tr.error;
+   setRows((tr.data??[]) as Terms[]);
+  }catch(error){
+   toast.error(error instanceof Error?error.message:"Unable to load commercial terms.");
+  }finally{
+   setLoading(false);
   }
-  if(tr.error)toast.error(tr.error.message);
-  else setRows((tr.data??[]) as Terms[]);
-  setLoading(false);
  },[user,orgId,counterpartyId]);
  useEffect(()=>{if(!orgId&&orgs[0])setOrgId(orgs[0].id);},[orgs,orgId]);
  useEffect(()=>{void load();},[load]);
@@ -59,40 +63,58 @@ export function SupplierTradeTermsPanel({mode,orgs}:{mode:"supplier"|"retailer";
   if(!Number.isFinite(td)||td<0||td>100||mo<0){toast.error("Check trade discount and minimum order value.");return;}
   if(validUntil&&validUntil<validFrom){toast.error("Validity end date cannot be before start date.");return;}
   setBusy(true);
-  const supplierId=mode==="supplier"?orgId:counterpartyId;
-  const retailerId=mode==="retailer"?orgId:counterpartyId;
-  const r=await db.rpc("propose_lokli_supplier_trade_terms",{
-   p_supplier_organization_id:supplierId,
-   p_retailer_organization_id:retailerId,
-   p_payment_mode:paymentMode,
-   p_credit_days:paymentMode==="credit"?days:0,
-   p_credit_limit_paise:paymentMode==="credit"?limit:0,
-   p_cash_discount_percent:cd,
-   p_cash_discount_within_days:cdDays,
-   p_trade_discount_percent:td,
-   p_minimum_order_value_paise:mo,
-   p_freight_terms:freight,
-   p_returns_policy:returns,
-   p_valid_from:validFrom,
-   p_valid_until:validUntil||null
-  });
-  if(r.error)toast.error(r.error.message);
-  else{toast.success("Commercial terms proposal sent.");await load();}
-  setBusy(false);
+  try{
+   const supplierId=mode==="supplier"?orgId:counterpartyId;
+   const retailerId=mode==="retailer"?orgId:counterpartyId;
+   const r=await db.rpc("propose_lokli_supplier_trade_terms",{
+    p_supplier_organization_id:supplierId,
+    p_retailer_organization_id:retailerId,
+    p_payment_mode:paymentMode,
+    p_credit_days:paymentMode==="credit"?days:0,
+    p_credit_limit_paise:paymentMode==="credit"?limit:0,
+    p_cash_discount_percent:cd,
+    p_cash_discount_within_days:cdDays,
+    p_trade_discount_percent:td,
+    p_minimum_order_value_paise:mo,
+    p_freight_terms:freight,
+    p_returns_policy:returns,
+    p_valid_from:validFrom,
+    p_valid_until:validUntil||null
+   });
+   if(r.error)throw r.error;
+   toast.success("Commercial terms proposal sent.");
+   await load();
+  }catch(error){
+   toast.error(error instanceof Error?error.message:"Commercial terms proposal could not be sent.");
+  }finally{
+   setBusy(false);
+  }
  };
  const respond=async(row:Terms,action:"accept"|"reject")=>{
   setBusy(true);
-  const r=await db.rpc("respond_lokli_supplier_trade_terms",{p_trade_terms_id:row.id,p_action:action});
-  if(r.error)toast.error(r.error.message);
-  else{toast.success(action==="accept"?"Terms accepted.":"Terms declined.");await load();}
-  setBusy(false);
+  try{
+   const r=await db.rpc("respond_lokli_supplier_trade_terms",{p_trade_terms_id:row.id,p_action:action});
+   if(r.error)throw r.error;
+   toast.success(action==="accept"?"Terms accepted.":"Terms declined.");
+   await load();
+  }catch(error){
+   toast.error(error instanceof Error?error.message:"The terms response could not be saved.");
+  }finally{
+   setBusy(false);
+  }
  };
  const revoke=async(row:Terms)=>{
   setBusy(true);
-  const r=await db.rpc("revoke_lokli_supplier_trade_terms",{p_trade_terms_id:row.id,p_reason:"Revoked by authorised organisation member"});
-  if(r.error)toast.error(r.error.message);
-  else{toast.success("Terms revoked.");await load();}
-  setBusy(false);
+  try{
+   const r=await db.rpc("revoke_lokli_supplier_trade_terms",{p_trade_terms_id:row.id,p_reason:"Revoked by authorised organisation member"});
+   if(r.error)throw r.error;
+   toast.success("Terms revoked.");
+   await load();
+  }catch(error){
+   toast.error(error instanceof Error?error.message:"The terms could not be revoked.");
+  }finally{
+   setBusy(false);
+  }
  };
  const counterpartName=(row:Terms)=>counterparties.find(x=>x.id===(mode==="supplier"?row.retailer_organization_id:row.supplier_organization_id))?.name??"Business partner";
  if(!orgs.length)return null;

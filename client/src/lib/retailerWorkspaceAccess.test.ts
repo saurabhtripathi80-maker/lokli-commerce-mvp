@@ -27,11 +27,11 @@ function authorization(overrides: Partial<LokliAuthorizationContext> = {}): Lokl
 }
 
 describe("resolveRetailerWorkspaceAccess", () => {
-  it("routes pending organisation and draft store to onboarding only", () => {
+  it("routes an eligible pending organisation and draft store directly to the full workspace", () => {
     const result = resolveRetailerWorkspaceAccess(authorization());
-    expect(result.operationalStore).toBeUndefined();
-    expect(result.onboardingStore?.store_id).toBe("store-1");
-    expect(result.organizationAdmin).toBe(false);
+    expect(result.operationalStore?.store_id).toBe("store-1");
+    expect(result.onboardingStore).toBeUndefined();
+    expect(result.organizationAdmin).toBe(true);
   });
 
   it("allows operational access only for an active organisation and active store", () => {
@@ -73,7 +73,7 @@ describe("resolveRetailerWorkspaceAccess", () => {
     expect(suspended.onboardingStore).toBeUndefined();
   });
 
-  it("does not treat a draft store as operational even under an active organisation", () => {
+  it("allows a draft store under an active retailer organisation to use the full workspace", () => {
     const base = authorization({
       organizationMemberships: [{
         id: "org-member-1",
@@ -84,7 +84,7 @@ describe("resolveRetailerWorkspaceAccess", () => {
       }],
     });
     const result = resolveRetailerWorkspaceAccess(base);
-    expect(result.operationalStore).toBeUndefined();
-    expect(result.onboardingStore?.store_id).toBe("store-1");
+    expect(result.operationalStore?.store_id).toBe("store-1");
+    expect(result.onboardingStore).toBeUndefined();
   });
 });

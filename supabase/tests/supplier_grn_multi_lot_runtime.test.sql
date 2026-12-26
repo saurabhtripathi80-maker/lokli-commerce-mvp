@@ -1,6 +1,6 @@
 begin;
 
-select plan(18);
+select plan(36);
 
 -- Runtime contract for the public retailer GRN RPC. All fixtures are rolled back.
 insert into auth.users (
@@ -215,7 +215,7 @@ select is(
     'b2200000-0000-4000-8000-000000000003',
     'b2200000-0000-4000-8000-000000000010',
     jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'quantity_received',5,'quantity_accepted',5,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-A','quantity',2),jsonb_build_object('batch_number','LOT-B','quantity',3))),jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'quantity_received',4,'quantity_accepted',3,'lots',jsonb_build_array(jsonb_build_object('batch_number','LOT-C','quantity',1),jsonb_build_object('batch_number','LOT-D','quantity',2)))),
-    'Idempotent retry'
+    'Runtime multi-lot GRN test'
   )->>'duplicate_request'),
   'true',
   'retry with the same idempotency key returns the existing receipt'
@@ -281,6 +281,198 @@ select is(
   2,
   'idempotent retry does not duplicate second-SKU inventory lots'
 );
+
+
+select is(
+  (select count(*)::int from public.purchase_supplier_invoices
+   where dispatch_id=current_setting('lokli.test.grn_runtime_dispatch_id')::uuid),
+  0,
+  'all rejected invoice submissions roll back without leaving a partial invoice header'
+);
+
+-- Continue the same real PO -> dispatch -> GRN transaction through invoice
+-- submission, retailer review, and supplier payment. Fixtures are rolled back.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+-- Runtime rejection checks for supplier invoice arithmetic.
+do $invoice_roundoff_reject$ begin
+  begin
+    perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,101,'[{}]'::jsonb);
+    raise exception 'Expected round-off above one rupee to be rejected';
+  exception when raise_exception then
+    if position('Invoice round-off cannot exceed' in sqlerrm)=0 then raise; end if;
+  end;
+end; $invoice_roundoff_reject$;
+select ok(true,'invoice round-off above ₹1.00 is rejected');
+
+do $invoice_igst_reject$ begin
+  begin
+    perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,0,
+      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',5,'cgst_paise',0,'sgst_paise',0,'igst_paise',23,'cess_paise',0,'line_total_paise',523),
+      jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'invoiced_quantity',3,'unit_rate_paise',210,'taxable_amount_paise',630,'gst_rate',5,'cgst_paise',0,'sgst_paise',0,'igst_paise',32,'cess_paise',0,'line_total_paise',662)));
+    raise exception 'Expected incorrect IGST to be rejected';
+  exception when raise_exception then
+    if position('IGST amount does not match' in sqlerrm)=0 then raise; end if;
+  end;
+end; $invoice_igst_reject$;
+select ok(true,'incorrect IGST amount is rejected');
+
+do $invoice_split_reject$ begin
+  begin
+    perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,0,
+      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',5,'cgst_paise',11,'sgst_paise',14,'igst_paise',0,'cess_paise',0,'line_total_paise',525),
+      jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'invoiced_quantity',3,'unit_rate_paise',210,'taxable_amount_paise',630,'gst_rate',5,'cgst_paise',16,'sgst_paise',16,'igst_paise',0,'cess_paise',0,'line_total_paise',662)));
+    raise exception 'Expected incorrect CGST/SGST split to be rejected';
+  exception when raise_exception then
+    if position('CGST and SGST must match' in sqlerrm)=0 then raise; end if;
+  end;
+end; $invoice_split_reject$;
+select ok(true,'incorrect CGST/SGST split is rejected');
+
+do $invoice_taxable_reject$ begin
+  begin
+    perform public.submit_lokli_supplier_tax_invoice(current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,null,null,null,0,
+      jsonb_build_array(jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',498,'gst_rate',5,'cgst_paise',13,'sgst_paise',12,'igst_paise',0,'cess_paise',0,'line_total_paise',523),
+      jsonb_build_object('dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),'invoiced_quantity',3,'unit_rate_paise',210,'taxable_amount_paise',630,'gst_rate',5,'cgst_paise',16,'sgst_paise',16,'igst_paise',0,'cess_paise',0,'line_total_paise',662)));
+    raise exception 'Expected taxable amount mismatch to be rejected';
+  exception when raise_exception then
+    if position('Taxable amount must equal invoice quantity' in sqlerrm)=0 then raise; end if;
+  end;
+end; $invoice_taxable_reject$;
+select ok(true,'invoice taxable amount mismatch is rejected');
+
+select set_config(
+  'lokli.test.invoice_id',
+  (public.submit_lokli_supplier_tax_invoice(
+    current_setting('lokli.test.grn_runtime_dispatch_id')::uuid,
+    null,null,null,0,
+    jsonb_build_array(
+      jsonb_build_object(
+        'dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000007'),
+        'invoiced_quantity',5,'unit_rate_paise',100,'taxable_amount_paise',500,'gst_rate',5,
+        'cgst_paise',13,'sgst_paise',12,'igst_paise',0,'cess_paise',0,'line_total_paise',525
+      ),
+      jsonb_build_object(
+        'dispatch_item_id',(select dispatch_item_id from grn_runtime_dispatch where purchase_order_item_id='b2200000-0000-4000-8000-000000000009'),
+        'invoiced_quantity',3,'unit_rate_paise',210,'taxable_amount_paise',630,'gst_rate',5,
+        'cgst_paise',16,'sgst_paise',16,'igst_paise',0,'cess_paise',0,'line_total_paise',662
+      )
+    )
+  )->>'invoice_id'),
+  true
+);
+reset role;
+
+select is(
+  (select invoice_total_paise from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  1187::bigint,
+  'supplier invoice is submitted against the exact dispatch and totals the invoiced quantities'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+select public.review_lokli_supplier_tax_invoice(current_setting('lokli.test.invoice_id')::uuid,'accept','Runtime acceptance test');
+reset role;
+
+select ok(
+  exists (select 1 from public.purchase_supplier_invoices
+    where id=current_setting('lokli.test.invoice_id')::uuid
+      and reconciliation_flags @> array['price_or_taxable_value_differs_from_po:b2200000-0000-4000-8000-000000000009']),
+  'valid invoice price variance is retained as a reconciliation flag for retailer review'
+);
+select is(
+  (select reconciliation_status from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  'accepted_with_variance',
+  'retailer review preserves the valid PO price variance for explicit review'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+select set_config(
+  'lokli.test.payment_id',
+  (public.record_lokli_supplier_invoice_payment(
+    current_setting('lokli.test.invoice_id')::uuid,
+    600,'upi',current_date,'QA-UTR-123456','Runtime end-to-end payment test',
+    'b2200000-0000-4000-8000-000000000013'
+  )->>'payment_id'),
+  true
+);
+reset role;
+
+select is(
+  (select payment_status from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  'partially_paid',
+  'retailer partial payment updates the accepted supplier invoice'
+);
+select is(
+  (select count(*)::int from public.purchase_supplier_invoice_payments where invoice_id=current_setting('lokli.test.invoice_id')::uuid and amount_paise=600),
+  1,
+  'partial payment is recorded once in the supplier invoice payment ledger'
+);
+select is(
+  (select paid_amount_paise from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  600::bigint,
+  'invoice paid amount equals the posted partial payment ledger total'
+);
+
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b2200000-0000-4000-8000-000000000001',true);
+
+-- Reversal must reduce the net payment ledger. The original payment's exact
+-- retry must remain idempotent, and a new payment must still be accepted.
+select is(
+  (public.record_lokli_supplier_invoice_payment_reversal(
+    current_setting('lokli.test.payment_id')::uuid,
+    100,
+    'Runtime partial reversal',
+    'REV-QA-123456',
+    'b2200000-0000-4000-8000-000000000014'
+  )->>'reversed_amount_paise')::bigint,
+  100::bigint,
+  'retailer can reverse part of a recorded supplier payment'
+);
+select is(
+  (select paid_amount_paise from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  500::bigint,
+  'partial reversal reduces the invoice paid amount to the net ledger balance'
+);
+select is(
+  (public.record_lokli_supplier_invoice_payment(
+    current_setting('lokli.test.invoice_id')::uuid,
+    600,'upi',current_date,'QA-UTR-123456','Runtime end-to-end payment test',
+    'b2200000-0000-4000-8000-000000000013'
+  )->>'duplicate_request'),
+  'true',
+  'exact retry of the original payment still succeeds after a reversal'
+);
+select is(
+  (select count(*)::int from public.purchase_supplier_invoice_payments where invoice_id=current_setting('lokli.test.invoice_id')::uuid),
+  1,
+  'payment retry after reversal does not create a duplicate payment row'
+);
+select is(
+  (public.record_lokli_supplier_invoice_payment(
+    current_setting('lokli.test.invoice_id')::uuid,
+    687,'upi',current_date,'QA-UTR-654321','Runtime post-reversal settlement',
+    'b2200000-0000-4000-8000-000000000015'
+  )->>'payment_status'),
+  'paid',
+  'new supplier payment is accepted after the earlier payment was partially reversed'
+);
+select is(
+  (select paid_amount_paise from public.purchase_supplier_invoices where id=current_setting('lokli.test.invoice_id')::uuid),
+  1187::bigint,
+  'invoice is fully settled after netting the reversal and subsequent payment'
+);
+select is(
+  ((select coalesce((select sum(p.amount_paise) from public.purchase_supplier_invoice_payments p where p.invoice_id=current_setting('lokli.test.invoice_id')::uuid),0)
+          - coalesce((select sum(r.amount_paise) from public.purchase_supplier_invoice_payment_reversals r where r.invoice_id=current_setting('lokli.test.invoice_id')::uuid),0)))::bigint,
+  1187::bigint,
+  'gross payments less reversals reconcile exactly to invoice paid amount'
+);
+
+reset role;
 
 select * from finish();
 rollback;

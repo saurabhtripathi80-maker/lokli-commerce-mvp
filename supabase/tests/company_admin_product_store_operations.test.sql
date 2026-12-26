@@ -1,0 +1,12 @@
+begin;
+select plan(8);
+select has_function('public','admin_set_lokli_product_status',array['uuid','text','text'],'product status admin RPC exists');
+select has_function('public','admin_set_lokli_store_status',array['uuid','text','text'],'store status admin RPC exists');
+select ok(not has_function_privilege('anon','public.admin_set_lokli_product_status(uuid,text,text)','EXECUTE'),'anon cannot execute product status RPC');
+select ok(not has_function_privilege('anon','public.admin_set_lokli_store_status(uuid,text,text)','EXECUTE'),'anon cannot execute store status RPC');
+select ok(has_function_privilege('authenticated','public.admin_set_lokli_product_status(uuid,text,text)','EXECUTE'),'authenticated can call guarded product RPC');
+select ok(has_function_privilege('authenticated','public.admin_set_lokli_store_status(uuid,text,text)','EXECUTE'),'authenticated can call guarded store RPC');
+select ok(position('platform.catalog.manage' in pg_get_functiondef('public.admin_set_lokli_product_status(uuid,text,text)'::regprocedure))>0,'product RPC checks catalogue permission');
+select ok(position('platform.stores.manage' in pg_get_functiondef('public.admin_set_lokli_store_status(uuid,text,text)'::regprocedure))>0,'store RPC checks store permission');
+select * from finish();
+rollback;

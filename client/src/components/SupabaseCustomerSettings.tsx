@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { CustomerMobileNav } from "@/components/CustomerMobileNav";
-import { ArrowLeft, MapPin, Plus, Save, Star, Trash2, UserRound } from "lucide-react";
+import { ArrowLeft, Bell, Heart, HelpCircle, LogOut, MapPin, PackageCheck, Plus, Save, Settings, Star, Trash2, UserRound, WalletCards } from "lucide-react";
 import { toast } from "sonner";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -25,7 +25,7 @@ const addressFields = [
 ] as const;
 
 export default function SupabaseCustomerSettings() {
-  const { user, loading: authLoading, configured } = useSupabaseAuth();
+  const { user, loading: authLoading, configured, signOut } = useSupabaseAuth();
   const [profileName,setProfileName]=useState("");
   const [profilePhone,setProfilePhone]=useState("");
   const [profileSaving,setProfileSaving]=useState(false);
@@ -52,6 +52,8 @@ export default function SupabaseCustomerSettings() {
     setLoading(false);
   },[user]);
   useEffect(()=>{void load();},[load]);
+
+  const logout=async()=>{ const result=await signOut(); if(result.error){setError(result.error);return;} window.location.assign("/auth"); };
 
   const saveProfile=async()=>{
     if(!user||profileSaving)return;
@@ -103,7 +105,33 @@ export default function SupabaseCustomerSettings() {
     <header className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5"><Link href="/customer" className="rounded-full border border-[#d7e1d5] bg-white p-2"><ArrowLeft className="h-4 w-4"/></Link><div><p className="text-[10px] uppercase tracking-[.15em] text-[#718176]">Customer account</p><h1 className="text-xl font-semibold">Profile & addresses</h1></div></header>
     <main className="mx-auto grid max-w-3xl gap-4 px-4 pb-12">
       {error?<div role="alert" className="rounded-xl border border-[#e8c7b8] bg-[#fff2eb] p-3 text-sm text-[#934b35]">{error}</div>:null}
-      <section className="rounded-2xl border border-[#e2dccd] bg-white p-4">
+      <section className="overflow-hidden rounded-3xl border border-[#e7defb] bg-white shadow-[0_12px_32px_rgba(49,30,100,.07)]">
+        <div className="bg-gradient-to-r from-[#281078] via-[#6425bd] to-[#a52fc0] px-5 py-6 text-white sm:px-7">
+          <div className="flex items-center gap-4">
+            <div aria-label="Default customer avatar" role="img" className="grid h-20 w-20 shrink-0 place-items-center rounded-full border-4 border-white/70 bg-gradient-to-br from-[#e7ddff] to-[#ffd9ef] text-[#5926a0] shadow-lg">
+              <UserRound className="h-10 w-10" strokeWidth={1.7}/>
+            </div>
+            <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#e6d8ff]">Lokli customer</p><h2 className="mt-1 truncate text-xl font-extrabold">{profileName.trim() || user.email?.split("@")[0] || "Welcome"}</h2><p className="mt-1 truncate text-xs text-white/80">{user.email || "Your Lokli account"}</p><span className="mt-2 inline-flex rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-[9px] font-semibold">Default avatar · You can add a photo later</span></div>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 divide-x divide-[#eee8f8] bg-[#fcfaff]">
+          <Link href="/customer/orders?view=all" className="px-2 py-4 text-center transition hover:bg-[#f3edff]"><span className="block text-xs font-bold text-[#54249b]">My orders</span><span className="mt-1 block text-[10px] text-[#7d718e]">Track & reorder</span></Link>
+          <Link href="/customer/loyalty" className="px-2 py-4 text-center transition hover:bg-[#f3edff]"><span className="block text-xs font-bold text-[#54249b]">Rewards</span><span className="mt-1 block text-[10px] text-[#7d718e]">Loyalty benefits</span></Link>
+          <Link href="/support" className="px-2 py-4 text-center transition hover:bg-[#f3edff]"><span className="block text-xs font-bold text-[#54249b]">Help</span><span className="mt-1 block text-[10px] text-[#7d718e]">Get support</span></Link>
+        </div>
+      </section>
+      <section className="overflow-hidden rounded-2xl border border-[#e7defb] bg-white shadow-[0_8px_26px_rgba(49,30,100,.05)]">
+        <div className="divide-y divide-[#eee8f8]">
+          <Link href="/customer/orders?view=all" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><PackageCheck className="h-5 w-5 text-[#54249b]"/> My Orders & Reorder <span className="ml-auto text-[#8a7a9d]">›</span></Link>
+          <a href="#delivery-addresses" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><MapPin className="h-5 w-5 text-[#e34a72]"/> My Addresses <span className="ml-auto text-[#8a7a9d]">›</span></a>
+          <Link href="/customer/loyalty" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><WalletCards className="h-5 w-5 text-[#e8a32a]"/> Loyalty & Rewards <span className="ml-auto text-[#8a7a9d]">›</span></Link>
+          <a href="#personal-details" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><Settings className="h-5 w-5 text-[#7b35ce]"/> Account Settings <span className="ml-auto text-[#8a7a9d]">›</span></a>
+          <Link href="/customer/orders?view=all" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><Bell className="h-5 w-5 text-[#26964a]"/> Order Notifications <span className="ml-auto text-[#8a7a9d]">›</span></Link>
+          <Link href="/support" className="flex items-center gap-3 px-4 py-4 text-sm font-semibold hover:bg-[#faf7ff]"><HelpCircle className="h-5 w-5 text-[#256bd7]"/> Help & Support <span className="ml-auto text-[#8a7a9d]">›</span></Link>
+        </div>
+        <button type="button" onClick={()=>void logout()} className="m-3 flex w-[calc(100%-1.5rem)] items-center justify-center gap-2 rounded-xl border border-[#ffccd5] py-3 text-sm font-bold text-[#e11d48] hover:bg-[#fff5f6]"><LogOut className="h-4 w-4"/> Log Out</button>
+      </section>
+      <section id="personal-details" className="rounded-2xl border border-[#e2dccd] bg-white p-4">
         <h2 className="flex items-center gap-2 font-semibold"><UserRound className="h-4 w-4"/> Personal details</h2>
         <p className="mt-1 text-xs text-[#718176]">Signed in as {user.email||"your Lokli account"}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -112,7 +140,7 @@ export default function SupabaseCustomerSettings() {
         </div>
         <button type="button" onClick={()=>void saveProfile()} disabled={profileSaving} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#1e4938] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"><Save className="h-3.5 w-3.5"/>{profileSaving?"Saving…":"Save profile"}</button>
       </section>
-      <section className="rounded-2xl border border-[#e2dccd] bg-white p-4">
+      <section id="delivery-addresses" className="rounded-2xl border border-[#e2dccd] bg-white p-4">
         <div className="flex items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 font-semibold"><MapPin className="h-4 w-4"/> Delivery addresses</h2><p className="mt-1 text-xs text-[#718176]">Only your account can view and manage these addresses.</p></div><button type="button" onClick={()=>{setEditingId(null);setDraft(emptyAddress);setFormOpen(v=>!v);}} className="inline-flex items-center gap-1 rounded-full border border-[#9eb7a0] px-3 py-2 text-xs font-semibold text-[#315e45]"><Plus className="h-3.5 w-3.5"/> Add</button></div>
         <div className="mt-4 grid gap-3">
           {addresses.map(address=><article key={address.id} className={`rounded-xl border p-3 ${address.is_default?"border-[#8eb394] bg-[#f0f7ec]":"border-[#e2dccd] bg-white"}`}>

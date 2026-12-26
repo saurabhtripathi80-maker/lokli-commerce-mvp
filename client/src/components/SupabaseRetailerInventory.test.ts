@@ -9,7 +9,7 @@ describe("retailer inventory batch trace visibility", () => {
 
   it("loads the movement-level untracked remainder from Supabase", () => {
     expect(source).toMatch(/batch_untracked_quantity:number\|null/);
-    expect(source).toMatch(/select\("id,sku_id,movement_type,on_hand_delta,reserved_delta,batch_untracked_quantity,reference_type,note,created_at"\)/);
+    expect(source).toMatch(/select\("id,sku_id,supplier_organization_id,movement_type,on_hand_delta,reserved_delta,batch_untracked_quantity,reference_type,note,created_at"\)/);
   });
 
   it("shows tracked and untracked quantities for reconciled negative movements", () => {

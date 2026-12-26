@@ -1,0 +1,56 @@
+begin;
+select plan(5);
+
+select has_function(
+  'public',
+  'create_lokli_pos_sale',
+  array['uuid','uuid','jsonb','jsonb','text','uuid','date'],
+  'Retailer POS sale RPC exists'
+);
+
+select ok(
+  position(
+    $$s.statusin('active','draft')$$
+    in regexp_replace(
+      pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure),
+      '\s',
+      '',
+      'g'
+    )
+  ) > 0,
+  'POS sale supports draft stores during retailer setup'
+);
+
+select ok(
+  position(
+    $$o.statusin('active','pending')$$
+    in regexp_replace(
+      pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure),
+      '\s',
+      '',
+      'g'
+    )
+  ) > 0,
+  'POS sale supports pending retailer organisations during setup'
+);
+
+select ok(
+  has_function_privilege(
+    'authenticated',
+    'public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)',
+    'EXECUTE'
+  ),
+  'Authenticated retailer staff can call the permission-guarded POS RPC'
+);
+
+select ok(
+  not has_function_privilege(
+    'anon',
+    'public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)',
+    'EXECUTE'
+  ),
+  'Anonymous users cannot call the retailer POS RPC'
+);
+
+select * from finish();
+rollback;

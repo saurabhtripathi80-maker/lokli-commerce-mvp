@@ -6,6 +6,11 @@ const retailerOrderManagement = fs.readFileSync(
   "utf8",
 );
 
+const retailerDeliveryCompletionPanel = fs.readFileSync(
+  new URL("../client/src/components/RetailerDeliveryCompletionPanel.tsx", import.meta.url),
+  "utf8",
+);
+
 const migration = fs.readFileSync(
   new URL("../supabase/migrations/20261209185425_prevent_incomplete_order_delivery.sql", import.meta.url),
   "utf8",
@@ -16,6 +21,14 @@ const verifiedDeliveryMigration = fs.readFileSync(
 );
 const legacyDeliveryCompletionMigration = fs.readFileSync(
   new URL("../supabase/migrations/20261211080200_fix_legacy_delivery_completion_ordering.sql", import.meta.url),
+  "utf8",
+);
+const verifiedDeliveryCompletionFix = fs.readFileSync(
+  new URL("../supabase/migrations/20261223161000_fix_verified_delivery_completion_fulfilment_status.sql", import.meta.url),
+  "utf8",
+);
+const testModeDeliveryMigration = fs.readFileSync(
+  new URL("../supabase/migrations/20261223162000_enable_dev_test_delivery_status_completion.sql", import.meta.url),
   "utf8",
 );
 const notificationMigration = fs.readFileSync(
@@ -79,6 +92,12 @@ describe("OTP-verified delivery database guard", () => {
     }
   });
 
+  it("rejects null OTP values and fulfils billed items before closing a verified order", () => {
+    expect(verifiedDeliveryCompletionFix).toContain("p_otp is null or length(p_otp) <> 6");
+    expect(verifiedDeliveryCompletionFix).toContain("set fulfilment_status='fulfilled'");
+    expect(verifiedDeliveryCompletionFix).toContain("complete_lokli_delivery_verified");
+  });
+
   it("marks legacy fulfilment complete before updating the order status", () => {
     const itemUpdate = legacyDeliveryCompletionMigration.indexOf("update public.store_order_items set fulfilment_status=case");
     const orderUpdate = legacyDeliveryCompletionMigration.indexOf("update public.store_orders set status='delivered'");
@@ -88,9 +107,14 @@ describe("OTP-verified delivery database guard", () => {
 });
 
 describe("retailer order delivery controls", () => {
-  it("does not expose a direct Mark delivered action in order management", () => {
+  it("keeps delivery assignment and verified completion inside Delivery & dispatch", () => {
     expect(retailerOrderManagement).not.toContain('out_for_delivery: [{ action: "delivered"');
     expect(retailerOrderManagement).not.toContain('action.action === "delivered"');
-    expect(retailerOrderManagement).toContain("Delivery completion must be confirmed in Delivery & dispatch using the customer OTP and delivery proof.");
+    expect(retailerOrderManagement).not.toContain("<RetailerDeliveryCompletionPanel");
+    expect(retailerOrderManagement).not.toContain("complete_lokli_delivery_test_mode");
+    expect(retailerDeliveryCompletionPanel).not.toContain('rpc("manage_lokli_store_order"');
+    expect(verifiedDeliveryMigration).toContain("Customer OTP verification is required before delivery completion");
+    expect(testModeDeliveryMigration).toContain("https://bfjbotflpnpaxqdobjwv.supabase.co/auth/v1");
+    expect(testModeDeliveryMigration).toContain("complete_lokli_delivery_test_mode");
   });
 });

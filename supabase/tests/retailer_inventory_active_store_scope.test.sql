@@ -37,43 +37,34 @@ values
 insert into public.product_skus (id,product_id,sku_code,status)
 values
   ('e6200000-0000-4000-8000-000000000041','e6200000-0000-4000-8000-000000000031','DRAFT-INV-SKU','active'),
-  ('e6200000-0000-4000-8000-000000000042','e6200000-0000-4000-8000-000000000032','ACTIVE-INV-SKU','active');
+  ('e6200000-0000-4000-8000-000000000042','e6200000-0000-4000-8000-000000000032','ACTIVE-INV-SKU','active'),
+  ('e6200000-0000-4000-8000-000000000043','e6200000-0000-4000-8000-000000000031','DRAFT-INV-POSITIVE-SKU','active');
 
 insert into public.store_inventory (store_id,sku_id,on_hand_quantity,reserved_quantity,reorder_level)
 values
   ('e6200000-0000-4000-8000-000000000021','e6200000-0000-4000-8000-000000000041',0,0,0),
   ('e6200000-0000-4000-8000-000000000022','e6200000-0000-4000-8000-000000000042',5,0,0);
 
-insert into public.product_skus (id,product_id,sku_code,status)
-values ('e6200000-0000-4000-8000-000000000043','e6200000-0000-4000-8000-000000000031','DRAFT-INV-POSITIVE-SKU','active');
-
-select throws_ok(
+select lives_ok(
   $$ insert into public.store_inventory (store_id,sku_id,on_hand_quantity,reserved_quantity,reorder_level)
      values ('e6200000-0000-4000-8000-000000000021','e6200000-0000-4000-8000-000000000043',5,0,0) $$,
-  '42501',
-  null,
-  'draft store cannot create a positive stock balance'
+  'pending organization and draft store owner can create positive stock during the test phase'
 );
 
 select ok(
-  position('o.status = ''active''' in pg_get_functiondef('private.has_store_permission(uuid,text)'::regprocedure)) > 0,
-  'store permission helper requires an active organization'
+  position('o.status <> ''suspended''' in pg_get_functiondef('private.has_store_permission(uuid,text)'::regprocedure)) > 0,
+  'store permission helper blocks suspended organizations'
 );
 select ok(
-  position('s.status = ''active''' in pg_get_functiondef('private.has_store_permission(uuid,text)'::regprocedure)) > 0,
-  'store permission helper requires an active store'
-);
-
-select ok(
-  position('v_org_status <> ''active''' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0
-  and position('v_store_status <> ''active''' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0,
-  'inventory batch and movement trigger independently requires active retailer lifecycle status'
+  position('s.status <> ''suspended''' in pg_get_functiondef('private.has_store_permission(uuid,text)'::regprocedure)) > 0,
+  'store permission helper blocks suspended stores'
 );
 
 select ok(
-  position('zero-balance inventory placeholders' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0
-  and position('unavailable draft offers' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0,
-  'draft catalogue setup retains zero-balance inventory placeholders and unavailable draft offers'
+  position('This retailer-created product belongs to another store' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0
+  and position('v_org_status' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) = 0
+  and position('v_store_status' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) = 0,
+  'inventory trigger preserves cross-store SKU ownership without an activation gate'
 );
 
 set local role authenticated;
@@ -81,8 +72,8 @@ select set_config('request.jwt.claim.sub','e6200000-0000-4000-8000-000000000001'
 
 select is(
   private.has_store_permission('e6200000-0000-4000-8000-000000000021','inventory.read'),
-  false,
-  'draft store owner cannot use operational inventory permissions'
+  true,
+  'pending draft-store owner can use operational inventory permissions'
 );
 
 select ok(
@@ -94,26 +85,31 @@ select ok(
       and pg_get_triggerdef(oid) like '%on_hand_quantity%'
       and pg_get_triggerdef(oid) like '%reserved_quantity%'
   ),
-  'quantity-only inventory balance updates fire the store lifecycle guard'
+  'quantity-only inventory balance updates fire the cross-store ownership guard'
 );
 
 -- Bypass table RLS only for this assertion so the BEFORE trigger itself
 -- is exercised. The JWT subject remains the draft-store owner.
 set local role service_role;
-select throws_ok(
+select lives_ok(
   $test$ update public.store_inventory
-     set on_hand_quantity = 1
+     set on_hand_quantity = 6
      where store_id = 'e6200000-0000-4000-8000-000000000021'
        and sku_id = 'e6200000-0000-4000-8000-000000000041' $test$,
-  '42501',
-  null,
-  'draft store owner cannot increase stock through a direct inventory balance write'
+  'draft store owner can increase stock during the test phase'
 );
+
+update public.organizations set status='suspended' where id='e6200000-0000-4000-8000-000000000011';
+update public.stores set status='suspended' where id='e6200000-0000-4000-8000-000000000021';
 reset role;
 set local role authenticated;
+select is(
+  private.has_store_permission('e6200000-0000-4000-8000-000000000021','inventory.read'),
+  false,
+  'suspended retailer organization and store remain blocked'
+);
 
 select set_config('request.jwt.claim.sub','e6200000-0000-4000-8000-000000000002',true);
-
 select is(
   private.has_store_permission('e6200000-0000-4000-8000-000000000022','inventory.adjust'),
   true,

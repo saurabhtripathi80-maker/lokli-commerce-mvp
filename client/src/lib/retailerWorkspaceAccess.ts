@@ -7,8 +7,10 @@ export type RetailerWorkspaceAccess = {
 };
 
 /**
- * Only active retailer organisations and active stores may enter operational
- * workspaces. Draft stores are routed to onboarding for owner/admin setup.
+ * Authenticated retailer owners/admins can use the complete workspace while
+ * their organisation/store is pending or draft. Database RPCs remain the
+ * authority for each operation; suspended memberships, organisations and
+ * stores are never admitted here.
  */
 export function resolveRetailerWorkspaceAccess(
   authorization: LokliAuthorizationContext | null | undefined,
@@ -41,25 +43,27 @@ export function resolveRetailerWorkspaceAccess(
       .map((membership) => membership.organization_id),
   );
 
-  const operationalStore = storeMemberships.find((membership) =>
-    membership.status === "active" &&
-    activeRetailerOrganizationIds.has(membership.organization_id) &&
-    membership.store.some((store) => store.status === "active"),
-  );
+  const operationalStore = storeMemberships.find((membership) => {
+    if (membership.status !== "active") return false;
+    const storeIsUsable = membership.store.some((store) =>
+      ["draft", "active"].includes(store.status),
+    );
+    if (!storeIsUsable) return false;
+    return activeRetailerOrganizationIds.has(membership.organization_id) ||
+      setupEligibleOrganizationIds.has(membership.organization_id);
+  });
 
-  const onboardingStore = operationalStore ? undefined : storeMemberships.find((membership) =>
-    membership.status === "active" &&
-    setupEligibleOrganizationIds.has(membership.organization_id) &&
-    ["owner", "admin", "manager"].includes(membership.role) &&
-    membership.store.some((store) => store.status === "draft"),
-  );
+  // Kept for compatibility with callers that distinguish setup routes. The
+  // activation-free flow intentionally sends eligible setup stores directly
+  // into the normal operational workspace.
+  const onboardingStore = undefined;
 
   const organizationAdmin = organizationMemberships.some((membership) =>
     membership.status === "active" &&
     ["owner", "admin"].includes(membership.role) &&
     membership.organization.some((organization) =>
       organization.organization_type === "retailer" &&
-      organization.status === "active",
+      ["pending", "active"].includes(organization.status),
     ),
   );
 

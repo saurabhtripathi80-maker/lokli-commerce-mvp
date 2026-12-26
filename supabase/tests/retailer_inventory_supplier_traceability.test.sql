@@ -1,0 +1,13 @@
+begin;
+select plan(9);
+select has_column('public','inventory_batches','supplier_organization_id','inventory batches retain the supplier identity');
+select has_column('public','inventory_movements','supplier_organization_id','stock movement ledger retains the supplier identity');
+select ok(to_regprocedure('public.set_lokli_inventory_batch_supplier(uuid,uuid,uuid)') is not null,'batch supplier linking RPC exists');
+select ok((select prosecdef and proconfig @> array['search_path=""']::text[] from pg_proc where oid='public.set_lokli_inventory_batch_supplier(uuid,uuid,uuid)'::regprocedure),'batch supplier linking RPC is hardened');
+select ok(has_function_privilege('authenticated','public.set_lokli_inventory_batch_supplier(uuid,uuid,uuid)','EXECUTE'),'authenticated retailer can call the permission-checked supplier link RPC');
+select ok(not has_function_privilege('anon','public.set_lokli_inventory_batch_supplier(uuid,uuid,uuid)','EXECUTE'),'anonymous users cannot link suppliers to stock');
+select ok(to_regprocedure('private.link_invoice_supplier_to_inventory_batch()') is not null,'invoice GRN batch supplier trigger function exists');
+select ok(to_regprocedure('private.sync_inventory_batch_supplier_to_movement()') is not null,'batch supplier identity is propagated to the movement ledger');
+select ok(exists(select 1 from pg_trigger where tgrelid='public.inventory_batches'::regclass and tgname='inventory_batch_invoice_supplier_link' and not tgisinternal),'invoice GRN batch supplier trigger is installed');
+select * from finish();
+rollback;
