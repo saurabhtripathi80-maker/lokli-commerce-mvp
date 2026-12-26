@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { PackagePlus } from "lucide-react";
+import { PackagePlus, Plus } from "lucide-react";
 import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { SupabaseRetailerCataloguePage } from "@/components/SupabaseRetailerCataloguePage";
 import { SupabaseRetailerInventory } from "@/components/SupabaseRetailerInventory";
@@ -39,9 +39,14 @@ export default function RetailerProductsWorkspace() {
               <p className="mt-1 text-xs text-[#718176]">{membership.store?.[0]?.name ?? "Your mart"} · Add products directly without Lokli approval or a photo.</p>
             </div>
           </div>
-          <button type="button" onClick={() => setAddProductOpen(true)} className="inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white">
-            <PackagePlus className="h-3.5 w-3.5"/>Add product / SKU
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setAddProductOpen(true)} className="inline-flex items-center gap-2 rounded-full bg-[#1d4837] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#173b2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b9477] focus-visible:ring-offset-2">
+              <Plus className="h-4 w-4"/>Add product / SKU
+            </button>
+            <button type="button" onClick={() => document.getElementById("record-stock-movement")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="inline-flex items-center gap-2 rounded-full border border-[#b8cbbd] bg-[#f1f6ef] px-4 py-2.5 text-xs font-semibold text-[#204c36] shadow-sm transition hover:bg-[#e5efe3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b9477] focus-visible:ring-offset-2">
+              <Plus className="h-4 w-4"/>Add stock
+            </button>
+          </div>
         </div>
       </section>
       <AddRetailerStoreProductDialog
