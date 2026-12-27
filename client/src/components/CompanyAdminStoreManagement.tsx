@@ -148,8 +148,8 @@ export default function CompanyAdminStoreManagement() {
       <div className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#7e9181]">Admin operations</p>
-            <h2 className="mt-1 text-lg font-semibold">Store Management</h2>
+            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-teal-700">RETAILER SEGMENT DASHBOARD · ADMIN OPERATIONS</p>
+            <h2 className="mt-1 text-lg font-semibold">Retailer network & store performance</h2>
             <p className="mt-1 max-w-3xl text-xs leading-5 text-[#87948a]">
               Central directory for retailer organisations and their operating stores. Search ownership, location, GSTIN and store details; review live orders, product coverage and team access.
             </p>

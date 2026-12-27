@@ -27,7 +27,7 @@ type ManufacturerProduct = {id:string;title:string;sku_id:string;sku_code:string
 type ManufacturerRow = {id:string;name:string;status:string;legal_name:string|null;gstin:string|null;brand_name:string;contact_name:string|null;contact_email:string|null;contact_phone:string|null;city:string|null;state:string|null;onboarding_status:string;delivery_frequency:string;delivery_days:string[];etd_window:string|null;payment_mode:string;credit_days:number;credit_limit_paise:number;sampling_available:boolean;quality_certified:boolean;quality_certificate_name:string|null;quality_certificate_reference:string|null;quality_certificate_valid_until:string|null;is_emerging_brand:boolean;is_lokli_promoted:boolean;product_count:number;pending_sample_requests:number;products:ManufacturerProduct[];offers:Array<{id:string;title:string;status:string;discount_type:string;discount_value:number;starts_at:string;ends_at:string}>};
 type ManufacturerCategory = {id:string;name:string};
 const manufacturerField = "mt-1 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#65866c]";
-function ManufacturerManagementView() {
+function ManufacturerManagementView({snapshot}:{snapshot:AdminWorkspaceSnapshot|null}) {
  const [rows,setRows]=useState<ManufacturerRow[]>([]);
  const [categories,setCategories]=useState<ManufacturerCategory[]>([]);
  const [selected,setSelected]=useState("");
@@ -140,8 +140,21 @@ function ManufacturerManagementView() {
   } finally {setBusy(false);}
  }
  return <div className="mt-7 space-y-5">
-  <section className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
-   <h2 className="text-base font-semibold">Manufacturer onboarding</h2>
+  <section className="overflow-hidden rounded-3xl border border-blue-200 bg-gradient-to-br from-[#153b68] via-[#245c8b] to-[#287b91] p-5 text-white shadow-lg shadow-blue-100 sm:p-6">
+   <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-blue-100">MANUFACTURER SEGMENT DASHBOARD</p><h2 className="mt-2 text-xl font-semibold">Manufacturer ecosystem overview</h2><p className="mt-1 max-w-3xl text-xs leading-5 text-blue-100">Live manufacturer directory, retailer discovery readiness, product coverage, offers and sampling pipeline. Admin onboarding and manufacturer login issuance remain available below.</p></div><button type="button" onClick={()=>void refresh()} disabled={loading} className="rounded-xl border border-white/35 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/15">{loading?"Refreshing…":"Refresh dashboard"}</button></div>
+   <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+    {[
+     ["Manufacturers",snapshot?.counts.manufacturers??rows.length,"All onboarded manufacturer organisations","border-white/20 bg-white/10"],
+     ["Retailer-ready",rows.filter(row=>row.onboarding_status==="approved"&&row.status!=="suspended").length,"Approved for retailer discovery","border-emerald-200/40 bg-emerald-300/15"],
+     ["Product listings",rows.reduce((sum,row)=>sum+Number(row.product_count??0),0),"Published manufacturer products","border-cyan-200/40 bg-cyan-300/15"],
+     ["Pending samples",rows.reduce((sum,row)=>sum+Number(row.pending_sample_requests??0),0),"Retailer sample requests awaiting action","border-amber-200/40 bg-amber-300/15"],
+     ["Active offers",rows.reduce((sum,row)=>sum+(row.offers??[]).filter(offer=>offer.status==="active").length,0),"Current manufacturer offers","border-violet-200/40 bg-violet-300/15"],
+    ].map(([label,value,hint,tone])=><article key={String(label)} className={"rounded-2xl border p-3 "+tone}><p className="text-[9px] font-bold uppercase tracking-wide text-blue-50">{label}</p><p className="mt-2 text-2xl font-bold">{Number(value).toLocaleString("en-IN")}</p><p className="mt-1 text-[9px] leading-4 text-blue-100">{hint}</p></article>)}
+   </div>
+   {error?<p role="alert" className="mt-4 rounded-xl border border-red-200/40 bg-red-950/20 p-3 text-xs text-red-100">{error}</p>:null}
+  </section>
+  <section className="rounded-2xl border border-blue-100 bg-white p-5 sm:p-6">
+   <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-blue-700">Admin-led onboarding</p><h2 className="mt-1 text-base font-semibold">Manufacturer onboarding</h2><p className="mt-1 text-xs leading-5 text-[#87948a]">Register business and brand identity, territory, ETD, payment/credit terms, sampling and quality certificates. After registration, issue a separate manufacturer Login ID and temporary password from its login access panel.</p></div><span className="rounded-full bg-blue-50 px-3 py-1.5 text-[10px] font-semibold text-blue-800">Profile + login access</span></div>
    <p className="mt-1 text-xs leading-5 text-[#87948a]">Add manufacturers that sell directly to Lokli retailers. Manufacturer profiles are separate from standard distributors while reusing the same supplier identity for existing procurement compatibility.</p>
    {error?<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-xs text-red-800">{error}</p>:null}
    {notice?<p role="status" className="mt-4 rounded-xl bg-[#f2f8f1] p-3 text-xs text-[#315e45]">{notice}</p>:null}
@@ -427,7 +440,7 @@ export default function CompanyAdminWorkspaceSections({
 
   if (tab === "Supplier Management") return <CompanyAdminSupplierManagement/>;
 
-  if (tab === "Manufacturer Management") return <ManufacturerManagementView/>;
+  if (tab === "Manufacturer Management") return <ManufacturerManagementView snapshot={snapshot}/>;
 
   if (tab === "Promotions") return <CompanyAdminPromotions/>;
 

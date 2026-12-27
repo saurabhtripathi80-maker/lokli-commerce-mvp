@@ -38,6 +38,12 @@ describe("Company Admin primary navigation", () => {
     expect(workspaceSections).not.toContain('tab === "Suppliers Management"');
     expect(workspaceSections).toContain('tab === "Customer Management"');
     expect(workspaceSections).toContain("function CompanyAdminCustomerManagement");
+    expect(workspaceSections).toContain("MANUFACTURER SEGMENT DASHBOARD");
+    expect(workspaceSections).toContain("snapshot={snapshot}");
+    expect(supplierSource).toContain("SUPPLIER SEGMENT DASHBOARD");
+    const retailerSource = readFileSync(new URL("../components/CompanyAdminStoreManagement.tsx", import.meta.url), "utf8");
+    expect(retailerSource).toContain("RETAILER SEGMENT DASHBOARD");
+    expect(workspaceSections).toContain("Customer network");
     expect(supplierSource).toContain("p_area:");
     expect(supplierSource).toContain("p_state:");
     expect(supplierSource).toContain("p_product:");
