@@ -356,6 +356,52 @@ function CompanyAdminGrowthAnalytics({period}:{period:string}) {
  </div>;
 }
 
+function CompanyAdminCustomerManagement() {
+ const [data,setData]=useState<GrowthAnalytics|null>(null);
+ const [loading,setLoading]=useState(true);
+ const [error,setError]=useState("");
+ const [period,setPeriod]=useState("30d");
+ useEffect(()=>{
+  let active=true;
+  setLoading(true);setError("");
+  void (async()=>{
+   try {
+    const {data,error}=await getSupabaseClient().rpc("get_lokli_company_admin_growth_analytics",{p_period:period});
+    if(!active)return;
+    if(error)throw error;
+    setData(data as GrowthAnalytics);
+   } catch(cause) {
+    if(!active)return;
+    setError(cause instanceof Error?cause.message:"Unable to load customer insights.");
+   } finally {if(active)setLoading(false);}
+  })();
+  return ()=>{active=false;};
+ },[period]);
+ const number=(v:number)=>Number(v??0).toLocaleString("en-IN");
+ const money=(v:number)=>"₹"+Number(v??0).toLocaleString("en-IN",{maximumFractionDigits:2});
+ const card="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6";
+ return <section className="mt-7 space-y-5">
+  <div className="rounded-2xl border border-cyan-100 bg-gradient-to-r from-cyan-50 via-white to-blue-50 p-5 sm:p-6">
+   <p className="text-[10px] font-bold uppercase tracking-[.15em] text-cyan-700">Customer network</p>
+   <h2 className="mt-1 text-lg font-semibold text-[#173b2b]">Customer Management</h2>
+   <p className="mt-1 max-w-2xl text-xs leading-5 text-[#718277]">Track customer acquisition, repeat engagement and where marketplace demand is coming from. Metrics are read from the existing Admin growth analytics source.</p>
+   <div className="mt-4 flex flex-wrap gap-2">
+    {(["7d","30d","90d","365d"] as const).map(value=><button key={value} type="button" onClick={()=>setPeriod(value)} className={"rounded-full px-3 py-1.5 text-[10px] font-semibold "+(period===value?"bg-cyan-700 text-white":"border border-cyan-100 bg-white text-cyan-800")}>{value==="365d"?"12 months":value==="7d"?"7 days":value==="30d"?"30 days":"90 days"}</button>)}
+   </div>
+  </div>
+  {error?<p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-800">Customer insights could not be loaded: {error}</p>:null}
+  {loading?<div className={card}><p className="text-xs text-[#87948a]">Loading customer insights…</p></div>:data?<>
+   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    {[["Active buyers",number(data.customer_retention.active_buyers),"Customers with at least one order in this period","bg-cyan-50 text-cyan-800"],["Repeat buyers",number(data.customer_retention.repeat_buyers),"Customers with two or more orders","bg-violet-50 text-violet-800"],["Repeat purchase rate",Number(data.customer_retention.repeat_purchase_rate_pct??0).toFixed(1)+"%","Repeat buyers ÷ active buyers","bg-emerald-50 text-emerald-800"]].map(([label,value,hint,tone])=><article key={label} className="rounded-2xl border border-[#e5ece4] bg-white p-4"><span className={"inline-flex rounded-lg px-2.5 py-1 text-[9px] font-bold "+tone}>{label}</span><p className="mt-3 text-2xl font-semibold text-[#1d4932]">{value}</p><p className="mt-1 text-[10px] text-[#87948a]">{hint}</p></article>)}
+   </div>
+   <div className="grid gap-4 xl:grid-cols-2">
+    <section className={card}><h3 className="text-sm font-semibold">Geographic customer demand</h3><p className="mt-1 text-[10px] text-[#87948a]">Locality and city demand from recorded store-order delivery addresses.</p><div className="mt-4 space-y-3">{data.geographic_demand.map((row,index)=><div key={row.city+"-"+row.locality} className="flex items-center justify-between gap-3 border-b border-[#f0f3ef] pb-2"><div className="min-w-0"><p className="truncate text-xs font-semibold">{index+1}. {row.locality}</p><p className="text-[10px] text-[#87948a]">{row.city} · {number(row.order_count)} orders</p></div><strong className="shrink-0 text-xs text-[#315e45]">{money(row.gmv_inr)}</strong></div>)}{data.geographic_demand.length===0?<p className="text-xs text-[#87948a]">No geographic demand records for this period.</p>:null}</div></section>
+    <section className={card}><h3 className="text-sm font-semibold">Customer activity definition</h3><div className="mt-3 space-y-3 text-xs leading-5 text-[#65766a]"><p><strong className="text-[#315e45]">Active buyer:</strong> a customer with at least one non-cancelled store order in the selected period.</p><p><strong className="text-[#315e45]">Repeat buyer:</strong> a customer with at least two non-cancelled store orders in the selected period.</p><p><strong className="text-[#315e45]">Repeat purchase rate:</strong> repeat buyers divided by active buyers.</p><p className="rounded-xl bg-[#f5faf7] p-3 text-[10px] text-[#718277]">This view is analytics-only today. Customer profile search, account lifecycle actions, consent/preferences and support history should be connected as a separate audited directory workflow before enabling customer-level changes.</p></div></section>
+   </div>
+  </>:null}
+ </section>;
+}
+
 export default function CompanyAdminWorkspaceSections({
   tab, snapshot, actuals, dashboardAnalytics, dashboardPeriod, onDashboardPeriodChange,
 }: {
@@ -375,7 +421,7 @@ export default function CompanyAdminWorkspaceSections({
 
   if (tab === "Product Management") return <CompanyAdminOperations tab="Product Management"/>;
 
-  if (tab === "Retailers Management") return <CompanyAdminOperations tab="Store Management"/>;
+  if (tab === "Retailers Management") return <CompanyAdminOperations tab="Store Management"/>;\n\n  if (tab === "Customer Management") return <CompanyAdminCustomerManagement/>;
 
   if (tab === "Supplier Management") return <CompanyAdminSupplierManagement/>;
 
