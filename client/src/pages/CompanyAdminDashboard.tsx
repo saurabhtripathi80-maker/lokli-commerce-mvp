@@ -14,7 +14,7 @@ type Staff = { user_id: string; staff_role: string; permissions: string[]; grant
 type CaseRow = { id: string; case_number: string; claimant_role: string; category: string; subject: string; description: string; status: string; priority: string; assigned_admin_user_id: string | null; resolution_note: string | null; created_at: string };
 type DashboardAnalytics = { generated_at:string; period:string; summary:{customers:number;retailers:number;suppliers:number;manufacturers:number;products:number;stores:number;active_stores:number;orders:number;gmv_inr:number;paid_order_value_inr:number;pos_collected_inr:number}; trends:Array<{bucket:string;orders:number;gmv_inr:number;new_customers:number}>; payment_status:Array<{status:string;order_count:number;amount_inr:number}>; payment_reconciliation:{pos_sales_count:number;pos_sales_total_inr:number;pos_payments_total_inr:number;pos_outstanding_inr:number;pos_overpaid_inr:number;pos_sales_without_payment:number}; store_performance:Array<{store_id:string;store_name:string;retailer_name:string|null;order_count:number;gmv_inr:number}>; operational:{open_disputes:number;pending_suppliers:number;open_orders:number} };
 const field = "mt-1 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#65866c]";
-export const companyAdminTabs = ["Dashboard & Analytics", "Manufacturer Management", "Supplier Management", "Retailers Management", "Customer Management", "KPI", "Promotions", "Product Management", "Dispute Management", "Feedback", "Notifications", "Settings"] as const;
+export const companyAdminTabs = ["Dashboard & Analytics", "Product Management", "Manufacturer Management", "Supplier Management", "Retailers Management", "Customer Management", "KPI", "Promotions", "Dispute Management", "Feedback", "Notifications", "Settings"] as const;
 const tabs = companyAdminTabs;
 type Tab = typeof tabs[number];
 
@@ -144,13 +144,14 @@ export default function CompanyAdminDashboard() {
   };
   const navItems = [
     { label: "Dashboard & Analytics", group: "WORKSPACE", icon: LayoutDashboard, hint: "Company pulse, trends and performance", tone: "emerald" },
+    { label: "Product Management", group: "WORKSPACE", icon: FileText, hint: "Catalogue oversight", count: snapshot?.counts.products ?? 0, tone: "orange" },
     { label: "Manufacturer Management", group: "WORKSPACE", icon: Command, hint: "Manufacturer directory", count: snapshot?.counts.manufacturers ?? 0, tone: "blue" },
     { label: "Supplier Management", group: "WORKSPACE", icon: Truck, hint: "Supplier onboarding, accounts and network", count: snapshot?.counts.suppliers ?? 0, tone: "violet" },
     { label: "Retailers Management", group: "WORKSPACE", icon: Users, hint: "Retailer organisations and stores", count: snapshot?.counts.stores ?? 0, tone: "teal" },
     { label: "Customer Management", group: "WORKSPACE", icon: UserRoundSearch, hint: "Customer growth, retention and demand", count: dashboardAnalytics?.summary.customers ?? 0, tone: "cyan" },
     { label: "KPI", group: "WORKSPACE", icon: Target, hint: "Targets and actuals", tone: "amber" },
     { label: "Promotions", group: "WORKSPACE", icon: Target, hint: "Lokli platform campaigns", count: snapshot?.counts.promotions ?? 0, tone: "pink" },
-    { label: "Product Management", group: "MARKETPLACE", icon: FileText, hint: "Catalogue oversight", count: snapshot?.counts.products ?? 0, tone: "orange" },
+
     { label: "Dispute Management", group: "TRUST & ENGAGEMENT", icon: LifeBuoy, hint: "Cases and resolutions", count: openCases.length, tone: "rose" },
     { label: "Feedback", group: "TRUST & ENGAGEMENT", icon: FileText, hint: "Marketplace feedback", tone: "cyan" },
     { label: "Notifications", group: "TRUST & ENGAGEMENT", icon: RefreshCw, hint: "Actionable alerts", count: snapshot?.alerts.length ?? 0, tone: "indigo" },
