@@ -9,6 +9,7 @@ type Product = {
  store_name:string|null; retailer_name:string|null;
 };
 type Store = {id:string;name:string;organization_name:string|null;city:string|null;locality:string|null;postal_code:string|null;status:string};
+type CategoryOption = {id:string;name:string};
 type Breakdown = {label:string;product_count:number};
 type ProductInsights = {
  summary:{total_unique_products:number;total_product_listings:number;retailer_product_listings:number;duplicate_listings:number;filtered_unique_products:number;filtered_listings:number};
@@ -24,6 +25,13 @@ export default function CompanyAdminOperations({tab}:{tab:"Product Management"|"
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [reason,setReason]=useState<Record<string,string>>({});
+ const [categoryOptions,setCategoryOptions]=useState<CategoryOption[]>([]);
+ const [viewingProductId,setViewingProductId]=useState("");
+ const [editingProduct,setEditingProduct]=useState<Product|null>(null);
+ const [editTitle,setEditTitle]=useState("");
+ const [editBrand,setEditBrand]=useState("");
+ const [editCategoryId,setEditCategoryId]=useState("");
+ const [editReason,setEditReason]=useState("");
  const [query,setQuery]=useState("");
  const [category,setCategory]=useState("");
  const [brand,setBrand]=useState("");
@@ -34,13 +42,18 @@ export default function CompanyAdminOperations({tab}:{tab:"Product Management"|"
   setLoading(true);setError("");
   try {
    if(tab==="Product Management"){
-    const {data,error}=await getSupabaseClient().rpc("get_lokli_company_admin_product_catalogue",{
-     p_query:query.trim()||null,p_category_name:category||null,p_brand_name:brand||null,
-     p_limit:pageSize,p_offset:page*pageSize,
-    });
-    if(error) throw error;
-    setInsights(data as ProductInsights);
-    setProducts((data?.products??[]) as Product[]);
+    const [catalogue,categoriesResult]=await Promise.all([
+     getSupabaseClient().rpc("get_lokli_company_admin_product_catalogue",{
+      p_query:query.trim()||null,p_category_name:category||null,p_brand_name:brand||null,
+      p_limit:pageSize,p_offset:page*pageSize,
+     }),
+     getSupabaseClient().from("product_categories").select("id,name").eq("is_active",true).order("name"),
+    ]);
+    if(catalogue.error) throw catalogue.error;
+    if(categoriesResult.error) throw categoriesResult.error;
+    setInsights(catalogue.data as ProductInsights);
+    setProducts((catalogue.data?.products??[]) as Product[]);
+    setCategoryOptions((categoriesResult.data??[]) as CategoryOption[]);
    } else {
     const {data,error}=await getSupabaseClient().rpc("get_lokli_company_admin_workspace_snapshot");
     if(error) throw error;
@@ -53,6 +66,24 @@ export default function CompanyAdminOperations({tab}:{tab:"Product Management"|"
  useEffect(()=>{if(tab==="Product Management") void refresh();},[tab,query,category,brand,page]);
 
  if (tab === "Store Management") return <CompanyAdminStoreManagement/>;
+
+ async function saveProductDetails(){
+  if(!editingProduct)return;
+  if(editTitle.trim().length<2){setError("Product name must contain at least 2 characters.");return;}
+  if(editReason.trim().length<5){setError("Enter an edit reason with at least 5 characters.");return;}
+  setBusy(editingProduct.id);setError("");setNotice("");
+  try{
+   const {error}=await getSupabaseClient().rpc("admin_update_lokli_product_details",{
+    p_product_id:editingProduct.id,p_title:editTitle.trim(),p_brand_name:editBrand.trim(),
+    p_category_id:editCategoryId||null,p_reason:editReason.trim(),
+   });
+   if(error)throw error;
+   setNotice("Product details updated and audit logged. Retailer stock, SKU and pricing were not changed.");
+   setEditingProduct(null);setEditReason("");
+   await refresh();
+  }catch(cause){setError(cause instanceof Error?cause.message:"Product details could not be updated.");}
+  finally{setBusy("");}
+ }
 
  async function changeStatus(id:string,status:string){
   const note=(reason[id]??"").trim();
@@ -116,7 +147,10 @@ export default function CompanyAdminOperations({tab}:{tab:"Product Management"|"
    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-[#53665a]">Retailer and catalogue product records</p><p className="text-[10px] text-[#87948a]">{(insights?.summary.filtered_listings??0).toLocaleString("en-IN")} matching listings · {(insights?.summary.filtered_unique_products??0).toLocaleString("en-IN")} unique products</p></div>
    {products.map(p=><article key={p.id} className={card}>
     <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="text-sm font-semibold">{p.title}</h3><p className="mt-1 text-[10px] text-[#87948a]">{p.brand_name??"No brand"} · {p.category_name??"Uncategorised"} · {p.sku_count} SKUs</p><p className="mt-1 text-[10px] font-medium text-[#45654d]">{p.owner_store_id?(p.retailer_name??"Retailer") +" · "+(p.store_name??"Store"):"Lokli master catalogue"}</p><p className="mt-1 text-[10px] text-[#9aa69c]">Created {new Date(p.created_at).toLocaleDateString("en-IN")}</p></div><span className="rounded-full bg-[#f1f5f0] px-3 py-1 text-[10px] capitalize">{p.status}</span></div>
-    <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input aria-label={"Reason for product status change "+p.title} value={reason[p.id]??""} onChange={e=>setReason({...reason,[p.id]:e.target.value})} placeholder="Reason for change (required)" className={field+" flex-1"}/><div className="flex flex-wrap gap-2">{(["active","draft","archived"] as const).filter(s=>s!==p.status).map(s=><button key={s} type="button" disabled={busy===p.id} onClick={()=>void changeStatus(p.id,s)} className="rounded-lg border border-[#dce3d8] px-3 py-2 text-[10px] font-semibold capitalize disabled:opacity-50">{busy===p.id?"Saving…":s==="active"?"Publish":s==="draft"?"Return to draft":"Archive"}</button>)}</div></div>
+    <div className="mt-3 flex flex-wrap items-center gap-2"><button type="button" onClick={()=>setViewingProductId(viewingProductId===p.id?"":p.id)} className="rounded-lg border border-blue-200 px-3 py-2 text-[10px] font-semibold text-blue-800">{viewingProductId===p.id?"Hide details":"View details"}</button><button type="button" onClick={()=>{setEditingProduct(p);setEditTitle(p.title);setEditBrand(p.brand_name??"");setEditCategoryId(p.category_id??"");setEditReason("");setViewingProductId("");}} className="rounded-lg border border-violet-200 px-3 py-2 text-[10px] font-semibold text-violet-800">Edit product</button></div>
+    {viewingProductId===p.id?<div className="mt-3 grid gap-2 rounded-xl bg-[#f7faf6] p-3 text-[10px] sm:grid-cols-2"><p><b>Product ID:</b> {p.id}</p><p><b>Brand:</b> {p.brand_name??"Unbranded"}</p><p><b>Category:</b> {p.category_name??"Uncategorised"}</p><p><b>SKU count:</b> {p.sku_count}</p><p><b>Listing owner:</b> {p.owner_store_id?(p.retailer_name??"Retailer"):"Lokli master catalogue"}</p><p><b>Store:</b> {p.store_name??"Master catalogue"}</p><p><b>Status:</b> {p.status}</p><p><b>Created:</b> {new Date(p.created_at).toLocaleString("en-IN")}</p></div>:null}
+    {editingProduct?.id===p.id?<div className="mt-3 rounded-xl border border-violet-100 bg-violet-50/40 p-3"><p className="text-xs font-semibold">Edit catalogue product</p><div className="mt-2 grid gap-2 sm:grid-cols-2"><label className="text-[10px] font-semibold">Product name<input value={editTitle} onChange={e=>setEditTitle(e.target.value)} className={field+" mt-1 w-full"}/></label><label className="text-[10px] font-semibold">Brand<input value={editBrand} onChange={e=>setEditBrand(e.target.value)} className={field+" mt-1 w-full"}/></label><label className="text-[10px] font-semibold sm:col-span-2">Category<select value={editCategoryId} onChange={e=>setEditCategoryId(e.target.value)} className={field+" mt-1 w-full"}><option value="">Uncategorised</option>{categoryOptions.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label className="text-[10px] font-semibold sm:col-span-2">Reason for edit (required)<input value={editReason} onChange={e=>setEditReason(e.target.value)} placeholder="Explain why catalogue details are being corrected" className={field+" mt-1 w-full"}/></label></div><div className="mt-3 flex gap-2"><button type="button" disabled={busy===p.id} onClick={()=>void saveProductDetails()} className="rounded-lg bg-violet-700 px-3 py-2 text-[10px] font-semibold text-white disabled:opacity-50">{busy===p.id?"Saving…":"Save product changes"}</button><button type="button" onClick={()=>setEditingProduct(null)} className="rounded-lg border border-[#dce3d8] px-3 py-2 text-[10px] font-semibold">Cancel</button></div></div>:null}
+    <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input aria-label={"Reason for product status change "+p.title} value={reason[p.id]??""} onChange={e=>setReason({...reason,[p.id]:e.target.value})} placeholder="Reason for status change (required)" className={field+" flex-1"}/><div className="flex flex-wrap gap-2">{(["active","draft","archived"] as const).filter(s=>s!==p.status).map(s=><button key={s} type="button" disabled={busy===p.id} onClick={()=>void changeStatus(p.id,s)} className="rounded-lg border border-[#dce3d8] px-3 py-2 text-[10px] font-semibold capitalize disabled:opacity-50">{busy===p.id?"Saving…":s==="active"?"Publish":s==="draft"?"Return to draft":"Archive"}</button>)}</div></div>
    </article>)}
    {products.length===0?<p className="py-6 text-xs text-[#87948a]">No matching product listings found.</p>:null}
    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf1ec] pt-4"><p className="text-[10px] text-[#87948a]">Page {page+1} of {Math.max(1,pageCount)} · 50 listings per page</p><div className="flex gap-2"><button type="button" disabled={page===0} onClick={()=>setPage(p=>Math.max(0,p-1))} className={field+" disabled:opacity-40"}>Previous</button><button type="button" disabled={(page+1)*pageSize>=(insights?.summary.filtered_listings??0)} onClick={()=>setPage(p=>p+1)} className={field+" disabled:opacity-40"}>Next</button></div></div>
