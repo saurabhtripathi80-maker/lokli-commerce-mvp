@@ -24,7 +24,7 @@ const money = (value:number) => "₹" + Number(value ?? 0).toLocaleString("en-IN
 const number = (value:number) => Number(value ?? 0).toLocaleString("en-IN");
 const periods = [{value:"7d",label:"Last 7 days"},{value:"30d",label:"Last 30 days"},{value:"90d",label:"Last 90 days"},{value:"12w",label:"Last 12 weeks"},{value:"12m",label:"Last 12 months"}];
 
-export default function CompanyAdminAnalytics({analytics,period,onPeriodChange,actuals}:{analytics:DashboardAnalytics|null;period:string;onPeriodChange:(period:string)=>void;actuals:KpiActual[]}) {
+export default function CompanyAdminAnalytics({analytics,period,onPeriodChange,actuals,onNavigate}:{analytics:DashboardAnalytics|null;period:string;onPeriodChange:(period:string)=>void;actuals:KpiActual[];onNavigate:(tab:string)=>void}) {
   if (!analytics) return <section className={card+" mt-7"}><h2 className="text-base font-semibold">Analytics are loading</h2><p className="mt-2 text-xs text-[#87948a]">Live analytics are not available yet. Refresh the Admin dashboard and review any permission or data-source error shown above.</p></section>;
   const trend = analytics.trends ?? [];
   const maxGmv = Math.max(1,...trend.map(point=>point.gmv_inr));
@@ -32,14 +32,15 @@ export default function CompanyAdminAnalytics({analytics,period,onPeriodChange,a
   const maxCustomers = Math.max(1,...trend.map(point=>point.new_customers));
   const generated = new Date(analytics.generated_at);
   const metricCards = [
-    ["Orders", number(analytics.summary.orders), "Selected reporting period"],
-    ["GMV", money(analytics.summary.gmv_inr), "Gross sales value; not Lokli revenue"],
-    ["Registered customers", number(analytics.summary.customers), "All customer accounts"],
-    ["Retailers", number(analytics.summary.retailers), "Retailer organisations"],
-    ["Active stores", number(analytics.summary.active_stores)+" / "+number(analytics.summary.stores), "Active / total stores"],
-    ["Manufacturers", number(analytics.summary.manufacturers), "Manufacturer organisations"],
-    ["Paid order value", money(analytics.summary.paid_order_value_inr), "Orders marked paid / captured"],
-    ["POS collections", money(analytics.summary.pos_collected_inr), "Recorded POS payment entries"],
+    {label:"Orders",value:number(analytics.summary.orders),hint:"Selected reporting period",destination:"Retailers Management"},
+    {label:"GMV",value:money(analytics.summary.gmv_inr),hint:"Gross sales value; not Lokli revenue",destination:"Retailers Management"},
+    {label:"Registered customers",value:number(analytics.summary.customers),hint:"All customer accounts",destination:"Customer Management"},
+    {label:"Retailers",value:number(analytics.summary.retailers),hint:"Retailer organisations",destination:"Retailers Management"},
+    {label:"Active stores",value:number(analytics.summary.active_stores)+" / "+number(analytics.summary.stores),hint:"Active / total stores",destination:"Retailers Management"},
+    {label:"Manufacturers",value:number(analytics.summary.manufacturers),hint:"Manufacturer organisations",destination:"Manufacturer Management"},
+    {label:"Suppliers",value:number(analytics.summary.suppliers),hint:"Supplier organisations",destination:"Supplier Management"},
+    {label:"Paid order value",value:money(analytics.summary.paid_order_value_inr),hint:"Orders marked paid / captured",destination:"KPI"},
+    {label:"POS collections",value:money(analytics.summary.pos_collected_inr),hint:"Recorded POS payment entries",destination:"KPI"},
   ];
   return <div className="mt-7 space-y-5">
     <section className={card}>
@@ -47,7 +48,7 @@ export default function CompanyAdminAnalytics({analytics,period,onPeriodChange,a
         <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#7e9181]">Platform intelligence</p><h2 className="mt-1 text-lg font-semibold">Business performance & insights</h2><p className="mt-1 text-[10px] text-[#87948a]">Live Lokli records · Generated {Number.isNaN(generated.getTime())?"—":generated.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}</p></div>
         <label className="text-[10px] font-semibold text-[#647568]">Reporting period<select aria-label="Analytics reporting period" value={period} onChange={event=>onPeriodChange(event.target.value)} className="ml-2 rounded-xl border border-[#dce5dc] bg-white px-3 py-2 text-xs font-semibold text-[#405d48]">{periods.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
       </div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{metricCards.map(([label,value,hint])=><article key={label} className="rounded-xl border border-[#e8eee6] bg-[#fbfdfb] p-4"><p className="text-[10px] font-bold uppercase tracking-[.1em] text-[#839187]">{label}</p><p className="mt-2 text-2xl font-semibold tracking-tight text-[#1d4932]">{value}</p><p className="mt-1 text-[10px] text-[#94a095]">{hint}</p></article>)}</div>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{metricCards.map(item=><article key={item.label} className="rounded-xl border border-[#e8eee6] bg-[#fbfdfb] p-4"><p className="text-[10px] font-bold uppercase tracking-[.1em] text-[#839187]">{item.label}</p><p className="mt-2 text-2xl font-semibold tracking-tight text-[#1d4932]">{item.value}</p><p className="mt-1 text-[10px] text-[#94a095]">{item.hint}</p><button type="button" onClick={()=>onNavigate(item.destination)} className="mt-3 text-[10px] font-semibold text-[#315e45] underline underline-offset-2">Open {item.destination} →</button></article>)}</div>
     </section>
 
     <div className="grid gap-4 2xl:grid-cols-2">
