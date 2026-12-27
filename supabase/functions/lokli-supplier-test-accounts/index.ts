@@ -220,10 +220,40 @@ Deno.serve(async (req: Request) => {
       }
 
       if (!linkedOrganizationId) throw new Error("supplier_organization_not_linked");
+      // A manufacturer-plus-distributor is a single business identity that must
+      // also be discoverable in Admin Supplier Management. Create its supplier
+      // discovery profile once, without overwriting details on later logins.
+      if (organizationId && body.organizationType === "manufacturer") {
+        const { data: existingDetails, error: existingDetailsError } = await admin
+          .from("supplier_onboarding_details")
+          .select("organization_id")
+          .eq("organization_id", linkedOrganizationId)
+          .maybeSingle();
+        if (existingDetailsError) throw existingDetailsError;
+        if (!existingDetails) {
+          const { error: detailsError } = await admin.from("supplier_onboarding_details").insert({
+            organization_id: linkedOrganizationId,
+            contact_name: detail("contactName", 160) || null,
+            contact_email: detail("contactEmail", 240).toLowerCase() || null,
+            contact_phone: detail("contactPhone", 40) || null,
+            address: detail("address", 500) || null,
+            area: detail("area", 160) || null,
+            city: detail("city", 120) || null,
+            state: detail("state", 120) || null,
+            postal_code: detail("postalCode", 12) || null,
+            business_type: businessType,
+            connection_model: connectionModel,
+            dispatch_responsibility: dispatchResponsibility,
+            notes: detail("notes", 2000) || null,
+            updated_by: callerData.user.id,
+          });
+          if (detailsError) throw detailsError;
+        }
+      }
       // Linking an additional login to an existing business must not overwrite
       // its established onboarding profile, business classification, territory
       // connection model, dispatch responsibility, or contact details.
-      // New supplier/manufacturer onboarding still persists the submitted details.
+      // New supplier onboarding still persists the submitted details.
       if (!organizationId) {
         const { error: detailsError } = await admin.from("supplier_onboarding_details").upsert({
           organization_id: linkedOrganizationId,
