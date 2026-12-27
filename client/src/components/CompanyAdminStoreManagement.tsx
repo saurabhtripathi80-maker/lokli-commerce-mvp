@@ -60,7 +60,7 @@ function money(paise: number) {
 
 export default function CompanyAdminStoreManagement() {
   const [data, setData] = useState<StoreDirectory | null>(null);
-  const [view, setView] = useState<"directory" | "onboarding">("directory");
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [city, setCity] = useState("");
@@ -97,8 +97,8 @@ export default function CompanyAdminStoreManagement() {
   }
 
   useEffect(() => {
-    if (view === "directory") void refresh();
-  }, [query, status, city, page, view]);
+    void refresh();
+  }, [query, status, city, page]);
 
   const stores = data?.stores ?? [];
   const cityOptions = data?.cities ?? [];
@@ -130,18 +130,6 @@ export default function CompanyAdminStoreManagement() {
     }
   }
 
-  if (view === "onboarding") return (
-    <section className="mt-7 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3eae2] bg-white p-4">
-        <div><h2 className="text-base font-semibold">Store Management</h2><p className="mt-1 text-xs text-[#87948a]">Manage retailer locations and onboarding in one workspace.</p></div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setView("directory")} className={field}>Store directory</button>
-          <button type="button" onClick={() => setView("onboarding")} className={field + " border-[#315e45] bg-[#f2f8f1] font-semibold text-[#315e45]"}>Onboarding & verification</button>
-        </div>
-      </div>
-      <CompanyAdminStoreOnboarding />
-    </section>
-  );
 
   return (
     <section className="mt-7 space-y-5">
@@ -155,8 +143,8 @@ export default function CompanyAdminStoreManagement() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setView("directory")} className={field + " border-[#315e45] bg-[#f2f8f1] font-semibold text-[#315e45]"}>Store directory</button>
-            <button type="button" onClick={() => setView("onboarding")} className={field}>Onboarding & verification</button>
+            <button type="button" onClick={() => setShowOnboarding(false)} className={field + (!showOnboarding ? " border-[#315e45] bg-[#f2f8f1] font-semibold text-[#315e45]" : "")}>Store directory</button>
+            <button type="button" onClick={() => setShowOnboarding(value => !value)} className={field + (showOnboarding ? " border-[#315e45] bg-[#f2f8f1] font-semibold text-[#315e45]" : "")}>{showOnboarding ? "Hide onboarding" : "+ Add retailer / store"}</button>
             <button type="button" onClick={() => void refresh()} disabled={loading} className={field}>
               {loading ? "Refreshing…" : "Refresh directory"}
             </button>
@@ -188,6 +176,8 @@ export default function CompanyAdminStoreManagement() {
           </article>
         </div>
       </div>
+
+      {showOnboarding ? <section className="rounded-2xl border border-teal-100 bg-gradient-to-br from-white via-teal-50/40 to-emerald-50/40 p-4 sm:p-5"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-teal-700">Retailer onboarding</p><h3 className="mt-1 text-sm font-semibold text-[#244a32]">Add and verify a retailer store</h3><p className="mt-1 text-[10px] text-[#87948a]">Onboarding and the live retailer directory stay on this same page.</p></div><button type="button" onClick={()=>setShowOnboarding(false)} className={field}>Close</button></div><CompanyAdminStoreOnboarding /></section> : null}
 
       <div className="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-2 lg:flex-row">
