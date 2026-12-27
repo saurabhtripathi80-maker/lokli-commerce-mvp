@@ -22,6 +22,8 @@ export default function CompanyAdminSupplierManagement(){
  const [data,setData]=useState<Directory|null>(null);
  const [query,setQuery]=useState("");
  const [status,setStatus]=useState("");
+ const [page,setPage]=useState(0);
+ const pageSize=25;
  const [selected,setSelected]=useState("");
  const [reasons,setReasons]=useState<Record<string,string>>({});
  const [nextStatus,setNextStatus]=useState<Record<string,string>>({});
@@ -35,7 +37,7 @@ export default function CompanyAdminSupplierManagement(){
   setLoading(true);setError("");
   try{
    const {data:result,error:rpcError}=await getSupabaseClient().rpc("get_lokli_company_admin_supplier_directory",{
-    p_query:query.trim()||null,p_status:status||null,p_limit:100,p_offset:0
+    p_query:query.trim()||null,p_status:status||null,p_limit:pageSize,p_offset:page*pageSize
    });
    if(rpcError)throw rpcError;
    setData(result as Directory);
@@ -44,7 +46,7 @@ export default function CompanyAdminSupplierManagement(){
    if(selected&&!rows.some(row=>row.id===selected))setSelected(rows[0]?.id??"");
   }catch(cause){setError(cause instanceof Error?cause.message:"Unable to load supplier management records.");}
   finally{setLoading(false);}
- },[query,status,selected]);
+ },[query,status,selected,page]);
  useEffect(()=>{void refresh();},[refresh]);
  const suppliers=data?.suppliers??[];
  const current=suppliers.find(row=>row.id===selected)??null;
@@ -84,14 +86,15 @@ export default function CompanyAdminSupplierManagement(){
   {showNewBusiness?<CompanyAdminSupplierAccounts/>:null}
   <div className={card}>
    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_auto]">
-    <input aria-label="Search suppliers" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search supplier, legal name, GSTIN or connected retailer…" className={field}/>
-    <select aria-label="Filter supplier status" value={status} onChange={e=>setStatus(e.target.value)} className={field}><option value="">All supplier statuses</option><option value="pending">Pending</option><option value="active">Active</option><option value="suspended">Suspended</option></select>
-    <button type="button" onClick={()=>{setQuery("");setStatus("");}} className="rounded-xl border border-[#dce3d8] px-4 py-2 text-xs font-semibold">Clear filters</button>
+    <input aria-label="Search suppliers" value={query} onChange={e=>{setPage(0);setQuery(e.target.value)}} placeholder="Search supplier, legal name, GSTIN or connected retailer…" className={field}/>
+    <select aria-label="Filter supplier status" value={status} onChange={e=>{setPage(0);setStatus(e.target.value)}} className={field}><option value="">All supplier statuses</option><option value="pending">Pending</option><option value="active">Active</option><option value="suspended">Suspended</option></select>
+    <button type="button" onClick={()=>{setPage(0);setQuery("");setStatus("");}} className="rounded-xl border border-[#dce3d8] px-4 py-2 text-xs font-semibold">Clear filters</button>
    </div>
    {error?<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-xs text-red-800">{error}</p>:null}
    {notice?<p role="status" className="mt-4 rounded-xl bg-[#f1f7ef] p-3 text-xs text-[#315e45]">{notice}</p>:null}
    <div className="mt-4 flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Supplier records</h3><span className="text-[10px] text-[#87948a]">{data?.total_filtered??0} matching organisations</span></div>
    {loading?<p className="py-8 text-center text-xs text-[#87948a]">Loading supplier records…</p>:suppliers.length===0?<p className="mt-4 rounded-xl bg-[#f7faf6] p-5 text-xs text-[#87948a]">No suppliers match these filters.</p>:<div className="mt-3 space-y-2">{suppliers.map(row=><button key={row.id} type="button" onClick={()=>setSelected(row.id)} className={selected===row.id?"w-full rounded-xl border border-[#9bb69c] bg-[#f4f8f2] p-4 text-left":"w-full rounded-xl border border-[#edf1ec] p-4 text-left hover:bg-[#fafcf9]"}><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="text-sm font-semibold">{row.name}</p><p className="mt-1 text-[10px] text-[#87948a]">{row.legal_name??"Legal name not provided"} · GSTIN {row.gstin??"not provided"}</p><p className="mt-1 text-[9px] font-semibold capitalize text-[#58735d]">{row.business_type?.replaceAll("_"," + ")??"Supplier"} · {row.connection_model?.replaceAll("_"," ")??"admin assigned"}</p></div><span className="rounded-full bg-white px-3 py-1 text-[10px] font-semibold capitalize text-[#526b58]">{row.status}</span></div><div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[10px] text-[#637366]"><span>{row.retailer_relationship_count} retailer links</span><span>{row.active_login_count} active logins</span><span>{row.purchase_order_count} POs</span><span>{row.invoice_count} invoices</span><span>{money(row.outstanding_amount_paise)} outstanding</span></div></button>)}</div>}
+   {!loading&&data&&data.total_filtered>0?<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf1ec] pt-3"><p className="text-[10px] text-[#87948a]">Showing {page*pageSize+1}–{Math.min((page+1)*pageSize,data.total_filtered)} of {data.total_filtered} matching suppliers</p><div className="flex gap-2"><button type="button" disabled={page===0} onClick={()=>setPage(value=>Math.max(0,value-1))} className="rounded-lg border border-[#dce3d8] px-3 py-2 text-[10px] font-semibold disabled:opacity-40">Previous</button><button type="button" disabled={(page+1)*pageSize>=data.total_filtered} onClick={()=>setPage(value=>value+1)} className="rounded-lg border border-[#dce3d8] px-3 py-2 text-[10px] font-semibold disabled:opacity-40">Next</button></div></div>:null}
   </div>
   {current?<div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
    <div className={card}>
