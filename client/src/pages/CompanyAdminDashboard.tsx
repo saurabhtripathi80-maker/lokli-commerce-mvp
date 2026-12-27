@@ -210,7 +210,7 @@ export default function CompanyAdminDashboard() {
 
           
 
-          <CompanyAdminWorkspaceSections tab={tab} snapshot={snapshot} actuals={actuals} dashboardAnalytics={dashboardAnalytics} dashboardPeriod={dashboardPeriod} onDashboardPeriodChange={setDashboardPeriod} />
+          <CompanyAdminWorkspaceSections tab={tab} snapshot={snapshot} actuals={actuals} dashboardAnalytics={dashboardAnalytics} dashboardPeriod={dashboardPeriod} onDashboardPeriodChange={setDashboardPeriod} onNavigate={(destination)=>setTab(destination as Tab)} />
 
           {tab==="Settings" && <div className="mt-7"><CompanyAdminStaffAccess staff={staff} onChanged={refresh}/><CompanyAdminPlatformControls/></div>}
 
