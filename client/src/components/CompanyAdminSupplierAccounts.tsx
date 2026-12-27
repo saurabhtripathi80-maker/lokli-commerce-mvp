@@ -21,6 +21,7 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
   const [confirmPassword, setConfirmPassword] = useState("");
   const [accounts, setAccounts] = useState<SupplierAccount[]>([]);
   const [issuedUsername, setIssuedUsername] = useState("");
+  const [issuedTemporaryPassword, setIssuedTemporaryPassword] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,6 +64,7 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
     setError("");
     setNotice("");
     setIssuedUsername("");
+    setIssuedTemporaryPassword("");
     setCopied(false);
     if (businessName.trim().length < 2) {
       setError("Enter a supplier business name with at least 2 characters.");
@@ -107,6 +109,7 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
       if (invokeError) throw invokeError;
       if (!data?.username) throw new Error(data?.error ?? "Supplier account was not created.");
       setIssuedUsername(String(data.username));
+      setIssuedTemporaryPassword(password);
       setNotice("Supplier account created and activated. Share the Supplier Login ID and temporary password with the supplier through a safe channel. The supplier must set a new password on first login.");
       setBusinessName(initialBusinessName ?? "");
       setPassword("");
@@ -208,6 +211,10 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
       </div>
     </form>
 
+    {issuedUsername ? <section role="status" className="mb-5 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-blue-50 p-4 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-emerald-700">Created successfully · one-time credentials</p><h3 className="mt-1 text-sm font-semibold text-emerald-950">Share this supplier login securely</h3><p className="mt-1 text-[10px] leading-5 text-emerald-800">This initial password is shown only in this session. The supplier must change it after first login.</p></div><button type="button" onClick={()=>{setIssuedUsername("");setIssuedTemporaryPassword("");}} className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-emerald-800">Hide credentials</button></div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-blue-200 bg-white p-3"><p className="text-[9px] font-bold uppercase tracking-wide text-blue-700">Supplier Login ID</p><p className="mt-1 font-mono text-lg font-bold tracking-[.14em] text-blue-950">{issuedUsername}</p><button type="button" onClick={()=>void copyUsername()} className="mt-2 rounded-lg bg-blue-700 px-3 py-1.5 text-[10px] font-semibold text-white">{copied?"Copied":"Copy Login ID"}</button></div><div className="rounded-xl border border-violet-200 bg-white p-3"><p className="text-[9px] font-bold uppercase tracking-wide text-violet-700">Temporary password</p><p className="mt-1 break-all font-mono text-sm font-semibold text-violet-950">{issuedTemporaryPassword}</p><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(issuedTemporaryPassword);setNotice("Temporary password copied. Share it only through a secure channel.");}catch{setError("Clipboard access was blocked. Select and copy the temporary password manually.");}}} className="mt-2 rounded-lg bg-violet-700 px-3 py-1.5 text-[10px] font-semibold text-white">Copy temporary password</button></div></div>
+    </section> : null}
     <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-white via-blue-50/40 to-violet-50/50 p-5 shadow-sm shadow-blue-100 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#718777]">Access directory</p><h2 className="mt-1 text-base font-semibold">Supplier Login IDs</h2><p className="mt-1 text-xs text-[#718176]">{organizationId ? "Login attached to this supplier organisation." : "Admin-issued accounts created in the current Dev test environment."}</p></div><button type="button" onClick={()=>void loadAccounts()} className="inline-flex items-center gap-2 rounded-full border border-[#dce3d8] px-3 py-2 text-xs font-semibold"><RefreshCw className="h-3.5 w-3.5"/>Refresh</button></div>
       {accounts.length===0?<p className="mt-4 rounded-xl bg-[#f7f8f4] p-4 text-sm text-[#718176]">No supplier accounts created yet.</p>:<div className="mt-4 space-y-2">{accounts.map(account=><article key={account.username} className="rounded-xl border border-[#e7ece4] p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold">{organizationName(account)}</p><p className="mt-1 font-mono text-xs tracking-wider">{account.username}</p></div><span className="rounded-full bg-[#edf5eb] px-3 py-1 text-[10px] font-semibold capitalize text-[#315e45]">{account.status}</span></div><p className="mt-1 text-[10px] text-[#718176]">{new Date(account.created_at).toLocaleString("en-IN")} · {account.must_change_password?"First login · Password change required":"Password updated by supplier"}</p></article>)}</div>}
