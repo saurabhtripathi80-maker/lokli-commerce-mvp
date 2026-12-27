@@ -15,7 +15,8 @@ type CaseRow = { id: string; case_number: string; claimant_role: string; categor
 type Audit = { id: string; action: string; reason: string; created_at: string; actor_user_id: string; target_user_id: string | null };
 type DashboardAnalytics = { generated_at:string; period:string; summary:{customers:number;retailers:number;suppliers:number;manufacturers:number;products:number;stores:number;active_stores:number;orders:number;gmv_inr:number;paid_order_value_inr:number;pos_collected_inr:number}; trends:Array<{bucket:string;orders:number;gmv_inr:number;new_customers:number}>; payment_status:Array<{status:string;order_count:number;amount_inr:number}>; payment_reconciliation:{pos_sales_count:number;pos_sales_total_inr:number;pos_payments_total_inr:number;pos_outstanding_inr:number;pos_overpaid_inr:number;pos_sales_without_payment:number}; store_performance:Array<{store_id:string;store_name:string;retailer_name:string|null;order_count:number;gmv_inr:number}>; operational:{open_disputes:number;pending_suppliers:number;open_orders:number} };
 const field = "mt-1 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#65866c]";
-const tabs = ["Dashboard & Analytics", "Product Management", "Store Management", "Suppliers Management", "Manufacturer Management", "Promotions", "KPI Management", "Dispute Management", "Feedback", "Notifications", "Settings"] as const;
+export const companyAdminTabs = ["Dashboard & Analytics", "Product Management", "Store Management", "Suppliers Management", "Manufacturer Management", "Promotions", "KPI Management", "Dispute Management", "Feedback", "Notifications", "Settings"] as const;
+const tabs = companyAdminTabs;
 type Tab = typeof tabs[number];
 
 export default function CompanyAdminDashboard() {
