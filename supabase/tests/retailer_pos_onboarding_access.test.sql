@@ -1,5 +1,5 @@
 begin;
-select plan(5);
+select plan(6);
 
 select has_function(
   'public',
@@ -50,6 +50,18 @@ select ok(
     'EXECUTE'
   ),
   'Anonymous users cannot call the retailer POS RPC'
+);
+
+select ok(
+  position(
+    $khata.manage$
+    in pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure)
+  ) > 0
+  and position(
+    $Khata permission required to create a credit bill$
+    in pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure)
+  ) > 0,
+  'POS credit billing requires the store Khata permission'
 );
 
 select * from finish();
