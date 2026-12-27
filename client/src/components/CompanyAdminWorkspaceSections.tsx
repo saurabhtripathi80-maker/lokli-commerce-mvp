@@ -374,6 +374,12 @@ function CompanyAdminCustomerManagement({dashboardAnalytics}:{dashboardAnalytics
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
  const [period,setPeriod]=useState("30d");
+ const [viewSegment,setViewSegment]=useState<"registered"|"active"|"repeat"|null>(null);
+ const [directoryRows,setDirectoryRows]=useState<Array<{customer_id:string;full_name:string|null;phone:string|null;account_status:string;registered_at:string;order_count:number;last_order_at:string|null;total_count:number}>>([]);
+ const [directoryTotal,setDirectoryTotal]=useState(0);
+ const [directoryPage,setDirectoryPage]=useState(0);
+ const [directoryLoading,setDirectoryLoading]=useState(false);
+ const [directoryError,setDirectoryError]=useState("");
  useEffect(()=>{
   let active=true;
   setLoading(true);setError("");
@@ -390,6 +396,16 @@ function CompanyAdminCustomerManagement({dashboardAnalytics}:{dashboardAnalytics
   })();
   return ()=>{active=false;};
  },[period]);
+ async function loadDirectory(segment:"registered"|"active"|"repeat",page=0) {
+  setViewSegment(segment);setDirectoryPage(page);setDirectoryLoading(true);setDirectoryError("");
+  try {
+   const {data,error}=await getSupabaseClient().rpc("get_lokli_company_admin_customer_directory",{p_period:period,p_segment:segment,p_limit:50,p_offset:page*50});
+   if(error)throw error;
+   const rows=(data??[]) as Array<{customer_id:string;full_name:string|null;phone:string|null;account_status:string;registered_at:string;order_count:number;last_order_at:string|null;total_count:number}>;
+   setDirectoryRows(rows);setDirectoryTotal(Number(rows[0]?.total_count??0));
+  } catch(cause) {setDirectoryError(cause instanceof Error?cause.message:"Customer directory could not be loaded.");setDirectoryRows([]);setDirectoryTotal(0);}
+  finally {setDirectoryLoading(false);}
+ }
  const number=(v:number)=>Number(v??0).toLocaleString("en-IN");
  const money=(v:number)=>"₹"+Number(v??0).toLocaleString("en-IN",{maximumFractionDigits:2});
  const card="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6";
@@ -399,14 +415,25 @@ function CompanyAdminCustomerManagement({dashboardAnalytics}:{dashboardAnalytics
    <h2 className="mt-1 text-lg font-semibold text-[#173b2b]">Customer Management</h2>
    <p className="mt-1 max-w-2xl text-xs leading-5 text-[#718277]">Track customer acquisition, repeat engagement and where marketplace demand is coming from. Metrics are read from the existing Admin growth analytics source.</p>
    <div className="mt-4 flex flex-wrap gap-2">
-    {(["7d","30d","90d","365d"] as const).map(value=><button key={value} type="button" onClick={()=>setPeriod(value)} className={"rounded-full px-3 py-1.5 text-[10px] font-semibold "+(period===value?"bg-cyan-700 text-white":"border border-cyan-100 bg-white text-cyan-800")}>{value==="365d"?"12 months":value==="7d"?"7 days":value==="30d"?"30 days":"90 days"}</button>)}
+    {(["7d","30d","90d","365d"] as const).map(value=><button key={value} type="button" onClick={()=>{setPeriod(value);setViewSegment(null);setDirectoryRows([]);}} className={"rounded-full px-3 py-1.5 text-[10px] font-semibold "+(period===value?"bg-cyan-700 text-white":"border border-cyan-100 bg-white text-cyan-800")}>{value==="365d"?"12 months":value==="7d"?"7 days":value==="30d"?"30 days":"90 days"}</button>)}
    </div>
   </div>
   {error?<p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-800">Customer insights could not be loaded: {error}</p>:null}
   {loading?<div className={card}><p className="text-xs text-[#87948a]">Loading customer insights…</p></div>:data?<>
    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-    {[["Registered customers",number(dashboardAnalytics?.summary.customers??0),"Total customer accounts on Lokli","bg-blue-50 text-blue-800"],["Active buyers",number(data.customer_retention.active_buyers),"Customers with at least one order in this period","bg-cyan-50 text-cyan-800"],["Repeat buyers",number(data.customer_retention.repeat_buyers),"Customers with two or more orders","bg-violet-50 text-violet-800"],["Repeat purchase rate",Number(data.customer_retention.repeat_purchase_rate_pct??0).toFixed(1)+"%","Repeat buyers ÷ active buyers","bg-emerald-50 text-emerald-800"]].map(([label,value,hint,tone])=><article key={label} className="rounded-2xl border border-[#e5ece4] bg-white p-4"><span className={"inline-flex rounded-lg px-2.5 py-1 text-[9px] font-bold "+tone}>{label}</span><p className="mt-3 text-2xl font-semibold text-[#1d4932]">{value}</p><p className="mt-1 text-[10px] text-[#87948a]">{hint}</p></article>)}
+    {[
+     {label:"Total customer accounts on Lokli",value:number(dashboardAnalytics?.summary.customers??0),hint:"Registered customer accounts across Lokli",tone:"bg-blue-50 text-blue-800",segment:"registered" as const,button:"View customers"},
+     {label:"Active buyers",value:number(data.customer_retention.active_buyers),hint:"At least one non-cancelled store order in the selected period",tone:"bg-cyan-50 text-cyan-800",segment:"active" as const,button:"View active buyers"},
+     {label:"Repeat buyers",value:number(data.customer_retention.repeat_buyers),hint:"Two or more non-cancelled store orders in the selected period",tone:"bg-violet-50 text-violet-800",segment:"repeat" as const,button:"View repeat buyers"},
+     {label:"Repeat purchase rate",value:Number(data.customer_retention.repeat_purchase_rate_pct??0).toFixed(1)+"%",hint:"Repeat buyers divided by active buyers",tone:"bg-emerald-50 text-emerald-800",segment:null,button:null}
+    ].map(item=><article key={item.label} className="rounded-2xl border border-[#e5ece4] bg-white p-4"><span className={"inline-flex rounded-lg px-2.5 py-1 text-[9px] font-bold "+item.tone}>{item.label}</span><p className="mt-3 text-2xl font-semibold text-[#1d4932]">{item.value}</p><p className="mt-1 text-[10px] text-[#87948a]">{item.hint}</p>{item.segment?<button type="button" onClick={()=>void loadDirectory(item.segment!,0)} className="mt-3 rounded-lg border border-[#dce8dc] px-3 py-2 text-[10px] font-semibold text-[#315e45] hover:bg-[#f5faf5]">{item.button} →</button>:null}</article>)}
    </div>
+   {viewSegment?<section className={card}>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">{viewSegment==="registered"?"Customer accounts registered":viewSegment==="active"?"Active buyers":"Repeat buyers"} · {period==="7d"?"Last 7 days":period==="30d"?"Last 30 days":period==="90d"?"Last 90 days":"Last 12 months"}</h3><p className="mt-1 text-[10px] text-[#87948a]">{directoryTotal.toLocaleString("en-IN")} matching customer accounts · 50 per page</p></div><button type="button" onClick={()=>{setViewSegment(null);setDirectoryRows([]);}} className="rounded-lg border border-[#dce3d8] px-3 py-2 text-[10px] font-semibold">Close directory</button></div>
+    {directoryError?<p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-800">{directoryError}</p>:null}
+    {directoryLoading?<p className="py-5 text-xs text-[#87948a]">Loading customer records…</p>:<div className="mt-3 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead className="bg-[#f5f8f4] text-[10px] uppercase tracking-wide text-[#718277]"><tr><th className="p-3">Customer</th><th className="p-3">Phone</th><th className="p-3">Account status</th><th className="p-3">Registered</th><th className="p-3">Orders in period</th><th className="p-3">Last order</th></tr></thead><tbody>{directoryRows.map(row=><tr key={row.customer_id} className="border-t border-[#edf1ec]"><td className="p-3"><p className="font-semibold">{row.full_name||"Customer"}</p><p className="mt-1 font-mono text-[9px] text-[#87948a]">{row.customer_id}</p></td><td className="p-3">{row.phone||"Not provided"}</td><td className="p-3 capitalize">{row.account_status.replaceAll("_"," ")}</td><td className="p-3">{new Date(row.registered_at).toLocaleDateString("en-IN")}</td><td className="p-3">{number(row.order_count)}</td><td className="p-3">{row.last_order_at?new Date(row.last_order_at).toLocaleDateString("en-IN"):"No orders"}</td></tr>)}</tbody></table>{!directoryRows.length?<p className="p-4 text-xs text-[#87948a]">No customers match this segment and period.</p>:null}</div>}
+    <div className="mt-3 flex items-center justify-between"><span className="text-[10px] text-[#87948a]">Page {directoryPage+1} of {Math.max(1,Math.ceil(directoryTotal/50))}</span><div className="flex gap-2"><button type="button" disabled={directoryPage===0||directoryLoading} onClick={()=>void loadDirectory(viewSegment,directoryPage-1)} className="rounded-lg border border-[#dce3d8] px-3 py-2 text-[10px] font-semibold disabled:opacity-40">Previous</button><button type="button" disabled={(directoryPage+1)*50>=directoryTotal||directoryLoading} onClick={()=>void loadDirectory(viewSegment,directoryPage+1)} className="rounded-lg border border-[#dce3d8] px-3 py-2 text-[10px] font-semibold disabled:opacity-40">Next</button></div></div>
+   </section>:null}
    <div className="grid gap-4 xl:grid-cols-2">
     <section className={card}><h3 className="text-sm font-semibold">Geographic customer demand</h3><p className="mt-1 text-[10px] text-[#87948a]">Locality and city demand from recorded store-order delivery addresses.</p><div className="mt-4 space-y-3">{data.geographic_demand.map((row,index)=><div key={row.city+"-"+row.locality} className="flex items-center justify-between gap-3 border-b border-[#f0f3ef] pb-2"><div className="min-w-0"><p className="truncate text-xs font-semibold">{index+1}. {row.locality}</p><p className="text-[10px] text-[#87948a]">{row.city} · {number(row.order_count)} orders</p></div><strong className="shrink-0 text-xs text-[#315e45]">{money(row.gmv_inr)}</strong></div>)}{data.geographic_demand.length===0?<p className="text-xs text-[#87948a]">No geographic demand records for this period.</p>:null}</div></section>
     <section className={card}><h3 className="text-sm font-semibold">Customer activity definition</h3><div className="mt-3 space-y-3 text-xs leading-5 text-[#65766a]"><p><strong className="text-[#315e45]">Active buyer:</strong> a customer with at least one non-cancelled store order in the selected period.</p><p><strong className="text-[#315e45]">Repeat buyer:</strong> a customer with at least two non-cancelled store orders in the selected period.</p><p><strong className="text-[#315e45]">Repeat purchase rate:</strong> repeat buyers divided by active buyers.</p><p className="rounded-xl bg-[#f5faf7] p-3 text-[10px] text-[#718277]">This view is analytics-only today. Customer profile search, account lifecycle actions, consent/preferences and support history should be connected as a separate audited directory workflow before enabling customer-level changes.</p></div></section>
