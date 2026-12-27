@@ -231,6 +231,7 @@ Deno.serve(async (req: Request) => {
           contact_email: detail("contactEmail", 240).toLowerCase() || null,
           contact_phone: detail("contactPhone", 40) || null,
           address: detail("address", 500) || null,
+          area: detail("area", 160) || null,
           city: detail("city", 120) || null,
           state: detail("state", 120) || null,
           postal_code: detail("postalCode", 12) || null,
