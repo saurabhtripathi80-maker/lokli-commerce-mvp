@@ -16,11 +16,11 @@ create index if not exists supplier_product_catalogue_mappings_supplier_idx
   on public.supplier_product_catalogue_mappings (supplier_organization_id);
 
 create or replace function public.get_lokli_company_admin_supplier_directory(
-  p_query text,
-  p_status text,
-  p_area text,
-  p_state text,
-  p_product text,
+  p_query text default null,
+  p_status text default null,
+  p_area text default null,
+  p_state text default null,
+  p_product text default null,
   p_limit integer default 25,
   p_offset integer default 0
 )
