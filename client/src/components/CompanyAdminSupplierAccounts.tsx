@@ -18,6 +18,7 @@ function organizationName(account: SupplierAccount) {
 export default function CompanyAdminSupplierAccounts({ organizationId, initialBusinessName, organizationType = "supplier" }: { organizationId?: string; initialBusinessName?: string; organizationType?: "supplier" | "manufacturer" }) {
   const [businessName, setBusinessName] = useState(initialBusinessName ?? "");
   const [password, setPassword] = useState("");
+  const [loginId, setLoginId] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [accounts, setAccounts] = useState<SupplierAccount[]>([]);
   const [issuedUsername, setIssuedUsername] = useState("");
@@ -51,7 +52,13 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
       { body: { action: "list", ...(organizationId ? { organizationId } : {}) } },
     );
     if (invokeError) {
-      setError(invokeError.message || "Could not load supplier accounts.");
+      let detail = "";
+      const response = (invokeError as typeof invokeError & { context?: Response }).context;
+      if (response && typeof response.clone === "function") {
+        const payload = await response.clone().json().catch(() => null) as { detail?: string; error?: string } | null;
+        detail = payload?.detail || payload?.error || "";
+      }
+      setError(detail || invokeError.message || "Could not load supplier accounts.");
       return;
     }
     setAccounts((data?.accounts ?? []) as SupplierAccount[]);
@@ -68,6 +75,10 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
     setCopied(false);
     if (businessName.trim().length < 2) {
       setError("Enter a supplier business name with at least 2 characters.");
+      return;
+    }
+    if (organizationId && organizationType === "manufacturer" && !/^[A-Za-z0-9._-]{4,32}$/.test(loginId.trim())) {
+      setError("Enter a 4–32 character Manufacturer Login ID using letters, numbers, dot, underscore or hyphen.");
       return;
     }
     if (password.length < 8) {
@@ -101,12 +112,21 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
         "lokli-supplier-test-accounts",
         { body: {
           action: "create", businessName: businessName.trim(), password, organizationType: linkedOrganizationId && !organizationId ? "manufacturer" : organizationType,
+          ...(organizationId && organizationType === "manufacturer" ? { loginId: loginId.trim().toUpperCase(), requireManualLoginId: true } : {}),
           ...(linkedOrganizationId ? { organizationId: linkedOrganizationId } : {}),
           businessType: organizationId ? (organizationType === "manufacturer" ? "manufacturer" : "distributor_supplier") : businessType, connectionModel, dispatchResponsibility, legalName, gstin,
           onboardingDetails: { contactName, contactEmail, contactPhone, address, area, city, state: stateName, postalCode, notes }
         } },
       );
-      if (invokeError) throw invokeError;
+      if (invokeError) {
+        let detail = "";
+        const response = (invokeError as typeof invokeError & { context?: Response }).context;
+        if (response && typeof response.clone === "function") {
+          const payload = await response.clone().json().catch(() => null) as { detail?: string; error?: string } | null;
+          detail = payload?.detail || payload?.error || "";
+        }
+        throw new Error(detail || invokeError.message);
+      }
       if (!data?.username) throw new Error(data?.error ?? "Supplier account was not created.");
       setIssuedUsername(String(data.username));
       setIssuedTemporaryPassword(password);
@@ -114,6 +134,7 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
       setBusinessName(initialBusinessName ?? "");
       setPassword("");
       setConfirmPassword("");
+      setLoginId("");
       setLegalName(""); setGstin(""); setContactName(""); setContactEmail(""); setContactPhone("");
       setAddress(""); setArea(""); setCity(""); setStateName(""); setPostalCode(""); setNotes(""); setStep(0);
       await loadAccounts();
@@ -187,6 +208,7 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
 
         {(organizationId ? stepIndex===0 : stepIndex===3) ? <div className="space-y-4">
           <div><h3 className="text-sm font-semibold text-[#263f2e]">Admin-issued login credentials</h3><p className="mt-1 text-xs text-[#87948a]">Admin sets the initial password. The system generates a unique 9-character Supplier Login ID; the supplier must change the password at first login.</p></div>
+          {organizationId && organizationType === "manufacturer" ? <label className="block text-xs font-semibold">Manufacturer Login ID<input required minLength={4} maxLength={32} pattern="[A-Za-z0-9._-]{4,32}" autoComplete="off" value={loginId} onChange={event=>setLoginId(event.target.value.toUpperCase())} placeholder="e.g. ABCMANUF01" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm font-normal"/><span className="mt-1 block text-[10px] font-normal text-[#87948a]">Admin chooses and assigns this Login ID. It must be unique.</span></label> : null}
           <label className="block text-xs font-semibold">Temporary password<input required type="password" minLength={8} maxLength={72} autoComplete="new-password" value={password} onChange={event=>setPassword(event.target.value)} className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm font-normal"/></label>
           <label className="block text-xs font-semibold">Confirm temporary password<input required type="password" minLength={8} maxLength={72} autoComplete="new-password" value={confirmPassword} onChange={event=>setConfirmPassword(event.target.value)} className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm font-normal"/></label>
           <div className="rounded-xl border border-violet-100 bg-violet-50/70 p-4"><p className="text-xs font-semibold text-[#36513f]">Credential security</p><p className="mt-1 text-[10px] leading-5 text-[#718176]">The password is stored only as an authentication credential. It is never displayed again after creation. Share it with the supplier through a secure channel.</p></div>
@@ -195,7 +217,7 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
         {(organizationId ? stepIndex===1 : stepIndex===4) ? <div className="space-y-4">
           <div><h3 className="text-sm font-semibold text-[#263f2e]">Review before creating</h3><p className="mt-1 text-xs text-[#87948a]">Confirm the business profile and Admin-issued access before the account is created.</p></div>
           <div className="grid gap-2 sm:grid-cols-2">
-            {(!organizationId ? [["Business",businessName],["Business type",businessType==="manufacturer_distributor"?"Manufacturer + Distributor":"Distributor / Supplier"],["Legal name",legalName||"Not provided"],["GSTIN",gstin||"Not provided"],["Area",area||"Not provided"],["City / State",[city,stateName].filter(Boolean).join(", ")||"Not provided"],["PIN code",postalCode||"Not provided"],["Contact",contactName||"Not provided"],["Email",contactEmail||"Not provided"],["Phone",contactPhone||"Not provided"],["Connection",connectionModel.replaceAll("_"," ")],["Dispatch",dispatchResponsibility.replaceAll("_"," ")]] : [["Business",businessName||initialBusinessName||"Existing supplier"],["Login type",organizationType],["Login ID","Generated after creation"]]).map(([label,value])=><div key={label} className="rounded-xl border border-[#edf1ec] p-3"><p className="text-[9px] uppercase tracking-wide text-[#87948a]">{label}</p><p className="mt-1 break-words text-xs font-semibold text-[#36513f]">{value}</p></div>)}
+            {(!organizationId ? [["Business",businessName],["Business type",businessType==="manufacturer_distributor"?"Manufacturer + Distributor":"Distributor / Supplier"],["Legal name",legalName||"Not provided"],["GSTIN",gstin||"Not provided"],["Area",area||"Not provided"],["City / State",[city,stateName].filter(Boolean).join(", ")||"Not provided"],["PIN code",postalCode||"Not provided"],["Contact",contactName||"Not provided"],["Email",contactEmail||"Not provided"],["Phone",contactPhone||"Not provided"],["Connection",connectionModel.replaceAll("_"," ")],["Dispatch",dispatchResponsibility.replaceAll("_"," ")]] : [["Business",businessName||initialBusinessName||"Existing supplier"],["Login type",organizationType],["Login ID",loginId.trim().toUpperCase()||"Admin-entered"]]).map(([label,value])=><div key={label} className="rounded-xl border border-[#edf1ec] p-3"><p className="text-[9px] uppercase tracking-wide text-[#87948a]">{label}</p><p className="mt-1 break-words text-xs font-semibold text-[#36513f]">{value}</p></div>)}
           </div>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4"><p className="text-xs font-semibold text-emerald-800">What happens next</p><p className="mt-1 text-[10px] leading-5 text-emerald-800">A supplier organisation and login are created together, the Login ID is generated, and first-login password change is enabled. The new supplier appears in the Admin Supplier directory.</p></div>
         </div> : null}
