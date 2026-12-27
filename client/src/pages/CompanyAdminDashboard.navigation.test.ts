@@ -70,7 +70,7 @@ describe("Company Admin primary navigation", () => {
     const retailerSource = readFileSync(new URL("../components/CompanyAdminStoreManagement.tsx", import.meta.url), "utf8");
     expect(retailerSource).toContain("RETAILER SEGMENT DASHBOARD");
     expect(workspaceSections).toContain("CUSTOMER SEGMENT DASHBOARD");
-    expect(workspaceSections).toContain("Registered customers");
+    expect(workspaceSections).toContain("Total customer accounts on Lokli");
     expect(supplierSource).toContain("p_area:");
     expect(supplierSource).toContain("p_state:");
     expect(supplierSource).toContain("p_product:");
