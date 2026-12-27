@@ -141,13 +141,29 @@ Deno.serve(async (req: Request) => {
     return json({ error: "invalid_contact_email" }, 400);
   }
 
+  const requireManualLoginId = body.requireManualLoginId === true && body.organizationType === "manufacturer" && Boolean(organizationId);
+  const requestedUsername = typeof body.loginId === "string" ? body.loginId.trim().toUpperCase() : "";
+  if (requireManualLoginId && !/^[A-Z0-9._-]{4,32}$/.test(requestedUsername)) {
+    return json({ error: "manufacturer_login_id_invalid", detail: "Admin must enter a 4–32 character Login ID using A–Z, 0–9, dot, underscore or hyphen." }, 400);
+  }
+
   let createdUserId: string | null = null;
   let createdOrganizationId: string | null = null;
   let lastError = "username_generation_failed";
 
   try {
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      const username = createUsername();
+    const attempts = requireManualLoginId ? 1 : 8;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      const username = requireManualLoginId ? requestedUsername : createUsername();
+      if (requireManualLoginId) {
+        const { data: existingLogin, error: existingLoginError } = await admin
+          .from("supplier_login_accounts")
+          .select("username")
+          .eq("username", username)
+          .maybeSingle();
+        if (existingLoginError) throw existingLoginError;
+        if (existingLogin) return json({ error: "manufacturer_login_id_already_in_use", detail: "This Login ID is already assigned. Enter a different Login ID." }, 409);
+      }
       const email = `${username.toLowerCase()}@suppliers.lokli.test`;
       const { data: created, error: createError } = await admin.auth.admin.createUser({
         email,
@@ -158,6 +174,9 @@ Deno.serve(async (req: Request) => {
       });
       if (createError) {
         lastError = createError.message;
+        if (requireManualLoginId && /already|exists|duplicate/i.test(createError.message)) {
+          return json({ error: "manufacturer_login_id_already_in_use", detail: "This Login ID is already in use. Enter a different Login ID." }, 409);
+        }
         if (/already|exists|duplicate/i.test(createError.message)) continue;
         throw createError;
       }
