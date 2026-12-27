@@ -377,7 +377,7 @@ export default function CompanyAdminWorkspaceSections({
 
   if (tab === "Retailers Management") return <CompanyAdminOperations tab="Store Management"/>;
 
-  if (tab === "Suppliers Management") return <CompanyAdminSupplierManagement/>;
+  if (tab === "Supplier Management") return <CompanyAdminSupplierManagement/>;
 
   if (tab === "Manufacturer Management") return <ManufacturerManagementView/>;
 
