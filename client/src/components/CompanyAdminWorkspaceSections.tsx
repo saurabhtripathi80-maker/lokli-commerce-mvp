@@ -443,7 +443,7 @@ function CompanyAdminCustomerManagement({dashboardAnalytics}:{dashboardAnalytics
 }
 
 export default function CompanyAdminWorkspaceSections({
-  tab, snapshot, actuals, dashboardAnalytics, dashboardPeriod, onDashboardPeriodChange,
+  tab, snapshot, actuals, dashboardAnalytics, dashboardPeriod, onDashboardPeriodChange, onNavigate,
 }: {
   tab: string;
   snapshot: AdminWorkspaceSnapshot | null;
@@ -451,11 +451,12 @@ export default function CompanyAdminWorkspaceSections({
   dashboardAnalytics: DashboardAnalytics | null;
   dashboardPeriod: string;
   onDashboardPeriodChange: (period: string) => void;
+  onNavigate: (tab: string) => void;
 }) {
   const card = "rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6";
   const empty = "py-5 text-xs text-[#89958b]";
   if (tab === "Dashboard & Analytics") return <>
-   <CompanyAdminAnalytics analytics={dashboardAnalytics} period={dashboardPeriod} onPeriodChange={onDashboardPeriodChange} actuals={actuals}/>
+   <CompanyAdminAnalytics analytics={dashboardAnalytics} period={dashboardPeriod} onPeriodChange={onDashboardPeriodChange} actuals={actuals} onNavigate={onNavigate}/>
    <CompanyAdminGrowthAnalytics period={dashboardPeriod}/>
   </>;
 
