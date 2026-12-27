@@ -369,7 +369,7 @@ function CompanyAdminGrowthAnalytics({period}:{period:string}) {
  </div>;
 }
 
-function CompanyAdminCustomerManagement() {
+function CompanyAdminCustomerManagement({dashboardAnalytics}:{dashboardAnalytics:DashboardAnalytics|null}) {
  const [data,setData]=useState<GrowthAnalytics|null>(null);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
@@ -404,8 +404,8 @@ function CompanyAdminCustomerManagement() {
   </div>
   {error?<p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-800">Customer insights could not be loaded: {error}</p>:null}
   {loading?<div className={card}><p className="text-xs text-[#87948a]">Loading customer insights…</p></div>:data?<>
-   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-    {[["Active buyers",number(data.customer_retention.active_buyers),"Customers with at least one order in this period","bg-cyan-50 text-cyan-800"],["Repeat buyers",number(data.customer_retention.repeat_buyers),"Customers with two or more orders","bg-violet-50 text-violet-800"],["Repeat purchase rate",Number(data.customer_retention.repeat_purchase_rate_pct??0).toFixed(1)+"%","Repeat buyers ÷ active buyers","bg-emerald-50 text-emerald-800"]].map(([label,value,hint,tone])=><article key={label} className="rounded-2xl border border-[#e5ece4] bg-white p-4"><span className={"inline-flex rounded-lg px-2.5 py-1 text-[9px] font-bold "+tone}>{label}</span><p className="mt-3 text-2xl font-semibold text-[#1d4932]">{value}</p><p className="mt-1 text-[10px] text-[#87948a]">{hint}</p></article>)}
+   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    {[["Registered customers",number(dashboardAnalytics?.summary.customers??0),"Total customer accounts on Lokli","bg-blue-50 text-blue-800"],["Active buyers",number(data.customer_retention.active_buyers),"Customers with at least one order in this period","bg-cyan-50 text-cyan-800"],["Repeat buyers",number(data.customer_retention.repeat_buyers),"Customers with two or more orders","bg-violet-50 text-violet-800"],["Repeat purchase rate",Number(data.customer_retention.repeat_purchase_rate_pct??0).toFixed(1)+"%","Repeat buyers ÷ active buyers","bg-emerald-50 text-emerald-800"]].map(([label,value,hint,tone])=><article key={label} className="rounded-2xl border border-[#e5ece4] bg-white p-4"><span className={"inline-flex rounded-lg px-2.5 py-1 text-[9px] font-bold "+tone}>{label}</span><p className="mt-3 text-2xl font-semibold text-[#1d4932]">{value}</p><p className="mt-1 text-[10px] text-[#87948a]">{hint}</p></article>)}
    </div>
    <div className="grid gap-4 xl:grid-cols-2">
     <section className={card}><h3 className="text-sm font-semibold">Geographic customer demand</h3><p className="mt-1 text-[10px] text-[#87948a]">Locality and city demand from recorded store-order delivery addresses.</p><div className="mt-4 space-y-3">{data.geographic_demand.map((row,index)=><div key={row.city+"-"+row.locality} className="flex items-center justify-between gap-3 border-b border-[#f0f3ef] pb-2"><div className="min-w-0"><p className="truncate text-xs font-semibold">{index+1}. {row.locality}</p><p className="text-[10px] text-[#87948a]">{row.city} · {number(row.order_count)} orders</p></div><strong className="shrink-0 text-xs text-[#315e45]">{money(row.gmv_inr)}</strong></div>)}{data.geographic_demand.length===0?<p className="text-xs text-[#87948a]">No geographic demand records for this period.</p>:null}</div></section>
@@ -436,7 +436,7 @@ export default function CompanyAdminWorkspaceSections({
 
   if (tab === "Retailers Management") return <CompanyAdminOperations tab="Store Management"/>;
 
-  if (tab === "Customer Management") return <CompanyAdminCustomerManagement/>;
+  if (tab === "Customer Management") return <CompanyAdminCustomerManagement dashboardAnalytics={dashboardAnalytics}/>;
 
   if (tab === "Supplier Management") return <CompanyAdminSupplierManagement/>;
 

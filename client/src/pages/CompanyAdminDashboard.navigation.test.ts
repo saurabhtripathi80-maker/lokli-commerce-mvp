@@ -43,7 +43,8 @@ describe("Company Admin primary navigation", () => {
     expect(supplierSource).toContain("SUPPLIER SEGMENT DASHBOARD");
     const retailerSource = readFileSync(new URL("../components/CompanyAdminStoreManagement.tsx", import.meta.url), "utf8");
     expect(retailerSource).toContain("RETAILER SEGMENT DASHBOARD");
-    expect(workspaceSections).toContain("Customer network");
+    expect(workspaceSections).toContain("CUSTOMER SEGMENT DASHBOARD");
+    expect(workspaceSections).toContain("Registered customers");
     expect(supplierSource).toContain("p_area:");
     expect(supplierSource).toContain("p_state:");
     expect(supplierSource).toContain("p_product:");
