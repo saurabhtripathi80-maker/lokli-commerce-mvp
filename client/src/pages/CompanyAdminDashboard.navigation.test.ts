@@ -18,11 +18,12 @@ describe("Company Admin primary navigation", () => {
     expect(dashboardSource).not.toContain('list_lokli_company_admin_audit_events');
   });
   it("orders the business network before KPI and Promotions", () => {
-    expect(companyAdminTabs.slice(0, 6)).toEqual([
+    expect(companyAdminTabs.slice(0, 7)).toEqual([
       "Dashboard & Analytics",
       "Manufacturer Management",
       "Supplier Management",
       "Retailers Management",
+      "Customer Management",
       "KPI",
       "Promotions",
     ]);
@@ -35,6 +36,8 @@ describe("Company Admin primary navigation", () => {
     const workspaceSections = readFileSync(new URL("../components/CompanyAdminWorkspaceSections.tsx", import.meta.url), "utf8");
     expect(workspaceSections).toContain('tab === "Supplier Management"');
     expect(workspaceSections).not.toContain('tab === "Suppliers Management"');
+    expect(workspaceSections).toContain('tab === "Customer Management"');
+    expect(workspaceSections).toContain("function CompanyAdminCustomerManagement");
     expect(supplierSource).toContain("p_area:");
     expect(supplierSource).toContain("p_state:");
     expect(supplierSource).toContain("p_product:");
