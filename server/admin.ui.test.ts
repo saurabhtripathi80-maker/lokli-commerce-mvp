@@ -27,6 +27,14 @@ vi.mock("@/lib/supabase", () => ({
       signInWithPassword: supabaseMocks.signInWithPassword,
     },
     rpc: supabaseMocks.rpc,
+    from: vi.fn(() => {
+      const query = {
+        select: vi.fn(() => query),
+        eq: vi.fn(() => query),
+        order: vi.fn(() => Promise.resolve({ data: [], error: null })),
+      };
+      return query;
+    }),
   }),
 }));
 vi.mock("wouter", () => ({
