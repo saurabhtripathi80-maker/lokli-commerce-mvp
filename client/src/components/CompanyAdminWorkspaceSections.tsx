@@ -373,7 +373,9 @@ export default function CompanyAdminWorkspaceSections({
    <CompanyAdminGrowthAnalytics period={dashboardPeriod}/>
   </>;
 
-  if (tab === "Product Management" || tab === "Store Management") return <CompanyAdminOperations tab={tab}/>;
+  if (tab === "Product Management") return <CompanyAdminOperations tab="Product Management"/>;
+
+  if (tab === "Retailers Management") return <CompanyAdminOperations tab="Store Management"/>;
 
   if (tab === "Suppliers Management") return <CompanyAdminSupplierManagement/>;
 
