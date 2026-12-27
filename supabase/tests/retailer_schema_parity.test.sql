@@ -1,12 +1,19 @@
 begin;
 
-select plan(10);
+select plan(12);
 
 select ok(
   (select numeric_precision is null and numeric_scale is null
    from information_schema.columns
    where table_schema='public' and table_name='product_skus' and column_name='pack_quantity'),
   'SKU pack quantity uses unconstrained numeric precision'
+);
+
+select ok(
+  (select numeric_precision is null and numeric_scale is null
+   from information_schema.columns
+   where table_schema='public' and table_name='product_skus' and column_name='gst_rate'),
+  'SKU GST rate uses unconstrained numeric precision'
 );
 
 select ok(
@@ -39,6 +46,17 @@ select ok(
       and position('submission_source' in pg_get_constraintdef(oid)) > 0
   ),
   'catalogue submissions enforce source-to-organisation/store scope'
+);
+
+select ok(
+  exists (
+    select 1 from pg_constraint
+    where conrelid='public.product_catalog_submissions'::regclass
+      and conname='product_catalog_submissions_supplier_product_role_check'
+      and convalidated
+      and position('supplier_product_role IS NULL' in pg_get_constraintdef(oid)) > 0
+  ),
+  'supplier product role remains optional and constrained when supplied'
 );
 
 select ok(
