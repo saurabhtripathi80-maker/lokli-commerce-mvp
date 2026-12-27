@@ -32,6 +32,9 @@ describe("Company Admin primary navigation", () => {
     const { readFileSync } = await import("node:fs");
     const supplierSource = readFileSync(new URL("../components/CompanyAdminSupplierManagement.tsx", import.meta.url), "utf8");
     const onboardingSource = readFileSync(new URL("../components/CompanyAdminSupplierAccounts.tsx", import.meta.url), "utf8");
+    const workspaceSections = readFileSync(new URL("../components/CompanyAdminWorkspaceSections.tsx", import.meta.url), "utf8");
+    expect(workspaceSections).toContain('tab === "Supplier Management"');
+    expect(workspaceSections).not.toContain('tab === "Suppliers Management"');
     expect(supplierSource).toContain("p_area:");
     expect(supplierSource).toContain("p_state:");
     expect(supplierSource).toContain("p_product:");
