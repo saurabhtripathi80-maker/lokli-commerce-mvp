@@ -18,8 +18,9 @@ describe("Company Admin primary navigation", () => {
     expect(dashboardSource).not.toContain('list_lokli_company_admin_audit_events');
   });
   it("orders the business network before KPI and Promotions", () => {
-    expect(companyAdminTabs.slice(0, 7)).toEqual([
+    expect(companyAdminTabs.slice(0, 8)).toEqual([
       "Dashboard & Analytics",
+      "Product Management",
       "Manufacturer Management",
       "Supplier Management",
       "Retailers Management",
@@ -27,6 +28,31 @@ describe("Company Admin primary navigation", () => {
       "KPI",
       "Promotions",
     ]);
+  });
+
+  it("connects dashboard KPIs and customer segment View actions to live records", async () => {
+    const { readFileSync } = await import("node:fs");
+    const dashboardSource = readFileSync(new URL("../components/CompanyAdminAnalytics.tsx", import.meta.url), "utf8");
+    const workspaceSource = readFileSync(new URL("../components/CompanyAdminWorkspaceSections.tsx", import.meta.url), "utf8");
+    expect(dashboardSource).toContain("onNavigate(item.destination)");
+    expect(workspaceSource).toContain("get_lokli_company_admin_customer_directory");
+    expect(workspaceSource).toContain("View customers");
+    expect(workspaceSource).toContain("View active buyers");
+    expect(workspaceSource).toContain("View repeat buyers");
+  });
+
+  it("provides working product and supplier edit flows and a single-page retailer workspace", async () => {
+    const { readFileSync } = await import("node:fs");
+    const productSource = readFileSync(new URL("../components/CompanyAdminOperations.tsx", import.meta.url), "utf8");
+    const supplierSource = readFileSync(new URL("../components/CompanyAdminSupplierManagement.tsx", import.meta.url), "utf8");
+    const retailerSource = readFileSync(new URL("../components/CompanyAdminStoreManagement.tsx", import.meta.url), "utf8");
+    expect(productSource).toContain("admin_update_lokli_product_details");
+    expect(productSource).toContain("View details");
+    expect(productSource).toContain("Edit product");
+    expect(supplierSource).toContain("admin_update_lokli_supplier_details");
+    expect(supplierSource).toContain("Edit supplier record");
+    expect(retailerSource).toContain("showOnboarding");
+    expect(retailerSource).not.toContain('if (view === "onboarding") return');
   });
 
   it("exposes territory and product search plus a guided Admin supplier onboarding flow", async () => {
