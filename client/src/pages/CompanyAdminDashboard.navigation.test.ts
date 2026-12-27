@@ -17,4 +17,28 @@ describe("Company Admin primary navigation", () => {
     expect(dashboardSource).not.toContain("Immutable activity trail");
     expect(dashboardSource).not.toContain('list_lokli_company_admin_audit_events');
   });
+  it("orders the business network before KPI and Promotions", () => {
+    expect(companyAdminTabs.slice(0, 6)).toEqual([
+      "Dashboard & Analytics",
+      "Manufacturer Management",
+      "Suppliers Management",
+      "Retailers Management",
+      "KPI Management",
+      "Promotions",
+    ]);
+  });
+
+  it("exposes territory and product search plus a guided Admin supplier onboarding flow", async () => {
+    const { readFileSync } = await import("node:fs");
+    const supplierSource = readFileSync(new URL("../components/CompanyAdminSupplierManagement.tsx", import.meta.url), "utf8");
+    const onboardingSource = readFileSync(new URL("../components/CompanyAdminSupplierAccounts.tsx", import.meta.url), "utf8");
+    expect(supplierSource).toContain("p_area:");
+    expect(supplierSource).toContain("p_state:");
+    expect(supplierSource).toContain("p_product:");
+    expect(supplierSource).toContain("Supplier product coverage");
+    expect(onboardingSource).toContain("Admin-issued login credentials");
+    expect(onboardingSource).toContain("area, city, state: stateName");
+    expect(onboardingSource).toContain("Create supplier & login");
+  });
+
 });
