@@ -21,9 +21,9 @@ describe("Company Admin primary navigation", () => {
     expect(companyAdminTabs.slice(0, 6)).toEqual([
       "Dashboard & Analytics",
       "Manufacturer Management",
-      "Suppliers Management",
+      "Supplier Management",
       "Retailers Management",
-      "KPI Management",
+      "KPI",
       "Promotions",
     ]);
   });
