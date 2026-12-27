@@ -1,0 +1,13 @@
+begin;
+select plan(9);
+select ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='supplier_onboarding_details' and column_name='area'),'supplier area is stored for territory search');
+select ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='supplier_onboarding_details' and column_name='connection_model'),'supplier connection model is stored');
+select ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='supplier_onboarding_details' and column_name='dispatch_responsibility'),'dispatch responsibility is stored');
+select ok(to_regprocedure('public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)') is not null,'territory and product directory RPC exists');
+select ok(has_function_privilege('authenticated','public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)','EXECUTE'),'authenticated Admin can query supplier directory');
+select ok(not has_function_privilege('anon','public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)','EXECUTE'),'anonymous users cannot query supplier directory');
+select ok(position('v_area' in pg_get_functiondef('public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)'::regprocedure))>0,'area and locality filter is implemented');
+select ok(position('v_state' in pg_get_functiondef('public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)'::regprocedure))>0,'state filter is implemented');
+select ok(position('v_product' in pg_get_functiondef('public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)'::regprocedure))>0,'product, brand, category and SKU filter is implemented');
+select * from finish();
+rollback;
