@@ -38,6 +38,9 @@ export default function CompanyAdminSupplierManagement(){
  const [notice,setNotice]=useState("");
  const [showAccounts,setShowAccounts]=useState(false);
  const [showNewBusiness,setShowNewBusiness]=useState(false);
+ const [editingSupplier,setEditingSupplier]=useState(false);
+ const [editReason,setEditReason]=useState("");
+ const [editDraft,setEditDraft]=useState({name:"",legalName:"",gstin:"",contactName:"",contactEmail:"",contactPhone:"",address:"",area:"",city:"",state:"",postalCode:"",businessType:"distributor_supplier",connectionModel:"admin_assigned",dispatchResponsibility:"self_dispatch"});
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");
   try{
@@ -57,6 +60,29 @@ export default function CompanyAdminSupplierManagement(){
  const current=suppliers.find(row=>row.id===selected)??null;
  const filteredAlerts=data?.alerts??[];
  const summary=data?.summary;
+ function startSupplierEdit(row:Supplier){
+  setEditDraft({name:row.name??"",legalName:row.legal_name??"",gstin:row.gstin??"",contactName:row.contact_name??"",contactEmail:row.contact_email??"",contactPhone:row.contact_phone??"",address:row.address??"",area:row.area??"",city:row.city??"",state:row.state??"",postalCode:row.postal_code??"",businessType:row.business_type==="manufacturer_distributor"?"manufacturer_distributor":"distributor_supplier",connectionModel:["direct_retailers","through_distributors","both","admin_assigned"].includes(row.connection_model)?row.connection_model:"admin_assigned",dispatchResponsibility:row.dispatch_responsibility==="assigned_distributor"?"assigned_distributor":"self_dispatch"});
+  setEditReason("");setEditingSupplier(true);
+ }
+ async function saveSupplierEdit(){
+  if(!current)return;
+  if(editReason.trim().length<5){setError("Enter a reason of at least 5 characters for supplier record edits.");return;}
+  setBusy(current.id);setError("");setNotice("");
+  try{
+   const {error:rpcError}=await getSupabaseClient().rpc("admin_update_lokli_supplier_details",{
+    p_supplier_organization_id:current.id,p_name:editDraft.name,p_legal_name:editDraft.legalName||null,p_gstin:editDraft.gstin||null,
+    p_contact_name:editDraft.contactName||null,p_contact_email:editDraft.contactEmail||null,p_contact_phone:editDraft.contactPhone||null,
+    p_address:editDraft.address||null,p_area:editDraft.area||null,p_city:editDraft.city||null,p_state:editDraft.state||null,p_postal_code:editDraft.postalCode||null,
+    p_business_type:editDraft.businessType,p_connection_model:editDraft.connectionModel,p_dispatch_responsibility:editDraft.dispatchResponsibility,p_reason:editReason.trim()
+   });
+   if(rpcError)throw rpcError;
+   setNotice("Supplier business and onboarding details updated. The change was recorded in the Admin audit log.");
+   setEditingSupplier(false);setEditReason("");
+   await refresh();
+  }catch(cause){setError(cause instanceof Error?cause.message:"Supplier record could not be updated.");}
+  finally{setBusy("");}
+ }
+
  async function saveStatus(row:Supplier){
   const reason=(reasons[row.id]??"").trim();
   const target=nextStatus[row.id]??(row.status==="active"?"suspended":"active");
@@ -110,7 +136,8 @@ export default function CompanyAdminSupplierManagement(){
   </div>
   {current?<div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
    <div className={card}>
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-semibold">{current.name}</h3><p className="mt-1 text-xs text-[#87948a]">{current.legal_name??"Legal name not provided"} · Created {new Date(current.created_at).toLocaleDateString("en-IN")}</p></div><span className="rounded-full bg-[#eef4ed] px-3 py-1 text-[10px] font-semibold capitalize text-[#47704e]">{current.status}</span></div>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-semibold">{current.name}</h3><p className="mt-1 text-xs text-[#87948a]">{current.legal_name??"Legal name not provided"} · Created {new Date(current.created_at).toLocaleDateString("en-IN")}</p></div><div className="flex items-center gap-2"><span className="rounded-full bg-[#eef4ed] px-3 py-1 text-[10px] font-semibold capitalize text-[#47704e]">{current.status}</span><button type="button" onClick={()=>editingSupplier?setEditingSupplier(false):startSupplierEdit(current)} className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-[10px] font-semibold text-violet-800">{editingSupplier?"Close edit":"Edit supplier record"}</button></div></div>
+    {editingSupplier?<div className="mt-4 rounded-2xl border border-violet-100 bg-violet-50/40 p-4"><h4 className="text-sm font-semibold text-violet-950">Edit supplier business record</h4><p className="mt-1 text-[10px] text-[#87948a]">Changes to a Manufacturer + Distributor update the shared organisation identity used by both Admin segments.</p><div className="mt-3 grid gap-2 sm:grid-cols-2"><label className="text-[10px] font-semibold">Business name<input value={editDraft.name} onChange={e=>setEditDraft(v=>({...v,name:e.target.value}))} className={field+" mt-1"}/></label><label className="text-[10px] font-semibold">Legal name<input value={editDraft.legalName} onChange={e=>setEditDraft(v=>({...v,legalName:e.target.value}))} className={field+" mt-1"}/></label><label className="text-[10px] font-semibold">GSTIN<input maxLength={15} value={editDraft.gstin} onChange={e=>setEditDraft(v=>({...v,gstin:e.target.value.toUpperCase()}))} className={field+" mt-1"}/></label><label className="text-[10px] font-semibold">Contact person<input value={editDraft.contactName} onChange={e=>setEditDraft(v=>({...v,contactName:e.target.value}))} className={field+" mt-1"}/></label><label className="text-[10px] font-semibold">Contact email<input type="email" value={editDraft.contactEmail} onChange={e=>setEditDraft(v=>({...v,contactEmail:e.target.value}))} className={field+" mt-1"}/></label><label className="text-[10px] font-semibold">Contact phone<input value={editDraft.contactPhone} onChange={e=>setEditDraft(v=>({...v,contactPhone:e.target.value}))} className={field+" mt-1"}/></label><label className="text-[10px] font-semibold sm:col-span-2">Address<input value={editDraft.address} onChange={e=>setEditDraft(v=>({...v,address:e.target.value}))} className={field+" mt-1"}/></label><label className="text-[10px] font-semibold">Area / locality<input value={editDraft.area} onChange={e=>setEditDraft(v=>({...v,area:e.target.value}))} className={field+" mt-1"}/></label><label className="text-[10px] font-semibold">City<input value={editDraft.city} onChange={e=>setEditDraft(v=>({...v,city:e.target.value}))} className={field+" mt-1"}/></label><label className="text-[10px] font-semibold">State<input value={editDraft.state} onChange={e=>setEditDraft(v=>({...v,state:e.target.value}))} className={field+" mt-1"}/></label><label className="text-[10px] font-semibold">PIN code<input value={editDraft.postalCode} onChange={e=>setEditDraft(v=>({...v,postalCode:e.target.value}))} className={field+" mt-1"}/></label><label className="text-[10px] font-semibold">Business type<select value={editDraft.businessType} onChange={e=>setEditDraft(v=>({...v,businessType:e.target.value}))} className={field+" mt-1"}><option value="distributor_supplier">Distributor / Supplier</option><option value="manufacturer_distributor">Manufacturer + Distributor</option></select></label><label className="text-[10px] font-semibold">Connection model<select value={editDraft.connectionModel} onChange={e=>setEditDraft(v=>({...v,connectionModel:e.target.value}))} className={field+" mt-1"}><option value="direct_retailers">Direct retailers</option><option value="through_distributors">Through distributors</option><option value="both">Both</option><option value="admin_assigned">Admin assigned</option></select></label><label className="text-[10px] font-semibold">Dispatch responsibility<select value={editDraft.dispatchResponsibility} onChange={e=>setEditDraft(v=>({...v,dispatchResponsibility:e.target.value}))} className={field+" mt-1"}><option value="self_dispatch">Self dispatch</option><option value="assigned_distributor">Assigned distributor</option></select></label><label className="text-[10px] font-semibold sm:col-span-2">Reason for edit (required)<input value={editReason} onChange={e=>setEditReason(e.target.value)} placeholder="Reason for correcting this supplier record" className={field+" mt-1"}/></label></div><div className="mt-3 flex gap-2"><button type="button" disabled={busy===current.id} onClick={()=>void saveSupplierEdit()} className="rounded-lg bg-violet-700 px-4 py-2 text-[10px] font-semibold text-white disabled:opacity-50">{busy===current.id?"Saving…":"Save supplier changes"}</button><button type="button" onClick={()=>setEditingSupplier(false)} className="rounded-lg border border-[#dce3d8] px-4 py-2 text-[10px] font-semibold">Cancel</button></div></div>:null}
     <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[
      ["Business type",current.business_type?.replaceAll("_"," + ")??"Supplier"],["Connection model",current.connection_model?.replaceAll("_"," ")??"Admin assigned"],["Dispatch responsibility",current.dispatch_responsibility?.replaceAll("_"," ")??"Self dispatch"],["GSTIN",current.gstin??"Not provided"],["GSTIN format",gstinState(current.gstin)],["Area / locality",current.area??"Not provided"],["City / State",[current.city,current.state].filter(Boolean).join(", ")||"Not provided"],["PIN code",current.postal_code??"Not provided"],["Contact person",current.contact_name??"Not provided"],["Contact email",current.contact_email??"Not provided"],["Contact phone",current.contact_phone??"Not provided"],["Active retailer links",current.active_retailer_relationship_count],
      ["Active supplier logins",current.active_login_count],["Suspended logins",current.suspended_login_count],["Pending trade terms",current.pending_trade_terms_count],
