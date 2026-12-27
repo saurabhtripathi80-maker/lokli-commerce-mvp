@@ -368,7 +368,7 @@ export default function CompanyAdminWorkspaceSections({
 }) {
   const card = "rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6";
   const empty = "py-5 text-xs text-[#89958b]";
-  if (tab === "Analytics & Insights") return <>
+  if (tab === "Dashboard & Analytics") return <>
    <CompanyAdminAnalytics analytics={dashboardAnalytics} period={dashboardPeriod} onPeriodChange={onDashboardPeriodChange} actuals={actuals}/>
    <CompanyAdminGrowthAnalytics period={dashboardPeriod}/>
   </>;
