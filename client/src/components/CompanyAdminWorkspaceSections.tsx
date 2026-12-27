@@ -395,7 +395,7 @@ function CompanyAdminCustomerManagement() {
  const card="rounded-2xl border border-[#e3eae2] bg-white p-5 sm:p-6";
  return <section className="mt-7 space-y-5">
   <div className="rounded-2xl border border-cyan-100 bg-gradient-to-r from-cyan-50 via-white to-blue-50 p-5 sm:p-6">
-   <p className="text-[10px] font-bold uppercase tracking-[.15em] text-cyan-700">Customer network</p>
+   <p className="text-[10px] font-bold uppercase tracking-[.15em] text-cyan-700">CUSTOMER SEGMENT DASHBOARD</p>
    <h2 className="mt-1 text-lg font-semibold text-[#173b2b]">Customer Management</h2>
    <p className="mt-1 max-w-2xl text-xs leading-5 text-[#718277]">Track customer acquisition, repeat engagement and where marketplace demand is coming from. Metrics are read from the existing Admin growth analytics source.</p>
    <div className="mt-4 flex flex-wrap gap-2">
