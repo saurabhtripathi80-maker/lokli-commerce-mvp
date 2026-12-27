@@ -143,7 +143,8 @@ export default function CompanyAdminStaffAccess({
     {notice ? <p role="status" className="mt-4 rounded-xl bg-[#f0f7ef] p-3 text-xs text-[#315e45]">{notice}</p> : null}
     <div className="mt-4 space-y-3">
       {staff.map(member => <article key={member.user_id} className="grid gap-3 rounded-xl border border-[#edf1ec] p-3 lg:grid-cols-[minmax(0,1fr)_190px_minmax(190px,.8fr)_auto_auto] lg:items-center">
-        <div className="min-w-0"><p className="break-all font-mono text-[11px] font-semibold text-[#435648]">{member.user_id}</p><p className="mt-1 text-[10px] capitalize text-[#849087]">{member.staff_role.replaceAll("_", " ")} · {member.grant_status}</p></div>
+        <div className="min-w-0"><p className="break-all font-mono text-[11px] font-semibold text-[#435648]">{member.user_id}</p><p className="mt-1 text-[10px] capitalize text-[#849087]">{member.staff_role.replaceAll("_", " ")} · {member.grant_status}</p>
+          <p className="mt-1 text-[10px] leading-5 text-[#849087]">{member.permissions.join(" · ") || "No additional permissions"}</p></div>
         <select aria-label="Staff role" value={rolesByUser[member.user_id] ?? (roles.some(([value]) => value === member.staff_role) ? member.staff_role : "auditor")} onChange={event => setRolesByUser(current => ({ ...current, [member.user_id]: event.target.value }))} className="rounded-lg border border-[#dfe7df] bg-white px-2.5 py-2 text-xs">
           {roles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
