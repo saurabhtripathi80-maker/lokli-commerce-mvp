@@ -53,7 +53,12 @@ export default function CompanyAdminPlatformControls() {
       setRequestReasons(current=>({...current,[control.control_key]:""}));
       await refresh();
     } catch(cause) {
-      setError(cause instanceof Error?cause.message:"Platform control request could not be submitted.");
+      const errorCode = typeof cause === "object" && cause !== null && "code" in cause
+        ? String((cause as { code?: unknown }).code ?? "")
+        : "";
+      setError(errorCode === "23505"
+        ? "A pending request already exists for this control. Refresh the governance queue before submitting another."
+        : cause instanceof Error ? cause.message : "Platform control request could not be submitted.");
     } finally {setBusyKey("");}
   }
 
