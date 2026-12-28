@@ -29,7 +29,7 @@ export default function SupplierOnboardingDocuments({organizationId,userId}:{org
   if(!["application/pdf","image/jpeg","image/png","image/webp"].includes(file.type)){setError("Upload a PDF, JPG, PNG or WebP file.");return;}
   setBusy(true);setError("");setNotice("");
   try{
-   const extensionByMime:Record<string,string>={"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp"};\n   const extension=extensionByMime[file.type];\n   if(!extension)throw new Error("Unsupported document type.");\n   const path=organizationId+"/"+crypto.randomUUID()+"."+extension;
+   const extensionByMime:Record<string,string>={"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp"};    const extension=extensionByMime[file.type];    if(!extension)throw new Error("Unsupported document type.");    const path=organizationId+"/"+crypto.randomUUID()+"."+extension;
    const {error:storageError}=await db.storage.from("supplier-onboarding-documents").upload(path,file,{contentType:file.type,upsert:false});
    if(storageError)throw storageError;
    const {error:rowError}=await db.from("supplier_onboarding_documents").insert({supplier_organization_id:organizationId,document_type:type,file_name:file.name,storage_path:path,mime_type:file.type,uploaded_by:userId});
