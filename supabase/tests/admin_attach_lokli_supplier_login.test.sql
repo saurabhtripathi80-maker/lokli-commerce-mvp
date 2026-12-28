@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(7);
 
 select ok(
   to_regprocedure('public.admin_attach_lokli_supplier_login(uuid,uuid,text)') is not null,
@@ -33,6 +33,11 @@ select ok(
   position('company_admin_audit_events' in pg_get_functiondef('public.admin_attach_lokli_supplier_login(uuid,uuid,text)'::regprocedure)) > 0
   and position('supplier.login_created' in pg_get_functiondef('public.admin_attach_lokli_supplier_login(uuid,uuid,text)'::regprocedure)) > 0,
   'supplier login creation is audit logged'
+);
+
+select ok(
+  position('^[A-Z0-9._-]{4,32}$' in pg_get_functiondef('public.admin_attach_lokli_supplier_login(uuid,uuid,text)'::regprocedure)) > 0,
+  'supplier login-link RPC accepts the same 4–32 character Login ID contract as Admin onboarding'
 );
 
 select * from finish();
