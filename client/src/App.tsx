@@ -10,6 +10,7 @@ const CompanyCentralAdmin = lazy(() => import("./pages/CompanyCentralAdmin"));
 const CompanyAdminDemo = lazy(() => import("./pages/CompanyAdminDemo"));
 const PlatformSupportCenter = lazy(() => import("./pages/PlatformSupportCenter"));
 const CustomerHome = lazy(() => import("./pages/CustomerHome"));
+const CustomerOffers = lazy(() => import("./pages/CustomerOffers"));
 const SupabaseCustomerSettings = lazy(() => import("./components/SupabaseCustomerSettings"));
 const CustomerLoyalty = lazy(() => import("./pages/CustomerLoyalty"));
 const Home = lazy(() => import("./pages/Home"));
@@ -71,6 +72,7 @@ function Router() {
       <Route path="/retailer/settings" component={() => <RetailerWorkspaceRouteFrame><RetailerOnboarding /></RetailerWorkspaceRouteFrame>} />
       <Route path="/retailer/promotions" component={() => <RetailerHub params={{}} initialView="Offers" />} />
       <Route path="/retailer" component={RetailerHub} />
+      <Route path="/customer/offers" component={CustomerOffers} />
       <Route path="/customer/settings" component={SupabaseCustomerSettings} />
       <Route path="/customer/loyalty" component={CustomerLoyalty} />
       <Route path="/customer/group-buying" component={CustomerGroupBuying} />
