@@ -114,7 +114,7 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(checkout).toContain('Estimated cart total');
     expect(checkout).toContain('Ek hi dukaan se lo');
     expect(checkout).toContain('same products aur pack size ek mart mein available hain');
-    expect(checkout).toContain('checkout order amount server-side confirm hota hai');
+    expect(checkout).toContain('Checkout order amount server-side confirm hota hai');
   });
 
   it("explains how to populate an empty live cart for a real test order", () => {
