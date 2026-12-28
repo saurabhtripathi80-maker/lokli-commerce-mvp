@@ -93,6 +93,20 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(marketplace).toContain("{quantityProduct.quantity_unit}");
   });
 
+  it("exposes live customer offers and active campaigns through the dedicated Offers destination", () => {
+    const offers = read("../client/src/pages/CustomerOffers.tsx");
+    const app = read("../client/src/App.tsx");
+    const nav = read("../client/src/components/CustomerMobileNav.tsx");
+    expect(offers).toContain('rpc("get_lokli_customer_platform_campaigns")');
+    expect(offers).toContain('rpc("get_lokli_marketplace_stores_v2")');
+    expect(offers).toContain('rpc("get_lokli_marketplace_store_catalog_v2"');
+    expect(offers).toContain('from("market_group_buy_campaigns")');
+    expect(offers).toContain("track_lokli_platform_campaign_event");
+    expect(offers).toContain('href="/customer/loyalty"');
+    expect(app).toContain('path="/customer/offers" component={CustomerOffers}');
+    expect(nav).toContain('href: "/customer/offers", label: "Offers"');
+  });
+
   it("keeps the customer and retailer order lifecycle connected with realtime updates", () => {
     const customerOrders = read("../client/src/components/SupabaseCustomerOrders.tsx");
     const retailerOrders = read("../client/src/components/SupabaseOrderManagement.tsx");
