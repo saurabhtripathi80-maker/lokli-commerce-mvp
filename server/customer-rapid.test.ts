@@ -102,6 +102,11 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(offers).toContain('rpc("get_lokli_marketplace_store_catalog_v2"');
     expect(offers).toContain('from("market_group_buy_campaigns")');
     expect(offers).toContain("track_lokli_platform_campaign_event");
+    expect(offers).toContain('rpc("get_lokli_customer_available_coupons"');
+    expect(offers).toContain("Use at checkout");
+    expect(offers).toContain("minimum_order_paise");
+    expect(checkout).toContain("lokli.customer.coupon");
+    expect(checkout).toContain("prefilledCouponApplied");
     expect(offers).toContain('href="/customer/loyalty"');
     expect(app).toContain('path="/customer/offers" component={CustomerOffers}');
     expect(nav).toContain('href: "/customer/offers", label: "Offers"');
