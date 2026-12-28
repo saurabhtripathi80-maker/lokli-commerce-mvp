@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(8);
 
 select ok(
   exists(
@@ -78,6 +78,17 @@ select ok(
       and with_check like '%uploaded_by%'
   ),
   'Supplier document metadata inserts require supplier organization scope and the authenticated uploader'
+);
+
+select ok(
+  array_length(storage.foldername('00000000-0000-0000-0000-000000000001/onboarding/document.pdf'),1)=2
+  and (storage.foldername('00000000-0000-0000-0000-000000000001/onboarding/document.pdf'))[1]='00000000-0000-0000-0000-000000000001',
+  'Admin supplier document path uses the supplier organization and onboarding folder levels required by storage RLS'
+);
+
+select ok(
+  array_length(storage.foldername('00000000-0000-0000-0000-000000000001/document.pdf'),1)<>2,
+  'Legacy one-level document paths are rejected by the two-level storage path contract'
 );
 
 select * from finish();
