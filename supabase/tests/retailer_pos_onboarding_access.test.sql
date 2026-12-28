@@ -13,7 +13,7 @@ select ok(
     $$s.statusin('active','draft')$$
     in regexp_replace(
       pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure),
-      '\s',
+      '\\s',
       '',
       'g'
     )
@@ -26,7 +26,7 @@ select ok(
     $$o.statusin('active','pending')$$
     in regexp_replace(
       pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure),
-      '\s',
+      '\\s',
       '',
       'g'
     )
@@ -54,11 +54,11 @@ select ok(
 
 select ok(
   position(
-    $khata.manage$
+    $$khata.manage$$
     in pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure)
   ) > 0
   and position(
-    $Khata permission required to create a credit bill$
+    $$Khata permission required to create a credit bill$$
     in pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure)
   ) > 0,
   'POS credit billing requires the store Khata permission'
