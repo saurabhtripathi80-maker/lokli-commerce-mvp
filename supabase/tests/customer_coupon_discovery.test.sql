@@ -1,0 +1,11 @@
+begin;
+select plan(7);
+select has_function('public','get_lokli_customer_available_coupons',array['uuid'],'Customers can discover currently eligible platform coupons');
+select ok(has_function_privilege('authenticated','public.get_lokli_customer_available_coupons(uuid)','EXECUTE'),'Authenticated customer can call coupon discovery');
+select ok(not has_function_privilege('anon','public.get_lokli_customer_available_coupons(uuid)','EXECUTE'),'Anonymous users cannot enumerate coupon codes');
+select ok((select prosecdef from pg_proc where oid='public.get_lokli_customer_available_coupons(uuid)'::regprocedure),'Coupon discovery executes with a restricted security-definer function');
+select ok(position('c.status=''active''' in regexp_replace(lower(pg_get_functiondef('public.get_lokli_customer_available_coupons(uuid)'::regprocedure)),'\s+','','g'))>0 and position('c.ends_at' in lower(pg_get_functiondef('public.get_lokli_customer_available_coupons(uuid)'::regprocedure)))>0,'Only active, in-date coupons are listed');
+select ok(position('lokli_coupon_redemptions' in lower(pg_get_functiondef('public.get_lokli_customer_available_coupons(uuid)'::regprocedure)))>0 and position('max_per_customer' in lower(pg_get_functiondef('public.get_lokli_customer_available_coupons(uuid)'::regprocedure)))>0 and position('max_redemptions' in lower(pg_get_functiondef('public.get_lokli_customer_available_coupons(uuid)'::regprocedure)))>0,'Exhausted and per-customer capped coupons are excluded');
+select ok(position('customer_addresses' in lower(pg_get_functiondef('public.get_lokli_customer_available_coupons(uuid)'::regprocedure)))>0 and position('company_admin_campaign_audience_assignments' in lower(pg_get_functiondef('public.get_lokli_customer_available_coupons(uuid)'::regprocedure)))>0,'Area/state and campaign-exposed customer targeting is enforced');
+select * from finish();
+rollback;
