@@ -5,7 +5,7 @@ type Active = "home" | "search" | "offers" | "cart" | "orders" | "deals" | "wall
 const items = [
   { href: "/customer", label: "Home", key: "home", icon: House },
   { href: "#search", label: "Search", key: "search", icon: Search },
-  { href: "/customer#lokli-latest-offers-heading", label: "Offers", key: "offers", icon: TicketPercent },
+  { href: "/customer/offers", label: "Offers", key: "offers", icon: TicketPercent },
   { href: "/customer/cart", label: "Cart", key: "cart", icon: ShoppingCart },
   { href: "/customer/orders", label: "Orders", key: "orders", icon: PackageCheck },
   { href: "/customer/settings", label: "Profile", key: "profile", icon: UserRound },
