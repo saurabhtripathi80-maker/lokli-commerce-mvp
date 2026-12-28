@@ -12,6 +12,8 @@ type Address = {
   delivery_instructions: string | null; is_default: boolean;
 };
 type CouponPreview = { coupon_id: string; campaign_id: string | null; code: string; title: string; subtotal_paise: number; discount_paise: number; payable_paise: number };
+type NearbyStore = { store_id: string; distance_km: number | null; average_delivery_minutes: number | null; can_order: boolean };
+type StoreCartSummary = { storeId: string; storeName: string; subtotal: number; distanceKm: number | null; baseDeliveryFee: number | null; extraStoreFee: number; deliveryFee: number | null; total: number | null };
 type CartLine = {
   id: string; quantity: number; store_id: string;
   store_product_offers: {
@@ -24,6 +26,8 @@ type CartLine = {
   };
 };
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
+const deliveryFeeForDistance = (distanceKm: number | null | undefined) => distanceKm == null || !Number.isFinite(Number(distanceKm)) || Number(distanceKm) < 0 || Number(distanceKm) > 5 ? null : Number(distanceKm) <= 2 ? 2000 : 3500;
+const compareText = (value: string | null | undefined) => (value ?? "").trim().toLocaleLowerCase("en-IN").replace(/\s+/g, " ");
 const newRequestId = () => globalThis.crypto?.randomUUID?.() ?? "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, character => { const random = Math.floor(Math.random() * 16); return (character === "x" ? random : (random & 0x3) | 0x8).toString(16); });
 
 export default function CustomerCheckout() {
@@ -31,6 +35,8 @@ export default function CustomerCheckout() {
   const [location, navigate] = useLocation();
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [lines, setLines] = useState<CartLine[]>([]);
+  const [nearbyStores, setNearbyStores] = useState<NearbyStore[]>([]);
+  const [singleStoreSaving, setSingleStoreSaving] = useState<number | null>(null);
   const [selectedAddress, setSelectedAddress] = useState("");
   const [note, setNote] = useState("");
   const [couponCode, setCouponCode] = useState("");
@@ -117,6 +123,85 @@ export default function CustomerCheckout() {
   const subtotal = useMemo(() => lines.reduce((sum, line) =>
     sum + Math.round(Number(line.store_product_offers.selling_price_paise) * Number(line.quantity)), 0), [lines]);
   const storeCount = useMemo(() => new Set(lines.map(line => line.store_id)).size, [lines]);
+  const storeSummaries = useMemo<StoreCartSummary[]>(() => {
+    const distanceByStore = new Map(nearbyStores.map(store => [store.store_id, store.distance_km]));
+    const grouped = new Map<string, { storeName: string; subtotal: number }>();
+    for (const line of lines) {
+      const current = grouped.get(line.store_id) ?? { storeName: line.store_product_offers.stores.name, subtotal: 0 };
+      current.subtotal += Math.round(Number(line.store_product_offers.selling_price_paise) * Number(line.quantity));
+      grouped.set(line.store_id, current);
+    }
+    return Array.from(grouped.entries()).map(([storeId, group], index) => {
+      const distanceKm = distanceByStore.get(storeId) ?? null;
+      const baseDeliveryFee = deliveryFeeForDistance(distanceKm);
+      const extraStoreFee = index > 0 ? 1500 : 0;
+      const deliveryFee = baseDeliveryFee == null ? null : baseDeliveryFee + extraStoreFee;
+      return { storeId, storeName: group.storeName, subtotal: group.subtotal, distanceKm, baseDeliveryFee, extraStoreFee, deliveryFee, total: deliveryFee == null ? null : group.subtotal + deliveryFee };
+    });
+  }, [lines, nearbyStores]);
+  const estimatedDeliveryTotal = useMemo(() => storeSummaries.every(store => store.deliveryFee != null)
+    ? storeSummaries.reduce((sum, store) => sum + (store.deliveryFee ?? 0), 0) : null, [storeSummaries]);
+  const estimatedGrandTotal = estimatedDeliveryTotal == null ? null : subtotal + estimatedDeliveryTotal;
+
+  useEffect(() => {
+    let active = true;
+    const address = addresses.find(item => item.id === selectedAddress) ?? addresses.find(item => item.is_default) ?? addresses[0];
+    if (!address) { setNearbyStores([]); return () => { active = false; }; }
+    void getSupabaseClient().rpc("get_lokli_customer_nearby_retailers_v1", {
+      p_customer_latitude: null,
+      p_customer_longitude: null,
+      p_locality: address.locality,
+      p_city: address.city,
+      p_postal_code: address.postal_code,
+    }).then(({ data, error: nearbyError }) => {
+      if (!active) return;
+      setNearbyStores(nearbyError ? [] : (data ?? []) as NearbyStore[]);
+    }).catch(() => { if (active) setNearbyStores([]); });
+    return () => { active = false; };
+  }, [addresses, selectedAddress]);
+
+  useEffect(() => {
+    let active = true;
+    if (lines.length < 2 || storeCount < 2 || !storeSummaries.length || storeSummaries.some(store => store.deliveryFee == null)) {
+      setSingleStoreSaving(null);
+      return () => { active = false; };
+    }
+    const compareSingleStore = async () => {
+      try {
+        const db = getSupabaseClient();
+        const matches = await Promise.all(lines.map(async line => {
+          const sku = line.store_product_offers.product_skus;
+          const product = sku.products;
+          const term = [product.brand_name, product.title, sku.pack_size_label].filter(Boolean).join(" ");
+          const { data, error: searchError } = await db.rpc("search_lokli_customer_marketplace_v1", { p_query: term });
+          if (searchError) throw searchError;
+          return (data ?? []).filter((item: any) => item.result_type === "product" && item.can_order === true
+            && compareText(item.title) === compareText(product.title)
+            && compareText(item.brand) === compareText(product.brand_name)
+            && compareText(item.pack_size) === compareText(sku.pack_size_label));
+        }));
+        if (!active || matches.some(items => items.length === 0)) { if (active) setSingleStoreSaving(null); return; }
+        const commonStoreIds = matches[0].map((item: any) => item.store_id)
+          .filter((storeId: string) => matches.every(items => items.some((item: any) => item.store_id === storeId)));
+        const distanceByStore = new Map(nearbyStores.map(store => [store.store_id, store.distance_km]));
+        const alternatives = commonStoreIds.map((storeId: string) => {
+          const itemTotal = matches.reduce((sum, items, index) => {
+            const match = items.find((item: any) => item.store_id === storeId);
+            return sum + Math.round(Number(match.selling_price_paise) * Number(lines[index].quantity));
+          }, 0);
+          const fee = deliveryFeeForDistance(distanceByStore.get(storeId));
+          return fee == null ? null : itemTotal + fee;
+        }).filter((value): value is number => value != null);
+        const bestAlternative = alternatives.length ? Math.min(...alternatives) : null;
+        const currentTotal = estimatedGrandTotal;
+        setSingleStoreSaving(bestAlternative != null && currentTotal != null && bestAlternative < currentTotal ? currentTotal - bestAlternative : null);
+      } catch {
+        if (active) setSingleStoreSaving(null);
+      }
+    };
+    void compareSingleStore();
+    return () => { active = false; };
+  }, [lines, nearbyStores, storeCount, storeSummaries, estimatedGrandTotal]);
 
   const updateCartLine = async (lineId: string, quantity: number) => {
     if (updatingLine) return;
@@ -240,6 +325,19 @@ export default function CustomerCheckout() {
           })}</div>}
         {lines.length ? <div className="mt-3 flex justify-between text-sm"><span>Items subtotal · {lines.length} lines / {storeCount} marts</span><strong>{money(subtotal)}</strong></div> : null}
       </section>
+      {lines.length ? <section aria-label="Store-wise cart totals" className="rounded-2xl border border-[#e7ddf4] bg-white p-4 shadow-[0_8px_26px_rgba(75,35,94,.045)]">
+        <div className="flex items-center justify-between gap-2"><h2 className="font-extrabold text-[#34214b]">Dukaan ke hisaab se total</h2><span className="rounded-full bg-[#f0eaff] px-2.5 py-1 text-[9px] font-bold text-[#6332a9]">{storeCount} {storeCount === 1 ? "mart" : "marts"}</span></div>
+        <div className="mt-3 space-y-3">{storeSummaries.map((store, index) => <div key={store.storeId} className="rounded-xl border border-[#eee7f5] bg-[#fdfbff] p-3">
+          <div className="flex items-center justify-between gap-2"><strong className="text-sm text-[#34214b]">{store.storeName}</strong><span className="text-[10px] text-[#84778f]">{store.distanceKm == null ? "Distance unavailable" : store.distanceKm.toFixed(1) + " km"}</span></div>
+          <div className="mt-2 flex justify-between text-xs"><span className="text-[#7b7186]">Store subtotal</span><strong>{money(store.subtotal)}</strong></div>
+          <div className="mt-1 flex justify-between text-xs"><span className="text-[#7b7186]">Delivery {store.distanceKm == null ? "(distance needed)" : store.distanceKm <= 2 ? "(within 2 km)" : store.distanceKm <= 5 ? "(within 5 km)" : "(over 5 km)"}</span><strong>{store.baseDeliveryFee == null ? "Not available" : money(store.baseDeliveryFee)}</strong></div>
+          {store.extraStoreFee > 0 ? <div className="mt-1 flex justify-between text-xs"><span className="text-[#7b7186]">Additional mart charge</span><strong>{money(store.extraStoreFee)}</strong></div> : null}
+          <div className="mt-2 flex justify-between border-t border-[#eee7f5] pt-2 text-xs"><span className="font-bold text-[#51405f]">Store total</span><strong className="text-[#5420b5]">{store.total == null ? "Confirm delivery fee" : money(store.total)}</strong></div>
+        </div>)}</div>
+        {estimatedGrandTotal == null ? <p className="mt-3 rounded-lg bg-[#fff7e9] p-3 text-[10px] leading-4 text-[#946321]">Delivery estimate ke liye selected address aur 5 km tak ki verified distance chahiye. Final delivery fee mart confirm karega.</p> : <div className="mt-3 flex justify-between rounded-xl bg-[#f1edff] p-3 text-sm"><strong>Estimated cart total</strong><strong className="text-[#5420b5]">{money(estimatedGrandTotal)}</strong></div>}
+        {singleStoreSaving != null && singleStoreSaving > 0 ? <p className="mt-3 rounded-xl border border-[#cfe8a8] bg-[#f3ffe4] p-3 text-xs font-extrabold text-[#456d1d]">Ek hi dukaan se lo, {money(singleStoreSaving)} bachao — same products aur pack size ek mart mein available hain.</p> : null}
+        <p className="mt-2 text-[9px] leading-4 text-[#877b91]">Delivery rule: 2 km tak ₹20, 5 km tak ₹35; har additional mart par ₹15 extra. Distance ya rate unavailable hone par total ko estimate nahi kiya jayega. Checkout order amount server-side confirm hota hai.</p>
+      </section> : null}
       {!checkoutStarted && lines.length ? <section className="rounded-2xl border border-[#d6e4d3] bg-gradient-to-br from-[#f3edff] to-[#fff0f6] p-4">
         <div className="flex items-center justify-between text-sm"><span>Cart subtotal</span><strong>{money(subtotal)}</strong></div>
         <p className="mt-1 text-xs text-[#77839a]">Quantities and item removals are saved to your live cart.</p>
