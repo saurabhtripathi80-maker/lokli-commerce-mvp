@@ -63,7 +63,7 @@ export function CustomerGlobalSearch({ preferredLocation = null }: { preferredLo
     for (const product of products) {
       const brand = product.brand?.trim() || "Unbranded";
       const packSize = product.pack_size?.trim() || "Pack size not listed";
-      const key = normalise(brand) + "|" + normalise(packSize);
+      const key = normalise(product.title) + "|" + normalise(brand) + "|" + normalise(packSize);
       const group = grouped.get(key) ?? { key, title: product.title ?? "Product", brand, packSize, rows: [] };
       group.rows.push(product);
       grouped.set(key, group);
