@@ -15,12 +15,21 @@ afterEach(() => {
 });
 
 describe("Admin supplier onboarding", () => {
-  it("keeps Step 1 to mandatory business name and address", () => {
+  it("shows recommended onboarding fields while only name and address are required", () => {
     render(<CompanyAdminSupplierAccounts onClose={() => undefined} />);
     expect(screen.getByLabelText(/Business name/)).toBeTruthy();
     expect(screen.getByLabelText(/Business address/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Continue to Step 2" })).toBeTruthy();
-    expect(screen.queryByLabelText(/GSTIN|Contact|Business type|Document type|Upload PDF/i)).toBeNull();
+    expect(screen.getByPlaceholderText("15-character GSTIN")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Owner / representative")).toBeTruthy();
+    expect(screen.getByPlaceholderText("name@business.com")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Mobile / phone number")).toBeTruthy();
+    expect(screen.getByText("Business type (optional)")).toBeTruthy();
+    expect(screen.getByText("Retailer connection model (optional)")).toBeTruthy();
+    expect(screen.getByText("Dispatch responsibility (optional)")).toBeTruthy();
+    expect(screen.getByText(/Only business name and address are mandatory/)).toBeTruthy();
+    expect((screen.getByPlaceholderText("15-character GSTIN") as HTMLInputElement).required).toBe(false);
+    expect((screen.getByPlaceholderText("Owner / representative") as HTMLInputElement).required).toBe(false);
   });
 
   it("creates supplier with Admin-assigned Login ID and password in Step 2", async () => {
@@ -44,10 +53,15 @@ describe("Admin supplier onboarding", () => {
         loginId: "ABC123",
         requireManualLoginId: true,
         password: "supplier-pass-123",
-        onboardingDetails: { address: "12 Market Road, Gorakhpur" },
+        onboardingDetails: expect.objectContaining({ address: "12 Market Road, Gorakhpur" }),
+        legalName: "",
+        gstin: "",
+        businessType: "distributor_supplier",
+        connectionModel: "admin_assigned",
+        dispatchResponsibility: "self_dispatch",
       }),
     }));
-    expect(await screen.findByText("Supplier login created successfully")).toBeTruthy();
+    expect(await screen.findByText(/Supplier business and login created/)).toBeTruthy();
     expect(onCreated).toHaveBeenCalledTimes(1);
   });
 
