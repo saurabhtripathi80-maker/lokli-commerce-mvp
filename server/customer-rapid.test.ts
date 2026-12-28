@@ -30,6 +30,18 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(search).toContain("No matching live products or active marts found");
   });
 
+  it("compares the same brand and pack across nearby stores using live location and price data", () => {
+    expect(search).toContain('rpc("get_lokli_customer_nearby_retailers_v1"');
+    expect(search).toContain('rpc("search_lokli_customer_marketplace_v1"');
+    expect(search).toContain('type SortMode = "cheapest" | "nearest" | "fastest"');
+    expect(search).toContain('type FulfilmentMode = "delivery" | "pickup"');
+    expect(search).toContain('Number(distanceKm) <= 2 ? 2000 : 3500');
+    expect(search).toContain('₹0 delivery');
+    expect(search).toContain('Sabse Sasta');
+    expect(search).toContain('Sabse Tez');
+    expect(search).toContain('exact stock quantity shared nahi hai');
+  });
+
   it("builds category filters from the live retailer product catalogue", () => {
     expect(categories).toContain('rpc("get_lokli_customer_all_retailer_products_v1"');
     expect(categories).toContain("new Set<string>");
