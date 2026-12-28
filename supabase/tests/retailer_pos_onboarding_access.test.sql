@@ -10,7 +10,7 @@ select has_function(
 
 select ok(
   position(
-    $s.statusin('active','draft')$
+    $assert$s.statusin('active','draft')$assert$
     in lower(regexp_replace(
       pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure),
       '\\s',
@@ -23,7 +23,7 @@ select ok(
 
 select ok(
   position(
-    $o.statusin('active','pending')$
+    $assert$o.statusin('active','pending')$assert$
     in lower(regexp_replace(
       pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure),
       '\\s',
