@@ -1,5 +1,5 @@
 import React, { useEffect, useState, type FormEvent } from "react";
-import { Copy, UserPlus, X } from "lucide-react";
+import { Copy, X } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 
 export default function CompanyAdminSupplierAccounts({
