@@ -72,7 +72,7 @@ export default function CustomerHome() {
       <div className="mt-2 flex gap-1.5" aria-label={`Offer banner ${offerIndex+1} of ${dailyOfferSlides.length}`}>{dailyOfferSlides.map((slide,index)=><span key={slide.title} className={`h-1.5 rounded-full transition-all ${index===offerIndex?"w-5 bg-[#ef8425]":"w-1.5 bg-[#d8c7ae]"}`}/>)}</div>
      </div>
     </div>
-    <a href="#lokli-latest-offers-heading" className="relative mt-3 inline-flex shrink-0 items-center gap-2 rounded-full bg-[#ff8a24] px-4 py-2.5 text-[10px] font-black text-white transition hover:-translate-y-0.5 hover:bg-[#eb7410] sm:mt-0">Offers dekhein <ArrowRight className="h-3.5 w-3.5"/></a>
+    <a href="/customer/offers" className="relative mt-3 inline-flex shrink-0 items-center gap-2 rounded-full bg-[#ff8a24] px-4 py-2.5 text-[10px] font-black text-white transition hover:-translate-y-0.5 hover:bg-[#eb7410] sm:mt-0">Offers dekhein <ArrowRight className="h-3.5 w-3.5"/></a>
    </section>
    <section aria-label="Sasta Deals" className="scroll-mt-4">
     <div className="mb-2 flex items-end justify-between gap-2"><div><p className="text-[9px] font-extrabold uppercase tracking-[.15em] text-[#a05b91]">Aaj ki bachat</p><h2 className="text-xl font-black tracking-tight text-[#2b1b3a]">Sasta Deals</h2></div><span className="rounded-full bg-[#effbdc] px-3 py-1.5 text-[9px] font-extrabold text-[#4f7a20]">Live offers only</span></div>
