@@ -49,7 +49,7 @@ describe("Supplier onboarding document upload", () => {
     await screen.findByText(/No documents uploaded/);
     const input = container.querySelector('input[type="file"]');
     expect(input).not.toBeNull();
-    const file = new File(["supplier document"], "gst-certificate.pdf", { type: "application/pdf" });
+    const file = new File(["supplier document"], "gst-certificate.exe", { type: "application/pdf" });
 
     fireEvent.change(input!, { target: { files: [file] } });
 
