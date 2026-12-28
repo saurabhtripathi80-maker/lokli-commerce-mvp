@@ -75,11 +75,11 @@ describe("Company Admin primary navigation", () => {
     expect(supplierSource).toContain("p_state:");
     expect(supplierSource).toContain("p_product:");
     expect(supplierSource).toContain("Supplier product coverage");
-    expect(onboardingSource).toContain("Admin-issued login credentials");
-    expect(onboardingSource).toContain("area, city, state: stateName");
-    expect(onboardingSource).toContain("Create supplier & login");
-    expect(onboardingSource).toContain("issuedTemporaryPassword");
-    expect(onboardingSource).toContain("Copy temporary password");
+    expect(onboardingSource).toContain("Login ID and password");
+    expect(onboardingSource).toContain("Continue to Step 2");
+    expect(onboardingSource).toContain("Save supplier & credentials");
+    expect(onboardingSource).toContain("Business address");
+    expect(onboardingSource).toContain("requireManualLoginId: true");
     const supplierAccountService = readFileSync(new URL("../../../supabase/functions/lokli-supplier-test-accounts/index.ts", import.meta.url), "utf8");
     expect(supplierAccountService).toContain("body.organizationType === \"manufacturer\"");
     expect(supplierAccountService).toContain("business_type: businessType");
