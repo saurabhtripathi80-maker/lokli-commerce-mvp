@@ -42,7 +42,7 @@ describe("Supplier onboarding document upload", () => {
     const { container } = render(
       <SupplierOnboardingDocuments organizationId="supplier-org" userId="supplier-user" />,
     );
-    await screen.findByText("No documents uploaded.");
+    await screen.findByText(/No documents uploaded/);
     const input = container.querySelector('input[type="file"]');
     expect(input).not.toBeNull();
     const file = new File(["supplier document"], "gst-certificate.pdf", { type: "application/pdf" });
