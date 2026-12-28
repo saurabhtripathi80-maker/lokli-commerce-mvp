@@ -38,7 +38,7 @@ const deliveryFeePaise = (distanceKm: number | null | undefined) => {
   if (distanceKm == null || !Number.isFinite(Number(distanceKm)) || Number(distanceKm) < 0 || Number(distanceKm) > 5) return null;
   return Number(distanceKm) <= 2 ? 2000 : 3500;
 };
-const normalise = (value: string | null | undefined) => (value ?? "").trim().toLocaleLowerCase("en-IN").replace(/\\s+/g, " ");
+const normalise = (value: string | null | undefined) => (value ?? "").trim().toLocaleLowerCase("en-IN").replace(/\s+/g, " ");
 
 export function CustomerGlobalSearch({ preferredLocation = null }: { preferredLocation?: CustomerDeliveryLocationValue | null }) {
   const [open, setOpen] = useState(false);
