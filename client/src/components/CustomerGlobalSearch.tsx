@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Search, Store, Package, X, ArrowUpRight, ScanLine, Truck, Clock3, MapPin } from "lucide-react";
+import { Search, Store, Package, X, ArrowUpRight, ScanLine, Truck } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import type { CustomerDeliveryLocationValue } from "@/components/CustomerDeliveryLocation";
 
