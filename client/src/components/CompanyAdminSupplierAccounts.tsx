@@ -122,27 +122,27 @@ export default function CompanyAdminSupplierAccounts({
     <form onSubmit={createSupplier} className="space-y-4 p-5">
       {step===1 ? <>
         <div>
-          <label className="block text-xs font-semibold text-[#263f2e]">Business name <span className="text-red-600">*</span></label>
-          <input autoFocus required minLength={2} maxLength={160} value={businessName} onChange={e=>setBusinessName(e.target.value)} placeholder="Enter supplier business name" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm outline-none focus:border-[#65866c]"/>
+          <label htmlFor="supplier-business-name" className="block text-xs font-semibold text-[#263f2e]">Business name <span className="text-red-600">*</span></label>
+          <input id="supplier-business-name" autoFocus required minLength={2} maxLength={160} value={businessName} onChange={e=>setBusinessName(e.target.value)} placeholder="Enter supplier business name" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm outline-none focus:border-[#65866c]"/>
         </div>
         {!organizationId ? <div>
-          <label className="block text-xs font-semibold text-[#263f2e]">Business address <span className="text-red-600">*</span></label>
-          <textarea required minLength={5} maxLength={500} rows={3} value={address} onChange={e=>setAddress(e.target.value)} placeholder="Enter complete business address" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm outline-none focus:border-[#65866c]"/>
+          <label htmlFor="supplier-business-address" className="block text-xs font-semibold text-[#263f2e]">Business address <span className="text-red-600">*</span></label>
+          <textarea id="supplier-business-address" required minLength={5} maxLength={500} rows={3} value={address} onChange={e=>setAddress(e.target.value)} placeholder="Enter complete business address" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm outline-none focus:border-[#65866c]"/>
         </div> : <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Existing supplier address and business profile will remain unchanged.</p>}
       </> : <>
         <div>
           <h3 className="text-sm font-semibold text-[#263f2e]">Set supplier login credentials</h3>
           <p className="mt-1 text-xs leading-5 text-[#87948a]">Admin chooses the Login ID and initial password. Supplier will use these credentials in the Supplier workspace.</p>
         </div>
-        <label className="block text-xs font-semibold">Login ID <span className="text-red-600">*</span>
-          <input required minLength={4} maxLength={32} pattern="[A-Za-z0-9._-]{4,32}" autoComplete="off" value={loginId} onChange={e=>setLoginId(e.target.value.toUpperCase())} placeholder="e.g. ABCSUPPLIER01" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm font-normal"/>
+        <label htmlFor="supplier-login-id" className="block text-xs font-semibold">Login ID <span className="text-red-600">*</span>
+          <input id="supplier-login-id" required minLength={4} maxLength={32} pattern="[A-Za-z0-9._-]{4,32}" autoComplete="off" value={loginId} onChange={e=>setLoginId(e.target.value.toUpperCase())} placeholder="e.g. ABCSUPPLIER01" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm font-normal"/>
           <span className="mt-1 block text-[10px] font-normal text-[#87948a]">4–32 characters. Must be unique.</span>
         </label>
-        <label className="block text-xs font-semibold">Password <span className="text-red-600">*</span>
-          <input required type="password" minLength={8} maxLength={72} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm font-normal"/>
+        <label htmlFor="supplier-password" className="block text-xs font-semibold">Password <span className="text-red-600">*</span>
+          <input id="supplier-password" required type="password" minLength={8} maxLength={72} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm font-normal"/>
         </label>
-        <label className="block text-xs font-semibold">Confirm password <span className="text-red-600">*</span>
-          <input required type="password" minLength={8} maxLength={72} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm font-normal"/>
+        <label htmlFor="supplier-confirm-password" className="block text-xs font-semibold">Confirm password <span className="text-red-600">*</span>
+          <input id="supplier-confirm-password" required type="password" minLength={8} maxLength={72} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm font-normal"/>
         </label>
         <div className="rounded-xl bg-violet-50 p-3 text-xs leading-5 text-violet-900">Login ID and password are created for this supplier account. Password is stored by Supabase Auth, not as plain text in the supplier record.</div>
       </>}
