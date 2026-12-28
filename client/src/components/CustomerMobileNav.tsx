@@ -1,7 +1,7 @@
 import { House, Search, TicketPercent, ShoppingCart, PackageCheck } from "lucide-react";
 import { Link } from "wouter";
 
-type Active = "home" | "search" | "offers" | "cart" | "orders";
+type Active = "home" | "search" | "offers" | "cart" | "orders" | "deals" | "wallet" | "account" | "help";
 const items = [
   { href: "/customer", label: "Home", key: "home", icon: House },
   { href: "#search", label: "Search", key: "search", icon: Search },
