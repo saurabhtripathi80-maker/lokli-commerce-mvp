@@ -178,7 +178,7 @@ Deno.serve(async (req: Request) => {
       if (createError) {
         lastError = createError.message;
         if (requireManualLoginId && /already|exists|duplicate/i.test(createError.message)) {
-          return json({ error: "manufacturer_login_id_already_in_use", detail: "This Login ID is already in use. Enter a different Login ID." }, 409);
+          return json({ error: "supplier_login_id_already_in_use", detail: "This Login ID is already in use. Enter a different Login ID." }, 409);
         }
         if (/already|exists|duplicate/i.test(createError.message)) continue;
         throw createError;
