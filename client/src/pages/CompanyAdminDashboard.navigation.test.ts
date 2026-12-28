@@ -50,7 +50,8 @@ describe("Company Admin primary navigation", () => {
     expect(productSource).toContain("View details");
     expect(productSource).toContain("Edit product");
     expect(supplierSource).toContain("admin_update_lokli_supplier_details");
-    expect(supplierSource).toContain("Edit supplier record");
+    expect(supplierSource).toContain("startSupplierEdit(row)");
+    expect(supplierSource).toContain("Edit supplier business record");
     expect(retailerSource).toContain("showOnboarding");
     expect(retailerSource).not.toContain('if (view === "onboarding") return');
   });
