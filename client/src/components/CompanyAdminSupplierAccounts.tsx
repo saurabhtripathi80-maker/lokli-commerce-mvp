@@ -48,7 +48,7 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
   const loadAccounts = useCallback(async () => {
     setError("");
     const { data, error: invokeError } = await getSupabaseClient().functions.invoke(
-      "lokli-supplier-test-accounts",
+      "lokli-supplier-admin-accounts",
       { body: { action: "list", ...(organizationId ? { organizationId } : {}) } },
     );
     if (invokeError) {
@@ -109,7 +109,7 @@ export default function CompanyAdminSupplierAccounts({ organizationId, initialBu
         linkedOrganizationId = manufacturerId;
       }
       const { data, error: invokeError } = await getSupabaseClient().functions.invoke(
-        "lokli-supplier-test-accounts",
+        "lokli-supplier-admin-accounts",
         { body: {
           action: "create", businessName: businessName.trim(), password, organizationType: linkedOrganizationId && !organizationId ? "manufacturer" : organizationType,
           ...(organizationId && organizationType === "manufacturer" ? { loginId: loginId.trim().toUpperCase(), requireManualLoginId: true } : {}),
