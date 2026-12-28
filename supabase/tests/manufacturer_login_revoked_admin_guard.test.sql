@@ -35,8 +35,13 @@ select ok(
 select ok(
   position(
     'g.staff_role=''super_admin'''
-    in pg_get_functiondef(
-      'public.admin_attach_lokli_manufacturer_login(uuid,uuid,text)'::regprocedure
+    in regexp_replace(
+      lower(pg_get_functiondef(
+        'public.admin_attach_lokli_manufacturer_login(uuid,uuid,text)'::regprocedure
+      )),
+      '[[:space:]]+',
+      '',
+      'g'
     )
   ) > 0,
   'Manufacturer login attachment remains restricted to Company Super Admin'
