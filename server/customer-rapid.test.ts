@@ -105,6 +105,18 @@ describe("LOKLI rapid-commerce customer discovery", () => {
     expect(retailerOrders).toContain("const selected = filtered.find(order => order.id === selectedId) ?? filtered[0] ?? null;");
   });
 
+  it("shows multi-store cart subtotals, delivery fees, combined total and only verified single-store savings", () => {
+    expect(checkout).toContain('rpc("get_lokli_customer_nearby_retailers_v1"');
+    expect(checkout).toContain('const deliveryFeeForDistance');
+    expect(checkout).toContain('Number(distanceKm) <= 2 ? 2000 : 3500');
+    expect(checkout).toContain('const extraStoreFee = index > 0 ? 1500 : 0');
+    expect(checkout).toContain('aria-label="Store-wise cart totals"');
+    expect(checkout).toContain('Estimated cart total');
+    expect(checkout).toContain('Ek hi dukaan se lo');
+    expect(checkout).toContain('same products aur pack size ek mart mein available hain');
+    expect(checkout).toContain('checkout order amount server-side confirm hota hai');
+  });
+
   it("explains how to populate an empty live cart for a real test order", () => {
     expect(checkout).toContain('rpc("get_lokli_customer_cart_v1")');
     expect(checkout).not.toContain('from("cart_items")');
