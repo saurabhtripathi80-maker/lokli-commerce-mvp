@@ -127,7 +127,7 @@ export default function CompanyAdminSupplierAccounts({
     }
   }
 
-  const panel = <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-[#dce6da] bg-white shadow-2xl">
+  const panel = <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#dce6da] bg-white shadow-2xl">
     <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-[#153e68] via-[#4d3d8c] to-[#823f88] p-5 text-white">
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[.15em] text-violet-100">Admin-controlled onboarding</p>
