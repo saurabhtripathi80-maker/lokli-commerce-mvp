@@ -156,7 +156,7 @@ export default function CustomerCheckout() {
     }).then(({ data, error: nearbyError }) => {
       if (!active) return;
       setNearbyStores(nearbyError ? [] : (data ?? []) as NearbyStore[]);
-    }).catch(() => { if (active) setNearbyStores([]); });
+    }, () => { if (active) setNearbyStores([]); });
     return () => { active = false; };
   }, [addresses, selectedAddress]);
 
@@ -191,7 +191,7 @@ export default function CustomerCheckout() {
           }, 0);
           const fee = deliveryFeeForDistance(distanceByStore.get(storeId));
           return fee == null ? null : itemTotal + fee;
-        }).filter((value): value is number => value != null);
+        }).filter((value: number | null): value is number => value != null);
         const bestAlternative = alternatives.length ? Math.min(...alternatives) : null;
         const currentTotal = estimatedGrandTotal;
         setSingleStoreSaving(bestAlternative != null && currentTotal != null && bestAlternative < currentTotal ? currentTotal - bestAlternative : null);
