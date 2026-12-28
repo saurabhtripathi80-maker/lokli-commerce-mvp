@@ -26,8 +26,8 @@ describe("LOKLI rapid-commerce customer discovery", () => {
   it("searches real products and marts through the Supabase marketplace search RPC", () => {
     expect(search).toContain('rpc("search_lokli_customer_marketplace_v1"');
     expect(search).toContain("term.length < 2");
-    expect(search).toContain("setResults((data ?? []) as SearchResult[])");
-    expect(search).toContain("No matching live products or active marts found");
+    expect(search).toContain("setResults((searchResponse.data ?? []) as SearchResult[])");
+    expect(search).toContain("Is naam ka live product ya mart nahi mila");
   });
 
   it("compares the same brand and pack across nearby stores using live location and price data", () => {
