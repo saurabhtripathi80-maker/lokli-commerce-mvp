@@ -45,7 +45,7 @@ export default function CustomerHome() {
   <main className="mx-auto max-w-[1240px] px-3 pt-3 sm:px-7 sm:pt-5">
    <section className="mb-3 rounded-[24px] border border-[#e9e1ff] bg-white/95 p-3 shadow-[0_8px_28px_rgba(40,24,115,.07)] sm:p-4">
     <CustomerDeliveryLocation onLocationChange={handleDeliveryLocationChange}/>
-    <div className="customer-home-search mt-1"><CustomerGlobalSearch/></div>
+    <div className="customer-home-search mt-1"><CustomerGlobalSearch preferredLocation={deliveryLocation}/></div>
     <p className="mt-2 px-2 text-[10px] font-semibold text-[#827895]">Apne area mein samaan aur local dukaan dhoondhein</p>
    </section>
    <section aria-label="Lokli local shopping" className="relative isolate mb-4 overflow-hidden rounded-[30px] bg-gradient-to-br from-[#241078] via-[#5119b8] to-[#7923a9] px-5 py-6 text-white shadow-[0_18px_42px_rgba(64,25,153,.20)] sm:min-h-[250px] sm:px-8 sm:py-8">
