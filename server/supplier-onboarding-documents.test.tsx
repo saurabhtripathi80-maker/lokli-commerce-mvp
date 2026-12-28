@@ -34,7 +34,7 @@ vi.mock("@/lib/supabase", () => ({
 beforeEach(() => {
   mocks.upload.mockReset().mockResolvedValue({ error: null });
   mocks.remove.mockReset().mockResolvedValue({ error: null });
-  mocks.insert.mockReset().mockResolvedValue({ error: { message: "metadata insert failed" } });
+  mocks.insert.mockReset().mockResolvedValue({ error: new Error("metadata insert failed") });
   mocks.select.mockReset().mockResolvedValue({ data: [], error: null });
   mocks.upsert.mockReset().mockResolvedValue({ error: null });
 });
