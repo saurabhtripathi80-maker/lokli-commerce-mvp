@@ -10,26 +10,26 @@ select has_function(
 
 select ok(
   position(
-    $$s.statusin('active','draft')$$
-    in regexp_replace(
+    $s.statusin('active','draft')$
+    in lower(regexp_replace(
       pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure),
       '\\s',
       '',
       'g'
-    )
+    ))
   ) > 0,
   'POS sale supports draft stores during retailer setup'
 );
 
 select ok(
   position(
-    $$o.statusin('active','pending')$$
-    in regexp_replace(
+    $o.statusin('active','pending')$
+    in lower(regexp_replace(
       pg_get_functiondef('public.create_lokli_pos_sale(uuid,uuid,jsonb,jsonb,text,uuid,date)'::regprocedure),
       '\\s',
       '',
       'g'
-    )
+    ))
   ) > 0,
   'POS sale supports pending retailer organisations during setup'
 );
