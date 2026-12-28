@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Search, Store, Package, X, ArrowUpRight, ScanLine } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -31,6 +31,12 @@ export function CustomerGlobalSearch() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const openSearch = () => setOpen(true);
+    window.addEventListener("lokli:open-customer-search", openSearch);
+    return () => window.removeEventListener("lokli:open-customer-search", openSearch);
+  }, []);
 
   const search = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
