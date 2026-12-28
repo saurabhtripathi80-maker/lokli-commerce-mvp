@@ -4,27 +4,31 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SupplierOnboardingDocuments from "@/components/SupplierOnboardingDocuments";
 
-const mocks = vi.hoisted(() => ({
-  upload: vi.fn(),
-  remove: vi.fn(),
-  insert: vi.fn(),
-  select: vi.fn(),
-  upsert: vi.fn(),
-}));
-
-vi.mock("@/lib/supabase", () => ({
-  getSupabaseClient: () => ({
-    storage: { from: () => ({ upload: mocks.upload, remove: mocks.remove }) },
+const mocks = vi.hoisted(() => {
+  const state = {
+    upload: vi.fn(),
+    remove: vi.fn(),
+    insert: vi.fn(),
+    select: vi.fn(),
+    upsert: vi.fn(),
+  };
+  const client = {
+    storage: { from: () => ({ upload: state.upload, remove: state.remove }) },
     from: (table: string) => ({
       select: () => ({
         eq: () => table === "supplier_onboarding_documents"
-          ? { order: mocks.select }
-          : { maybeSingle: mocks.select },
+          ? { order: state.select }
+          : { maybeSingle: state.select },
       }),
-      insert: mocks.insert,
-      upsert: mocks.upsert,
+      insert: state.insert,
+      upsert: state.upsert,
     }),
-  }),
+  };
+  return { ...state, client };
+});
+
+vi.mock("@/lib/supabase", () => ({
+  getSupabaseClient: () => mocks.client,
 }));
 
 beforeEach(() => {
