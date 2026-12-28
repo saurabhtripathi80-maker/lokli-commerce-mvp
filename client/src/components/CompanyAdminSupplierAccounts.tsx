@@ -17,6 +17,19 @@ export default function CompanyAdminSupplierAccounts({
 }) {
   const [businessName, setBusinessName] = useState(initialBusinessName ?? "");
   const [address, setAddress] = useState("");
+  const [legalName, setLegalName] = useState("");
+  const [gstin, setGstin] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [area, setArea] = useState("");
+  const [city, setCity] = useState("");
+  const [stateName, setStateName] = useState("");
+  const [postalCode, setPostalCode] = useState("");
+  const [businessType, setBusinessType] = useState("distributor_supplier");
+  const [connectionModel, setConnectionModel] = useState("admin_assigned");
+  const [dispatchResponsibility, setDispatchResponsibility] = useState("self_dispatch");
+  const [notes, setNotes] = useState("");
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -73,7 +86,16 @@ export default function CompanyAdminSupplierAccounts({
           requireManualLoginId: true,
           organizationType,
           ...(organizationId ? { organizationId } : {}),
-          onboardingDetails: { address: address.trim() },
+          legalName: legalName.trim(),
+          gstin: gstin.trim().toUpperCase(),
+          businessType,
+          connectionModel,
+          dispatchResponsibility,
+          onboardingDetails: {
+            address: address.trim(), contactName: contactName.trim(), contactEmail: contactEmail.trim(),
+            contactPhone: contactPhone.trim(), area: area.trim(), city: city.trim(), state: stateName.trim(),
+            postalCode: postalCode.trim(), notes: notes.trim(),
+          },
         } },
       );
       if (invokeError) {
@@ -110,9 +132,9 @@ export default function CompanyAdminSupplierAccounts({
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[.15em] text-violet-100">Admin-controlled onboarding</p>
         <h2 className="mt-1 text-lg font-semibold">Add supplier</h2>
-        <p className="mt-1 text-xs text-violet-100">Two simple steps · Only business name and address are mandatory.</p>
+        <p className="mt-1 text-xs text-violet-100">All recommended business details are available. Only business name and address are mandatory.</p>
       </div>
-      {onClose ? <button type="button" aria-label="Close supplier onboarding" onClick={onClose} className="rounded-lg p-2 hover:bg-white/15"><X className="h-5 w-5"/></button> : null}
+      {onClose ? <button type="button" aria-label="Close supplier onboarding" title="Close onboarding" onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/40 bg-white/15 text-white hover:bg-white/25 focus:outline-none focus:ring-2 focus:ring-white"><X className="h-6 w-6"/></button> : null}
     </div>
     <div className="px-5 pt-4">
       <div className="flex items-center gap-2">
@@ -125,10 +147,27 @@ export default function CompanyAdminSupplierAccounts({
           <label htmlFor="supplier-business-name" className="block text-xs font-semibold text-[#263f2e]">Business name <span className="text-red-600">*</span></label>
           <input id="supplier-business-name" autoFocus required minLength={2} maxLength={160} value={businessName} onChange={e=>setBusinessName(e.target.value)} placeholder="Enter supplier business name" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm outline-none focus:border-[#65866c]"/>
         </div>
-        {!organizationId ? <div>
-          <label htmlFor="supplier-business-address" className="block text-xs font-semibold text-[#263f2e]">Business address <span className="text-red-600">*</span></label>
-          <textarea id="supplier-business-address" required minLength={5} maxLength={500} rows={3} value={address} onChange={e=>setAddress(e.target.value)} placeholder="Enter complete business address" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm outline-none focus:border-[#65866c]"/>
-        </div> : <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Existing supplier address and business profile will remain unchanged.</p>}
+        {!organizationId ? <>
+          <div>
+            <label htmlFor="supplier-business-address" className="block text-xs font-semibold text-[#263f2e]">Business address <span className="text-red-600">*</span></label>
+            <textarea id="supplier-business-address" required minLength={5} maxLength={500} rows={2} value={address} onChange={e=>setAddress(e.target.value)} placeholder="Enter complete business address" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-3 text-sm outline-none focus:border-[#65866c]"/>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-semibold">Legal / registered name (optional)<input value={legalName} onChange={e=>setLegalName(e.target.value)} maxLength={200} placeholder="Registered business name" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-2.5 text-sm font-normal"/></label>
+            <label className="block text-xs font-semibold">GSTIN (optional)<input value={gstin} onChange={e=>setGstin(e.target.value.toUpperCase())} maxLength={15} placeholder="15-character GSTIN" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-2.5 text-sm font-normal"/></label>
+            <label className="block text-xs font-semibold">Contact person (optional)<input value={contactName} onChange={e=>setContactName(e.target.value)} maxLength={160} placeholder="Owner / representative" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-2.5 text-sm font-normal"/></label>
+            <label className="block text-xs font-semibold">Contact email (optional)<input type="email" value={contactEmail} onChange={e=>setContactEmail(e.target.value)} maxLength={240} placeholder="name@business.com" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-2.5 text-sm font-normal"/></label>
+            <label className="block text-xs font-semibold">Contact phone (optional)<input value={contactPhone} onChange={e=>setContactPhone(e.target.value)} maxLength={40} placeholder="Mobile / phone number" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-2.5 text-sm font-normal"/></label>
+            <label className="block text-xs font-semibold">Area / locality (optional)<input value={area} onChange={e=>setArea(e.target.value)} maxLength={160} placeholder="Area or locality" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-2.5 text-sm font-normal"/></label>
+            <label className="block text-xs font-semibold">City (optional)<input value={city} onChange={e=>setCity(e.target.value)} maxLength={120} placeholder="City" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-2.5 text-sm font-normal"/></label>
+            <label className="block text-xs font-semibold">State (optional)<input value={stateName} onChange={e=>setStateName(e.target.value)} maxLength={120} placeholder="State" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-2.5 text-sm font-normal"/></label>
+            <label className="block text-xs font-semibold">PIN code (optional)<input value={postalCode} onChange={e=>setPostalCode(e.target.value)} maxLength={12} placeholder="PIN / postal code" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-2.5 text-sm font-normal"/></label>
+            <label className="block text-xs font-semibold">Business type (optional)<select value={businessType} onChange={e=>setBusinessType(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2.5 text-sm font-normal"><option value="distributor_supplier">Distributor / Supplier</option><option value="manufacturer_distributor">Manufacturer + Distributor</option></select></label>
+            <label className="block text-xs font-semibold">Retailer connection model (optional)<select value={connectionModel} onChange={e=>setConnectionModel(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2.5 text-sm font-normal"><option value="admin_assigned">Admin assigned</option><option value="direct_retailers">Direct retailers</option><option value="through_distributors">Through distributors</option><option value="both">Direct + distributor network</option></select></label>
+            <label className="block text-xs font-semibold">Dispatch responsibility (optional)<select value={dispatchResponsibility} onChange={e=>setDispatchResponsibility(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2.5 text-sm font-normal"><option value="self_dispatch">Self dispatch</option><option value="assigned_distributor">Assigned distributor</option></select></label>
+          </div>
+          <label className="block text-xs font-semibold">Additional onboarding notes (optional)<textarea value={notes} onChange={e=>setNotes(e.target.value)} maxLength={2000} rows={2} placeholder="Product categories, coverage, business notes…" className="mt-1.5 w-full rounded-xl border border-[#dce3d8] px-3 py-2.5 text-sm font-normal"/></label>
+        </> : <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Existing supplier address and business profile will remain unchanged.</p>}
       </> : <>
         <div>
           <h3 className="text-sm font-semibold text-[#263f2e]">Set supplier login credentials</h3>
@@ -156,8 +195,11 @@ export default function CompanyAdminSupplierAccounts({
       </div> : null}
       <div className="flex items-center justify-between gap-2 border-t border-[#edf1ec] pt-4">
         {step===2 ? <button type="button" disabled={busy} onClick={()=>{setError("");setStep(1);}} className="rounded-xl border border-[#dce3d8] px-4 py-2.5 text-xs font-semibold text-[#53665a]">Back</button> : <span/>}
-        {step===1 ? <button type="button" onClick={continueToCredentials} className="rounded-xl bg-[#174d39] px-5 py-2.5 text-xs font-semibold text-white">Continue to Step 2</button> :
-          <button type="submit" disabled={busy||Boolean(issuedUsername)} className="rounded-xl bg-[#174d39] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy?"Creating supplier…":"Save supplier & credentials"}</button>}
+        <div className="ml-auto flex items-center gap-2">
+          {onClose ? <button type="button" disabled={busy} onClick={onClose} className="rounded-xl border border-[#dce3d8] px-4 py-2.5 text-xs font-semibold text-[#53665a] disabled:opacity-50">Close</button> : null}
+          {step===1 ? <button type="button" onClick={continueToCredentials} className="rounded-xl bg-[#174d39] px-5 py-2.5 text-xs font-semibold text-white">Continue to Step 2</button> :
+            <button type="submit" disabled={busy||Boolean(issuedUsername)} className="rounded-xl bg-[#174d39] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy?"Creating supplier…":"Save supplier & credentials"}</button>}
+        </div>
       </div>
     </form>
   </div>;
