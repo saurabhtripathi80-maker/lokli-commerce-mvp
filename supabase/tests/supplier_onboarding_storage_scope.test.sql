@@ -1,5 +1,5 @@
 begin;
-select plan(5);
+select plan(6);
 
 select ok(
   exists(
@@ -39,6 +39,22 @@ select ok(
       and qual like '%array_length%'
   ),
   'Supplier onboarding deletion is scoped to supplier organization folders and authorized members or Admin managers'
+);
+
+select ok(
+  (
+    select count(*) = 3
+    from pg_policies
+    where schemaname='storage' and tablename='objects'
+      and policyname in (
+        'supplier_onboarding_storage_insert',
+        'supplier_onboarding_storage_read',
+        'supplier_onboarding_storage_delete'
+      )
+      and (coalesce(qual,'') || coalesce(with_check,'')) like '%storage.foldername(objects.name)%'
+      and (coalesce(qual,'') || coalesce(with_check,'')) not like '%storage.foldername(o.name)%'
+  ),
+  'All supplier onboarding storage policies reference the outer storage.objects path, not organizations.name'
 );
 
 select ok(
