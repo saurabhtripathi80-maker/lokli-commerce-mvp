@@ -39,7 +39,7 @@ export default function CustomerCheckout() {
   const [singleStoreSaving, setSingleStoreSaving] = useState<number | null>(null);
   const [selectedAddress, setSelectedAddress] = useState("");
   const [note, setNote] = useState("");
-  const [couponCode, setCouponCode] = useState("");
+  const [couponCode, setCouponCode] = useState(() => { try { return sessionStorage.getItem("lokli.customer.coupon") ?? ""; } catch { return ""; } });
   const [couponPreview, setCouponPreview] = useState<CouponPreview | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
   const [campaignAttributionId, setCampaignAttributionId] = useState<string | null>(() => { try { return sessionStorage.getItem("lokli.campaign.attribution"); } catch { return null; } });
@@ -54,6 +54,7 @@ export default function CustomerCheckout() {
   const [error, setError] = useState("");
   const loadSequence = useRef(0);
   const loadedUserId = useRef<string | null>(null);
+  const prefilledCouponApplied = useRef(false);
   const [requestId, setRequestId] = useState(() => {
     try { return sessionStorage.getItem("lokli.checkout.request") || newRequestId(); }
     catch { return newRequestId(); }
@@ -258,6 +259,18 @@ export default function CustomerCheckout() {
       setError(couponError instanceof Error ? couponError.message : "Coupon could not be applied.");
     } finally { setCouponBusy(false); }
   };
+
+  useEffect(() => {
+    if (!checkoutStarted || !selectedAddress || !couponCode.trim() || prefilledCouponApplied.current || couponPreview || couponBusy) return;
+    let cameFromOffers = false;
+    try {
+      cameFromOffers = sessionStorage.getItem("lokli.customer.coupon") === couponCode;
+      if (cameFromOffers) sessionStorage.removeItem("lokli.customer.coupon");
+    } catch { /* session storage is optional */ }
+    if (!cameFromOffers) return;
+    prefilledCouponApplied.current = true;
+    void applyCoupon();
+  }, [checkoutStarted, selectedAddress, couponCode, couponPreview, couponBusy]);
 
   const placeOrder = async () => {
     if (!user || !selectedAddress || !lines.length || submitting) return;
