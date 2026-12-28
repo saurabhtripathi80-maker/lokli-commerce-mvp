@@ -33,7 +33,11 @@ export default function SupplierOnboardingDocuments({organizationId,userId}:{org
    const {error:storageError}=await db.storage.from("supplier-onboarding-documents").upload(path,file,{contentType:file.type,upsert:false});
    if(storageError)throw storageError;
    const {error:rowError}=await db.from("supplier_onboarding_documents").insert({supplier_organization_id:organizationId,document_type:type,file_name:file.name,storage_path:path,mime_type:file.type,uploaded_by:userId});
-   if(rowError)throw rowError;
+   if(rowError){
+    const {error:cleanupError}=await db.storage.from("supplier-onboarding-documents").remove([path]);
+    if(cleanupError)throw new Error(rowError.message+". The uploaded file could not be cleaned up: "+cleanupError.message);
+    throw rowError;
+   }
    setNotice("Document uploaded. Verification is optional and does not block your supplier activity.");
    await refresh();
   }catch(e){setError(e instanceof Error?e.message:"Document upload failed.");}
