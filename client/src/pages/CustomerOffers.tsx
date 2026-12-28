@@ -11,6 +11,7 @@ type Product = { sku_id:string; title:string; brand:string|null; pack_size:strin
 type Campaign = { id:string; name:string; description:string|null; starts_at:string; ends_at:string };
 type GroupCampaign = { id:string; title:string; description:string|null; starts_at:string; ends_at:string; stores?:{name?:string}|{name?:string}[]|null };
 type Offer = Product & { storeId:string; storeName:string };
+type Coupon = { coupon_id:string; code:string; title:string; description:string|null; discount_type:"percentage"|"fixed"; discount_value:number; max_discount_paise:number|null; minimum_order_paise:number; ends_at:string; campaign_id:string|null };
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(paise)/100);
 const dateLabel=(value:string)=>new Date(value).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
 const imageUrl=(path:string|null)=>path?getSupabaseClient().storage.from("product-media").getPublicUrl(path).data.publicUrl:null;
@@ -20,6 +21,8 @@ export default function CustomerOffers(){
  const [products,setProducts]=useState<Offer[]>([]);
  const [campaigns,setCampaigns]=useState<Campaign[]>([]);
  const [groups,setGroups]=useState<Array<GroupCampaign&{storeName:string}>>([]);
+ const [coupons,setCoupons]=useState<Coupon[]>([]);
+ const [couponAddress,setCouponAddress]=useState("");
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
  const [filter,setFilter]=useState<"all"|"products"|"campaigns">("all");
@@ -35,6 +38,16 @@ export default function CustomerOffers(){
     db.from("market_group_buy_campaigns").select("id,title,description,starts_at,ends_at,stores(name)").eq("status","active").lte("starts_at",now).gt("ends_at",now).order("ends_at",{ascending:true}).limit(20)
    ]);
    if(!active)return;
+   if(user){
+    const addressResult=await db.from("customer_addresses").select("id,label,is_default").eq("user_id",user.id).order("is_default",{ascending:false}).order("created_at",{ascending:false}).limit(1);
+    if(!active)return;
+    const selectedAddress=addressResult.data?.[0] as {id:string;label:string;is_default:boolean}|undefined;
+    setCouponAddress(selectedAddress?.label??"No saved address");
+    const couponResult=await db.rpc("get_lokli_customer_available_coupons",{p_address_id:selectedAddress?.id??null});
+    if(!active)return;
+    if(couponResult.error)setError("Coupon list abhi load nahi ho paayi. Checkout par code manually apply kar sakte hain.");
+    else setCoupons((couponResult.data??[]) as Coupon[]);
+   }else setCoupons([]);
    const liveCampaigns=(campaignResult.data??[]) as Campaign[];
    setCampaigns(campaignResult.error?[]:liveCampaigns.filter(c=>new Date(c.starts_at).getTime()<=Date.now()&&new Date(c.ends_at).getTime()>Date.now()));
    setGroups(((groupResult.data??[]) as GroupCampaign[]).map(c=>({...c,storeName:Array.isArray(c.stores)?c.stores[0]?.name??"Local mart":c.stores?.name??"Local mart"})));
@@ -49,7 +62,7 @@ export default function CustomerOffers(){
   };
   void load().catch(()=>{if(active){setError("Offers load nahi ho paaye. Please refresh karein.");setLoading(false);}});
   return()=>{active=false;};
- },[]);
+ },[user?.id]);
  const visibleProducts=useMemo(()=>products.filter(p=>filter==="all"||filter==="products"),[products,filter]);
  const showCampaigns=filter==="all"||filter==="campaigns";
  const exploreCampaign=async(id:string)=>{
@@ -67,6 +80,10 @@ export default function CustomerOffers(){
    <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter offers">{([{value:"all",label:"Sabhi offers"},{value:"products",label:"Product deals"},{value:"campaigns",label:"Campaigns"}] as const).map(item=><button key={item.value} type="button" onClick={()=>setFilter(item.value)} aria-pressed={filter===item.value} className={`rounded-full px-4 py-2.5 text-[10px] font-extrabold transition ${filter===item.value?"bg-[#5420b5] text-white shadow-md":"border border-[#e5dcf8] bg-white text-[#675b7d]"}`}>{item.label}</button>)}</div>
    {error?<p role="status" className="mb-3 rounded-xl border border-[#f0d4b8] bg-[#fff6eb] p-3 text-xs text-[#8a541d]">{error}</p>:null}
    {loading?<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({length:6}).map((_,i)=><div key={i} className="h-52 animate-pulse rounded-2xl bg-white/80"/>)}</div>:null}
+   <section className="mb-6 rounded-[24px] border border-[#e7def7] bg-white p-4 shadow-[0_8px_24px_rgba(49,30,100,.05)] sm:p-5">
+    <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-extrabold uppercase tracking-[.15em] text-[#8a58bf]">Verified coupon codes</p><h2 className="mt-1 text-lg font-black text-[#2b1b4a]">Coupons for you</h2><p className="mt-1 text-[10px] text-[#81758f]">{user?(`Eligibility checked for ${couponAddress||"your account"}.`):"Sign in to see coupons eligible for your account."}</p></div><TicketPercent className="h-6 w-6 text-[#8a58bf]"/></div>
+    {!user?<Link href="/auth" className="mt-3 inline-flex rounded-full bg-[#5420b5] px-4 py-2.5 text-[10px] font-extrabold text-white">Sign in to view coupons</Link>:coupons.length===0?<p className="mt-3 rounded-xl bg-[#faf8ff] p-3 text-xs text-[#81758f]">No eligible active coupons right now. New coupons will appear here when Lokli publishes them for your account.</p>:<div className="mt-3 grid gap-2 sm:grid-cols-2">{coupons.map(c=> <article key={c.coupon_id} className="rounded-2xl border border-dashed border-[#d9c9f0] bg-[#fbf8ff] p-3"><div className="flex items-center justify-between gap-2"><span className="rounded-md bg-[#eee5ff] px-2 py-1 text-[10px] font-black tracking-wider text-[#5c2aa5]">{c.code}</span><span className="text-[9px] font-bold text-[#a05b91]">{c.discount_type==="percentage"?(`${Number(c.discount_value)}% OFF`):(`${money(Math.round(Number(c.discount_value)*100))} OFF`)}</span></div><h3 className="mt-2 text-sm font-black text-[#2b1b4a]">{c.title}</h3>{c.description?<p className="mt-1 text-[10px] leading-4 text-[#81758f]">{c.description}</p>:null}<p className="mt-2 text-[9px] text-[#7d718e]">Min. order {money(Number(c.minimum_order_paise))}{c.max_discount_paise!=null?(` · Max saving ${money(Number(c.max_discount_paise))}`):""}</p><p className="mt-1 text-[9px] font-semibold text-[#8a6b43]">Valid till {dateLabel(c.ends_at)}</p><button type="button" onClick={()=>{try{sessionStorage.setItem("lokli.customer.coupon",c.code);window.location.assign("/customer/checkout");}catch{setError("Coupon code save nahi ho paaya. Checkout par code manually enter karein.");}}} className="mt-3 w-full rounded-xl bg-[#5420b5] px-3 py-2.5 text-[10px] font-extrabold text-white">Use at checkout</button></article>)}</div>}
+   </section>
    {!loading&&showCampaigns?<section className="mb-6"><div className="mb-3 flex items-end justify-between"><div><p className="text-[9px] font-extrabold uppercase tracking-[.15em] text-[#9c5a9b]">Lokli & neighbourhood</p><h2 className="text-lg font-black text-[#2b1b4a]">Active campaigns</h2></div><span className="rounded-full bg-[#f0eaff] px-3 py-1.5 text-[9px] font-bold text-[#6532b6]">{campaigns.length+groups.length} live</span></div>
     {campaigns.length+groups.length===0?<p className="rounded-2xl border border-dashed border-[#dfd4f0] bg-white p-5 text-xs text-[#81758f]">Abhi koi active campaign nahi hai. Nayi campaign publish hote hi yahan dikhegi.</p>:<div className="grid gap-3 sm:grid-cols-2">
      {campaigns.map(c=><article key={c.id} className="rounded-2xl border border-[#e6def7] bg-white p-4 shadow-[0_7px_22px_rgba(49,30,100,.05)]"><div className="flex items-center gap-2 text-[#7a36d6]"><Sparkles className="h-4 w-4"/><span className="text-[9px] font-black uppercase tracking-wide">Lokli campaign</span></div><h3 className="mt-2 text-sm font-black text-[#2b1b4a]">{c.name}</h3>{c.description?<p className="mt-1 text-xs leading-5 text-[#81758f]">{c.description}</p>:null}<p className="mt-3 flex items-center gap-1.5 text-[10px] font-semibold text-[#8a6b43]"><Clock3 className="h-3.5 w-3.5"/> Ends {dateLabel(c.ends_at)}</p><button type="button" disabled={busy===c.id} onClick={()=>void exploreCampaign(c.id)} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#5420b5] px-4 py-2 text-[10px] font-extrabold text-white disabled:opacity-50">Explore <ArrowRight className="h-3 w-3"/></button></article>)}
