@@ -141,10 +141,13 @@ Deno.serve(async (req: Request) => {
     return json({ error: "invalid_contact_email" }, 400);
   }
 
-  const requireManualLoginId = body.requireManualLoginId === true && body.organizationType === "manufacturer" && Boolean(organizationId);
+  const requireManualLoginId = body.requireManualLoginId === true && (body.organizationType === "supplier" || (body.organizationType === "manufacturer" && Boolean(organizationId)));
   const requestedUsername = typeof body.loginId === "string" ? body.loginId.trim().toUpperCase() : "";
   if (requireManualLoginId && !/^[A-Z0-9._-]{4,32}$/.test(requestedUsername)) {
-    return json({ error: "manufacturer_login_id_invalid", detail: "Admin must enter a 4–32 character Login ID using A–Z, 0–9, dot, underscore or hyphen." }, 400);
+    return json({ error: "supplier_login_id_invalid", detail: "Admin must enter a unique 4–32 character Login ID using A–Z, 0–9, dot, underscore or hyphen." }, 400);
+  }
+  if (!organizationId && detail("address", 500).length < 5) {
+    return json({ error: "supplier_business_address_required", detail: "Business address is required to create a supplier organisation." }, 400);
   }
 
   let createdUserId: string | null = null;
@@ -162,7 +165,7 @@ Deno.serve(async (req: Request) => {
           .eq("username", username)
           .maybeSingle();
         if (existingLoginError) throw existingLoginError;
-        if (existingLogin) return json({ error: "manufacturer_login_id_already_in_use", detail: "This Login ID is already assigned. Enter a different Login ID." }, 409);
+        if (existingLogin) return json({ error: "supplier_login_id_already_in_use", detail: "This Login ID is already assigned. Enter a different Login ID." }, 409);
       }
       const email = `${username.toLowerCase()}@suppliers.lokli.test`;
       const { data: created, error: createError } = await admin.auth.admin.createUser({
