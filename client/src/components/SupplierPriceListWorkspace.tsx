@@ -4,7 +4,7 @@ import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
 import {CheckCircle2,Plus,RefreshCw,Tag,Trash2} from "lucide-react";
 
 type Org={id:string;name:string};
-type SKU={id:string;sku_code:string;pack_size_label:string|null;product_name:string};
+type SKU={id:string;sku_code:string;pack_size_label:string|null;product_name:string;quantity_unit:string|null;gst_rate:number};
 type Counterparty={id:string;name:string;organization_type:string};
 type PriceList={id:string;supplier_organization_id:string;retailer_organization_id:string|null;list_name:string;revision:number;status:string;valid_from:string;valid_until:string|null;notes:string|null;created_at:string};
 type PriceItem={id:string;price_list_id:string;sku_id:string;product_name_snapshot:string;sku_code_snapshot:string;pack_size_snapshot:string|null;minimum_order_quantity:number;unit:string;gst_rate:number;freight_terms:string|null};
@@ -49,14 +49,13 @@ export function SupplierPriceListWorkspace({mode,orgs}:{mode:"supplier"|"retaile
    setCounterparties(counterpartRows);
    if(!counterpartRows.some(x=>x.id===counterpartyId))setCounterpartyId("");
    if(mode==="supplier"){
-    const sr=await db.from("product_catalog_submissions").select("approved_sku_id").eq("supplier_organization_id",orgId).eq("submission_source","supplier").eq("status","approved").not("approved_sku_id","is",null).limit(500);
-    if(sr.error)throw sr.error;
+    const [sr,mr]=await Promise.all([db.from("product_catalog_submissions").select("approved_sku_id").eq("supplier_organization_id",orgId).eq("submission_source","supplier").eq("status","approved").not("approved_sku_id","is",null).limit(500),db.from("supplier_product_catalogue_mappings").select("lokli_product_id").eq("supplier_organization_id",orgId).eq("status","active").not("lokli_product_id","is",null).limit(500)]);
+    if(sr.error||mr.error)throw sr.error||mr.error;
     const skuIds=Array.from(new Set((sr.data??[]).map((x:any)=>x.approved_sku_id).filter(Boolean)));
-    if(skuIds.length){
-     const kr=await db.from("product_skus").select("id,sku_code,pack_size_label,products(title)").in("id",skuIds).eq("status","active");
-     if(kr.error)throw kr.error;
-     setSkus(((kr.data??[]) as any[]).map(x=>({id:x.id,sku_code:x.sku_code,pack_size_label:x.pack_size_label,product_name:Array.isArray(x.products)?x.products[0]?.title??x.sku_code:x.products?.title??x.sku_code})));
-    }else setSkus([]);
+    const productIds=Array.from(new Set((mr.data??[]).map((x:any)=>x.lokli_product_id).filter(Boolean)));
+    const skuQuery=skuIds.length||productIds.length?await db.from("product_skus").select("id,sku_code,pack_size_label,quantity_unit,gst_rate,products(title)").eq("status","active").or([skuIds.length?"id.in.("+skuIds.join(",")+")":null,productIds.length?"product_id.in.("+productIds.join(",")+")":null].filter(Boolean).join(",")):null;
+    if(skuQuery?.error)throw skuQuery.error;
+    setSkus(((skuQuery?.data??[]) as any[]).map(x=>({id:x.id,sku_code:x.sku_code,pack_size_label:x.pack_size_label,quantity_unit:x.quantity_unit,gst_rate:Number(x.gst_rate??0),product_name:Array.isArray(x.products)?x.products[0]?.title??x.sku_code:x.products?.title??x.sku_code})));
    }
    let lr:any;
    if(mode==="supplier")lr=await db.from("supplier_price_lists").select("id,supplier_organization_id,retailer_organization_id,list_name,revision,status,valid_from,valid_until,notes,created_at").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(100);
@@ -76,7 +75,7 @@ export function SupplierPriceListWorkspace({mode,orgs}:{mode:"supplier"|"retaile
  useEffect(()=>{if(!orgId&&orgs[0])setOrgId(orgs[0].id);},[orgs,orgId]);
  useEffect(()=>{void load();},[load]);
 
- const addSku=()=>{if(!skuChoice||draftItems.some(x=>x.sku_id===skuChoice))return;setDraftItems(v=>[...v,{sku_id:skuChoice,minimum_order_quantity:"1",unit:"unit",gst_rate:String(skus.find(s=>s.id===skuChoice)?.id?0:0),freight_terms:"",tiers:[{minimum_quantity:"1",maximum_quantity:"",price:""}]}]);setSkuChoice("");};
+ const addSku=()=>{if(!skuChoice||draftItems.some(x=>x.sku_id===skuChoice))return;setDraftItems(v=>[...v,{sku_id:skuChoice,minimum_order_quantity:"1",unit:skus.find(s=>s.id===skuChoice)?.quantity_unit??"unit",gst_rate:String(skus.find(s=>s.id===skuChoice)?.gst_rate??0),freight_terms:"",tiers:[{minimum_quantity:"1",maximum_quantity:"",price:""}]}]);setSkuChoice("");};
  const updateItem=(skuId:string,patch:Partial<DraftItem>)=>setDraftItems(v=>v.map(x=>x.sku_id===skuId?{...x,...patch}:x));
  const updateTier=(skuId:string,index:number,patch:Partial<DraftTier>)=>setDraftItems(v=>v.map(x=>x.sku_id===skuId?{...x,tiers:x.tiers.map((t,i)=>i===index?{...t,...patch}:t)}:x));
  const publish=async()=>{
