@@ -61,7 +61,7 @@ export function SupplierDashboard({orgs}:{orgs:Org[]}){
  },[user,orgIds]);
  useEffect(()=>{void load();},[load]);
  const activePOs=stats.pos.filter(x=>!["received","cancelled","rejected","closed"].includes(x.status));
- const pendingPOs=stats.pos.filter(x=>["submitted","pending","awaiting_supplier","confirmed"].includes(x.status));
+ const pendingPOs=stats.pos.filter(x=>["pending_supplier_confirmation","confirmed","partially_dispatched","partially_received"].includes(x.status));
  const outstanding=stats.invoices.reduce((n,x)=>n+Math.max(0,Number(x.invoice_total_paise||0)-Number(x.paid_amount_paise||0)),0);
  const overdue=stats.invoices.filter(x=>x.due_date&&x.due_date<new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})&&Number(x.invoice_total_paise)>Number(x.paid_amount_paise)).length;
  const openClaims=stats.claims.filter(x=>!["closed","resolved","rejected"].includes(x.status)).length;
