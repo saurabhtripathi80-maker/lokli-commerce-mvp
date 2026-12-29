@@ -143,7 +143,7 @@ begin
   select * into v_product from public.products where id=v_sku.product_id and status='active';
   if not found then raise exception 'Price list contains a SKU with an inactive product'; end if;
   if not exists(select 1 from public.product_catalog_submissions s where s.supplier_organization_id=p_supplier_organization_id and s.approved_sku_id=v_sku.id and s.status='approved')
-    and not exists(select 1 from public.supplier_product_catalogue_mappings m where m.supplier_organization_id=p_supplier_organization_id and m.lokli_product_id=v_sku.product_id and m.status='approved') then
+    and not exists(select 1 from public.supplier_product_catalogue_mappings m where m.supplier_organization_id=p_supplier_organization_id and m.lokli_product_id=v_sku.product_id and m.status='active') then
    raise exception 'SKU % is not in this supplier approved catalogue',v_sku.sku_code;
   end if;
   v_moq:=coalesce(nullif(v_item->>'minimum_order_quantity','')::numeric,1);
