@@ -240,9 +240,9 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
         })}
       </article>;
     })}</div>}
-  <SupplierReturnClaims mode={mode} orgs={orgs}/>
-  <SupplierQualityRecall mode={mode} orgs={orgs}/>
-  <SupplierPerformanceScorecard mode={mode} orgs={orgs}/>
+  <div id="supplier-returns"><SupplierReturnClaims mode={mode} orgs={orgs}/></div>
+  <div id="supplier-quality"><SupplierQualityRecall mode={mode} orgs={orgs}/></div>
+  <div id="supplier-analytics"><SupplierPerformanceScorecard mode={mode} orgs={orgs}/></div>
   <div id="supplier-invoices"><SupplierInvoiceReconciliation mode={mode} orgs={orgs}/></div>
     <div id="supplier-payments"><SupplierInvoicePayments mode={mode} orgs={orgs}/></div>
   </section>;
