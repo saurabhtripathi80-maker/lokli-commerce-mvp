@@ -48,6 +48,7 @@ export default function CompanyAdminDashboard() {
       return () => { active = false; };
     }
 
+    setAccessRole(null);
     setAccessState("checking");
     void (async () => {
       const { data, error: grantError } = await getSupabaseClient().rpc("get_lokli_company_admin_grant");
