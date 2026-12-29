@@ -42,9 +42,10 @@ export function SupplierPriceListWorkspace({mode,orgs}:{mode:"supplier"|"retaile
   setLoading(true);setError("");
   try{
    const db=getSupabaseClient();
-   const cp=await db.rpc("get_lokli_trade_term_counterparties",{p_organization_id:orgId});
-   if(cp.error)throw cp.error;
-   const counterpartRows=((cp.data??[]) as Counterparty[]).filter(x=>mode==="supplier"?x.organization_type==="retailer":x.organization_type==="supplier");
+   const [cp,rel]=await Promise.all([db.rpc("get_lokli_trade_term_counterparties",{p_organization_id:orgId}),db.from("retailer_supplier_relationships").select("buyer_organization_id,supplier_organization_id").eq(mode==="supplier"?"supplier_organization_id":"buyer_organization_id",orgId).eq("is_active",true)]);
+   if(cp.error||rel.error)throw cp.error||rel.error;
+   const linkedIds=new Set((rel.data??[]).map((x:any)=>mode==="supplier"?x.buyer_organization_id:x.supplier_organization_id));
+   const counterpartRows=((cp.data??[]) as Counterparty[]).filter(x=>(mode==="supplier"?x.organization_type==="retailer":x.organization_type==="supplier")&&linkedIds.has(x.id));
    setCounterparties(counterpartRows);
    if(!counterpartRows.some(x=>x.id===counterpartyId))setCounterpartyId("");
    if(mode==="supplier"){
