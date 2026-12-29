@@ -63,12 +63,12 @@ create table if not exists public.supplier_rfq_quotes (
   check (payment_terms is null or length(payment_terms)<=500),
   check (notes is null or length(notes)<=2000)
 );
-do $
+do $$
 begin
  if not exists(select 1 from pg_constraint where conname='supplier_rfq_requests_awarded_quote_id_fkey' and conrelid='public.supplier_rfq_requests'::regclass) then
   alter table public.supplier_rfq_requests add constraint supplier_rfq_requests_awarded_quote_id_fkey foreign key (awarded_quote_id) references public.supplier_rfq_quotes(id) on delete set null;
  end if;
-end $;
+end $$;
 
 create table if not exists public.supplier_rfq_quote_items (
   id uuid primary key default gen_random_uuid(),
