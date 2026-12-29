@@ -35,9 +35,8 @@ export function SupplierDashboard({orgs}:{orgs:Org[]}){
   setLoading(true);setError("");
   try{
    const db=getSupabaseClient();
-   const [po,inv,claims,stock,partners,notices,offers,bookings]=await Promise.all([
+   const [po,claims,stock,partners,notices,offers,bookings]=await Promise.all([
     db.from("purchase_orders").select("id,po_number,status,grand_total_paise,expected_delivery_date,buyer_organization_id,buyer_name_snapshot,created_at").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(300),
-    db.from("purchase_supplier_invoices").select("id,invoice_number,invoice_total_paise,paid_amount_paise,due_date,payment_status,purchase_order_id").in("purchase_order_id",[]),
     db.from("supplier_return_claims").select("id,status,claim_number,created_at").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(100),
     db.from("supplier_warehouse_stock").select("sku_id,available_quantity,reorder_level").in("supplier_organization_id",orgIds).limit(1000),
     db.from("retailer_supplier_relationships").select("buyer_organization_id,is_preferred").in("supplier_organization_id",orgIds).eq("is_active",true).limit(500),
