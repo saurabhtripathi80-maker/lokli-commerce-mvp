@@ -56,6 +56,6 @@ describe("Supplier onboarding document upload", () => {
     await screen.findByText("metadata insert failed");
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledTimes(1));
     const uploadedPath = mocks.remove.mock.calls[0][0][0] as string;
-    expect(uploadedPath).toMatch(/^supplier-org\/[0-9a-f-]+\.pdf$/i);
+    expect(uploadedPath).toMatch(/^supplier-org\/onboarding\/[0-9a-f-]+\.pdf$/i);
   });
 });
