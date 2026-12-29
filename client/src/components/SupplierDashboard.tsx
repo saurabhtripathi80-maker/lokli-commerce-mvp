@@ -1,7 +1,7 @@
 import React,{useCallback,useEffect,useMemo,useState} from "react";
 import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
-import {Activity,AlertTriangle,ArrowDownRight,ArrowUpRight,Boxes,Building2,CalendarClock,CheckCircle2,ClipboardList,FileText,PackageCheck,RefreshCw,ShieldCheck,Truck,Wallet} from "lucide-react";
+import {Activity,AlertTriangle,ArrowUpRight,Boxes,Building2,CalendarClock,CheckCircle2,ClipboardList,FileText,PackageCheck,RefreshCw,ShieldCheck,Truck,Wallet} from "lucide-react";
 
 type Org={id:string;name:string};
 type PO={id:string;po_number:string;status:string;grand_total_paise:number|null;expected_delivery_date:string|null;buyer_organization_id:string;buyer_name_snapshot:string;created_at:string};
