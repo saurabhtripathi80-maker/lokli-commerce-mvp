@@ -63,6 +63,13 @@ create table if not exists public.supplier_rfq_quotes (
   check (payment_terms is null or length(payment_terms)<=500),
   check (notes is null or length(notes)<=2000)
 );
+do $
+begin
+ if not exists(select 1 from pg_constraint where conname='supplier_rfq_requests_awarded_quote_id_fkey' and conrelid='public.supplier_rfq_requests'::regclass) then
+  alter table public.supplier_rfq_requests add constraint supplier_rfq_requests_awarded_quote_id_fkey foreign key (awarded_quote_id) references public.supplier_rfq_quotes(id) on delete set null;
+ end if;
+end $;
+
 create table if not exists public.supplier_rfq_quote_items (
   id uuid primary key default gen_random_uuid(),
   quote_id uuid not null references public.supplier_rfq_quotes(id) on delete cascade,
@@ -175,12 +182,13 @@ begin
  if p_expires_at<=now() or p_expires_at>now()+interval '90 days' then raise exception 'RFQ expiry must be within the next 90 days'; end if;
  if p_requested_delivery_date is not null and p_requested_delivery_date<(now() at time zone 'Asia/Kolkata')::date then raise exception 'Requested delivery date cannot be in the past'; end if;
  if coalesce(array_length(p_supplier_organization_ids,1),0) not between 1 and 20 then raise exception 'Select between 1 and 20 suppliers'; end if;
+ if (select count(distinct x) from unnest(p_supplier_organization_ids) x)<>array_length(p_supplier_organization_ids,1) then raise exception 'Remove duplicate suppliers from the RFQ'; end if;
  if coalesce(jsonb_typeof(p_items),'')<>'array' or jsonb_array_length(p_items) not between 1 and 100 then raise exception 'Add between 1 and 100 RFQ items'; end if;
  if exists(select 1 from jsonb_array_elements(p_items) x group by x->>'sku_id' having count(*)>1) then raise exception 'Each SKU can appear only once in an RFQ'; end if;
  v_request_number:='RFQ-'||to_char(now(),'YYYYMMDD')||'-'||upper(substr(replace(v_rfq::text,'-',''),1,8));
  insert into public.supplier_rfq_requests(id,request_number,buyer_organization_id,buyer_store_id,title,description,requested_delivery_date,expires_at,created_by)
  values(v_rfq,v_request_number,v_buyer,p_store_id,btrim(p_title),nullif(btrim(coalesce(p_description,'')),''),p_requested_delivery_date,p_expires_at,v_user);
- foreach v_supplier in array (select array_agg(distinct x) from unnest(p_supplier_organization_ids) x) loop
+ for v_supplier in select x from unnest(p_supplier_organization_ids) as t(x) loop
   if not exists(select 1 from public.organizations o where o.id=v_supplier and o.organization_type='supplier' and o.status='active') then raise exception 'Every selected supplier must be active'; end if;
   insert into public.supplier_rfq_invites(rfq_id,supplier_organization_id) values(v_rfq,v_supplier);
  end loop;
