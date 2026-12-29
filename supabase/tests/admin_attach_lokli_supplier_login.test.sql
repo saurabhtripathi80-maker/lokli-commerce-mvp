@@ -13,9 +13,9 @@ select ok(
 );
 
 select ok(
-  position('staff_role' in pg_get_functiondef('public.admin_attach_lokli_supplier_login(uuid,uuid,text)'::regprocedure)) > 0
-  and position('super_admin' in pg_get_functiondef('public.admin_attach_lokli_supplier_login(uuid,uuid,text)'::regprocedure)) > 0,
-  'RPC verifies the active Company Super Admin grant'
+  position('has_platform_dispute_permission' in pg_get_functiondef('public.admin_attach_lokli_supplier_login(uuid,uuid,text)'::regprocedure)) > 0
+  and position('platform.supplier.manage' in pg_get_functiondef('public.admin_attach_lokli_supplier_login(uuid,uuid,text)'::regprocedure)) > 0,
+  'RPC verifies the active scoped Company Admin supplier-management permission'
 );
 
 select ok(
