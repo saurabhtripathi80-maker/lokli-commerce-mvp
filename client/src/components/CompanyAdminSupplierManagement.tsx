@@ -36,6 +36,13 @@ export default function CompanyAdminSupplierManagement(){
  const [busy,setBusy]=useState("");
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
+ const [supplierLoginAccounts,setSupplierLoginAccounts]=useState<Array<{username:string;status:string;must_change_password:boolean}>>([]);
+ const [resetUsername,setResetUsername]=useState("");
+ const [resetPassword,setResetPassword]=useState("");
+ const [confirmResetPassword,setConfirmResetPassword]=useState("");
+ const [resetPanelOpen,setResetPanelOpen]=useState(false);
+ const [resetBusy,setResetBusy]=useState(false);
+
  const [showNewBusiness,setShowNewBusiness]=useState(false);
  const [editingSupplier,setEditingSupplier]=useState(false);
  const [editReason,setEditReason]=useState("");
@@ -82,6 +89,38 @@ export default function CompanyAdminSupplierManagement(){
   finally{setBusy("");}
  }
 
+ async function loadSupplierLoginAccounts(organizationId:string){
+  setError("");setNotice("");setSupplierLoginAccounts([]);setResetUsername("");
+  try{
+   const {data:result,error:invokeError}=await getSupabaseClient().functions.invoke("lokli-supplier-admin-accounts",{body:{action:"list",organizationId}});
+   if(invokeError)throw invokeError;
+   const accounts=(result?.accounts??[]) as Array<{username:string;status:string;must_change_password:boolean}>;
+   setSupplierLoginAccounts(accounts);
+   const active=accounts.filter(account=>account.status==="active");
+   setResetUsername(active[0]?.username??"");
+   if(active.length===0)setError("No active supplier login is linked to this organisation.");
+  }catch(cause){setError(cause instanceof Error?cause.message:"Unable to load supplier login accounts.");}
+ }
+ async function resetSupplierPassword(){
+  if(!current||!resetUsername){setError("Select an active supplier login.");return;}
+  if(resetPassword.length<8||resetPassword.length>72){setError("New password must contain 8–72 characters.");return;}
+  if(resetPassword!==confirmResetPassword){setError("New password and confirmation do not match.");return;}
+  setResetBusy(true);setError("");setNotice("");
+  try{
+   const {data:result,error:invokeError}=await getSupabaseClient().functions.invoke("lokli-supplier-admin-accounts",{body:{action:"reset_password",organizationId:current.id,username:resetUsername,newPassword:resetPassword}});
+   if(invokeError){
+    const response=(invokeError as typeof invokeError & {context?:Response}).context;
+    const payload=response?.clone?await response.clone().json().catch(()=>null) as {detail?:string;error?:string}|null:null;
+    throw new Error(payload?.detail||payload?.error||invokeError.message);
+   }
+   if(result?.success!==true)throw new Error(result?.detail||result?.error||"Supplier password reset failed.");
+   setNotice("Password reset successfully for "+resetUsername+". Supplier must change the password at next sign-in; previous sessions have been signed out.");
+   setResetPassword("");setConfirmResetPassword("");setResetPanelOpen(false);
+   await loadSupplierLoginAccounts(current.id);
+   await refresh();
+  }catch(cause){setError(cause instanceof Error?cause.message:"Supplier password reset failed.");}
+  finally{setResetBusy(false);}
+ }
  async function saveStatus(row:Supplier){
   const reason=(reasons[row.id]??"").trim();
   const target=nextStatus[row.id]??(row.status==="active"?"suspended":"active");
@@ -152,7 +191,17 @@ export default function CompanyAdminSupplierManagement(){
     <div className="mt-5"><h4 className="text-xs font-semibold">Connected retailer organisations</h4>{current.retailers.length?<div className="mt-2 space-y-2">{current.retailers.map(link=><div key={link.organization_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#edf1ec] px-3 py-2"><div><p className="text-xs font-semibold">{link.name}</p><p className="text-[10px] text-[#87948a]">{link.is_preferred?"Preferred retailer link":"Standard relationship"}</p></div><span className="text-[10px] capitalize text-[#617267]">{link.is_active?"Active":"Inactive"} · {link.status}</span></div>)}</div>:<p className="mt-2 text-xs text-[#87948a]">No retailer relationships recorded.</p>}</div>
    </div>
    <div className="space-y-5">
-    <div className={card}><h3 className="text-sm font-semibold">Supplier onboarding & account governance</h3><p className="mt-1 text-[10px] leading-5 text-[#87948a]">Supplier organisation status and linked supplier logins are controlled together. Status changes require a reason and are audit logged.</p><label className="mt-4 block text-[10px] font-semibold">New supplier status<select aria-label="New supplier status" value={nextStatus[current.id]??current.status} onChange={e=>setNextStatus(v=>({...v,[current.id]:e.target.value}))} className={field+" mt-1"}><option value="pending">Pending review</option><option value="active">Active</option><option value="suspended">Suspended</option></select></label><label className="mt-3 block text-[10px] font-semibold">Reason for status change<textarea value={reasons[current.id]??""} onChange={e=>setReasons(v=>({...v,[current.id]:e.target.value}))} minLength={5} maxLength={1000} rows={3} className={field+" mt-1"} placeholder="Enter the review or operational reason…"/></label><button type="button" disabled={Boolean(busy)||!reasons[current.id]?.trim()||reasons[current.id].trim().length<5||(nextStatus[current.id]??current.status)===current.status} onClick={()=>void saveStatus(current)} className="mt-3 rounded-xl bg-[#1d4932] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy===current.id?"Saving…":"Save supplier status"}</button><div className="mt-4 rounded-xl bg-[#f7faf6] p-3"><p className="text-[10px] font-semibold">Document readiness</p><p className="mt-1 text-[10px] leading-5 text-[#87948a]">{current.gstin?"GSTIN is present. Supporting documents can be uploaded and reviewed optionally; verification does not block supplier activity.":"GSTIN is not provided yet. Admin may request details later; this does not block supplier activation or activity."} Supporting documents can be uploaded optionally by the supplier or Admin. Admin can securely open each document and record a verification decision with an optional review note. Document review never blocks supplier activity.</p></div></div>
+    <div className={card}><h3 className="text-sm font-semibold">Supplier onboarding & account governance</h3><p className="mt-1 text-[10px] leading-5 text-[#87948a]">Supplier organisation status and linked supplier logins are controlled together. Status changes require a reason and are audit logged.</p><label className="mt-4 block text-[10px] font-semibold">New supplier status<select aria-label="New supplier status" value={nextStatus[current.id]??current.status} onChange={e=>setNextStatus(v=>({...v,[current.id]:e.target.value}))} className={field+" mt-1"}><option value="pending">Pending review</option><option value="active">Active</option><option value="suspended">Suspended</option></select></label><label className="mt-3 block text-[10px] font-semibold">Reason for status change<textarea value={reasons[current.id]??""} onChange={e=>setReasons(v=>({...v,[current.id]:e.target.value}))} minLength={5} maxLength={1000} rows={3} className={field+" mt-1"} placeholder="Enter the review or operational reason…"/></label><button type="button" disabled={Boolean(busy)||!reasons[current.id]?.trim()||reasons[current.id].trim().length<5||(nextStatus[current.id]??current.status)===current.status} onClick={()=>void saveStatus(current)} className="mt-3 rounded-xl bg-[#1d4932] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy===current.id?"Saving…":"Save supplier status"}</button><div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+     <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-xs font-semibold text-indigo-950">Supplier login & password recovery</h4><p className="mt-1 text-[10px] leading-5 text-indigo-800">Reset an existing supplier login without creating a duplicate account or changing business data.</p></div><button type="button" onClick={()=>{setResetPanelOpen(value=>!value);if(!resetPanelOpen)void loadSupplierLoginAccounts(current.id);}} className="rounded-lg bg-indigo-700 px-3 py-2 text-[10px] font-semibold text-white">{resetPanelOpen?"Close":"Reset Login & Password"}</button></div>
+     {resetPanelOpen?<div className="mt-3 space-y-3 rounded-xl border border-indigo-100 bg-white p-3">
+      <label className="block text-[10px] font-semibold">Supplier Login ID<select value={resetUsername} onChange={event=>setResetUsername(event.target.value)} className={field+" mt-1"}><option value="">Select active login</option>{supplierLoginAccounts.filter(account=>account.status==="active").map(account=><option key={account.username} value={account.username}>{account.username}{account.must_change_password?" · password change pending":""}</option>)}</select></label>
+      <label className="block text-[10px] font-semibold">New temporary password<input type="password" autoComplete="new-password" minLength={8} maxLength={72} value={resetPassword} onChange={event=>setResetPassword(event.target.value)} className={field+" mt-1"} placeholder="Enter 8–72 characters"/></label>
+      <label className="block text-[10px] font-semibold">Confirm temporary password<input type="password" autoComplete="new-password" minLength={8} maxLength={72} value={confirmResetPassword} onChange={event=>setConfirmResetPassword(event.target.value)} className={field+" mt-1"} placeholder="Re-enter temporary password"/></label>
+      <p className="rounded-lg bg-amber-50 p-2 text-[10px] leading-5 text-amber-900">The supplier will be required to change this password after signing in. Existing sessions will be signed out. Password values are never written to the audit log.</p>
+      <button type="button" disabled={resetBusy||!resetUsername||resetPassword.length<8||resetPassword!==confirmResetPassword} onClick={()=>void resetSupplierPassword()} className="rounded-lg bg-indigo-700 px-4 py-2.5 text-[10px] font-semibold text-white disabled:opacity-50">{resetBusy?"Resetting password…":"Confirm password reset"}</button>
+     </div>:null}
+    </div>
+    <div className="mt-4 rounded-xl bg-[#f7faf6] p-3"><p className="text-[10px] font-semibold">Document readiness</p><p className="mt-1 text-[10px] leading-5 text-[#87948a]">{current.gstin?"GSTIN is present. Supporting documents can be uploaded and reviewed optionally; verification does not block supplier activity.":"GSTIN is not provided yet. Admin may request details later; this does not block supplier activation or activity."} Supporting documents can be uploaded optionally by the supplier or Admin. Admin can securely open each document and record a verification decision with an optional review note. Document review never blocks supplier activity.</p></div></div>
     
     <div className={card}><h3 className="text-sm font-semibold">Operational alerts</h3>{filteredAlerts.filter(a=>a.supplier_id===current.id).length?<div className="mt-3 space-y-2">{filteredAlerts.filter(a=>a.supplier_id===current.id).map((a,i)=><div key={a.alert_type+i} className="rounded-xl border border-[#edf1ec] p-3"><p className="text-[10px] font-semibold capitalize">{a.alert_type.replaceAll("_"," ")}</p><p className="mt-1 text-[10px] text-[#87948a]">{a.detail}</p></div>)}</div>:<p className="mt-2 text-xs text-[#87948a]">No open supplier alerts.</p>}</div>
    </div>
