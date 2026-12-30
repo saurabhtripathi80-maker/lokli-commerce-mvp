@@ -114,7 +114,7 @@ export default function CompanyAdminSupplierManagement(){
     throw new Error(payload?.detail||payload?.error||invokeError.message);
    }
    if(result?.success!==true)throw new Error(result?.detail||result?.error||"Supplier password reset failed.");
-   setNotice("Password reset successfully for "+resetUsername+". Supplier must change the password at next sign-in; previous sessions have been signed out.");
+   setNotice("Password reset successfully for "+resetUsername+". Supplier must change the password when next prompted. Existing access tokens remain valid until they expire.");
    setResetPassword("");setConfirmResetPassword("");setResetPanelOpen(false);
    await loadSupplierLoginAccounts(current.id);
    await refresh();
