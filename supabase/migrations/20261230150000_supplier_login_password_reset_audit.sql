@@ -3,6 +3,7 @@ create table if not exists public.supplier_login_password_reset_audit (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete cascade,
   auth_user_id uuid not null,
+  old_username text not null,
   username text not null,
   reset_by uuid not null,
   created_at timestamptz not null default now()
