@@ -132,13 +132,12 @@ Deno.serve(async (req: Request) => {
     });
     if (auditError) return json({ error: "supplier_password_reset_audit_failed", detail: "Password was changed, but the audit record could not be saved. Contact support before retrying." }, 500);
 
-    const { error: signOutError } = await admin.auth.admin.signOut(account.auth_user_id, "global");
     return json({
       success: true,
       username: account.username,
       mustChangePassword: true,
-      sessionsRevoked: !signOutError,
-      warning: signOutError ? "Password changed and audit logged, but existing sessions could not all be revoked." : null,
+      sessionsRevoked: false,
+      warning: "Existing access tokens remain valid until expiry; the supplier must change the password when next prompted to sign in.",
     });
   }
 
