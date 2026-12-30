@@ -145,6 +145,7 @@ Deno.serve(async (req: Request) => {
     const { error: auditError } = await admin.from("supplier_login_password_reset_audit").insert({
       organization_id: organizationId,
       auth_user_id: account.auth_user_id,
+      old_username: account.username,
       username: newUsername,
       reset_by: callerData.user.id,
     });
