@@ -131,6 +131,19 @@ Deno.serve(async (req: Request) => {
       .eq("organization_id", organizationId);
     if (usernameError) return json({ error: "supplier_login_id_update_failed", detail: usernameError.message }, 400);
 
+    const { data: auditRecord, error: auditError } = await admin.from("supplier_login_password_reset_audit").insert({
+      organization_id: organizationId,
+      auth_user_id: account.auth_user_id,
+      old_username: account.username,
+      username: newUsername,
+      reset_by: callerData.user.id,
+    }).select("id").single();
+    if (auditError || !auditRecord) {
+      await admin.from("supplier_login_accounts").update({ username: account.username, must_change_password: account.must_change_password })
+        .eq("auth_user_id", account.auth_user_id).eq("organization_id", organizationId);
+      return json({ error: "supplier_credential_reset_audit_failed", detail: "The audit record could not be saved, so the supplier login was not changed." }, 500);
+    }
+
     const { error: credentialError } = await admin.auth.admin.updateUserById(account.auth_user_id, {
       email: newUsername.toLowerCase() + "@suppliers.lokli.test",
       email_confirm: true,
@@ -140,17 +153,9 @@ Deno.serve(async (req: Request) => {
     if (credentialError) {
       await admin.from("supplier_login_accounts").update({ username: account.username, must_change_password: account.must_change_password })
         .eq("auth_user_id", account.auth_user_id).eq("organization_id", organizationId);
+      await admin.from("supplier_login_password_reset_audit").delete().eq("id", auditRecord.id);
       return json({ error: "supplier_credential_reset_failed", detail: credentialError.message }, 400);
     }
-
-    const { error: auditError } = await admin.from("supplier_login_password_reset_audit").insert({
-      organization_id: organizationId,
-      auth_user_id: account.auth_user_id,
-      old_username: account.username,
-      username: newUsername,
-      reset_by: callerData.user.id,
-    });
-    if (auditError) return json({ error: "supplier_credential_reset_audit_failed", detail: "Credentials were changed, but the audit record could not be saved. Contact support." }, 500);
 
     return json({
       success: true,
