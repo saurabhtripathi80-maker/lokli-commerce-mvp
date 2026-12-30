@@ -1,0 +1,11 @@
+begin;
+select plan(7);
+select has_column('public','supplier_onboarding_details','area','Supplier onboarding stores area/locality for territory search');
+select has_function('public','get_lokli_company_admin_supplier_directory',array['text','text','text','text','text','integer','integer'],'Supplier directory supports query, status, area, state, product and pagination');
+select ok(has_function_privilege('authenticated','public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)','EXECUTE'),'Authenticated Admin users can call supplier directory');
+select ok(not has_function_privilege('anon','public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)','EXECUTE'),'Anonymous users cannot call supplier directory');
+select ok(position('p_area' in pg_get_functiondef('public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)'::regprocedure))>0,'Supplier directory supports area filter');
+select ok(position('p_state' in pg_get_functiondef('public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)'::regprocedure))>0 and position('p_product' in pg_get_functiondef('public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)'::regprocedure))>0,'Supplier directory supports state and product filters');
+select ok(position('supplier_product_catalogue_mappings' in pg_get_functiondef('public.get_lokli_company_admin_supplier_directory(text,text,text,text,text,integer,integer)'::regprocedure))>0,'Supplier product catalogue mappings power product-wise discovery');
+select * from finish();
+rollback;

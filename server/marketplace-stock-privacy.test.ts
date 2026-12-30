@@ -5,6 +5,10 @@ const marketplace = fs.readFileSync(
   new URL("../client/src/components/NativeMarketplaceSection.tsx", import.meta.url),
   "utf8",
 );
+const customerCheckout = fs.readFileSync(
+  new URL("../client/src/components/CustomerCheckout.tsx", import.meta.url),
+  "utf8",
+);
 const customerHighlights = fs.readFileSync(
   new URL("../client/src/components/CustomerHomeHighlights.tsx", import.meta.url),
   "utf8",
@@ -37,6 +41,22 @@ describe("customer marketplace stock privacy", () => {
     expect(marketplace).toMatch(/rpc\("(?:get_lokli_marketplace_store_catalog_v2|get_lokli_customer_all_retailer_products_v1)"/);
     expect(customerHighlights).toContain('rpc("get_lokli_marketplace_store_catalog_v2"');
     expect(marketplace).toContain('rpc("add_lokli_cart_item"');
+  });
+
+  it("lets customers choose a quantity before adding and keeps a persistent cart shortcut", () => {
+    expect(marketplace).toContain("Choose quantity");
+    expect(marketplace).toContain("Add selected quantity to cart");
+    expect(marketplace).toContain("p_quantity: quantity");
+    expect(marketplace).toContain("fixed bottom-5 right-5");
+    expect(marketplace).toContain("Open cart with");
+  });
+
+  it("shows detailed cart pricing and does not pretend UPI is enabled without a gateway", () => {
+    expect(customerCheckout).toContain("mrp_paise");
+    expect(customerCheckout).toContain("You save");
+    expect(customerCheckout).toContain("UPI / Online payment");
+    expect(customerCheckout).toContain("Secure gateway order creation");
+    expect(customerCheckout).toContain('p_payment_method: "cod"');
   });
 
   it("has no direct customer-client callers of the legacy exact-stock catalogue RPC", () => {

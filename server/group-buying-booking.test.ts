@@ -59,7 +59,8 @@ describe("Group Buying booking safeguards", () => {
   });
 
   it("keeps the customer-facing booking promise explicit: no payment or stock reservation yet", () => {
-    expect(customerPage).toContain("No payment or stock reservation is made here yet.");
+    expect(customerPage).toContain("it does not collect payment or reserve stock.");
+    expect(customerPage).toContain("place a COD order");
     expect(customerPage).toContain('rpc("book_lokli_market_group_buy"');
   });
 });

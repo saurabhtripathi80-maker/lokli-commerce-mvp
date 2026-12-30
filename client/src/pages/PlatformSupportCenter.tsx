@@ -3,6 +3,8 @@ import { Link } from "wouter";
 import { ArrowLeft, LifeBuoy, RefreshCw, Send, ShieldCheck } from "lucide-react";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
+import WorkspaceFeedbackForm from "@/components/WorkspaceFeedbackForm";
+import { usePlatformRole } from "@/contexts/PlatformRoleContext";
 
 type OrganizationOption = {
   id: string;
@@ -53,6 +55,7 @@ const input = "mt-1 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2
 
 export default function PlatformSupportCenter() {
   const { user, loading: authLoading } = useSupabaseAuth();
+  const { activeRole } = usePlatformRole();
   const supportQuery = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
   const rawReferenceId = supportQuery.get("referenceId") ?? "";
   const referenceType = supportQuery.get("referenceType") === "store_order"
@@ -261,6 +264,7 @@ export default function PlatformSupportCenter() {
                 ) : <p className="mt-4 text-sm text-[#788279]">You have not submitted a support case yet.</p>}
               </section>
             </div>
+            <div className="mt-5"><WorkspaceFeedbackForm workspace={activeRole ?? (organizations.find(org => org.id === selectedOrganization)?.organization_type ?? "customer")} /></div>
           </>
         )}
         {error ? <p role="alert" className="mt-4 rounded-xl bg-[#fff0e9] p-3 text-xs text-[#9a4934]">{error}</p> : null}

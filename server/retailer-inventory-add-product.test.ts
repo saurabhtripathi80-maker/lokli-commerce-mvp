@@ -3,13 +3,19 @@ import { describe, expect, it } from "vitest";
 
 describe("Inventory category-wise retailer product creation", () => {
   const inventory = readFileSync("client/src/components/SupabaseRetailerInventory.tsx", "utf8");
+  const workspace = readFileSync("client/src/components/RetailerProductsWorkspace.tsx", "utf8");
   const dialog = readFileSync("client/src/components/AddRetailerStoreProductDialog.tsx", "utf8");
   const migration = readFileSync("supabase/migrations/20261216100000_inventory_category_aware_store_product_creation.sql", "utf8");
 
-  it("opens the product form directly from the Inventory add button", () => {
-    expect(inventory).toContain('onClick={()=>setAddProductOpen(true)}');
-    expect(inventory).toContain("<AddRetailerStoreProductDialog");
-    expect(inventory).not.toContain('href="/retailer/products" aria-label="Add product or SKU"');
+  it("keeps product creation and stock entry as separate workspace actions", () => {
+    expect(workspace).toContain("onClick={() => setAddProductOpen(true)}");
+    expect(workspace).toContain("<AddRetailerStoreProductDialog");
+    expect(workspace).toContain("Add product / SKU");
+    expect(workspace).toContain("Add stock");
+    expect(workspace).toContain('getElementById("record-stock-movement")');
+    expect(inventory).not.toContain("setAddProductOpen");
+    expect(inventory).not.toContain("<AddRetailerStoreProductDialog");
+    expect(inventory).toContain("Record stock movement");
   });
 
   it("offers taxonomy-driven category and subcategory fields", () => {

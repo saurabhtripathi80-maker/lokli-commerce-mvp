@@ -1,0 +1,10 @@
+begin;
+select plan(6);
+select has_column('public','supplier_onboarding_details','business_type','business type is available for unified onboarding');
+select has_column('public','supplier_onboarding_details','connection_model','connection model is stored structurally');
+select has_column('public','supplier_onboarding_details','dispatch_responsibility','dispatch responsibility is stored structurally');
+select ok(exists (select 1 from pg_constraint where conrelid = 'public.supplier_onboarding_details'::regclass and conname = 'supplier_onboarding_details_business_type_check'), 'business type is constrained');
+select ok(exists (select 1 from pg_constraint where conrelid = 'public.supplier_onboarding_details'::regclass and conname = 'supplier_onboarding_details_connection_model_check'), 'connection model is constrained');
+select ok(exists (select 1 from pg_constraint where conrelid = 'public.supplier_onboarding_details'::regclass and conname = 'supplier_onboarding_details_dispatch_responsibility_check'), 'dispatch responsibility is constrained');
+select * from finish();
+rollback;
