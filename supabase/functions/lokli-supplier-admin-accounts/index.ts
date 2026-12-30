@@ -99,6 +99,49 @@ Deno.serve(async (req: Request) => {
   const organizationId = typeof body.organizationId === "string" ? body.organizationId.trim() : "";
   if (organizationId && !/^[0-9a-f-]{36}$/i.test(organizationId)) return json({ error: "invalid_manufacturer_organization_id" }, 400);
 
+  if (body.action === "reset_password") {
+    if (!organizationId) return json({ error: "supplier_organization_required" }, 400);
+    const username = typeof body.username === "string" ? body.username.trim().toUpperCase() : "";
+    const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+    if (!/^[A-Z0-9._-]{4,32}$/.test(username)) return json({ error: "invalid_supplier_login_id" }, 400);
+    if (newPassword.length < 8 || newPassword.length > 72) return json({ error: "password_must_be_8_to_72_characters" }, 400);
+
+    const { data: account, error: accountError } = await admin
+      .from("supplier_login_accounts")
+      .select("username,auth_user_id,organization_id,status")
+      .eq("organization_id", organizationId)
+      .eq("username", username)
+      .maybeSingle();
+    if (accountError) return json({ error: "supplier_login_lookup_failed" }, 500);
+    if (!account || account.status !== "active") return json({ error: "active_supplier_login_not_found" }, 404);
+
+    const { error: passwordError } = await admin.auth.admin.updateUserById(account.auth_user_id, { password: newPassword });
+    if (passwordError) return json({ error: "supplier_password_reset_failed", detail: passwordError.message }, 400);
+
+    const { error: stateError } = await admin.from("supplier_login_accounts")
+      .update({ must_change_password: true })
+      .eq("auth_user_id", account.auth_user_id)
+      .eq("organization_id", organizationId);
+    if (stateError) return json({ error: "supplier_password_state_update_failed", detail: stateError.message }, 500);
+
+    const { error: auditError } = await admin.from("supplier_login_password_reset_audit").insert({
+      organization_id: organizationId,
+      auth_user_id: account.auth_user_id,
+      username: account.username,
+      reset_by: callerData.user.id,
+    });
+    if (auditError) return json({ error: "supplier_password_reset_audit_failed", detail: "Password was changed, but the audit record could not be saved. Contact support before retrying." }, 500);
+
+    const { error: signOutError } = await admin.auth.admin.signOut(account.auth_user_id, "global");
+    return json({
+      success: true,
+      username: account.username,
+      mustChangePassword: true,
+      sessionsRevoked: !signOutError,
+      warning: signOutError ? "Password changed and audit logged, but existing sessions could not all be revoked." : null,
+    });
+  }
+
   if (body.action === "list") {
     let accountsQuery = admin
       .from("supplier_login_accounts")
