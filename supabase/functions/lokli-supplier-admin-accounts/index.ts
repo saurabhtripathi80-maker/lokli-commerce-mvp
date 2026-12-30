@@ -108,7 +108,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: account, error: accountError } = await admin
       .from("supplier_login_accounts")
-      .select("username,auth_user_id,organization_id,status")
+      .select("username,auth_user_id,organization_id,status,must_change_password")
       .eq("organization_id", organizationId)
       .eq("username", username)
       .maybeSingle();
@@ -137,7 +137,7 @@ Deno.serve(async (req: Request) => {
       password: newPassword,
     });
     if (credentialError) {
-      await admin.from("supplier_login_accounts").update({ username: account.username, must_change_password: false })
+      await admin.from("supplier_login_accounts").update({ username: account.username, must_change_password: account.must_change_password })
         .eq("auth_user_id", account.auth_user_id).eq("organization_id", organizationId);
       return json({ error: "supplier_credential_reset_failed", detail: credentialError.message }, 400);
     }
