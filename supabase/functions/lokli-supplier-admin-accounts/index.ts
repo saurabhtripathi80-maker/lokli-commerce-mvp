@@ -115,26 +115,44 @@ Deno.serve(async (req: Request) => {
     if (accountError) return json({ error: "supplier_login_lookup_failed" }, 500);
     if (!account || account.status !== "active") return json({ error: "active_supplier_login_not_found" }, 404);
 
-    const { error: passwordError } = await admin.auth.admin.updateUserById(account.auth_user_id, { password: newPassword });
-    if (passwordError) return json({ error: "supplier_password_reset_failed", detail: passwordError.message }, 400);
+    const newUsername = typeof body.newUsername === "string" ? body.newUsername.trim().toUpperCase() : "";
+    if (!/^[A-Z0-9._-]{4,32}$/.test(newUsername)) return json({ error: "invalid_new_supplier_login_id" }, 400);
+    if (newUsername !== account.username) {
+      const { data: duplicate, error: duplicateError } = await admin.from("supplier_login_accounts")
+        .select("id").eq("username", newUsername).maybeSingle();
+      if (duplicateError) return json({ error: "supplier_login_id_check_failed" }, 500);
+      if (duplicate) return json({ error: "supplier_login_id_already_in_use" }, 409);
+    }
 
-    const { error: stateError } = await admin.from("supplier_login_accounts")
-      .update({ must_change_password: true })
+    // Update the login directory first; roll it back if Supabase Auth rejects the credential update.
+    const { error: usernameError } = await admin.from("supplier_login_accounts")
+      .update({ username: newUsername, must_change_password: true })
       .eq("auth_user_id", account.auth_user_id)
       .eq("organization_id", organizationId);
-    if (stateError) return json({ error: "supplier_password_state_update_failed", detail: stateError.message }, 500);
+    if (usernameError) return json({ error: "supplier_login_id_update_failed", detail: usernameError.message }, 400);
+
+    const { error: credentialError } = await admin.auth.admin.updateUserById(account.auth_user_id, {
+      email: newUsername.toLowerCase() + "@suppliers.lokli.test",
+      email_confirm: true,
+      password: newPassword,
+    });
+    if (credentialError) {
+      await admin.from("supplier_login_accounts").update({ username: account.username, must_change_password: false })
+        .eq("auth_user_id", account.auth_user_id).eq("organization_id", organizationId);
+      return json({ error: "supplier_credential_reset_failed", detail: credentialError.message }, 400);
+    }
 
     const { error: auditError } = await admin.from("supplier_login_password_reset_audit").insert({
       organization_id: organizationId,
       auth_user_id: account.auth_user_id,
-      username: account.username,
+      username: newUsername,
       reset_by: callerData.user.id,
     });
-    if (auditError) return json({ error: "supplier_password_reset_audit_failed", detail: "Password was changed, but the audit record could not be saved. Contact support before retrying." }, 500);
+    if (auditError) return json({ error: "supplier_credential_reset_audit_failed", detail: "Credentials were changed, but the audit record could not be saved. Contact support." }, 500);
 
     return json({
       success: true,
-      username: account.username,
+      username: newUsername,
       mustChangePassword: true,
       sessionsRevoked: false,
       warning: "Existing access tokens remain valid until expiry; the supplier must change the password when next prompted to sign in.",
