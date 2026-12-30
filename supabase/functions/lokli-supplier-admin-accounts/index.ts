@@ -135,6 +135,7 @@ Deno.serve(async (req: Request) => {
       email: newUsername.toLowerCase() + "@suppliers.lokli.test",
       email_confirm: true,
       password: newPassword,
+      app_metadata: { ...callerData.user.app_metadata, supplier_username: newUsername },
     });
     if (credentialError) {
       await admin.from("supplier_login_accounts").update({ username: account.username, must_change_password: account.must_change_password })
