@@ -124,6 +124,13 @@ Deno.serve(async (req: Request) => {
       if (duplicate) return json({ error: "supplier_login_id_already_in_use" }, 409);
     }
 
+    // Read the target supplier's own Auth metadata before changing anything. Never copy
+    // the acting Admin's app_metadata onto another user's Auth record.
+    const { data: targetAuth, error: targetAuthError } = await admin.auth.admin.getUserById(account.auth_user_id);
+    if (targetAuthError || !targetAuth.user) {
+      return json({ error: "supplier_auth_user_lookup_failed", detail: targetAuthError?.message ?? "Supplier Auth user was not found." }, 500);
+    }
+
     // Update the login directory first; roll it back if Supabase Auth rejects the credential update.
     const { error: usernameError } = await admin.from("supplier_login_accounts")
       .update({ username: newUsername, must_change_password: true })
@@ -148,7 +155,7 @@ Deno.serve(async (req: Request) => {
       email: newUsername.toLowerCase() + "@suppliers.lokli.test",
       email_confirm: true,
       password: newPassword,
-      app_metadata: { ...callerData.user.app_metadata, supplier_username: newUsername },
+      app_metadata: { ...targetAuth.user.app_metadata, lokli_identity_type: "supplier", supplier_username: newUsername },
     });
     if (credentialError) {
       await admin.from("supplier_login_accounts").update({ username: account.username, must_change_password: account.must_change_password })
