@@ -1,48 +1,94 @@
 import {
-  ArrowUpRight, Box, Building2, CheckCircle2, CircleDollarSign, Headphones,
+  ArrowUpRight, Box, Building2, CheckCircle2, CircleDollarSign, Clock3, Headphones,
   LockKeyhole, MapPin, PackageCheck, ShoppingBag, Sparkles, Store, Truck,
   UsersRound, Wallet,
 } from "lucide-react";
 import { Link } from "wouter";
+import type { LucideIcon } from "lucide-react";
 import { LokliMark } from "@/components/LokliMark";
 
 function EcosystemShowcase() {
-  const pillars = [
-    { number: "01", title: "Run your store", copy: "Bring products, stock, orders and daily store operations into one clear workspace.", icon: Store, tone: "from-[#d9f99d] to-[#a3e635]", tag: "RETAILERS" },
-    { number: "02", title: "Move goods smarter", copy: "Make supplier discovery, wholesale offers and purchase workflows easier to coordinate.", icon: Truck, tone: "from-[#bfdbfe] to-[#60a5fa]", tag: "SUPPLIERS" },
-    { number: "03", title: "Keep shopping local", copy: "Help customers discover neighbourhood stores, everyday products and local offers.", icon: ShoppingBag, tone: "from-[#fed7aa] to-[#fb923c]", tag: "CUSTOMERS" },
+  const stories = [
+    {
+      eyebrow: "FOR LOCAL RETAILERS",
+      title: "Your neighbourhood store has a bigger story.",
+      copy: "Bring everyday store work into one place—from products and stock to orders, customers and suppliers.",
+      image: "https://commons.wikimedia.org/wiki/Special:FilePath/Kirana_shop.jpg?width=1200",
+      alt: "Traditional Indian kirana shop in Vasai, Mumbai, with colourful shelves and everyday goods.",
+      position: "object-center",
+      accent: "bg-[#c8f169] text-[#142d17]",
+    },
+    {
+      eyebrow: "FOR SUPPLY PARTNERS",
+      title: "Make every market connection count.",
+      copy: "Help retailers discover products, compare supply options and coordinate purchasing with more clarity.",
+      image: "https://commons.wikimedia.org/wiki/Special:FilePath/Grocery_market_in_Jamshedpur_1_(24).jpg?width=1200",
+      alt: "A busy grocery market in Jamshedpur, India.",
+      position: "object-center",
+      accent: "bg-[#a9ccff] text-[#122d52]",
+    },
+    {
+      eyebrow: "FOR LOCAL COMMUNITIES",
+      title: "Keep more everyday shopping close to home.",
+      copy: "Make it easier for customers to discover neighbourhood stores, daily essentials and local offers.",
+      image: "https://commons.wikimedia.org/wiki/Special:FilePath/Inside_of_a_grocery_store_in_West_Bengal.jpg?width=1200",
+      alt: "Inside a grocery store in West Bengal, India.",
+      position: "object-center",
+      accent: "bg-[#ffc38e] text-[#55280d]",
+    },
   ];
   return (
-    <section className="relative overflow-hidden bg-[#081a35] py-20 text-white sm:py-28">
-      <div className="pointer-events-none absolute -left-40 top-10 h-96 w-96 rounded-full bg-[#2563eb]/25 blur-[110px]" />
-      <div className="pointer-events-none absolute -right-32 bottom-0 h-96 w-96 rounded-full bg-[#a3e635]/15 blur-[110px]" />
+    <section id="transformation" className="relative overflow-hidden bg-[#07172e] py-20 text-white sm:py-28">
+      <div className="pointer-events-none absolute -left-40 top-20 h-96 w-96 rounded-full bg-[#2563eb]/25 blur-[110px]" />
+      <div className="pointer-events-none absolute -right-32 bottom-0 h-96 w-96 rounded-full bg-[#b8ed58]/15 blur-[110px]" />
       <div className="container relative">
-        <div className="grid gap-10 lg:grid-cols-[.92fr_1.08fr] lg:items-end">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[.07] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-[#c7e5ff]"><Sparkles className="h-3.5 w-3.5 text-[#bef264]" /> The LOKLI ecosystem</div>
-            <h2 className="display-face mt-6 max-w-2xl text-4xl leading-[.98] tracking-[-.055em] sm:text-5xl lg:text-[62px]">Local commerce,<br /><span className="text-[#bef264]">moving as one.</span></h2>
-            <p className="mt-6 max-w-lg text-sm leading-7 text-[#c2d1e5] sm:text-base">One connected experience for the people who make neighbourhood markets work—local stores, supply partners and the customers around them.</p>
-            <a href="#roles" className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#bef264] px-5 py-3.5 text-sm font-bold text-[#142b16] transition hover:-translate-y-0.5 hover:bg-[#d9f99d]">Explore the network <ArrowUpRight className="h-4 w-4" /></a>
+        <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[.07] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-[#c7e5ff]"><Sparkles className="h-3.5 w-3.5 text-[#bef264]" /> Made for India's local markets</div>
+            <h2 className="display-face mt-6 text-4xl leading-[.98] tracking-[-.055em] sm:text-5xl lg:text-[66px]">Real shops. Real people.<br /><span className="text-[#bef264]">A stronger local network.</span></h2>
           </div>
-          <div className="relative mx-auto w-full max-w-xl">
-            <div className="absolute inset-8 rounded-full border border-dashed border-white/20" />
-            <div className="absolute inset-16 rounded-full border border-white/10" />
-            <div className="relative grid min-h-[310px] place-items-center">
-              <div className="absolute left-[8%] top-[14%] h-24 w-24 rounded-full bg-[#2563eb]/25 blur-2xl" />
-              <div className="absolute bottom-[8%] right-[8%] h-28 w-28 rounded-full bg-[#a3e635]/20 blur-2xl" />
-              <div className="relative z-10 grid h-32 w-32 place-items-center rounded-[34px] border border-white/20 bg-white/[.11] shadow-[0_20px_70px_rgba(0,0,0,.28)] backdrop-blur-xl sm:h-36 sm:w-36">
-                <div className="text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#bef264] text-[#18331a]"><Building2 className="h-6 w-6" /></div><p className="mt-3 text-xl font-black tracking-[.12em]">LOKLI</p><p className="text-[9px] font-semibold uppercase tracking-[.2em] text-[#c2d1e5]">One network</p></div>
-              </div>
-              <div className="absolute left-0 top-5 flex items-center gap-3 rounded-2xl border border-white/15 bg-[#10294c]/90 p-3 shadow-xl backdrop-blur-md sm:left-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#d9f99d] text-[#243b16]"><Store className="h-5 w-5" /></div><div><p className="text-xs font-bold">Local stores</p><p className="mt-1 text-[9px] text-[#a9bdd7]">Retail & operations</p></div></div>
-              <div className="absolute right-0 top-8 flex items-center gap-3 rounded-2xl border border-white/15 bg-[#10294c]/90 p-3 shadow-xl backdrop-blur-md sm:right-2"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#bfdbfe] text-[#173d79]"><Truck className="h-5 w-5" /></div><div><p className="text-xs font-bold">Supply partners</p><p className="mt-1 text-[9px] text-[#a9bdd7]">Sourcing & fulfilment</p></div></div>
-              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-white/15 bg-[#10294c]/95 p-3 shadow-xl backdrop-blur-md"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#fed7aa] text-[#8a3c12]"><UsersRound className="h-5 w-5" /></div><div><p className="text-xs font-bold">Neighbourhood customers</p><p className="mt-1 text-[9px] text-[#a9bdd7]">Discover & shop local</p></div></div>
-              <svg aria-hidden="true" viewBox="0 0 500 310" className="pointer-events-none absolute inset-0 h-full w-full" fill="none"><path d="M105 74 L205 133 M395 82 L295 133 M250 183 L250 248" stroke="#9fc5fa" strokeWidth="1.5" strokeDasharray="5 7" opacity=".75" /><circle cx="155" cy="103" r="3" fill="#bef264" /><circle cx="345" cy="108" r="3" fill="#bef264" /><circle cx="250" cy="218" r="3" fill="#bef264" /></svg>
+          <p className="max-w-md text-sm leading-7 text-[#c2d1e5] sm:text-base">From the familiar kirana around the corner to the busy wholesale market—LOKLI is being built around the people and businesses that keep neighbourhood commerce moving.</p>
+        </div>
+
+        <div className="mt-12 grid gap-4 lg:grid-cols-[1.18fr_.82fr]">
+          <article className="group relative min-h-[390px] overflow-hidden rounded-[28px] border border-white/10 bg-[#132b49] sm:min-h-[510px]">
+            <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Rural_Indian_kirana_grocery_shop_exterior,_Uttar_Pradesh,_April_2020.jpg?width=1600" alt="Exterior of a neighbourhood kirana shop in Uttar Pradesh, India." loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.035]" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#061326]/95 via-[#061326]/20 to-transparent" />
+            <div className="absolute left-5 top-5 rounded-full border border-white/25 bg-black/25 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-white backdrop-blur-md">The heart of local commerce</div>
+            <div className="absolute inset-x-0 bottom-0 p-6 sm:p-9">
+              <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#c8f169]">India's neighbourhood advantage</p>
+              <h3 className="display-face mt-3 max-w-xl text-3xl leading-tight tracking-[-.04em] sm:text-5xl">Every local store has a place in the bigger picture.</h3>
+              <p className="mt-3 max-w-lg text-sm leading-6 text-white/80">A photo-led look at the markets, shopkeepers and communities that inspire LOKLI.</p>
             </div>
-            <p className="mt-1 text-center text-[10px] font-medium tracking-wide text-[#8fa8c8]">A connected local-commerce ecosystem</p>
+          </article>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+            <article className="group relative min-h-[188px] overflow-hidden rounded-[26px] border border-white/10 bg-[#132b49] sm:min-h-[245px]">
+              <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Kirana_shop.jpg?width=1200" alt="Colourful shelves inside an Indian kirana shop." loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#061326]/90 via-[#061326]/10 to-transparent" />
+              <div className="absolute bottom-0 p-5"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#c8f169]">Local retailers</p><h3 className="display-face mt-1 text-2xl">Built around your dukaan.</h3></div>
+            </article>
+            <article className="group relative min-h-[188px] overflow-hidden rounded-[26px] border border-white/10 bg-[#132b49] sm:min-h-[245px]">
+              <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Grocery_market_in_Jamshedpur_1_(24).jpg?width=1200" alt="Colourful grocery market in Jamshedpur, India." loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#061326]/90 via-[#061326]/10 to-transparent" />
+              <div className="absolute bottom-0 p-5"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#a9ccff]">Supply network</p><h3 className="display-face mt-1 text-2xl">Closer market connections.</h3></div>
+            </article>
           </div>
         </div>
-        <div className="mt-16 grid gap-3 md:grid-cols-3">
-          {pillars.map(({ number, title, copy, icon: Icon, tone, tag }) => <article key={number} className="group rounded-[24px] border border-white/10 bg-white/[.055] p-5 transition duration-300 hover:-translate-y-1 hover:border-white/25 hover:bg-white/[.09] sm:p-6"><div className="flex items-center justify-between"><span className="text-[10px] font-bold tracking-[.18em] text-[#8fa8c8]">{number} / {tag}</span><div className={`grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br ${tone} text-[#132b35] transition group-hover:rotate-[-6deg]`}><Icon className="h-5 w-5" /></div></div><h3 className="display-face mt-8 text-2xl tracking-[-.035em]">{title}</h3><p className="mt-3 text-sm leading-6 text-[#b7c8de]">{copy}</p><div className="mt-6 h-px w-full bg-gradient-to-r from-white/25 to-transparent" /><span className="mt-4 inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.14em] text-[#bef264]">Built around local commerce <ArrowUpRight className="h-3.5 w-3.5" /></span></article>)}
+
+        <div className="mt-16 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div><p className="mono-face text-[10px] font-bold uppercase tracking-[.2em] text-[#bef264]">One platform. Three perspectives.</p><h3 className="display-face mt-3 text-3xl tracking-[-.045em] sm:text-4xl">A better way to move local commerce forward.</h3></div>
+          <p className="max-w-sm text-sm leading-6 text-[#aebfd5]">Practical digital tools, useful connections and a support experience designed for the realities of local retail.</p>
+        </div>
+        <div className="mt-7 grid gap-3 md:grid-cols-3">
+          {stories.map((story, index) => <article key={story.eyebrow} className="group overflow-hidden rounded-[24px] border border-white/10 bg-white/[.055] transition duration-300 hover:-translate-y-1 hover:bg-white/[.09]">
+            <div className="relative h-48 overflow-hidden sm:h-52"><img src={story.image} alt={story.alt} loading="lazy" className={`h-full w-full object-cover transition duration-700 group-hover:scale-105 ${story.position}`} /><span className={`absolute left-4 top-4 rounded-full px-3 py-1.5 text-[9px] font-black tracking-[.13em] ${story.accent}`}>{story.eyebrow}</span></div>
+            <div className="p-5 sm:p-6"><span className="text-[10px] font-bold tracking-[.16em] text-[#91a9c8]">0{index + 1} / LOKLI IN ACTION</span><h4 className="display-face mt-3 text-2xl leading-tight tracking-[-.035em]">{story.title}</h4><p className="mt-3 text-sm leading-6 text-[#b7c8de]">{story.copy}</p></div>
+          </article>)}
+        </div>
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5 text-[10px] leading-5 text-[#8fa8c8]">
+          <span>Illustrative market photography • Not LOKLI partner or customer endorsements</span>
+          <span>Photo credits: <a className="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://commons.wikimedia.org/wiki/File:Rural_Indian_kirana_grocery_shop_exterior,_Uttar_Pradesh,_April_2020.jpg" target="_blank" rel="noreferrer">Gautam Kumar Maurya</a>, <a className="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://commons.wikimedia.org/wiki/File:Kirana_shop.jpg" target="_blank" rel="noreferrer">Renzilde</a>, <a className="underline decoration-white/30 underline-offset-2 hover:text-white" href="https://commons.wikimedia.org/wiki/File:Grocery_market_in_Jamshedpur_1_(24).jpg" target="_blank" rel="noreferrer">Wikimedia Commons contributors</a> • CC BY-SA</span>
         </div>
       </div>
     </section>
