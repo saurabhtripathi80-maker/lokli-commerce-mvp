@@ -76,6 +76,7 @@ export default function SupplierGroupBuying({mode="supplier",view="dashboard"}:{
     setPendingOrgName(allMemberOrgs.find(o=>o.status==="pending")?.name??"");setPendingOrgId(allMemberOrgs.find(o=>o.status==="pending")?.id??"");
     const membershipOrgs=allMemberOrgs.filter(o=>o.status==="active"||(mode==="supplier"&&o.status==="pending"));
     setOrgs(membershipOrgs);if(!selectedOrg&&membershipOrgs[0])setSelectedOrg(membershipOrgs[0].id);
+    if(mode==="supplier"&&view!=="group-buying")return;
     if(mode==="supplier"){
       const [skuResult,campaignResult]=await Promise.all([
         db.from("product_skus").select("id,sku_code,pack_size_label,mrp_paise,products(title)").eq("status","active").limit(500),
