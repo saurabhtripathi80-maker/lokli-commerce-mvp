@@ -36,6 +36,15 @@ const RetailerProductsWorkspace = lazy(() => import("./components/RetailerProduc
 const SupabaseRetailerProductRequest = lazy(() => import("./components/SupabaseRetailerProductRequest"));
 
 function Router() {
+  const [location] = useLocation();
+  useEffect(() => {
+    const isCustomerWorkspace = location === "/customer" || location.startsWith("/customer/");
+    document.documentElement.dataset.lokliPlatformTheme = isCustomerWorkspace ? "customer" : "platform";
+    return () => {
+      delete document.documentElement.dataset.lokliPlatformTheme;
+    };
+  }, [location]);
+
   return <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading Lokli...</div>}>
     <Switch>
       <Route path="/" component={Home} />
