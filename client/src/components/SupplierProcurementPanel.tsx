@@ -242,10 +242,10 @@ export function SupplierProcurementPanel({mode,orgs,view="purchase-orders"}:{mod
       </article>;
     })}</div>}
     </div>
-  <div id="supplier-returns" hidden={view!=="returns"}><SupplierReturnClaims mode={mode} orgs={orgs}/></div>
-  <div id="supplier-quality" hidden={view!=="quality"}><SupplierQualityRecall mode={mode} orgs={orgs}/></div>
-  <div id="supplier-analytics" hidden={view!=="analytics"}><SupplierPerformanceScorecard mode={mode} orgs={orgs}/></div>
-  <div id="supplier-invoices" hidden={view!=="invoices"}><SupplierInvoiceReconciliation mode={mode} orgs={orgs}/></div>
-    <div id="supplier-payments" hidden={view!=="invoices"}><SupplierInvoicePayments mode={mode} orgs={orgs}/></div>
+  {view==="returns"?<div id="supplier-returns"><SupplierReturnClaims mode={mode} orgs={orgs}/></div>:null}
+  {view==="quality"?<div id="supplier-quality"><SupplierQualityRecall mode={mode} orgs={orgs}/></div>:null}
+  {view==="analytics"?<div id="supplier-analytics"><SupplierPerformanceScorecard mode={mode} orgs={orgs}/></div>:null}
+  {view==="invoices"?<div id="supplier-invoices"><SupplierInvoiceReconciliation mode={mode} orgs={orgs}/></div>:null}
+    {view==="invoices"?<div id="supplier-payments"><SupplierInvoicePayments mode={mode} orgs={orgs}/></div>:null}
   </section>;
 }
