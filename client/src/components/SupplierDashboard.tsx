@@ -36,14 +36,11 @@ export function SupplierDashboard({orgs}:{orgs:Org[]}){
   setLoading(true);setError("");
   try{
    const db=getSupabaseClient();
-   const [po,claims,stock,partners,notices,offers,bookings]=await Promise.all([
+   const [po,claims,stock,partners]=await Promise.all([
     db.from("purchase_orders").select("id,po_number,status,grand_total_paise,expected_delivery_date,buyer_organization_id,buyer_name_snapshot,created_at").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(300),
     db.from("supplier_return_claims").select("id,status,claim_number,created_at").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(100),
     db.from("supplier_warehouse_stock").select("sku_id,available_quantity,reorder_level").in("supplier_organization_id",orgIds).limit(1000),
-    db.from("retailer_supplier_relationships").select("buyer_organization_id,is_preferred").in("supplier_organization_id",orgIds).eq("is_active",true).limit(500),
-    db.from("supplier_operational_notifications").select("id,title,body,event_type,created_at,read_at").in("organization_id",orgIds).order("created_at",{ascending:false}).limit(8),
-    db.from("supplier_group_buy_campaigns").select("id,status").in("supplier_organization_id",orgIds).eq("status","active").gt("ends_at",new Date().toISOString()),
-    db.from("supplier_group_buy_bookings").select("id,campaign_id,supplier_group_buy_campaigns!inner(supplier_organization_id)").in("supplier_group_buy_campaigns.supplier_organization_id",orgIds).limit(1000)
+    db.from("retailer_supplier_relationships").select("buyer_organization_id,is_preferred").in("supplier_organization_id",orgIds).eq("is_active",true).limit(500)
    ]);
    if(po.error)throw po.error;
    const poRows=(po.data??[]) as PO[];
@@ -53,9 +50,9 @@ export function SupplierDashboard({orgs}:{orgs:Org[]}){
     if(ir.error)throw ir.error;
     invoiceRows=(ir.data??[]) as Invoice[];
    }
-   const failed=[claims,stock,partners,notices,offers,bookings].find(x=>x.error);
+   const failed=[claims,stock,partners].find(x=>x.error);
    if(failed?.error)throw failed.error;
-   setStats({pos:poRows,invoices:invoiceRows,claims:(claims.data??[]) as Claim[],stock:(stock.data??[]) as Stock[],partners:(partners.data??[]) as any[],notices:(notices.data??[]) as Notice[],offers:(offers.data??[]).length,bookings:(bookings.data??[]).length});
+   setStats({pos:poRows,invoices:invoiceRows,claims:(claims.data??[]) as Claim[],stock:(stock.data??[]) as Stock[],partners:(partners.data??[]) as any[],notices:[],offers:0,bookings:0});
    setRefreshedAt(new Date().toISOString());
   }catch(e){setError(errorMessage(e,"Supplier dashboard could not load live data."));}
   finally{setLoading(false);}
