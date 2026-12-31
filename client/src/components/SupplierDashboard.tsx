@@ -41,16 +41,18 @@ export function SupplierDashboard({orgs}:{orgs:Org[]}){
    const db=getSupabaseClient();
    const [po,allPOs,claims,stock,partners,movements,priceLists]=await Promise.all([
     db.from("purchase_orders").select("id,po_number,status,grand_total_paise,expected_delivery_date,buyer_organization_id,buyer_name_snapshot,created_at").in("supplier_organization_id",orgIds).gte("created_at",dateFrom+"T00:00:00").lte("created_at",dateTo+"T23:59:59").order("created_at",{ascending:false}).limit(1000),
-    db.from("purchase_orders").select("id").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(5000),\n    db.from("supplier_return_claims").select("id,status,claim_number,created_at,reason").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(200),
+    db.from("purchase_orders").select("id").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(5000),
+    db.from("supplier_return_claims").select("id,status,claim_number,created_at,reason").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(200),
     db.from("supplier_warehouse_stock").select("id,sku_id,available_quantity,reorder_level,expires_on,batch_number").in("supplier_organization_id",orgIds).limit(3000),
     db.from("retailer_supplier_relationships").select("buyer_organization_id,is_preferred").in("supplier_organization_id",orgIds).eq("is_active",true).limit(1000),
     db.from("supplier_warehouse_stock_movements").select("id,movement_type,quantity,created_at,sku_id").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(1000),
     db.from("supplier_price_lists").select("id").in("supplier_organization_id",orgIds).limit(500)
    ]);
-   if(po.error)throw po.error;
+   if(po.error)throw po.error;if(allPOs.error)throw allPOs.error;
    const poRows=(po.data??[]) as PO[];
    let invoiceRows:Invoice[]=[];
-   if(poRows.length){const ir=await db.from("purchase_supplier_invoices").select("id,invoice_number,invoice_total_paise,paid_amount_paise,due_date,payment_status,purchase_order_id,created_at").in("purchase_order_id",poRows.map(x=>x.id)).order("due_date",{ascending:true}).limit(1000);if(ir.error)throw ir.error;invoiceRows=(ir.data??[]) as Invoice[];}
+   const allPoIds=(allPOs.data??[]).map((x:any)=>x.id);
+   if(allPoIds.length){const ir=await db.from("purchase_supplier_invoices").select("id,invoice_number,invoice_total_paise,paid_amount_paise,due_date,payment_status,purchase_order_id,created_at").in("purchase_order_id",allPoIds).order("due_date",{ascending:true}).limit(3000);if(ir.error)throw ir.error;invoiceRows=(ir.data??[]) as Invoice[];}
    const failed=[claims,stock,partners,movements,priceLists].find(x=>x.error);if(failed?.error)throw failed.error;
    const listIds=(priceLists.data??[]).map((x:any)=>x.id);let skuIds:string[]=[];
    if(listIds.length){const si=await db.from("supplier_price_list_items").select("sku_id").in("price_list_id",listIds).limit(5000);if(si.error)throw si.error;skuIds=(si.data??[]).map((x:any)=>x.sku_id).filter(Boolean);}
