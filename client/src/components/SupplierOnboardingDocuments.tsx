@@ -3,6 +3,7 @@ import {getSupabaseClient} from "@/lib/supabase";
 
 type DocumentRow={id:string;document_type:string;file_name:string;storage_path:string;mime_type:string|null;review_status:string;review_note:string|null;created_at:string};
 const field="mt-1 w-full rounded-xl border border-[#dce3d8] bg-white px-3 py-2 text-xs";
+const errorMessage=(value:unknown,fallback:string)=>value&&typeof value==="object"&&"message" in value&&typeof (value as {message?:unknown}).message==="string"?(value as {message:string}).message:value instanceof Error?value.message:fallback;
 export default function SupplierOnboardingDocuments({organizationId,userId}:{organizationId:string;userId:string}){
  const [rows,setRows]=useState<DocumentRow[]>([]);
  const [details,setDetails]=useState<any>({contact_name:"",contact_email:"",contact_phone:"",address:"",city:"",state:"",postal_code:"",business_type:"",notes:""});
@@ -22,7 +23,7 @@ export default function SupplierOnboardingDocuments({organizationId,userId}:{org
   setRows((docs.data??[]) as DocumentRow[]);
   setDetails((v:any)=>({...v,...(info.data??{})}));
  },[db,organizationId]);
- useEffect(()=>{void refresh().catch(e=>setError(e instanceof Error?e.message:"Unable to load supplier onboarding details."));},[refresh]);
+ useEffect(()=>{void refresh().catch(e=>setError(errorMessage(e,"Unable to load supplier onboarding details.")));},[refresh]);
  async function upload(file?:File){
   if(!file)return;
   if(file.size>10*1024*1024){setError("File must be 10 MB or smaller.");return;}
