@@ -14,7 +14,7 @@ const localISO=(d:Date)=>{const x=new Date(d.getTime()-d.getTimezoneOffset()*600
 const daysAgo=(n:number)=>{const d=new Date();d.setDate(d.getDate()-n);return localISO(d)};
 const money=(p:number)=>"₹"+(Number(p||0)/100).toLocaleString("en-IN",{maximumFractionDigits:0});
 const date=(s:string)=>new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:"Asia/Kolkata"}).format(new Date(s));
-const statusText=(s:string)=>s.replaceAll("_"," ").replace(/\\b\\w/g,c=>c.toUpperCase());
+const statusText=(s:string)=>s.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 const empty:Stats={pos:[],invoices:[],claims:[],stock:[],partners:[],movements:[],skuIds:[]};
 const errorMessage=(value:unknown,fallback:string)=>value&&typeof value==="object"&&"message" in value&&typeof (value as {message?:unknown}).message==="string"?(value as {message:string}).message:value instanceof Error?value.message:fallback;
 function Metric({label,value,detail,icon:Icon,tone,href}:{label:string;value:string|number;detail:string;icon:any;tone:string;href:string}){
