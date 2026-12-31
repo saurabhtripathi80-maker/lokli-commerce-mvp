@@ -14,7 +14,7 @@ const customerOrders = source("../client/src/components/SupabaseCustomerOrders.t
 
 describe("Lokli Day 8 cross-workspace integration contracts", () => {
   it("connects supplier catalogue, trade terms, purchase orders, dispatch, invoices and GRN", () => {
-    expect(app).toContain('<Route path="/supplier/purchase-orders" component={() => <SupplierGroupBuying mode="supplier" />} />');
+    expect(app).toContain('<Route path="/supplier/purchase-orders" component={() => <SupplierGroupBuying mode="supplier" view="purchase-orders" />} />');
     expect(supplierWorkspace).toContain("<SupplierProductSubmission orgs={orgs}/>");
     expect(supplierWorkspace).toContain('<SupplierTradeTermsPanel mode="supplier" orgs={orgs}/>');
     expect(supplierWorkspace).toContain("<SupplierProcurementPanel mode={mode} orgs={orgs}/>");
