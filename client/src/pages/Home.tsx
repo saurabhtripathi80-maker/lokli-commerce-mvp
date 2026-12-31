@@ -1,3 +1,4 @@
+import React from "react";
 import {
   ArrowUpRight, Box, Building2, CheckCircle2, CircleDollarSign, Clock3, Headphones,
   LockKeyhole, MapPin, PackageCheck, ShoppingBag, Sparkles, Store, Truck,
