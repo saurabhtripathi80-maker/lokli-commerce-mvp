@@ -14,6 +14,7 @@ type DraftItem={sku_id:string;minimum_order_quantity:string;unit:string;gst_rate
 const field="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100";
 const money=(p:number)=>"₹"+(Number(p||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+const errorMessage=(value:unknown,fallback:string)=>value&&typeof value==="object"&&"message" in value&&typeof (value as {message?:unknown}).message==="string"?(value as {message:string}).message:value instanceof Error?value.message:fallback;
 const fmt=(s:string)=>new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:"Asia/Kolkata"}).format(new Date(s));
 
 export function SupplierPriceListWorkspace({mode,orgs}:{mode:"supplier"|"retailer";orgs:Org[]}){
@@ -73,7 +74,7 @@ export function SupplierPriceListWorkspace({mode,orgs}:{mode:"supplier"|"retaile
    const itemRows=(ir.data??[]) as PriceItem[];setItems(itemRows);
    const itemIds=itemRows.map(x=>x.id);
    if(itemIds.length){const tr=await db.from("supplier_price_list_tiers").select("id,price_list_item_id,minimum_quantity,maximum_quantity,unit_price_paise").in("price_list_item_id",itemIds).order("minimum_quantity");if(tr.error)throw tr.error;setTiers((tr.data??[]) as Tier[]);}else setTiers([]);
-  }catch(e){setError(e instanceof Error?e.message:"Price lists could not be loaded.");}
+  }catch(e){setError(errorMessage(e,"Price lists could not be loaded."));}
   finally{setLoading(false);}
  },[user,orgId,orgIds,mode,counterpartyId]);
  useEffect(()=>{if(!orgId&&orgs[0])setOrgId(orgs[0].id);},[orgs,orgId]);
