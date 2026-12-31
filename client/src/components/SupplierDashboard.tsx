@@ -39,9 +39,9 @@ export function SupplierDashboard({orgs}:{orgs:Org[]}){
   setLoading(true);setError("");
   try{
    const db=getSupabaseClient();
-   const [po,claims,stock,partners,movements,priceLists]=await Promise.all([
+   const [po,allPOs,claims,stock,partners,movements,priceLists]=await Promise.all([
     db.from("purchase_orders").select("id,po_number,status,grand_total_paise,expected_delivery_date,buyer_organization_id,buyer_name_snapshot,created_at").in("supplier_organization_id",orgIds).gte("created_at",dateFrom+"T00:00:00").lte("created_at",dateTo+"T23:59:59").order("created_at",{ascending:false}).limit(1000),
-    db.from("supplier_return_claims").select("id,status,claim_number,created_at,reason").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(200),
+    db.from("purchase_orders").select("id").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(5000),\n    db.from("supplier_return_claims").select("id,status,claim_number,created_at,reason").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(200),
     db.from("supplier_warehouse_stock").select("id,sku_id,available_quantity,reorder_level,expires_on,batch_number").in("supplier_organization_id",orgIds).limit(3000),
     db.from("retailer_supplier_relationships").select("buyer_organization_id,is_preferred").in("supplier_organization_id",orgIds).eq("is_active",true).limit(1000),
     db.from("supplier_warehouse_stock_movements").select("id,movement_type,quantity,created_at,sku_id").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(1000),
