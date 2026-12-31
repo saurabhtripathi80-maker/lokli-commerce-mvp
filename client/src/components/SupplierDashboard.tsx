@@ -56,7 +56,7 @@ export function SupplierDashboard({orgs}:{orgs:Org[]}){
    const failed=[claims,stock,partners,movements,priceLists].find(x=>x.error);if(failed?.error)throw failed.error;
    const listIds=(priceLists.data??[]).map((x:any)=>x.id);let skuIds:string[]=[];
    if(listIds.length){const si=await db.from("supplier_price_list_items").select("sku_id").in("price_list_id",listIds).limit(5000);if(si.error)throw si.error;skuIds=(si.data??[]).map((x:any)=>x.sku_id).filter(Boolean);}
-   skuIds=[...new Set([...skuIds,...((stock.data??[]) as Stock[]).map(x=>x.sku_id),...(poRows.length?[]:[])])];
+   skuIds=Array.from(new Set([...skuIds,...((stock.data??[]) as Stock[]).map(x=>x.sku_id),...(poRows.length?[]:[])]));
    setStats({pos:poRows,invoices:invoiceRows,claims:(claims.data??[]) as Claim[],stock:(stock.data??[]) as Stock[],partners:(partners.data??[]) as any[],movements:(movements.data??[]) as Movement[],skuIds});
    setRefreshedAt(new Date().toISOString());
   }catch(e){setError(errorMessage(e,"Supplier dashboard could not load live data."));}
