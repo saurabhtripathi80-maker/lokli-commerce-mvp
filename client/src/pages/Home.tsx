@@ -1,90 +1,53 @@
-import React, { useEffect, useState } from "react";
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Box, Building2, CheckCircle2,
-  CircleDollarSign, Clock3, Headphones, HeartHandshake, LockKeyhole, MapPin,
-  PackageCheck, ShoppingBag, Sparkles, Store, Truck, UsersRound, Wallet,
-  type LucideIcon,
+  ArrowUpRight, Box, Building2, CheckCircle2, CircleDollarSign, Headphones,
+  LockKeyhole, MapPin, PackageCheck, ShoppingBag, Sparkles, Store, Truck,
+  UsersRound, Wallet,
 } from "lucide-react";
 import { Link } from "wouter";
 import { LokliMark } from "@/components/LokliMark";
 
-type StorySlide = {
-  eyebrow: string;
-  title: string;
-  body: string;
-  metric: string;
-  metricLabel: string;
-  icon: LucideIcon;
-  accent: string;
-};
-
-function InfoSlider({ id, eyebrow, heading, intro, slides }: {
-  id: string;
-  eyebrow: string;
-  heading: string;
-  intro: string;
-  slides: StorySlide[];
-}) {
-  const [active, setActive] = useState(0);
-  useEffect(() => {
-    const timer = window.setInterval(() => setActive((current) => (current + 1) % slides.length), 5600);
-    return () => window.clearInterval(timer);
-  }, [slides.length]);
-  const slide = slides[active];
-  const Icon = slide.icon;
-  const move = (direction: number) => setActive((current) => (current + direction + slides.length) % slides.length);
-
+function EcosystemShowcase() {
+  const pillars = [
+    { number: "01", title: "Run your store", copy: "Bring products, stock, orders and daily store operations into one clear workspace.", icon: Store, tone: "from-[#d9f99d] to-[#a3e635]", tag: "RETAILERS" },
+    { number: "02", title: "Move goods smarter", copy: "Make supplier discovery, wholesale offers and purchase workflows easier to coordinate.", icon: Truck, tone: "from-[#bfdbfe] to-[#60a5fa]", tag: "SUPPLIERS" },
+    { number: "03", title: "Keep shopping local", copy: "Help customers discover neighbourhood stores, everyday products and local offers.", icon: ShoppingBag, tone: "from-[#fed7aa] to-[#fb923c]", tag: "CUSTOMERS" },
+  ];
   return (
-    <section id={id} className="container py-14 sm:py-20">
-      <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div className="max-w-2xl">
-          <p className="mono-face text-[11px] font-semibold uppercase tracking-[.18em] text-[#2563eb]">{eyebrow}</p>
-          <h2 className="display-face mt-3 text-3xl tracking-[-.045em] text-[#111827] sm:text-4xl">{heading}</h2>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-[#526176]">{intro}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="mr-2 text-xs font-semibold tabular-nums text-[#64748b]">{String(active + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}</span>
-          <button type="button" onClick={() => move(-1)} aria-label={`Previous ${heading} slide`} className="grid h-10 w-10 place-items-center rounded-full border border-[#cbd8e9] bg-white text-[#123b78] transition hover:bg-[#eaf2ff]"><ArrowLeft className="h-4 w-4" /></button>
-          <button type="button" onClick={() => move(1)} aria-label={`Next ${heading} slide`} className="grid h-10 w-10 place-items-center rounded-full bg-[#123b78] text-white transition hover:bg-[#1d4ed8]"><ArrowRight className="h-4 w-4" /></button>
-        </div>
-      </div>
-      <div className={`relative mt-7 overflow-hidden rounded-[28px] border border-[#d7e1ef] ${slide.accent}`}>
-        <div className="grid min-h-[270px] gap-7 p-6 sm:p-9 md:grid-cols-[1fr_220px] md:items-center">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/75 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.12em] text-[#24436f]"><Icon className="h-3.5 w-3.5" /> {slide.eyebrow}</div>
-            <h3 className="display-face mt-5 text-3xl leading-tight tracking-[-.04em] text-[#111827] sm:text-4xl">{slide.title}</h3>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-[#40516b]">{slide.body}</p>
+    <section className="relative overflow-hidden bg-[#081a35] py-20 text-white sm:py-28">
+      <div className="pointer-events-none absolute -left-40 top-10 h-96 w-96 rounded-full bg-[#2563eb]/25 blur-[110px]" />
+      <div className="pointer-events-none absolute -right-32 bottom-0 h-96 w-96 rounded-full bg-[#a3e635]/15 blur-[110px]" />
+      <div className="container relative">
+        <div className="grid gap-10 lg:grid-cols-[.92fr_1.08fr] lg:items-end">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[.07] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-[#c7e5ff]"><Sparkles className="h-3.5 w-3.5 text-[#bef264]" /> The LOKLI ecosystem</div>
+            <h2 className="display-face mt-6 max-w-2xl text-4xl leading-[.98] tracking-[-.055em] sm:text-5xl lg:text-[62px]">Local commerce,<br /><span className="text-[#bef264]">moving as one.</span></h2>
+            <p className="mt-6 max-w-lg text-sm leading-7 text-[#c2d1e5] sm:text-base">One connected experience for the people who make neighbourhood markets work—local stores, supply partners and the customers around them.</p>
+            <a href="#roles" className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#bef264] px-5 py-3.5 text-sm font-bold text-[#142b16] transition hover:-translate-y-0.5 hover:bg-[#d9f99d]">Explore the network <ArrowUpRight className="h-4 w-4" /></a>
           </div>
-          <div className="flex flex-row items-center gap-4 rounded-2xl border border-white/80 bg-white/75 p-5 md:flex-col md:items-start">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#123b78] text-white"><Icon className="h-6 w-6" /></div>
-            <div><p className="display-face text-3xl font-semibold tracking-tight text-[#123b78]">{slide.metric}</p><p className="mt-1 text-xs leading-5 text-[#526176]">{slide.metricLabel}</p></div>
+          <div className="relative mx-auto w-full max-w-xl">
+            <div className="absolute inset-8 rounded-full border border-dashed border-white/20" />
+            <div className="absolute inset-16 rounded-full border border-white/10" />
+            <div className="relative grid min-h-[310px] place-items-center">
+              <div className="absolute left-[8%] top-[14%] h-24 w-24 rounded-full bg-[#2563eb]/25 blur-2xl" />
+              <div className="absolute bottom-[8%] right-[8%] h-28 w-28 rounded-full bg-[#a3e635]/20 blur-2xl" />
+              <div className="relative z-10 grid h-32 w-32 place-items-center rounded-[34px] border border-white/20 bg-white/[.11] shadow-[0_20px_70px_rgba(0,0,0,.28)] backdrop-blur-xl sm:h-36 sm:w-36">
+                <div className="text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#bef264] text-[#18331a]"><Building2 className="h-6 w-6" /></div><p className="mt-3 text-xl font-black tracking-[.12em]">LOKLI</p><p className="text-[9px] font-semibold uppercase tracking-[.2em] text-[#c2d1e5]">One network</p></div>
+              </div>
+              <div className="absolute left-0 top-5 flex items-center gap-3 rounded-2xl border border-white/15 bg-[#10294c]/90 p-3 shadow-xl backdrop-blur-md sm:left-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#d9f99d] text-[#243b16]"><Store className="h-5 w-5" /></div><div><p className="text-xs font-bold">Local stores</p><p className="mt-1 text-[9px] text-[#a9bdd7]">Retail & operations</p></div></div>
+              <div className="absolute right-0 top-8 flex items-center gap-3 rounded-2xl border border-white/15 bg-[#10294c]/90 p-3 shadow-xl backdrop-blur-md sm:right-2"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#bfdbfe] text-[#173d79]"><Truck className="h-5 w-5" /></div><div><p className="text-xs font-bold">Supply partners</p><p className="mt-1 text-[9px] text-[#a9bdd7]">Sourcing & fulfilment</p></div></div>
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-white/15 bg-[#10294c]/95 p-3 shadow-xl backdrop-blur-md"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#fed7aa] text-[#8a3c12]"><UsersRound className="h-5 w-5" /></div><div><p className="text-xs font-bold">Neighbourhood customers</p><p className="mt-1 text-[9px] text-[#a9bdd7]">Discover & shop local</p></div></div>
+              <svg aria-hidden="true" viewBox="0 0 500 310" className="pointer-events-none absolute inset-0 h-full w-full" fill="none"><path d="M105 74 L205 133 M395 82 L295 133 M250 183 L250 248" stroke="#9fc5fa" strokeWidth="1.5" strokeDasharray="5 7" opacity=".75" /><circle cx="155" cy="103" r="3" fill="#bef264" /><circle cx="345" cy="108" r="3" fill="#bef264" /><circle cx="250" cy="218" r="3" fill="#bef264" /></svg>
+            </div>
+            <p className="mt-1 text-center text-[10px] font-medium tracking-wide text-[#8fa8c8]">A connected local-commerce ecosystem</p>
           </div>
         </div>
-      </div>
-      <div className="mt-4 flex justify-center gap-2" aria-label={`${heading} slide navigation`}>
-        {slides.map((item, index) => <button key={item.title} type="button" aria-label={`Show slide ${index + 1}`} aria-current={index === active ? "true" : undefined} onClick={() => setActive(index)} className={`h-2 rounded-full transition-all ${index === active ? "w-8 bg-[#174ea6]" : "w-2 bg-[#cbd5e1] hover:bg-[#93a9c7]"}`} />)}
+        <div className="mt-16 grid gap-3 md:grid-cols-3">
+          {pillars.map(({ number, title, copy, icon: Icon, tone, tag }) => <article key={number} className="group rounded-[24px] border border-white/10 bg-white/[.055] p-5 transition duration-300 hover:-translate-y-1 hover:border-white/25 hover:bg-white/[.09] sm:p-6"><div className="flex items-center justify-between"><span className="text-[10px] font-bold tracking-[.18em] text-[#8fa8c8]">{number} / {tag}</span><div className={`grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br ${tone} text-[#132b35] transition group-hover:rotate-[-6deg]`}><Icon className="h-5 w-5" /></div></div><h3 className="display-face mt-8 text-2xl tracking-[-.035em]">{title}</h3><p className="mt-3 text-sm leading-6 text-[#b7c8de]">{copy}</p><div className="mt-6 h-px w-full bg-gradient-to-r from-white/25 to-transparent" /><span className="mt-4 inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.14em] text-[#bef264]">Built around local commerce <ArrowUpRight className="h-3.5 w-3.5" /></span></article>)}
+        </div>
       </div>
     </section>
   );
 }
-
-const benefitSlides: StorySlide[] = [
-  { eyebrow: "Retailer growth", title: "Apni dukaan ko digital reach dein.", body: "Products, stock, orders aur customer demand ko ek connected workspace mein manage karne ka platform.", metric: "One view", metricLabel: "Inventory, orders aur daily store work", icon: Store, accent: "bg-[#eaf2ff]" },
-  { eyebrow: "Better sourcing", title: "Suppliers se smarter connection.", body: "Purchase orders, supplier offers aur bulk buying ko ek jagah laakar sourcing ko zyada organised banayein.", metric: "Connected", metricLabel: "Retailer aur supplier workflows", icon: Truck, accent: "bg-[#e8f7f1]" },
-  { eyebrow: "Local discovery", title: "Nearby customers tak pahunchiye.", body: "Local customers ko nearby stores, product availability aur relevant offers discover karne mein madad mile.", metric: "Local first", metricLabel: "Neighbourhood commerce experience", icon: UsersRound, accent: "bg-[#fff1df]" },
-];
-
-const supportSlides: StorySlide[] = [
-  { eyebrow: "Guided onboarding", title: "Setup ke har step par company support.", body: "Retailer, supplier aur business teams ke liye onboarding guidance aur platform help ko accessible banane ka vision.", metric: "Guided", metricLabel: "A clearer start for every partner", icon: HeartHandshake, accent: "bg-[#eaf2ff]" },
-  { eyebrow: "Help when needed", title: "Questions ke liye ek clear support route.", body: "Platform Support Center se help topics aur support information tak seedha pahunchne ka simple experience.", metric: "One place", metricLabel: "Support information and help access", icon: Headphones, accent: "bg-[#f2edff]" },
-  { eyebrow: "Trust & clarity", title: "Processes ko transparent rakhein.", body: "Clear order status, documented actions aur understandable workflows se partners ko better visibility dene ka focus.", metric: "Clear steps", metricLabel: "More visibility across daily operations", icon: BadgeCheck, accent: "bg-[#e8f7f1]" },
-];
-
-const transformationSlides: StorySlide[] = [
-  { eyebrow: "Digital dukaan", title: "Traditional local retail ko digital tools.", body: "Aaj ki neighbourhood dukaan ki familiarity ko catalogue, inventory aur order-management tools ke saath jodna.", metric: "Digitise", metricLabel: "Everyday store workflows", icon: Building2, accent: "bg-[#eaf2ff]" },
-  { eyebrow: "Stronger network", title: "Retailer, supplier aur customer ek network mein.", body: "Demand aur supply ke beech handoffs ko visible banakar local commerce ko zyada coordinated banana.", metric: "Connect", metricLabel: "The local retail ecosystem", icon: PackageCheck, accent: "bg-[#fff1df]" },
-  { eyebrow: "Future-ready", title: "Indian local marts ke liye scalable foundation.", body: "Simple daily operations se shuru karke better discovery, fulfilment aur business insights ki taraf badhein.", metric: "Evolve", metricLabel: "A practical path to modern retail", icon: Sparkles, accent: "bg-[#f2edff]" },
-];
 
 function LocalMartPreview() {
   const products = [
@@ -152,9 +115,7 @@ export default function Home() {
 
       <div className="border-b border-[#d7e1ef] bg-white"><div className="container flex flex-wrap items-center justify-center gap-x-8 gap-y-3 py-4 text-[10px] font-bold uppercase tracking-[.14em] text-[#64748b] sm:justify-between"><span className="text-[#174ea6]">One commerce network</span><span>Retailers</span><span>Suppliers</span><span>Customers</span><span>Local communities</span></div></div>
 
-      <InfoSlider id="benefits" eyebrow="Why join LOKLI" heading="Local commerce, with more possibilities." intro="A connected platform designed to make everyday retail workflows easier to discover, manage and coordinate." slides={benefitSlides} />
-      <div className="border-y border-[#e0e8f3] bg-white"><InfoSlider id="support" eyebrow="Support by the company" heading="You have a support path at every step." intro="LOKLI aims to make onboarding, platform guidance and help access clear for every participating business." slides={supportSlides} /></div>
-      <InfoSlider id="transformation" eyebrow="Transforming Indian local retail" heading="A stronger digital foundation for every local mart." intro="Keep the neighbourhood trust people already value—add connected tools that help local retail evolve." slides={transformationSlides} />
+      <EcosystemShowcase />
 
       <section id="roles" className="container py-14 sm:py-20">
         <div className="max-w-2xl"><p className="mono-face text-[11px] font-semibold uppercase tracking-[.18em] text-[#2563eb]">One platform, connected roles</p><h2 className="display-face mt-3 text-3xl tracking-[-.045em] text-[#111827] sm:text-4xl">A workspace for every part of local commerce.</h2><p className="mt-3 text-sm leading-6 text-[#526176]">Choose the space that matches your role. Each workspace is designed around its own day-to-day tasks.</p></div>
