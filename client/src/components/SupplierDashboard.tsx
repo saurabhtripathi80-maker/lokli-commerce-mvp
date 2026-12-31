@@ -87,5 +87,18 @@ export function SupplierDashboard({orgs}:{orgs:Org[]}){
    </div>
    <div className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-600"/><h3 className="font-bold text-slate-900">Supplier attention</h3></div><div className="mt-3 space-y-2 text-xs">{overdue>0?<a href="/supplier/invoices" className="block rounded-lg bg-amber-50 p-3 text-amber-800">{overdue} overdue invoice(s) · Review payments</a>:null}{openClaims>0?<a href="/supplier/returns" className="block rounded-lg bg-rose-50 p-3 text-rose-800">{openClaims} return claim(s) need an update</a>:null}{pendingPOs.length>0?<a href="/supplier/purchase-orders" className="block rounded-lg bg-blue-50 p-3 text-blue-800">{pendingPOs.length} purchase order(s) need confirmation or dispatch</a>:null}{lowStock>0?<a href="/supplier/warehouse" className="block rounded-lg bg-cyan-50 p-3 text-cyan-800">{lowStock} warehouse SKU(s) at or below reorder level</a>:null}{!overdue&&!openClaims&&!lowStock&&!pendingPOs.length?<p className="rounded-lg bg-emerald-50 p-3 text-emerald-800"><CheckCircle2 className="mr-1 inline h-4 w-4"/>No urgent supplier actions.</p>:null}</div><p className="mt-4 text-[10px] text-slate-500">Dashboard overview only. Use Features in the menu to manage each supplier workflow.</p></div>
   </div>
+  <div className="rounded-2xl border border-slate-200 bg-white p-5">
+   <div><h3 className="font-bold text-slate-900">Quick actions</h3><p className="mt-1 text-xs text-slate-500">Jump directly to the supplier task you need.</p></div>
+   <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+    {[
+     ["Complete business profile","/supplier/profile"],
+     ["Respond to retailer RFQs","/supplier/rfq"],
+     ["Submit a product","/supplier/catalogue"],
+     ["Update price lists","/supplier/price-lists"],
+     ["Manage warehouse stock","/supplier/warehouse"],
+     ["Review invoices & payments","/supplier/invoices"]
+    ].map(([label,href])=><a key={href} href={href} className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-white">{label}<ArrowUpRight className="h-4 w-4 text-slate-400"/></a>)}
+   </div>
+  </div>
  </section>;
 }
