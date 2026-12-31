@@ -112,7 +112,7 @@ export default function SupplierGroupBuying({mode="supplier",view="dashboard"}:{
     }finally{
       setLoading(false);
     }
-  },[user,mode,selectedOrg,skuChoice,supplierAuthState,supplierAuthUserId]);
+  },[user,mode,view,selectedOrg,skuChoice,supplierAuthState,supplierAuthUserId]);
   useEffect(()=>{void load();},[load]);
   useEffect(()=>{
     if(mode!=="supplier")return;
