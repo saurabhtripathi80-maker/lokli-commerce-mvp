@@ -15,6 +15,7 @@ const money=(p:number)=>"₹"+(Number(p||0)/100).toLocaleString("en-IN",{maximum
 const date=(s:string)=>new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:"Asia/Kolkata"}).format(new Date(s));
 const statusText=(s:string)=>s.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 const empty:Stats={pos:[],invoices:[],claims:[],stock:[],partners:[],notices:[],offers:0,bookings:0};
+const errorMessage=(value:unknown,fallback:string)=>value&&typeof value==="object"&&"message" in value&&typeof (value as {message?:unknown}).message==="string"?(value as {message:string}).message:value instanceof Error?value.message:fallback;
 
 function Metric({label,value,detail,icon:Icon,tone,href}:{label:string;value:string|number;detail:string;icon:any;tone:string;href:string}){
  return <a href={href} className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
@@ -56,7 +57,7 @@ export function SupplierDashboard({orgs}:{orgs:Org[]}){
    if(failed?.error)throw failed.error;
    setStats({pos:poRows,invoices:invoiceRows,claims:(claims.data??[]) as Claim[],stock:(stock.data??[]) as Stock[],partners:(partners.data??[]) as any[],notices:(notices.data??[]) as Notice[],offers:(offers.data??[]).length,bookings:(bookings.data??[]).length});
    setRefreshedAt(new Date().toISOString());
-  }catch(e){setError(e instanceof Error?e.message:"Supplier dashboard could not load live data.");}
+  }catch(e){setError(errorMessage(e,"Supplier dashboard could not load live data."));}
   finally{setLoading(false);}
  },[user,orgIds]);
  useEffect(()=>{void load();},[load]);
