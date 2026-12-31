@@ -26,7 +26,7 @@ describe("LOKLI mobile module navigation", () => {
   it("keeps core destinations available in the relevant workspaces", () => {
     expect(platformMenus.retailer.some(item => item.href === "/retailer/pos")).toBe(true);
     expect(platformMenus.customer.some(item => item.href === "/customer/orders")).toBe(true);
-    expect(platformMenus.supplier.some(item => item.href === "/supplier#supplier-purchase-orders")).toBe(true);
+    expect(platformMenus.supplier.some(item => item.href === "/supplier/purchase-orders")).toBe(true);
     expect(platformMenus.admin.some(item => item.href === "/admin/controls")).toBe(true);
   });
 });
