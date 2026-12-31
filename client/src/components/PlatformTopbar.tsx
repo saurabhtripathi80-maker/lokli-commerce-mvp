@@ -12,6 +12,7 @@ export const platformMenus: Record<PlatformTopbarRole, { href: string; label: st
   customer: [{ href: "/customer", label: "Marketplace home" }, { href: "/customer/loyalty", label: "Wallet & loyalty" }, { href: "/customer/group-buying", label: "Group buying" }, { href: "/customer/orders", label: "My orders & tracking" }, { href: "/customer/settings", label: "Customer settings" }],
   supplier: [
     { href: "/supplier", label: "Dashboard" },
+    { href: "/supplier#supplier-business-profile", label: "Business Profile & Documents" },
     { href: "/supplier#supplier-rfq", label: "RFQ & Quotations" },
     { href: "/supplier#supplier-product-catalogue", label: "Product Catalogue" },
     { href: "/supplier#supplier-price-lists", label: "Price Lists & Pricing" },
@@ -22,6 +23,7 @@ export const platformMenus: Record<PlatformTopbarRole, { href: string; label: st
     { href: "/supplier#supplier-quality", label: "Quality & Compliance" },
     { href: "/supplier#supplier-invoices", label: "Invoices & Payments" },
     { href: "/supplier#supplier-returns", label: "Returns & Claims" },
+    { href: "/supplier#supplier-analytics", label: "Analytics & Reports" },
     { href: "/supplier#supplier-retailer-network", label: "Retailer Network" },
     { href: "/supplier#supplier-notifications-panel", label: "Notifications" }
   ],
