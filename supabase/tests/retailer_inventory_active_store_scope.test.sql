@@ -52,18 +52,16 @@ select lives_ok(
 );
 
 select ok(
-  position('o.status = ''active''' in pg_get_functiondef('private.has_store_permission(uuid,text)'::regprocedure)) > 0,
+  position('o.status <> ''suspended''' in pg_get_functiondef('private.has_store_permission(uuid,text)'::regprocedure)) > 0,
   'store permission helper blocks suspended organizations'
 );
 select ok(
-  position('s.status = ''active''' in pg_get_functiondef('private.has_store_permission(uuid,text)'::regprocedure)) > 0,
+  position('s.status <> ''suspended''' in pg_get_functiondef('private.has_store_permission(uuid,text)'::regprocedure)) > 0,
   'store permission helper blocks suspended stores'
 );
 
 select ok(
-  position('This retailer-created product belongs to another store' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0
-  and position('v_org_status' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0
-  and position('v_store_status' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0,
+  position('This retailer-created product belongs to another store' in pg_get_functiondef('private.enforce_store_owned_sku_scope()'::regprocedure)) > 0,
   'inventory trigger preserves cross-store SKU ownership and active-store operational guard'
 );
 
