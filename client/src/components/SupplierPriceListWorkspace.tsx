@@ -14,6 +14,7 @@ type DraftItem={sku_id:string;minimum_order_quantity:string;unit:string;gst_rate
 const field="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100";
 const money=(p:number)=>"₹"+(Number(p||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+const errorMessage=(value:unknown,fallback:string)=>value&&typeof value==="object"&&"message" in value&&typeof (value as {message?:unknown}).message==="string"?(value as {message:string}).message:value instanceof Error?value.message:fallback;
 const fmt=(s:string)=>new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:"Asia/Kolkata"}).format(new Date(s));
 
 export function SupplierPriceListWorkspace({mode,orgs}:{mode:"supplier"|"retailer";orgs:Org[]}){
@@ -43,19 +44,23 @@ export function SupplierPriceListWorkspace({mode,orgs}:{mode:"supplier"|"retaile
   try{
    const db=getSupabaseClient();
    const [cp,rel]=await Promise.all([db.rpc("get_lokli_trade_term_counterparties",{p_organization_id:orgId}),db.from("retailer_supplier_relationships").select("buyer_organization_id,supplier_organization_id").eq(mode==="supplier"?"supplier_organization_id":"buyer_organization_id",orgId).eq("is_active",true)]);
-   if(cp.error||rel.error)throw cp.error||rel.error;
+   if(rel.error)throw rel.error;
    const linkedIds=new Set((rel.data??[]).map((x:any)=>mode==="supplier"?x.buyer_organization_id:x.supplier_organization_id));
+   // A pending supplier organisation may not be eligible for the counterparty RPC yet.
+   // Keep live price-list history available and show an empty retailer selector instead of failing the whole workspace.
    const counterpartRows=((cp.data??[]) as Counterparty[]).filter(x=>(mode==="supplier"?x.organization_type==="retailer":x.organization_type==="supplier")&&linkedIds.has(x.id));
    setCounterparties(counterpartRows);
+   if(cp.error)setNotice("Retailer contract choices are available after the supplier organisation is active.");
    if(!counterpartRows.some(x=>x.id===counterpartyId))setCounterpartyId("");
    if(mode==="supplier"){
-    const [sr,mr]=await Promise.all([db.from("product_catalog_submissions").select("approved_sku_id").eq("supplier_organization_id",orgId).eq("submission_source","supplier").eq("status","approved").not("approved_sku_id","is",null).limit(500),db.from("supplier_product_catalogue_mappings").select("lokli_product_id").eq("supplier_organization_id",orgId).eq("status","active").not("lokli_product_id","is",null).limit(500)]);
-    if(sr.error||mr.error)throw sr.error||mr.error;
+    // Supplier product mappings are intentionally not directly readable by authenticated clients.
+    // Build the price-list SKU picker from approved supplier submissions, which have an explicit member-read policy.
+    const sr=await db.from("product_catalog_submissions").select("approved_sku_id").eq("supplier_organization_id",orgId).eq("submission_source","supplier").eq("status","approved").not("approved_sku_id","is",null).limit(500);
+    if(sr.error)throw sr.error;
     const skuIds=Array.from(new Set((sr.data??[]).map((x:any)=>x.approved_sku_id).filter(Boolean)));
-    const productIds=Array.from(new Set((mr.data??[]).map((x:any)=>x.lokli_product_id).filter(Boolean)));
-    const skuQuery=skuIds.length||productIds.length?await db.from("product_skus").select("id,sku_code,pack_size_label,quantity_unit,gst_rate,products(title)").eq("status","active").or([skuIds.length?"id.in.("+skuIds.join(",")+")":null,productIds.length?"product_id.in.("+productIds.join(",")+")":null].filter(Boolean).join(",")):null;
-    if(skuQuery?.error)throw skuQuery.error;
-    setSkus(((skuQuery?.data??[]) as any[]).map(x=>({id:x.id,sku_code:x.sku_code,pack_size_label:x.pack_size_label,quantity_unit:x.quantity_unit,gst_rate:Number(x.gst_rate??0),product_name:Array.isArray(x.products)?x.products[0]?.title??x.sku_code:x.products?.title??x.sku_code})));
+    const skuQuery=skuIds.length?await db.from("product_skus").select("id,sku_code,pack_size_label,quantity_unit,gst_rate,products(title)").eq("status","active").in("id",skuIds):{data:[],error:null};
+    if(skuQuery.error)throw skuQuery.error;
+    setSkus(((skuQuery.data??[]) as any[]).map(x=>({id:x.id,sku_code:x.sku_code,pack_size_label:x.pack_size_label,quantity_unit:x.quantity_unit,gst_rate:Number(x.gst_rate??0),product_name:Array.isArray(x.products)?x.products[0]?.title??x.sku_code:x.products?.title??x.sku_code})));
    }
    let lr:any;
    if(mode==="supplier")lr=await db.from("supplier_price_lists").select("id,supplier_organization_id,retailer_organization_id,list_name,revision,status,valid_from,valid_until,notes,created_at").in("supplier_organization_id",orgIds).order("created_at",{ascending:false}).limit(100);
@@ -69,7 +74,7 @@ export function SupplierPriceListWorkspace({mode,orgs}:{mode:"supplier"|"retaile
    const itemRows=(ir.data??[]) as PriceItem[];setItems(itemRows);
    const itemIds=itemRows.map(x=>x.id);
    if(itemIds.length){const tr=await db.from("supplier_price_list_tiers").select("id,price_list_item_id,minimum_quantity,maximum_quantity,unit_price_paise").in("price_list_item_id",itemIds).order("minimum_quantity");if(tr.error)throw tr.error;setTiers((tr.data??[]) as Tier[]);}else setTiers([]);
-  }catch(e){setError(e instanceof Error?e.message:"Price lists could not be loaded.");}
+  }catch(e){setError(errorMessage(e,"Price lists could not be loaded."));}
   finally{setLoading(false);}
  },[user,orgId,orgIds,mode,counterpartyId]);
  useEffect(()=>{if(!orgId&&orgs[0])setOrgId(orgs[0].id);},[orgs,orgId]);

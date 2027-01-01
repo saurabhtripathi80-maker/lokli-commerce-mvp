@@ -1,7 +1,7 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Redirect, Route, Switch } from "wouter";
+import { Redirect, Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 
@@ -36,6 +36,15 @@ const RetailerProductsWorkspace = lazy(() => import("./components/RetailerProduc
 const SupabaseRetailerProductRequest = lazy(() => import("./components/SupabaseRetailerProductRequest"));
 
 function Router() {
+  const [location] = useLocation();
+  useEffect(() => {
+    const isCustomerWorkspace = location === "/customer" || location.startsWith("/customer/");
+    document.documentElement.dataset.lokliPlatformTheme = isCustomerWorkspace ? "customer" : "platform";
+    return () => {
+      delete document.documentElement.dataset.lokliPlatformTheme;
+    };
+  }, [location]);
+
   return <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading Lokli...</div>}>
     <Switch>
       <Route path="/" component={Home} />
@@ -59,9 +68,21 @@ function Router() {
       <Route path="/retailer/supplier-group-buying" component={() => <RetailerWorkspaceRouteFrame><SupplierGroupBuying mode="retailer" /></RetailerWorkspaceRouteFrame>} />
       <Route path="/retailer/supplier-offers" component={() => <RetailerWorkspaceRouteFrame><SupplierGroupBuying mode="retailer" /></RetailerWorkspaceRouteFrame>} />
       <Route path="/retailer/manufacturer-bulk-offers" component={() => <RetailerWorkspaceRouteFrame><RetailerManufacturerBulkOffers /></RetailerWorkspaceRouteFrame>} />
-      <Route path="/supplier" component={() => <SupplierGroupBuying mode="supplier" />} />
-      <Route path="/supplier/group-buying" component={() => <SupplierGroupBuying mode="supplier" />} />
-      <Route path="/supplier/purchase-orders" component={() => <SupplierGroupBuying mode="supplier" />} />
+      <Route path="/supplier" component={() => <SupplierGroupBuying mode="supplier" view="dashboard" />} />
+      <Route path="/supplier/profile" component={() => <SupplierGroupBuying mode="supplier" view="profile" />} />
+      <Route path="/supplier/rfq" component={() => <SupplierGroupBuying mode="supplier" view="rfq" />} />
+      <Route path="/supplier/catalogue" component={() => <SupplierGroupBuying mode="supplier" view="catalogue" />} />
+      <Route path="/supplier/price-lists" component={() => <SupplierGroupBuying mode="supplier" view="price-lists" />} />
+      <Route path="/supplier/trade-terms" component={() => <SupplierGroupBuying mode="supplier" view="trade-terms" />} />
+      <Route path="/supplier/group-buying" component={() => <SupplierGroupBuying mode="supplier" view="group-buying" />} />
+      <Route path="/supplier/purchase-orders" component={() => <SupplierGroupBuying mode="supplier" view="purchase-orders" />} />
+      <Route path="/supplier/warehouse" component={() => <SupplierGroupBuying mode="supplier" view="warehouse" />} />
+      <Route path="/supplier/quality" component={() => <SupplierGroupBuying mode="supplier" view="quality" />} />
+      <Route path="/supplier/invoices" component={() => <SupplierGroupBuying mode="supplier" view="invoices" />} />
+      <Route path="/supplier/returns" component={() => <SupplierGroupBuying mode="supplier" view="returns" />} />
+      <Route path="/supplier/analytics" component={() => <SupplierGroupBuying mode="supplier" view="analytics" />} />
+      <Route path="/supplier/retailers" component={() => <SupplierGroupBuying mode="supplier" view="retailers" />} />
+      <Route path="/supplier/notifications" component={() => <SupplierGroupBuying mode="supplier" view="notifications" />} />
       <Route path="/retailer/suppliers" component={() => <RetailerHub params={{}} initialView="Suppliers" />} />
       <Route path="/retailer/ledger" component={() => <RetailerHub params={{}} initialView="Khata / Credit" />} />
       <Route path="/retailer/customers" component={() => <RetailerHub params={{}} initialView="Customers" />} />
