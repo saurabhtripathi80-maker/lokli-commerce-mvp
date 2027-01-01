@@ -7,15 +7,27 @@ import { getSupabaseClient } from "@/lib/supabase";
 type Notification = {
   id: string;
   recipient_user_id: string;
-  notification_type: "store_new_order" | "order_status_update";
-  store_id: string | null;
-  store_order_id: string;
   title: string;
   body: string;
-  target_path: "/retailer/orders" | "/customer/orders";
+  target_path: string;
   created_at: string;
   read_at: string | null;
+  source: "orders" | "supplier";
+  notification_type?: string;
+  store_id?: string | null;
+  store_order_id?: string | null;
 };
+
+export function resolveNotificationTargetPath(row: Pick<Notification, "source" | "target_path" | "store_order_id">, role: "retailer" | "customer" | "admin") {
+  if (row.source === "supplier") return row.target_path;
+  if (role === "customer") {
+    return row.store_order_id
+      ? `/customer/orders?orderId=${encodeURIComponent(row.store_order_id)}`
+      : "/customer/orders";
+  }
+  if (role === "retailer") return "/retailer/orders";
+  return row.target_path;
+}
 
 export function SupabaseNotificationCenter({ role, dark = false }: { role: "retailer" | "customer" | "admin"; dark?: boolean }) {
   const { user } = useOptionalSupabaseAuth();
@@ -30,14 +42,25 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
     setLoading(true);
     setError("");
     try {
-      const { data, error: queryError } = await getSupabaseClient()
-        .from("user_notifications")
-        .select("id,recipient_user_id,notification_type,store_id,store_order_id,title,body,target_path,created_at,read_at")
-        .eq("recipient_user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(25);
-      if (queryError) throw queryError;
-      setRows((data ?? []) as Notification[]);
+      const db = getSupabaseClient();
+      const [orders, operational] = await Promise.all([
+        db.from("user_notifications")
+          .select("id,recipient_user_id,notification_type,store_id,store_order_id,title,body,target_path,created_at,read_at")
+          .eq("recipient_user_id", user.id)
+          .order("created_at", { ascending: false }).limit(25),
+        role === "retailer"
+          ? db.from("supplier_operational_notifications")
+              .select("id,recipient_user_id,title,body,target_path,created_at,read_at")
+              .eq("recipient_user_id", user.id).eq("organization_type", "retailer")
+              .order("created_at", { ascending: false }).limit(25)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (orders.error) throw orders.error;
+      if (operational.error) throw operational.error;
+      const orderRows = (orders.data ?? []).map(row => ({ ...row, source: "orders" as const }));
+      const operationalRows = (operational.data ?? []).map(row => ({ ...row, source: "supplier" as const }));
+      setRows([...orderRows, ...operationalRows]
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 25) as Notification[]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Notifications could not be loaded.");
     } finally { setLoading(false); }
@@ -51,8 +74,12 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
       .on("postgres_changes", {
         event: "INSERT", schema: "public", table: "user_notifications",
         filter: "recipient_user_id=eq." + user.id,
-      }, () => { void load(); })
-      .subscribe();
+      }, () => { void load(); });
+    if (role === "retailer") channel.on("postgres_changes", {
+      event: "INSERT", schema: "public", table: "supplier_operational_notifications",
+      filter: "recipient_user_id=eq." + user.id,
+    }, () => { void load(); });
+    channel.subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [load, role, user]);
 
@@ -60,14 +87,17 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
 
   const markRead = async (notificationId: string) => {
     if (!user) return;
+    const row = rows.find(item => item.id === notificationId);
+    if (!row) return;
     setBusy(true);
     try {
       const readAt = new Date().toISOString();
-      const { error: updateError } = await getSupabaseClient().from("user_notifications")
-        .update({ read_at: readAt }).eq("id", notificationId)
-        .eq("recipient_user_id", user.id).is("read_at", null);
-      if (updateError) throw updateError;
-      setRows(current => current.map(row => row.id === notificationId ? { ...row, read_at: readAt } : row));
+      const db = getSupabaseClient();
+      const result = row.source === "supplier"
+        ? await db.from("supplier_operational_notifications").update({ read_at: readAt }).eq("id", notificationId).eq("recipient_user_id", user.id).is("read_at", null)
+        : await db.from("user_notifications").update({ read_at: readAt }).eq("id", notificationId).eq("recipient_user_id", user.id).is("read_at", null);
+      if (result.error) throw result.error;
+      setRows(current => current.map(item => item.id === notificationId ? { ...item, read_at: readAt } : item));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not mark notification as read.");
     } finally { setBusy(false); }
@@ -78,9 +108,15 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
     setBusy(true);
     try {
       const readAt = new Date().toISOString();
-      const { error: updateError } = await getSupabaseClient().from("user_notifications")
-        .update({ read_at: readAt }).eq("recipient_user_id", user.id).is("read_at", null);
-      if (updateError) throw updateError;
+      const db = getSupabaseClient();
+      const orderResult = await db.from("user_notifications").update({ read_at: readAt })
+        .eq("recipient_user_id", user.id).is("read_at", null);
+      if (orderResult.error) throw orderResult.error;
+      if (role === "retailer") {
+        const operationalResult = await db.from("supplier_operational_notifications").update({ read_at: readAt })
+          .eq("recipient_user_id", user.id).eq("organization_type", "retailer").is("read_at", null);
+        if (operationalResult.error) throw operationalResult.error;
+      }
       setRows(current => current.map(row => row.read_at ? row : { ...row, read_at: readAt }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not mark notifications as read.");
@@ -106,7 +142,7 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
       </header>
       {error ? <p role="alert" className="mx-2 mb-2 rounded-lg bg-[#fff1e8] p-2 text-[11px] text-[#9a4934]">{error}</p> : null}
       {loading && rows.length === 0 ? <p className={"px-3 py-5 text-center text-xs " + muted}>Loading notifications…</p>
-        : rows.length === 0 ? <p className={"border-t px-3 py-6 text-center text-xs " + muted + " " + (dark ? "border-white/10" : "border-[#e8e2d6]")}>{user ? "You’re all caught up. New order alerts will appear here." : "Sign in to receive your order alerts here."}</p>
+        : rows.length === 0 ? <p className={"border-t px-3 py-6 text-center text-xs " + muted + " " + (dark ? "border-white/10" : "border-[#e8e2d6]")}>{user ? "You’re all caught up. New order and supplier network alerts will appear here." : "Sign in to receive your order alerts here."}</p>
         : <div className="max-h-[min(65vh,440px)] overflow-y-auto">{rows.map(row => <article key={row.id} className={"border-t px-3 py-3 " + (dark ? "border-white/10" : "border-[#e8e2d6]") + " " + (row.read_at ? "opacity-75" : "")}>
           <div className="flex items-start gap-2">
             <span className={"mt-1.5 h-2 w-2 shrink-0 rounded-full " + (row.read_at ? "bg-[#8a958b]" : "bg-[#d96645]")} />
@@ -115,7 +151,7 @@ export function SupabaseNotificationCenter({ role, dark = false }: { role: "reta
               <p className={"mt-1 text-[11px] leading-4 " + muted}>{row.body}</p>
               <div className={"mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] " + muted}>
                 <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(row.created_at))}</span>
-                <Link href={row.target_path} onClick={() => { if (!row.read_at) void markRead(row.id); setOpen(false); }} className="font-semibold underline underline-offset-2">{role === "retailer" ? "Open orders" : "Track order"}</Link>
+                <Link href={resolveNotificationTargetPath(row, role)} onClick={() => { if (!row.read_at) void markRead(row.id); setOpen(false); }} className="font-semibold underline underline-offset-2">{row.source === "supplier" ? "Open supplier workflow" : role === "retailer" ? "Open orders" : "Track order"}</Link>
               </div>
             </div>
           </div>

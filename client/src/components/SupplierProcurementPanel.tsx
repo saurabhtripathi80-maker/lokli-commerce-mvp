@@ -5,6 +5,8 @@ import {CheckCircle2,ClipboardList,PackageCheck,Truck} from "lucide-react";
 import {SupplierInvoiceReconciliation} from "@/components/SupplierInvoiceReconciliation";
 import {SupplierInvoicePayments} from "@/components/SupplierInvoicePayments";
 import {SupplierPerformanceScorecard} from "@/components/SupplierPerformanceScorecard";
+import {SupplierReturnClaims} from "@/components/SupplierReturnClaims";
+import {SupplierQualityRecall} from "@/components/SupplierQualityRecall";
 
 type Org={id:string;name:string};
 type PO={id:string;po_number:string;booking_id:string|null;campaign_id:string|null;order_source?:string;expected_delivery_date?:string|null;buyer_note?:string|null;supplier_organization_id:string;buyer_organization_id:string;status:string;supplier_name_snapshot:string;supplier_legal_name_snapshot:string|null;supplier_gstin_snapshot:string|null;buyer_name_snapshot:string;buyer_legal_name_snapshot:string|null;buyer_gstin_snapshot:string|null;subtotal_paise:number;gst_note:string;created_at:string;trade_terms_id?:string|null;payment_mode_snapshot?:string|null;credit_days_snapshot?:number|null;credit_limit_paise_snapshot?:number|null;cash_discount_percent_snapshot?:number|null;cash_discount_within_days_snapshot?:number|null;trade_discount_percent_snapshot?:number|null;minimum_order_value_paise_snapshot?:number|null;freight_terms_snapshot?:string|null;returns_policy_snapshot?:string|null;delivery_store_id:string|null;delivery_store_name_snapshot:string|null;delivery_address_snapshot:string|null;delivery_locality_snapshot:string|null;delivery_city_snapshot:string|null;delivery_state_snapshot:string|null;delivery_postal_code_snapshot:string|null};
@@ -21,7 +23,7 @@ const qty=(value:number)=>Number(value||0).toLocaleString("en-IN",{maximumFracti
 const dateIN=(value:string)=>new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(value));
 const titleCase=(value:string)=>value.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 
-export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer";orgs:Org[]}) {
+export function SupplierProcurementPanel({mode,orgs,view="purchase-orders"}:{mode:"supplier"|"retailer";orgs:Org[];view?:string}) {
   const {user}=useOptionalSupabaseAuth();
   const [pos,setPos]=useState<PO[]>([]);
   const [lines,setLines]=useState<POLine[]>([]);
@@ -206,10 +208,11 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
 
   if(!user||!orgs.length)return null;
   return <section className="mt-8">
-    <div className="mb-4 flex items-center gap-2"><ClipboardList className="h-5 w-5 text-[#55725b]"/><div><h2 className="font-semibold">{mode==="supplier"?"Purchase Orders & Dispatch":"Purchase Orders & Goods Receipt"}</h2><p className="text-xs text-[#68756b]">{mode==="supplier"?"Confirm mart orders and record supplier dispatch details.":"Receive supplier deliveries into the selected mart inventory."}</p></div></div>
-    {error?<p role="alert" className="mb-3 rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{error}</p>:null}
-    {notice?<p role="status" className="mb-3 rounded-xl bg-[#edf7ec] p-3 text-xs text-[#315e45]">{notice}</p>:null}
+    <div hidden={view!=="purchase-orders"} className="mb-4 flex items-center gap-2"><ClipboardList className="h-5 w-5 text-[#55725b]"/><div><h2 className="font-semibold">{mode==="supplier"?"Purchase Orders & Dispatch":"Purchase Orders & Goods Receipt"}</h2><p className="text-xs text-[#68756b]">{mode==="supplier"?"Confirm mart orders and record supplier dispatch details.":"Receive supplier deliveries into the selected mart inventory."}</p></div></div>
+    {error&&view==="purchase-orders"?<p role="alert" className="mb-3 rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{error}</p>:null}
+    {notice&&view==="purchase-orders"?<p role="status" className="mb-3 rounded-xl bg-[#edf7ec] p-3 text-xs text-[#315e45]">{notice}</p>:null}
 
+    <div hidden={view!=="purchase-orders"}>
     {pos.length===0?<div className="rounded-xl bg-white p-5 text-sm text-[#68756b]">No purchase orders generated yet. Supplier group-buy campaigns create individual POs after their closing time.</div>:<div className="space-y-4">{pos.map(po=>{
       const poLines=lines.filter(x=>x.purchase_order_id===po.id);
       const poDispatches=dispatches.filter(x=>x.purchase_order_id===po.id);
@@ -238,8 +241,11 @@ export function SupplierProcurementPanel({mode,orgs}:{mode:"supplier"|"retailer"
         })}
       </article>;
     })}</div>}
-  <SupplierPerformanceScorecard mode={mode} orgs={orgs}/>
-  <div id="supplier-invoices"><SupplierInvoiceReconciliation mode={mode} orgs={orgs}/></div>
-    <div id="supplier-payments"><SupplierInvoicePayments mode={mode} orgs={orgs}/></div>
+    </div>
+  {view==="returns"?<div id="supplier-returns"><SupplierReturnClaims mode={mode} orgs={orgs}/></div>:null}
+  {view==="quality"?<div id="supplier-quality"><SupplierQualityRecall mode={mode} orgs={orgs}/></div>:null}
+  {view==="analytics"?<div id="supplier-analytics"><SupplierPerformanceScorecard mode={mode} orgs={orgs}/></div>:null}
+  {view==="invoices"?<div id="supplier-invoices"><SupplierInvoiceReconciliation mode={mode} orgs={orgs}/></div>:null}
+    {view==="invoices"?<div id="supplier-payments"><SupplierInvoicePayments mode={mode} orgs={orgs}/></div>:null}
   </section>;
 }

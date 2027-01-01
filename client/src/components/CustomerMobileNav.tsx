@@ -1,18 +1,21 @@
-import { BadgePercent, PackageCheck, Sparkles, Store, WalletCards, LifeBuoy } from "lucide-react";
+import { House, Search, TicketPercent, ShoppingCart, PackageCheck, UserRound } from "lucide-react";
 import { Link } from "wouter";
 
-type Active = "home" | "orders" | "deals" | "wallet" | "account" | "help";
+type Active = "home" | "search" | "offers" | "cart" | "orders" | "deals" | "wallet" | "account" | "help" | "profile";
 const items = [
-  { href: "/customer", label: "Home", key: "home", icon: Store },
+  { href: "/customer", label: "Home", key: "home", icon: House },
+  { href: "#search", label: "Search", key: "search", icon: Search },
+  { href: "/customer/offers", label: "Offers", key: "offers", icon: TicketPercent },
+  { href: "/customer/cart", label: "Cart", key: "cart", icon: ShoppingCart },
   { href: "/customer/orders", label: "Orders", key: "orders", icon: PackageCheck },
-  { href: "/customer/group-buying", label: "Deals", key: "deals", icon: BadgePercent },
-  { href: "/customer/loyalty", label: "Wallet", key: "wallet", icon: WalletCards },
-  { href: "/customer/settings", label: "Account", key: "account", icon: Sparkles },
-  { href: "/support", label: "Help", key: "help", icon: LifeBuoy },
+  { href: "/customer/settings", label: "Profile", key: "profile", icon: UserRound },
 ] as const;
 
 export function CustomerMobileNav({ active }: { active: Active }) {
-  return <nav aria-label="Customer quick navigation" className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-6 rounded-[22px] border border-white/70 bg-white/90 p-2 shadow-[0_12px_45px_rgba(16,24,43,.18)] backdrop-blur-xl sm:hidden">
-    {items.map(item => <Link key={item.href} href={item.href} aria-current={item.key === active ? "page" : undefined} className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[9px] font-bold transition ${item.key === active ? "bg-[#eff8e8] text-[#315f32]" : "text-[#7d8798] hover:bg-[#f5f6fa]"}`}><item.icon className="h-[17px] w-[17px]" />{item.label}</Link>)}
+  const activeKey = active === "account" || active === "wallet" || active === "help" || active === "profile" ? "profile" : active;
+  return <nav aria-label="Customer quick navigation" className="fixed inset-x-2 bottom-[calc(0.55rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-6 rounded-[21px] border border-white/85 bg-white/95 p-1.5 shadow-[0_12px_45px_rgba(35,16,102,.20)] backdrop-blur-xl sm:hidden">
+    {items.map(item => item.key === "search"
+      ? <button key={item.key} type="button" onClick={() => window.dispatchEvent(new Event("lokli:open-customer-search"))} aria-current={activeKey === "search" ? "page" : undefined} className={`flex min-w-0 flex-col items-center gap-1 rounded-2xl px-0.5 py-2 text-[9px] font-bold transition ${activeKey === "search" ? "bg-[#eee8ff] text-[#5420c6]" : "text-[#77748f] hover:bg-[#f5f3fb]"}`}><item.icon className="h-[18px] w-[18px]"/><span>{item.label}</span></button>
+      : <Link key={item.key} href={item.href} aria-current={item.key === activeKey ? "page" : undefined} className={`flex min-w-0 flex-col items-center gap-1 rounded-2xl px-0.5 py-2 text-[9px] font-bold transition ${item.key === activeKey ? "bg-[#eee8ff] text-[#5420c6]" : "text-[#77748f] hover:bg-[#f5f3fb]"}`}><item.icon className="h-[18px] w-[18px]"/><span>{item.label}</span></Link>)}
   </nav>;
 }

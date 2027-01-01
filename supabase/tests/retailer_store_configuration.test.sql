@@ -1,0 +1,16 @@
+begin;
+select plan(12);
+select has_table('private','company_store_operating_hours','Store operating hours table exists');
+select has_table('private','company_store_delivery_zones','Store delivery zones table exists');
+select has_table('private','company_store_commercial_settings','Store commercial settings table exists');
+select has_table('private','company_store_configuration_audit','Store configuration audit table exists');
+select ok((select relrowsecurity from pg_class where oid='private.company_store_operating_hours'::regclass),'Operating hours has RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='private.company_store_delivery_zones'::regclass),'Delivery zones has RLS enabled');
+select has_function('public','get_lokli_store_configuration',array['uuid'],'Store configuration read RPC exists');
+select has_function('public','save_lokli_store_configuration',array['uuid','jsonb'],'Store configuration save RPC exists');
+select ok(not has_function_privilege('anon','public.get_lokli_store_configuration(uuid)','EXECUTE'),'Anonymous users cannot read store configuration');
+select ok(not has_function_privilege('anon','public.save_lokli_store_configuration(uuid,jsonb)','EXECUTE'),'Anonymous users cannot save store configuration');
+select ok(position('store.settings.manage' in pg_get_functiondef('public.get_lokli_store_configuration(uuid)'::regprocedure))>0,'Read RPC checks store settings permission');
+select ok(position('store.settings.manage' in pg_get_functiondef('public.save_lokli_store_configuration(uuid,jsonb)'::regprocedure))>0,'Save RPC checks store settings permission');
+select * from finish();
+rollback;

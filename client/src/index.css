@@ -69,3 +69,58 @@
   @media (min-width: 640px) { .container { padding-inline: 1.5rem; } }
   @media (min-width: 1024px) { .container { max-width: 1280px; padding-inline: 2rem; } }
 }
+
+
+/* LOKLI platform refresh — scoped away from the Customer workspace.
+   Remove the data attribute on <html> to restore the previous palette. */
+html[data-lokli-platform-theme="platform"] {
+  color-scheme: light;
+  --background: #f5f8fd;
+  --foreground: #111827;
+  --card: #ffffff;
+  --card-foreground: #111827;
+  --popover: #ffffff;
+  --popover-foreground: #111827;
+  --primary: #174ea6;
+  --primary-foreground: #ffffff;
+  --secondary: #e8eef8;
+  --secondary-foreground: #172b4d;
+  --muted: #edf2f9;
+  --muted-foreground: #58677d;
+  --accent: #e3edff;
+  --accent-foreground: #123b78;
+  --destructive: #dc3545;
+  --destructive-foreground: #ffffff;
+  --border: #d7e1ef;
+  --input: #d7e1ef;
+  --ring: #3b82f6;
+}
+
+html[data-lokli-platform-theme="platform"] body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+html[data-lokli-platform-theme="platform"] .lokli-grid {
+  background-image:
+    linear-gradient(to right, rgb(59 130 246 / 10%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(59 130 246 / 10%) 1px, transparent 1px);
+}
+
+html[data-lokli-platform-theme="platform"] .ink-button {
+  background: #123b78;
+  color: #ffffff;
+  box-shadow: 0 12px 28px rgb(18 59 120 / 18%);
+}
+html[data-lokli-platform-theme="platform"] .ink-button:hover { background: #1d4ed8; }
+html[data-lokli-platform-theme="platform"] .quiet-button {
+  border-color: #c7d5e8;
+  background: #ffffff;
+  color: #123b78;
+}
+html[data-lokli-platform-theme="platform"] .quiet-button:hover {
+  border-color: #3b82f6;
+  background: #eff6ff;
+}
+
+/* The Customer workspace deliberately keeps the existing root palette. */

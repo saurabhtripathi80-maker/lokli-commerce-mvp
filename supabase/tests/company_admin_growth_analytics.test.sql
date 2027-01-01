@@ -1,0 +1,13 @@
+begin;
+select plan(9);
+select throws_ok($$select public.get_lokli_company_admin_growth_analytics('30d')$$, '28000', null, 'Growth analytics requires authentication');
+select ok((select prosecdef from pg_proc where oid='public.get_lokli_company_admin_growth_analytics(text)'::regprocedure), 'Growth analytics executes with controlled definer privileges');
+select ok(not has_function_privilege('anon','public.get_lokli_company_admin_growth_analytics(text)','EXECUTE'), 'Anonymous role cannot execute growth analytics');
+select ok(has_function_privilege('authenticated','public.get_lokli_company_admin_growth_analytics(text)','EXECUTE'), 'Authenticated role can reach permission-checked growth analytics');
+select ok(position('company_admin_grants' in pg_get_functiondef('public.get_lokli_company_admin_growth_analytics(text)'::regprocedure)) > 0, 'Function checks Company Admin grants');
+select ok(position('repeat_purchase_rate_pct' in pg_get_functiondef('public.get_lokli_company_admin_growth_analytics(text)'::regprocedure)) > 0, 'Function reports repeat purchase rate');
+select ok(position('market_group_buy_bookings' in pg_get_functiondef('public.get_lokli_company_admin_growth_analytics(text)'::regprocedure)) > 0, 'Function reports retailer group-buy bookings');
+select ok(position('supplier_group_buy_bookings' in pg_get_functiondef('public.get_lokli_company_admin_growth_analytics(text)'::regprocedure)) > 0, 'Function reports supplier group-buy bookings');
+select ok(position('delivery_address_snapshot' in pg_get_functiondef('public.get_lokli_company_admin_growth_analytics(text)'::regprocedure)) > 0, 'Function reports geographic demand from order snapshots');
+select * from finish();
+rollback;

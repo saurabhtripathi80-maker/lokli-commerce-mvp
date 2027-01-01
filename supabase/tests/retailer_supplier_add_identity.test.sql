@@ -1,0 +1,16 @@
+begin;
+select plan(12);
+select has_function('public','create_lokli_retailer_supplier',array['uuid','text','text','text','text','text','text','text'],'Retailer add-supplier RPC exists');
+select ok(not has_function_privilege('anon','public.create_lokli_retailer_supplier(uuid,text,text,text,text,text,text,text)','EXECUTE'),'Anonymous users cannot create supplier records');
+select ok(has_function_privilege('authenticated','public.create_lokli_retailer_supplier(uuid,text,text,text,text,text,text,text)','EXECUTE'),'Authenticated users can call the permission-checked add-supplier RPC');
+select ok(position('auth.uid()' in pg_get_functiondef('public.create_lokli_retailer_supplier(uuid,text,text,text,text,text,text,text)'::regprocedure))>0,'Supplier creation requires an authenticated user');
+select ok(position('has_store_permission' in pg_get_functiondef('public.create_lokli_retailer_supplier(uuid,text,text,text,text,text,text,text)'::regprocedure))>0,'Supplier creation checks retailer store permission');
+select ok(position('pending' in pg_get_functiondef('public.create_lokli_retailer_supplier(uuid,text,text,text,text,text,text,text)'::regprocedure))>0,'New supplier identities are pending Admin activation');
+select ok(position('retailer_supplier_relationships' in pg_get_functiondef('public.create_lokli_retailer_supplier(uuid,text,text,text,text,text,text,text)'::regprocedure))>0,'Supplier creation links the supplier to the creating retailer');
+select ok(position('admin_activation_required' in pg_get_functiondef('public.create_lokli_retailer_supplier(uuid,text,text,text,text,text,text,text)'::regprocedure))>0,'RPC reports Admin activation without returning the internal ID');
+select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='organizations_normalized_gstin_uidx'),'Normalized GSTIN uniqueness is enforced globally');
+select ok(position('o.status in (' in pg_get_functiondef('public.get_lokli_retailer_suppliers(uuid)'::regprocedure))>0,'Retailer supplier list includes pending supplier records');
+select ok(not has_function_privilege('anon','public.get_lokli_retailer_suppliers(uuid)','EXECUTE'),'Anonymous users cannot read retailer supplier relationships');
+select ok(has_function_privilege('authenticated','public.get_lokli_retailer_suppliers(uuid)','EXECUTE'),'Authenticated retailer can read its permission-scoped supplier relationships');
+select * from finish();
+rollback;

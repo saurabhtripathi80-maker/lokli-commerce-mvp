@@ -94,7 +94,8 @@ export function SupabaseRetailerDelivery({storeId,storeName,canManage}:{storeId:
     catch(e){toast.error(e instanceof Error?e.message:"Could not verify and complete delivery.");}finally{setBusy(false);}
   };
 
-  const ready=orders.filter(x=>x.status==="ready_for_dispatch");
+  const ready=orders.filter(x=>x.status==="ready_for_dispatch"&&x.billing_status==="billed");
+  const awaitingBilling=orders.filter(x=>x.status==="ready_for_dispatch"&&x.billing_status!=="billed");
   const onRoad=orders.filter(x=>x.status==="out_for_delivery");
   const address=selected?.delivery_address_snapshot??{};
   const fullAddress=[address.address_line1,address.address_line2,address.landmark,address.locality,address.city,address.postal_code].filter(Boolean).join(", ");
@@ -104,9 +105,11 @@ export function SupabaseRetailerDelivery({storeId,storeName,canManage}:{storeId:
       <div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · Store-scoped delivery operations</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.05em]">Delivery & dispatch</h2><p className="mt-1 text-sm text-[#68736a]">{storeName} · Only billed orders can be dispatched</p></div>
       <button type="button" onClick={()=>void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5"/>Refresh</button>
     </header>
-    <div className="mt-5 grid gap-3 sm:grid-cols-3">
-      <div className="rounded-2xl border border-[#dbe0d7] bg-white p-4"><p className="text-xs text-[#718176]">Ready for dispatch</p><p className="mt-2 text-2xl font-semibold">{ready.length}</p></div>
-      <div className="rounded-2xl border border-[#dbe0d7] bg-white p-4"><p className="text-xs text-[#718176]">Out for delivery</p><p className="mt-2 text-2xl font-semibold">{onRoad.length}</p></div>
+    <div className="mt-4 rounded-2xl border border-[#dbe0d7] bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#6d836f]">Connected order flow</p><div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#52665a]"><span className="rounded-full bg-[#f0f4ed] px-3 py-1.5">Order accepted</span><span className="text-[#9aaa9b]">→</span><span className="rounded-full bg-[#f0f4ed] px-3 py-1.5">POS billed</span><span className="text-[#9aaa9b]">→</span><span className="rounded-full bg-[#e8eef8] px-3 py-1.5">Assign & dispatch</span><span className="text-[#9aaa9b]">→</span><span className="rounded-full bg-[#eaf4e8] px-3 py-1.5">OTP verified · Delivered</span></div><p className="mt-2 text-[10px] text-[#718176]">Only billed orders can be assigned or dispatched. Order status changes refresh this queue automatically.</p></div>
+    <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="rounded-2xl border border-[#cce0c9] bg-[#eef6ec] p-4"><p className="text-xs text-[#55725b]">Ready for dispatch · billed</p><p className="mt-2 text-2xl font-semibold text-[#315e45]">{ready.length}</p></div>
+      <div className="rounded-2xl border border-[#efdcb1] bg-[#fff8e9] p-4"><p className="text-xs text-[#806d43]">Awaiting POS billing</p><p className="mt-2 text-2xl font-semibold text-[#806d43]">{awaitingBilling.length}</p></div>
+      <div className="rounded-2xl border border-[#d8e2f0] bg-[#f0f5fc] p-4"><p className="text-xs text-[#526987]">Out for delivery</p><p className="mt-2 text-2xl font-semibold text-[#294c73]">{onRoad.length}</p></div>
       <div className="rounded-2xl border border-[#dbe0d7] bg-white p-4"><p className="text-xs text-[#718176]">Awaiting assignment</p><p className="mt-2 text-2xl font-semibold">{ready.filter(x=>!x.delivery_assignee_user_id).length}</p></div>
     </div>
     {error?<p className="mt-4 rounded-xl bg-[#fff1e8] p-4 text-sm text-[#9a4934]">{error}</p>:null}

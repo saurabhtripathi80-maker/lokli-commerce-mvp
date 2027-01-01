@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Store } from "lucide-react";
 import { LokliMark } from "@/components/LokliMark";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
-import { SupabaseRetailerProductSetup } from "@/components/SupabaseRetailerProductSetup";
+import RetailerStoreConfiguration from "@/components/RetailerStoreConfiguration";
+import RetailerOnboardingDocuments from "@/components/RetailerOnboardingDocuments";
 
 export default function RetailerOnboarding() {
   const [, setLocation] = useLocation();
@@ -26,11 +27,6 @@ export default function RetailerOnboarding() {
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [created, setCreated] = useState(false);
-  const [additionalStoreName, setAdditionalStoreName] = useState("");
-  const [additionalCity, setAdditionalCity] = useState("");
-  const [additionalLocality, setAdditionalLocality] = useState("");
-  const [additionalAddress, setAdditionalAddress] = useState("");
-  const [additionalStoreCreated, setAdditionalStoreCreated] = useState(false);
   const [teamMembers, setTeamMembers] = useState<Array<{ membership_id: string; user_id: string; email: string | null; full_name: string | null; role: string; status: string; created_at: string }>>([]);
   const [teamInvitations, setTeamInvitations] = useState<Array<{ invitation_id: string; email: string; role: string; status: string; expires_at: string; created_at: string }>>([]);
   const [teamRoleDrafts, setTeamRoleDrafts] = useState<Record<string, string>>({});
@@ -54,6 +50,16 @@ export default function RetailerOnboarding() {
   const [storeTeamBusy, setStoreTeamBusy] = useState(false);
   const [storeTeamLoading, setStoreTeamLoading] = useState(false);
   const [storeTeamMessage, setStoreTeamMessage] = useState("");
+  const storeTeamRequestRef = useRef(0);
+  const [branchName, setBranchName] = useState("");
+  const [branchAddress, setBranchAddress] = useState("");
+  const [branchLocality, setBranchLocality] = useState("");
+  const [branchCity, setBranchCity] = useState("");
+  const [branchState, setBranchState] = useState("");
+  const [branchPostalCode, setBranchPostalCode] = useState("");
+  const [branchRadius, setBranchRadius] = useState("5");
+  const [branchBusy, setBranchBusy] = useState(false);
+  const [branchMessage, setBranchMessage] = useState("");
 
   const manageableStores = useMemo(
     () => (authorization?.storeMemberships ?? []).filter(
@@ -255,6 +261,7 @@ export default function RetailerOnboarding() {
   }
 
   async function refreshStoreTeam(storeId: string) {
+    const requestId = ++storeTeamRequestRef.current;
     setStoreTeamLoading(true);
     try {
       const [membersResult, invitationsResult] = await Promise.all([
@@ -263,15 +270,18 @@ export default function RetailerOnboarding() {
       ]);
       if (membersResult.error) throw membersResult.error;
       if (invitationsResult.error) throw invitationsResult.error;
+      if (requestId !== storeTeamRequestRef.current) return;
       const members = (membersResult.data ?? []) as typeof storeTeamMembers;
       setStoreTeamMembers(members);
       setStoreTeamRoleDrafts(Object.fromEntries(members.map(member => [member.membership_id, member.role])));
       setStoreTeamInvitations((invitationsResult.data ?? []) as typeof storeTeamInvitations);
       setStoreTeamMessage("");
     } catch (error) {
-      setStoreTeamMessage(error instanceof Error ? error.message : "Store team could not be loaded.");
+      if (requestId === storeTeamRequestRef.current) {
+        setStoreTeamMessage(error instanceof Error ? error.message : "Store team could not be loaded.");
+      }
     } finally {
-      setStoreTeamLoading(false);
+      if (requestId === storeTeamRequestRef.current) setStoreTeamLoading(false);
     }
   }
 
@@ -286,6 +296,19 @@ export default function RetailerOnboarding() {
       setManageableStoreId(manageableStores[0].store_id);
     }
   }, [manageableStores, manageableStoreId]);
+
+  useEffect(() => {
+    if (!selectedStoreMembership) {
+      storeTeamRequestRef.current += 1;
+      setStoreTeamMembers([]);
+      setStoreTeamInvitations([]);
+      setStoreTeamRoleDrafts({});
+      setStoreTeamLoading(false);
+      setStoreTeamMessage("");
+      return;
+    }
+    void refreshStoreTeam(selectedStoreMembership.store_id);
+  }, [selectedStoreMembership?.store_id]);
 
   useEffect(() => {
     let current = true;
@@ -502,6 +525,34 @@ export default function RetailerOnboarding() {
     }
   }
 
+  async function handleCreateBranch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!existingRetailer || !["owner","admin"].includes(existingRetailer.role)) return;
+    setBranchBusy(true);
+    setBranchMessage("");
+    try {
+      const { data, error } = await getSupabaseClient().rpc("create_lokli_store_for_organization", {
+        p_organization_id: existingRetailer.organization_id,
+        p_store_name: branchName.trim(),
+        p_address_line1: branchAddress.trim() || null,
+        p_locality: branchLocality.trim() || null,
+        p_city: branchCity.trim() || null,
+        p_state: branchState.trim() || null,
+        p_postal_code: branchPostalCode.trim() || null,
+        p_delivery_radius_km: Number(branchRadius || 5),
+      });
+      if (error) throw error;
+      const createdStore = Array.isArray(data) ? data[0] : null;
+      if (!createdStore?.store_id) throw new Error("Lokli could not confirm the new branch. Refresh before trying again.");
+      setBranchName(""); setBranchAddress(""); setBranchLocality(""); setBranchCity(""); setBranchState(""); setBranchPostalCode(""); setBranchRadius("5");
+      await refreshAuthorization();
+      setManageableStoreId(createdStore.store_id);
+      setBranchMessage("New branch created in draft status. You can now configure its profile, team, hours and delivery settings.");
+    } catch (error) {
+      setBranchMessage(error instanceof Error ? error.message : "The new branch could not be created.");
+    } finally { setBranchBusy(false); }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) { setLocation("/auth?next=/retailer/onboarding"); return; }
@@ -538,39 +589,6 @@ export default function RetailerOnboarding() {
     } finally { setBusy(false); }
   }
 
-  async function handleAddStore(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!user || !existingRetailer) return;
-    setBusy(true);
-    setErrorMessage("");
-    try {
-      const { data, error } = await getSupabaseClient().rpc("create_lokli_store_for_organization", {
-        p_organization_id: existingRetailer.organization_id,
-        p_store_name: additionalStoreName.trim(),
-        p_address_line1: additionalAddress.trim() || null,
-        p_locality: additionalLocality.trim() || null,
-        p_city: additionalCity.trim() || null,
-        p_state: null,
-        p_postal_code: null,
-        p_delivery_radius_km: 5,
-      });
-      if (error) throw error;
-      if (!Array.isArray(data) || data.length !== 1 || !data[0]?.store_id) throw new Error("Lokli could not confirm the new store.");
-      // The store insert is confirmed. Keep the success state even if refreshing
-      // the membership cache fails, so the user is not prompted to create it twice.
-      setAdditionalStoreCreated(true);
-      setAdditionalStoreName("");
-      try {
-        await refreshAuthorization();
-      } catch {
-        setErrorMessage("The new store was created successfully, but account permissions could not refresh. Reload this page before making further changes; do not submit the store form again.");
-      }
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "The additional store could not be created.");
-    } finally { setBusy(false); }
-  }
-
-  const setupStoreId = existingRetailer ? onboardingScopes.find(scope => scope.organization_id === existingRetailer.organization_id && scope.store_status === "draft")?.store_id : undefined;
   const checking = loading || (Boolean(user) && authorizationLoading);
   if (!loading && !user) {
     return <main className="grid min-h-screen place-items-center bg-[#f8f7ef] px-5 text-[#223c2f]"><div className="rounded-2xl bg-white p-6 text-center shadow-sm"><Loader2 className="mx-auto h-6 w-6 animate-spin" /><p className="mt-3 text-sm">Redirecting to secure sign-in...</p></div></main>;
@@ -596,7 +614,7 @@ export default function RetailerOnboarding() {
         <main className="mx-auto max-w-3xl py-10">
           <p className="mono-face text-[10px] uppercase tracking-[.2em] text-[#66806a]">{existingRetailer ? "Retailer settings · account & locations" : "Retailer onboarding / step 1"}</p>
           <h1 className="display-face mt-4 text-4xl leading-tight tracking-[-.05em] sm:text-5xl">{existingRetailer ? "Manage your mart and team." : "Set up your local mart."}</h1>
-          <p className="mt-4 max-w-2xl text-sm leading-6 text-[#657067]">{existingRetailer ? "Update mart details, manage locations, and control organisation and store-level team access from one place." : "Create your retailer organisation and its first store. You will become the owner of both. Your store starts in draft status until Lokli activates it."}</p>
+          <p className="mt-4 max-w-2xl text-sm leading-6 text-[#657067]">{existingRetailer ? "Update mart details, manage locations, and control organisation and store-level team access from one place." : "Create your retailer organisation and its first store. You will become the owner of both. Retailer organisations and first stores are created active in the current test workflow."}</p>
           <section className="mt-8 rounded-[28px] border border-[#ded8c8] bg-white/90 p-6 shadow-[0_24px_70px_rgba(32,62,49,.07)] sm:p-8">
             {checking ? (
               <div className="flex min-h-48 items-center justify-center gap-3 text-sm text-[#68756b]"><Loader2 className="h-4 w-4 animate-spin" /> Checking your secure account…</div>
@@ -608,8 +626,8 @@ export default function RetailerOnboarding() {
               <div className="py-5">
                 <CheckCircle2 className="h-10 w-10 text-[#3e7951]" />
                 <h2 className="mt-4 text-2xl font-semibold">Retailer setup submitted</h2>
-                <p className="mt-3 text-sm leading-6 text-[#66736a]">Your organisation and first store have been saved in Supabase. You are recorded as the owner. The organisation is pending review and the store is in draft status, so it is not yet visible to customers.</p>
-                <p className="mt-5 rounded-2xl bg-[#f4f5ed] p-4 text-sm text-[#66736a]">Your secure retailer workspace is ready for setup. You can configure products, inventory, team access and store operations now. Customer discovery remains disabled until Lokli activates the store.</p>
+                <p className="mt-3 text-sm leading-6 text-[#66736a]">Your organisation and first store have been saved in Supabase. You are recorded as the owner, and both records are created with active status in the current test workflow.</p>
+                <p className="mt-5 rounded-2xl bg-[#f4f5ed] p-4 text-sm text-[#66736a]">Your retailer workspace is ready. You can configure products, inventory, team access and store operations. Customer discovery follows the store's active status and marketplace eligibility.</p>
                 {errorMessage ? <p role="status" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-800">{errorMessage}</p> : null}
                 <Link href="/retailer" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white">Open retailer workspace <ArrowRight className="h-4 w-4" /></Link>
               </div>
@@ -617,24 +635,26 @@ export default function RetailerOnboarding() {
               <div className="py-4">
                 <Store className="h-9 w-9 text-[#3e7951]" />
                 <h2 className="mt-4 text-2xl font-semibold">A retailer organisation already exists</h2>
-                <p className="mt-3 text-sm leading-6 text-[#66736a]">Add another location to this retailer organisation. Owners receive store-owner access; organisation admins receive manager-level access to the new store.</p>
+                <p className="mt-3 text-sm leading-6 text-[#66736a]">Manage your retailer organisation and team access from this workspace. Your mart profile, address and delivery coverage are maintained in Mart profile & delivery settings.</p>
                 <p className="mt-4 text-sm font-semibold">{existingRetailer.organization?.[0]?.name ?? "Your retailer organisation"}</p>
                 <p className="mt-1 text-xs text-[#7a857b]">Organisation status: {existingRetailer.organization?.[0]?.status ?? "unknown"} · Your role: {existingRetailer.role}</p>
-                {setupStoreId ? <SupabaseRetailerProductSetup storeId={setupStoreId} storeName={onboardingScopes.find(scope => scope.store_id === setupStoreId)?.store_status === "draft" ? (manageableStores.find(store => store.store_id === setupStoreId)?.store?.[0]?.name ?? existingRetailer.organization?.[0]?.name ?? "Your mart") : "Your mart"} /> : null}
-                {additionalStoreCreated ? <p className="mt-5 rounded-xl bg-[#eaf2e8] p-4 text-sm text-[#315e45]">New store saved successfully. You can add another location below.</p> : null}
                 {["owner", "admin"].includes(existingRetailer.role) ? (
-                <form onSubmit={handleAddStore} className="mt-6 space-y-4">
-                  <h3 className="text-lg font-semibold">Add another store</h3>
-                  <label className="block text-sm font-medium text-[#526258]">Store / mart name *<input required minLength={2} maxLength={160} value={additionalStoreName} onChange={e => setAdditionalStoreName(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" placeholder="e.g. Kumar Daily Mart - Taramandal" /></label>
-                  <label className="block text-sm font-medium text-[#526258]">Address<input value={additionalAddress} onChange={e => setAdditionalAddress(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" placeholder="Building, road, landmark" /></label>
-                  <label className="block text-sm font-medium text-[#526258]">Locality<input value={additionalLocality} onChange={e => setAdditionalLocality(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" /></label>
-                  <label className="block text-sm font-medium text-[#526258]">City<input value={additionalCity} onChange={e => setAdditionalCity(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d9dfd3] px-4 py-3 outline-none focus:border-[#67866e]" /></label>
-                  {errorMessage && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{errorMessage}</p>}
-                  <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-full bg-[#203e31] px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 className="h-4 w-4 animate-spin" />}Add store to this organisation {!busy && <ArrowRight className="h-4 w-4" />}</button>
-                </form>
-                ) : (
-                  <p className="mt-6 rounded-xl bg-[#f4f5ed] p-4 text-sm leading-6 text-[#66736a]">Only an active organisation owner or admin can add another store. Ask your organisation owner to create a new location or update your access.</p>
-                )}
+                  <section className="mt-8 rounded-2xl border border-[#e2e5dc] bg-[#fbfcf8] p-4 sm:p-5">
+                    <h3 className="text-base font-semibold">Add another mart / branch</h3>
+                    <p className="mt-1 text-xs leading-5 text-[#788378]">Create another store under this retailer organisation. Each branch keeps its own team, inventory, operating hours and delivery configuration.</p>
+                    <form onSubmit={handleCreateBranch} className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <label className="text-xs font-semibold text-[#526258] sm:col-span-2">Branch name *<input required minLength={2} maxLength={160} value={branchName} onChange={e=>setBranchName(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9dfd3] bg-white px-3 py-2.5 text-sm" placeholder="e.g. Hazratganj Mart"/></label>
+                      <label className="text-xs font-semibold text-[#526258] sm:col-span-2">Address<input maxLength={240} value={branchAddress} onChange={e=>setBranchAddress(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9dfd3] bg-white px-3 py-2.5 text-sm"/></label>
+                      <label className="text-xs font-semibold text-[#526258]">Locality<input maxLength={120} value={branchLocality} onChange={e=>setBranchLocality(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9dfd3] bg-white px-3 py-2.5 text-sm"/></label>
+                      <label className="text-xs font-semibold text-[#526258]">City<input maxLength={120} value={branchCity} onChange={e=>setBranchCity(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9dfd3] bg-white px-3 py-2.5 text-sm"/></label>
+                      <label className="text-xs font-semibold text-[#526258]">State<input maxLength={120} value={branchState} onChange={e=>setBranchState(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9dfd3] bg-white px-3 py-2.5 text-sm"/></label>
+                      <label className="text-xs font-semibold text-[#526258]">PIN code<input inputMode="numeric" maxLength={6} value={branchPostalCode} onChange={e=>setBranchPostalCode(e.target.value.replace(/\D/g,"").slice(0,6))} className="mt-1 w-full rounded-xl border border-[#d9dfd3] bg-white px-3 py-2.5 text-sm"/></label>
+                      <label className="text-xs font-semibold text-[#526258]">Delivery radius (km)<input type="number" min="0" max="100" step="0.5" value={branchRadius} onChange={e=>setBranchRadius(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9dfd3] bg-white px-3 py-2.5 text-sm"/></label>
+                      <div className="flex items-end"><button type="submit" disabled={branchBusy || branchName.trim().length<2} className="rounded-full bg-[#203e31] px-5 py-3 text-xs font-semibold text-white disabled:opacity-50">{branchBusy?"Creating branch…":"Create branch"}</button></div>
+                    </form>
+                    {branchMessage?<p role="status" className="mt-3 rounded-xl bg-[#f0f4eb] p-3 text-xs text-[#526258]">{branchMessage}</p>:null}
+                  </section>
+                ) : null}
                 {["owner", "admin"].includes(existingRetailer.role) ? (
                   <div className="mt-10 border-t border-[#e4e7dc] pt-7">
                     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -732,6 +752,8 @@ export default function RetailerOnboarding() {
                           {storeProfileMessage ? <p role="status" className="mt-3 rounded-xl bg-[#f0f4eb] p-3 text-sm text-[#526258]">{storeProfileMessage}</p> : null}
                           <button type="submit" disabled={storeProfileBusy || storeProfileLoading} className="mt-4 rounded-full bg-[#203e31] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{storeProfileBusy ? "Saving…" : "Save mart settings"}</button>
                         </form>
+                        <RetailerStoreConfiguration storeId={selectedStoreMembership.store_id} />
+                        <RetailerOnboardingDocuments storeId={selectedStoreMembership.store_id} organizationId={selectedStoreMembership.organization_id} role={selectedStoreMembership.role} />
                         <form onSubmit={handleStoreInvite} className="mt-5 grid gap-3 sm:grid-cols-[1fr_170px_auto]">
                           <input type="email" required maxLength={254} value={storeInviteEmail} onChange={e => setStoreInviteEmail(e.target.value)} className="w-full rounded-xl border border-[#d9dfd3] px-4 py-3 text-sm outline-none focus:border-[#67866e]" placeholder="Staff email address" />
                           <select value={storeInviteRole} onChange={e => setStoreInviteRole(e.target.value)} className="rounded-xl border border-[#d9dfd3] px-3 py-3 text-sm">

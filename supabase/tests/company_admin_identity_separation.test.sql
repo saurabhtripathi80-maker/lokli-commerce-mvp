@@ -143,14 +143,14 @@ select ok(
 
 select ok(
   has_function_privilege('authenticated', 'public.list_lokli_company_kpi_targets()', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean,uuid,text,numeric,numeric)', 'EXECUTE')
   and position('auth.uid()' in pg_get_functiondef('public.list_lokli_company_kpi_targets()'::regprocedure)) > 0
-  and position('kpi.manage' in pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)'::regprocedure)) > 0,
+  and position('kpi.manage' in pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean,uuid,text,numeric,numeric)'::regprocedure)) > 0,
   'KPI target RPCs are permission-gated against the caller own active grant'
 );
 
 select ok(
-  position('company_admin_audit_events' in pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean)'::regprocedure)) > 0,
+  position('company_admin_audit_events' in pg_get_functiondef('public.upsert_lokli_company_kpi_target(text,text,text,numeric,text,text,boolean,uuid,text,numeric,numeric)'::regprocedure)) > 0,
   'KPI target changes append an audit event'
 );
 
@@ -206,15 +206,27 @@ select ok(
 select ok(
   to_regprocedure('public.lokli_company_admin_bootstrap_ready()') is not null
   and pg_get_function_result('public.lokli_company_admin_bootstrap_ready()'::regprocedure) = 'boolean'
-  and has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE'),
-  'anonymous readiness probe reveals only a boolean and no owner contact data'
+  and not has_function_privilege('anon', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.lokli_company_admin_bootstrap_ready()', 'EXECUTE')
+  and not has_table_privilege('authenticated', 'private.company_admin_test_mode', 'SELECT')
+  and exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid=t.tgrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='auth' and c.relname='users'
+      and t.tgname='company_admin_test_identity_mark_before_insert'
+      and not t.tgisinternal
+  ),
+  'legacy owner OTP probe is retired and dev test identity marking stays server-side'
 );
 
 select ok(
-  has_function_privilege('authenticated', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE')
+  not has_function_privilege('authenticated', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE')
-  and not has_function_privilege('service_role', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE'),
-  'only authenticated owner sessions can invoke the claim RPC'
+  and not has_function_privilege('service_role', 'public.claim_lokli_company_admin_bootstrap(text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.grant_lokli_company_admin_test_access()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.grant_lokli_company_admin_test_access()', 'EXECUTE'),
+  'password-authenticated Admin test accounts use the dev-gated grant RPC instead of the retired OTP claim'
 );
 
 select ok(

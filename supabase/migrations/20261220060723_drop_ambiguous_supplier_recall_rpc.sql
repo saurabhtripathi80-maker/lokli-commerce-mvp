@@ -1,0 +1,1 @@
+drop function if exists public.create_lokli_supplier_product_recall(uuid,text,text,text,text,text);
