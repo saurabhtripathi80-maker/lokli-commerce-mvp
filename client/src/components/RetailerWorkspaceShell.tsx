@@ -13,21 +13,21 @@ const items = [
   { label: "POS / Billing", href: "/retailer/pos", icon: ReceiptText, roles: ["owner","admin","manager","cashier"] },
   { label: "Cash Register", href: "/retailer/cash-register", icon: WalletCards, roles: ["owner","admin","manager","cashier"] },
   { label: "Orders", href: "/retailer/orders", icon: ClipboardList, roles: ["owner","admin","manager","cashier"] },
-  { label: "Inventory", href: "/retailer/inventory", icon: PackagePlus, roles: ["owner","admin","manager","stock_manager","viewer"] },
+  { label: "Product / Inventory", href: "/retailer/products", icon: PackagePlus, roles: ["owner","admin","manager","stock_manager","viewer"] },
   { label: "Purchasing", href: "/retailer/purchasing", icon: ShoppingCart, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Suppliers", href: "/retailer/suppliers", icon: Store, roles: ["owner","admin","manager","stock_manager"] },
+  { label: "Supplier Offers", href: "/retailer/supplier-offers", icon: Store, roles: ["owner","admin","manager","stock_manager"] },
+  { label: "Manufacturer Bulk Offers", href: "/retailer/manufacturer-bulk-offers", icon: Boxes, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Customers", href: "/retailer/customers", icon: UsersRound, roles: ["owner","admin","manager","cashier"] },
   { label: "Khata / Credit", href: "/retailer/ledger", icon: WalletCards, roles: ["owner","admin","manager"] },
   { label: "Payments", href: "/retailer/payments", icon: CreditCard, roles: ["owner","admin","manager"] },
   { label: "Delivery", href: "/retailer/delivery", icon: Truck, roles: ["owner","admin","manager","cashier"] },
-  { label: "Offers", href: "/retailer/promotions", icon: Percent, roles: ["owner","admin","manager","stock_manager"] },
+  { label: "Offers & Selling Price", href: "/retailer/promotions", icon: Percent, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Reports", href: "/retailer/reports", icon: FileText, roles: ["owner","admin","manager"] },
   { label: "Business insights", href: "/retailer/analytics", icon: BarChart3, roles: ["owner","admin","manager"] },
-  { label: "Group Buying", href: "/retailer/group-buying", icon: Users, roles: ["owner","admin","manager","stock_manager"] },
-  { label: "Supplier Bulk Deals", href: "/retailer/supplier-group-buying", icon: Store, roles: ["owner","admin","manager","stock_manager"] },
+  { label: "Loyalty & Group Buying", href: "/retailer/group-buying", icon: Users, roles: ["owner","admin","manager","stock_manager"] },
   { label: "Transactions", href: "/retailer/transactions", icon: Activity, roles: ["owner","admin","manager","cashier"] },
-  { label: "Products", href: "/retailer/products", icon: Boxes, roles: ["owner","admin","manager","stock_manager"] },
-  { label: "Team & access", href: "/retailer/settings", icon: UsersRound, roles: ["owner","admin","manager"] },
+
   { label: "Help & disputes", href: "/support", icon: LifeBuoy, roles: ["owner","admin","manager","cashier","stock_manager","viewer","setup"] },
   { label: "Settings", href: "/retailer/settings", icon: Settings, roles: ["owner","admin","manager","cashier","stock_manager","viewer","setup"] },
 ] as const;
@@ -57,7 +57,6 @@ export function RetailerWorkspaceShell({ children, membership, organizationAdmin
   const [path] = useLocation();
   const role = organizationAdmin ? "owner" : membership?.role ?? "setup";
   const current = items.find(item => item.href === path)?.label ?? (path === "/retailer" ? "Dashboard" : "Retailer workspace");
-  const addInventory = path === "/retailer/inventory";
   const sidebar = <div className="flex h-full flex-col bg-white">
     <div className="border-b border-[#e4e9e1] px-5 py-5">
       <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#6d836f]">LOKLI · Retailer</p>
@@ -80,7 +79,6 @@ export function RetailerWorkspaceShell({ children, membership, organizationAdmin
           <div><p className="text-sm font-semibold">{current}</p><p className="hidden text-[10px] text-[#778077] sm:block">Secure retailer workspace</p></div>
         </div>
         <div className="flex items-center gap-2">
-          {addInventory ? <button type="button" onClick={() => document.getElementById("record-stock-movement")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="inline-flex items-center gap-1.5 rounded-full bg-[#1d4837] px-3 py-2 text-xs font-semibold text-white"><PackagePlus className="h-3.5 w-3.5"/>+ Add stock</button> : null}
           <Link href="/" className="rounded-full border border-[#dbe2d8] px-3 py-2 text-xs font-semibold text-[#526258]">Home</Link>
         </div>
       </header>

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Boxes, Check, CircleAlert, PackagePlus, RefreshCw, Search, Tags } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
-import { PlatformTopbar } from "@/components/PlatformTopbar";
 import { useOptionalSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -23,7 +22,7 @@ export function SupabaseRetailerCataloguePage() {
   const storeName = membership?.store?.[0]?.name ?? "Browse Lokli catalogue";
   const canManage = organizationAdmin || Boolean(membership && ["owner", "admin", "manager", "stock_manager"].includes(membership.role));
   if (authorizationLoading) return <div className="grid min-h-screen place-items-center bg-[#f4f4ef] text-sm text-[#52665a]">Loading catalogue…</div>;
-  if (!user) return <div className="min-h-screen bg-[#f4f4ef]"><PlatformTopbar role="retailer"/><div className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-semibold">Sign in to manage your catalogue</h1><a href="/auth" className="mt-4 inline-flex rounded-full bg-[#1d4837] px-4 py-2.5 text-sm font-semibold text-white">Sign in</a></div></div>;
+  if (!user) return <div className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-semibold">Sign in to manage your catalogue</h1><a href="/auth" className="mt-4 inline-flex rounded-full bg-[#1d4837] px-4 py-2.5 text-sm font-semibold text-white">Sign in</a></div>;
   return <CatalogueWorkspace storeId={canManage ? membership?.store_id ?? null : null} organizationId={canManage ? membership?.organization_id ?? null : null} storeName={storeName} offersOnly={location.startsWith("/retailer/promotions")} canManageStore={canManage} hasActiveMembership={Boolean(membership)}/>;
 }
 
@@ -183,8 +182,7 @@ function CatalogueWorkspace({ storeId, organizationId, storeName, offersOnly, ca
     setSavingSku(null);
   };
 
-  return <div className="min-h-screen bg-[#f4f4ef] text-[#20382c]">
-    <PlatformTopbar role="retailer"/>
+  return <div className="text-[#20382c]">
     <main className="mx-auto max-w-7xl p-4 sm:p-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Lokli · {offersOnly ? "Store offers" : "Retailer catalogue"}</p><h1 className="mt-2 text-3xl font-semibold tracking-[-.05em]">{offersOnly && canManageStore ? "Manage your live store offers." : canManageStore ? "Build your store assortment." : "Explore Lokli’s product catalogue."}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#68736a]">{storeName} · {offersOnly && canManageStore ? "Review published offers, update selling prices and manage marketplace availability." : canManageStore ? "Browse and search Lokli’s approved master catalogue, then add products to your store." : "Browse and search Lokli’s approved master catalogue. Store actions require an authorized active store."}</p></div>
@@ -232,7 +230,6 @@ function CatalogueWorkspace({ storeId, organizationId, storeName, offersOnly, ca
       {!storeId && !hasActiveMembership ? <div className="mt-6 rounded-xl border border-[#dbe0d7] bg-white p-4 text-sm text-[#52665a]"><p className="font-semibold">You can browse products without store onboarding.</p><p className="mt-1 text-xs leading-5">To add a product to your own inventory, create or activate your store first. This keeps each retailer’s products and stock private to that store.</p><button type="button" onClick={() => setLocation("/retailer/onboarding")} className="mt-3 rounded-full bg-[#1d4837] px-4 py-2 text-xs font-semibold text-white">Set up my store</button></div> : null}
       {!storeId && hasActiveMembership ? <div className="mt-6 rounded-xl border border-[#dbe0d7] bg-white p-4 text-sm text-[#52665a]"><p className="font-semibold">You can browse the catalogue, but store actions are restricted.</p><p className="mt-1 text-xs leading-5">Your account does not have the required owner, admin, manager or stock-manager permission. Ask your store owner or administrator to grant access.</p></div> : null}
       <div className="mt-6 flex items-start gap-2 rounded-xl border border-[#dbe0d7] bg-[#fbfcf8] p-3 text-[11px] leading-5 text-[#718176]"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4d8b5b]"/>Publishing is store-specific. A product becomes visible to customers only when this store is active, the offer is published, and physical available stock is greater than zero.</div>
-      <button type="button" onClick={()=>setLocation("/retailer/inventory")} className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-[#315e45]"><ArrowLeft className="h-3.5 w-3.5"/>Back to inventory</button>
     </main>
   </div>;
 }

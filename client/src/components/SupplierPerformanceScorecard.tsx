@@ -1,7 +1,7 @@
 import React,{useCallback,useEffect,useState} from "react";
 import {getSupabaseClient} from "@/lib/supabase";
 import {useOptionalSupabaseAuth} from "@/contexts/SupabaseAuthContext";
-import {Activity,Clock3,PackageCheck,ReceiptText,ShieldAlert} from "lucide-react";
+import {Activity,Clock3,Download,PackageCheck,ReceiptText,ShieldAlert} from "lucide-react";
 
 type Org={id:string;name:string};
 type PO={id:string;po_number:string;buyer_organization_id:string;supplier_organization_id:string;buyer_name_snapshot:string;supplier_name_snapshot:string;expected_delivery_date:string|null;created_at:string};
@@ -106,11 +106,25 @@ export function SupplierPerformanceScorecard({mode,orgs}:{mode:"supplier"|"retai
     }
   }
   const rows=Array.from(partnerMap.values()).sort((a,b)=>b.orders.length-a.orders.length);
+  const exportCsv=()=>{
+    const header=["Partner","Purchase orders","Ordered units","Accepted units","Accepted fill rate","On-time completion","Reviewed invoices","Matched invoices","Invoice match rate","Disputed invoices","Dispute rate","Due invoices","Paid on time","Payment on-time rate"];
+    const data=rows.map(row=>[
+      row.name,row.orders.length,row.ordered,row.accepted,pct(row.accepted,row.ordered)===null?"":pct(row.accepted,row.ordered)+"%",
+      pct(row.onTime,row.onTimeEligible)===null?"":pct(row.onTime,row.onTimeEligible)+"%",row.reviewed,row.matched,
+      pct(row.matched,row.reviewed)===null?"":pct(row.matched,row.reviewed)+"%",row.disputed,
+      pct(row.disputed,row.reviewed)===null?"":pct(row.disputed,row.reviewed)+"%",row.dueInvoices,row.paidOnTime,
+      pct(row.paidOnTime,row.dueInvoices)===null?"":pct(row.paidOnTime,row.dueInvoices)+"%"
+    ]);
+    const csv=[header,...data].map(line=>line.map(value=>"\""+String(value??"").replace(/"/g,'""')+"\"").join(",")).join("\r\n");
+    const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const anchor=document.createElement("a");
+    anchor.href=url;anchor.download="lokli-supplier-performance-"+today()+".csv";anchor.click();URL.revokeObjectURL(url);
+  };
   const enoughData=pos.length>0;
   return <section className="mt-6 rounded-2xl border border-[#dbe0d7] bg-white p-4 sm:p-5">
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-[#55725b]"/><h2 className="font-semibold">Supplier performance scorecard</h2></div><p className="mt-1 text-xs text-[#68756b]">{mode==="retailer"?"Supplier-wise delivery, fill, invoice and dispute performance.":"Retailer-wise fulfilment and payment behaviour across your trade partners."} · Latest 200 purchase orders</p></div>
-      <button type="button" onClick={()=>void load()} disabled={loading} className="rounded-full border border-[#d9ddd3] px-3 py-2 text-xs font-semibold disabled:opacity-50">{loading?"Refreshing…":"Refresh metrics"}</button>
+      <div className="flex gap-2"><button type="button" onClick={exportCsv} disabled={!rows.length} className="inline-flex items-center gap-1 rounded-full border border-[#d9ddd3] px-3 py-2 text-xs font-semibold disabled:opacity-50"><Download className="h-3.5 w-3.5"/>Export CSV</button><button type="button" onClick={()=>void load()} disabled={loading} className="rounded-full border border-[#d9ddd3] px-3 py-2 text-xs font-semibold disabled:opacity-50">{loading?"Refreshing…":"Refresh metrics"}</button></div>
     </div>
     {error?<p role="alert" className="mb-3 rounded-xl bg-[#fff1e8] p-3 text-xs text-[#9a4934]">{error}</p>:null}
     {loading&&!enoughData?<p className="py-6 text-sm text-[#68756b]">Loading performance records…</p>:null}

@@ -18,8 +18,8 @@ select ok(
 );
 
 select ok(
-  position('new.movement_type = ''return''' in
-    pg_get_functiondef('private.guard_lokli_uninspected_inventory_return()'::regprocedure)
+  position('new.movement_type=''return''' in
+    regexp_replace(lower(pg_get_functiondef('private.guard_lokli_uninspected_inventory_return()'::regprocedure)), '\s+', '', 'g')
   ) > 0,
   'the guard rejects return movement types at the ledger boundary'
 );
@@ -27,7 +27,7 @@ select ok(
 select throws_ok(
   $$insert into public.inventory_movements (movement_type) values ('return')$$,
   '23514',
-  'Customer return stock must use the controlled return intake workflow; generic return movements are disabled',
+  'Customer return stock must be inspected as sealed and saleable before restocking',
   'generic return inserts are rejected before they can change stock'
 );
 

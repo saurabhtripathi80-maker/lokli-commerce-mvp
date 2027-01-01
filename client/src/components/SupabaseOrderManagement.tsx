@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Clock3, MessageCircle, PackageCheck, RefreshCw, Search, Truck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { getSupabaseClient } from "@/lib/supabase";
+import { RetailerCustomerReturns } from "@/components/RetailerCustomerReturns";
 
 type StoreOrder = {
   id: string; order_number: string; status: string; payment_status: string; billing_status: string;
@@ -20,6 +21,13 @@ type SubstitutionOption = { sku_id: string; offer_id: string; product_title: str
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(paise) / 100);
 const when = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const statusLabel = (status: string) => status.replaceAll("_", " ");
+export function getOrderActionErrorMessage(error: unknown) {
+  if (typeof error === "string" && error.trim()) return error;
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string" && error.message.trim()) {
+    return error.message;
+  }
+  return "The order status could not be updated. Refresh and try again.";
+}
 export const paymentStatusLabel = (status: string) => ({
   cod_due: "COD due",
   pending: "Payment pending",
@@ -119,7 +127,7 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
     return orders.filter(order => (statusFilter === "all" || order.status === statusFilter)
       && (!q || order.order_number.toLowerCase().includes(q) || (order.delivery_address_snapshot?.recipient_name ?? "").toLowerCase().includes(q)));
   }, [orders, query, statusFilter]);
-  const selected = orders.find(order => order.id === selectedId) ?? filtered[0] ?? null;
+  const selected = filtered.find(order => order.id === selectedId) ?? filtered[0] ?? null;
   const selectedItems = selected ? items.filter(item => item.store_order_id === selected.id) : [];
   const selectedEvents = selected ? events.filter(event => (event as OrderEvent & { store_order_id?: string }).store_order_id === selected.id) : [];
   const address = selected?.delivery_address_snapshot ?? {};
@@ -143,7 +151,7 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
       setNote("");
       await load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Order update failed.");
+      toast.error("Order update failed: " + getOrderActionErrorMessage(error));
     } finally { setBusy(false); }
   };
 
@@ -192,6 +200,7 @@ export function SupabaseOrderManagement({ storeId, storeName, canManage }: { sto
   const tabs = ["all", "placed", "accepted", "preparing", "ready_for_dispatch", "out_for_delivery", "delivered", "rejected", "cancelled"];
 
   return <section className="mt-6 text-[#20382c]">
+    {canManage ? <RetailerCustomerReturns storeId={storeId} /> : null}
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-xs font-semibold uppercase tracking-[.15em] text-[#6d836f]">Supabase · Store-scoped orders</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.05em]">Order management</h2><p className="mt-1 text-sm text-[#68736a]">{storeName} · Latest 100 customer orders</p></div>
       <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd3] bg-white px-4 py-2.5 text-xs font-semibold disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5" />Refresh</button>

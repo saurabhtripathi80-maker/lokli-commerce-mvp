@@ -1,0 +1,12 @@
+begin;
+select plan(8);
+select has_table('public','supplier_warehouse_stock_movements','supplier stock movement ledger exists');
+select ok((select relrowsecurity from pg_class where oid='public.supplier_warehouse_stock_movements'::regclass),'supplier stock movements have RLS enabled');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='supplier_warehouse_stock_movements' and policyname='supplier_warehouse_stock_movements_party_read'),'stock movement reads are supplier/admin scoped');
+select ok(not has_table_privilege('anon','public.supplier_warehouse_stock_movements','SELECT'),'anonymous users cannot read supplier stock movements');
+select ok(has_table_privilege('authenticated','public.supplier_warehouse_stock_movements','SELECT'),'authenticated supplier users can read stock movements');
+select ok(to_regprocedure('public.dispatch_lokli_purchase_order(uuid,text,date,text,text,text,jsonb,text)') is not null,'existing purchase order dispatch RPC remains available');
+select ok(position('untracked_dispatch' in pg_get_functiondef('private.dispatch_lokli_purchase_order(uuid,text,date,text,text,text,jsonb,text)'::regprocedure))>0,'dispatch records untracked stock shortfalls instead of silently ignoring them');
+select ok(position('available_quantity=available_quantity-v_take' in pg_get_functiondef('private.dispatch_lokli_purchase_order(uuid,text,date,text,text,text,jsonb,text)'::regprocedure))>0,'dispatch deducts available supplier stock transactionally');
+select * from finish();
+rollback;

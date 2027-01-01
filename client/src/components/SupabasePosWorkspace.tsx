@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Barcode, Minus, Plus, RefreshCw, Search, ShoppingCart, X } from "lucide-react";
 import { toast } from "sonner";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -30,6 +30,7 @@ export function SupabasePosWorkspace({ storeId, storeName, canCreateCredit }: { 
   const [saving, setSaving] = useState(false);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [receipt, setReceipt] = useState<{ saleNumber: string; totalPaise: number; creditPaise: number } | null>(null);
+  const posRequestRef = useRef<{ fingerprint: string; requestId: string } | null>(null);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -164,12 +165,25 @@ export function SupabasePosWorkspace({ storeId, storeName, canCreateCredit }: { 
     if (creditPaise > 0 && !canCreateCredit) { toast.error("Only store owners, admins and managers can create Khata credit bills."); return; }
     if (creditPaise > 0 && !customerId) { toast.error("Select a Lokli customer before creating a credit bill."); return; }
     if (creditPaise > 0 && !creditDueDate) { toast.error("Choose a due date for the customer credit."); return; }
+    const saleItems = cartLines.map((line) => ({ sku_id: line.product.skuId, quantity: line.quantity }));
+    const requestFingerprint = JSON.stringify({
+      storeId,
+      items: saleItems,
+      payments: paymentEntries,
+      customerId: customerId || null,
+      creditDueDate: creditPaise > 0 ? creditDueDate : null,
+    });
+    // Keep the same key when the exact same bill is retried after an uncertain network response.
+    const requestId = posRequestRef.current?.fingerprint === requestFingerprint
+      ? posRequestRef.current.requestId
+      : crypto.randomUUID();
+    posRequestRef.current = { fingerprint: requestFingerprint, requestId };
     setSaving(true);
     try {
       const { data, error } = await getSupabaseClient().rpc("create_lokli_pos_sale", {
         p_store_id: storeId,
-        p_request_id: crypto.randomUUID(),
-        p_items: cartLines.map((line) => ({ sku_id: line.product.skuId, quantity: line.quantity })),
+        p_request_id: requestId,
+        p_items: saleItems,
         p_payments: paymentEntries,
         p_customer_note: null,
         p_customer_id: customerId || null,
@@ -178,6 +192,7 @@ export function SupabasePosWorkspace({ storeId, storeName, canCreateCredit }: { 
       if (error) throw error;
       const result = data as { sale_number: string; grand_total_paise: number };
       setReceipt({ saleNumber: result.sale_number, totalPaise: Number(result.grand_total_paise), creditPaise });
+      posRequestRef.current = null;
       setCart({});
       setReceivedAmount("");
       setSplitTender(false);setTenderAmounts({cash:"",upi:"",card:"",bank_transfer:"",cheque:"",wallet:"",other:""});setPaymentReferences({upi:"",card:"",bank_transfer:"",cheque:""});
