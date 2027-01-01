@@ -17,7 +17,7 @@ describe("Lokli Day 8 cross-workspace integration contracts", () => {
     expect(app).toContain('<Route path="/supplier/purchase-orders" component={() => <SupplierGroupBuying mode="supplier" view="purchase-orders" />} />');
     expect(supplierWorkspace).toContain("<SupplierProductSubmission orgs={orgs}/>");
     expect(supplierWorkspace).toContain('<SupplierTradeTermsPanel mode="supplier" orgs={orgs}/>');
-    expect(supplierWorkspace).toContain("<SupplierProcurementPanel mode={mode} orgs={orgs}/>");
+    expect(supplierWorkspace).toContain('<SupplierProcurementPanel mode={mode} orgs={orgs} view={view}/>');
     expect(supplierProcurement).toContain('rpc("respond_lokli_purchase_order"');
     expect(supplierProcurement).toContain('rpc("dispatch_lokli_purchase_order"');
     expect(supplierProcurement).toContain('rpc("receive_lokli_purchase_order"');
