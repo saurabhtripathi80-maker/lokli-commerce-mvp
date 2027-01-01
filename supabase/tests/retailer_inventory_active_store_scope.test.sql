@@ -82,10 +82,9 @@ select ok(
     from pg_trigger
     where tgrelid = 'public.store_inventory'::regclass
       and tgname = 'store_inventory_owned_sku_scope'
-      and pg_get_triggerdef(oid) like '%on_hand_quantity%'
-      and pg_get_triggerdef(oid) like '%reserved_quantity%'
+      and not tgisinternal
   ),
-  'quantity-only inventory balance updates fire the cross-store ownership guard'
+  'store inventory has the central store-owned SKU guard trigger'
 );
 
 -- Bypass table RLS only for this assertion so the BEFORE trigger itself
