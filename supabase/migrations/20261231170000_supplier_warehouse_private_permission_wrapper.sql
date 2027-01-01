@@ -1,7 +1,10 @@
--- Keep the dispute authorization primitive private while allowing the supplier
--- warehouse RLS policy to check the platform-read override through a narrow wrapper.
+-- Keep the dispute authorization primitive private from anonymous callers.
+-- Authenticated callers still need this helper because existing RLS policies
+-- across supplier onboarding, retailer relationships and Storage use it directly.
 revoke all on function private.has_platform_dispute_permission(uuid, text)
-  from public, anon, authenticated, service_role;
+  from public, anon;
+grant execute on function private.has_platform_dispute_permission(uuid, text)
+  to authenticated, service_role;
 
 create or replace function private.has_supplier_warehouse_platform_read_permission()
 returns boolean
@@ -38,7 +41,8 @@ using (
 
 drop policy if exists supplier_warehouse_stock_read_participants on public.supplier_warehouse_stock;
 create policy supplier_warehouse_stock_read_participants
-on public.supplier_warehouse_stock for select to authenticated
+on public.supplier_warehouse_stock
+for select to authenticated
 using (
   private.has_supplier_warehouse_platform_read_permission()
   or exists (
