@@ -5,7 +5,6 @@ import { httpBatchLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
-import { startLogin } from "./const";
 import { PlatformRoleProvider } from "./contexts/PlatformRoleContext";
 import { getTrpcAuthHeaders } from "./lib/trpc-auth-headers";
 import { SupabaseAuthProvider } from "./contexts/SupabaseAuthContext";
@@ -21,7 +20,10 @@ const redirectToLoginIfUnauthorized = (error: unknown) => {
 
   if (!isUnauthorized) return;
 
-  startLogin();
+  // Route users through Lokli's Supabase login instead of the retired Manus OAuth portal.
+  if (window.location.pathname === "/auth") return;
+  const nextPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  window.location.assign(`/auth?next=${encodeURIComponent(nextPath)}`);
 };
 
 queryClient.getQueryCache().subscribe(event => {
