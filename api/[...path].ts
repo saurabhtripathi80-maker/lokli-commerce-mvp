@@ -1,4 +1,4 @@
-import { createApp } from "../server/_core/app.js";
+import { createApp } from "../server/_core/app";
 
 // Vercel owns the HTTP listener. Export only the Express request handler.
 const app = createApp();
