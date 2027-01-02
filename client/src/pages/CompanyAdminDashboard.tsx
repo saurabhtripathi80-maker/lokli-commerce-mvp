@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { lazy, useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, CheckCircle2, Command, FileText, LayoutDashboard, LifeBuoy, RefreshCw, Search, ShieldCheck, ShieldEllipsis, Target, Truck, Users, UserRoundSearch } from "lucide-react";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { getSupabaseClient } from "@/lib/supabase";
-import CompanyAdminStaffAccess from "@/components/CompanyAdminStaffAccess";
-import CompanyAdminPlatformControls from "@/components/CompanyAdminPlatformControls";
-import CompanyAdminKpiManagement from "@/components/CompanyAdminKpiManagement";
-import CompanyAdminWorkspaceSections, { type AdminWorkspaceSnapshot } from "@/components/CompanyAdminWorkspaceSections";
+import type { AdminWorkspaceSnapshot } from "@/components/CompanyAdminWorkspaceSections";
+
+const CompanyAdminStaffAccess = lazy(() => import("@/components/CompanyAdminStaffAccess"));
+const CompanyAdminPlatformControls = lazy(() => import("@/components/CompanyAdminPlatformControls"));
+const CompanyAdminKpiManagement = lazy(() => import("@/components/CompanyAdminKpiManagement"));
+const CompanyAdminWorkspaceSections = lazy(() => import("@/components/CompanyAdminWorkspaceSections"));
 
 type KpiActual = { metric_key: string; display_name: string; period: string; target_value: number; target_unit: string; actual_value: number | null; actual_unit: string | null; source_status: string };
 type KpiTarget = { id: string; metric_key: string; display_name: string; description: string; target_value: number; unit: string; period: string; is_active: boolean; owner_user_id: string | null; owner_team: string | null; warning_threshold_pct: number; critical_threshold_pct: number };
