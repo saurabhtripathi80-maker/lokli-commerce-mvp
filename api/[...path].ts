@@ -1,16 +1,19 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { createApp } from "../server/_core/app";
 
-/**
- * Static import lets Vercel trace and bundle the TypeScript server dependency
- * into the serverless function. A runtime dynamic import leaves the source
- * outside the deployed function bundle.
- */
-const app = createApp();
+let appPromise: Promise<ReturnType<typeof import("express")>> | undefined;
 
-export default function handler(
+export default async function handler(
   req: IncomingMessage,
   res: ServerResponse,
-): void {
-  app(req, res);
+): Promise<void> {
+  try {
+    const { createApp } = await import("../dist/api.js");
+    const app = createApp();
+    app(req, res);
+  } catch (error) {
+    console.error("[API] Serverless application startup failed", error);
+    res.statusCode = 500;
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.end(JSON.stringify({ error: "API_STARTUP_FAILED" }));
+  }
 }
